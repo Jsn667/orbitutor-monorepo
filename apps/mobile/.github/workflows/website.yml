@@ -1,0 +1,77 @@
+# Deploys the OrbiTutor website (website/) to Cloudflare Workers on orbitutor.com.
+# docs/WEBSITE.md describes the setup and the secrets.
+#
+# - A pull request that changes the website runs a dry run (no secrets).
+# - On master, the deploy runs only after the CI workflow passes for the
+#   same commit, so a commit that fails the tests never reaches the site.
+# - "Run workflow" on master deploys the current master again.
+name: Website
+
+on:
+  pull_request:
+    paths:
+      - "website/**"
+      - ".github/workflows/website.yml"
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # The Wrangler version that the dry run checked (docs/WEBSITE.md).
+  WRANGLER_VERSION: "4.169.1"
+
+jobs:
+  dry-run:
+    name: Check the website config
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Wrangler dry run (no upload, no token)
+        working-directory: website
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        run: npx -y "wrangler@${WRANGLER_VERSION}" deploy --dry-run
+
+  deploy:
+    name: Deploy to orbitutor.com
+    # After a CI run on a push to master that passed, or by hand on master.
+    if: >-
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'master') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: website
+      url: https://orbitutor.com/
+    concurrency:
+      group: website-deploy
+      cancel-in-progress: false
+    steps:
+      # Deploy the exact commit that CI tested.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Deploy the Worker
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: website
+          wranglerVersion: ${{ env.WRANGLER_VERSION }}
+          command: deploy

@@ -28,14 +28,27 @@ The user chose Cloudflare (2026-11-24). Cloudflare tells new projects to use Wor
 
 The user registered `orbitutor.com` at Cloudflare Registrar (2026-11-29). The zone uses the Cloudflare nameservers. `website/wrangler.jsonc` attaches the domain to the Worker (`"routes": [{ "pattern": "orbitutor.com", "custom_domain": true }]`). On deploy, Cloudflare makes the DNS record and the certificate. `npx wrangler deploy --dry-run` in `website/` accepts the config (Wrangler 4.169.1, 2026-11-29).
 
-### First deploy (the user does these steps in the dashboard)
+### Deploy with GitHub Actions
 
-1. Merge the website PR into `master`. Workers Builds deploys from the production branch.
-2. In the Cloudflare dashboard, open **Workers & Pages**. Create an application and import the `cnovelles/learnharness-mobile` GitHub repository. GitHub asks you to allow the Cloudflare app on the repository.
-3. Use the Worker name `orbitutor-website`. It must be the same as `name` in `website/wrangler.jsonc`.
-4. Set the root directory to `website`. Leave the build command empty. Keep the deploy command `npx wrangler deploy`.
-5. Set the production branch to `master`. Other branches get a preview build.
-6. Start the build. When it is done, open `https://orbitutor.com/`.
+`.github/workflows/website.yml` deploys the site. User decision (2026-11-29): use GitHub Actions, not Workers Builds, because the deploy must wait for the tests.
+
+- A pull request that changes `website/` runs a Wrangler dry run. It needs no secrets.
+- On `master`, the deploy starts only after the CI workflow passes for the same commit. It deploys that exact commit.
+- **Actions > Website > Run workflow** on `master` deploys the current `master` again (for example after a change to the secrets).
+- The workflow uses `cloudflare/wrangler-action@v4` and the Wrangler version in its `WRANGLER_VERSION` variable.
+- The deploy job uses the GitHub environment `website`. You can add a required reviewer to it in the repo settings.
+
+One-time setup (the user does these steps):
+
+1. If you made the Worker in the dashboard first, keep it. Do not delete it.
+   - In its **Settings > Build**, disconnect the Git repository. Otherwise each push deploys twice (a first dashboard build on 2026-11-29 failed).
+   - The workflow deploys to the Worker named `orbitutor-website` (the `name` in `website/wrangler.jsonc`). If your Worker has another name, the workflow makes a new one, and you can then delete the old one.
+2. In Cloudflare, open **My Profile > API Tokens** and create a custom token with the permission policy "Edit Cloudflare Workers". Limit it to your account and the `orbitutor.com` zone.
+3. Copy the account ID from the Cloudflare dashboard.
+4. In GitHub, open the repo **Settings > Secrets and variables > Actions**. Add the secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+5. Open **Actions > Website > Run workflow** on `master`. When it is done, open `https://orbitutor.com/`.
+
+If the deploy fails with an authentication or permission error, the token probably needs more rights for the custom domain. Read the error in the job log and add only the permission it names.
 
 ### Redirect www to the root domain
 
