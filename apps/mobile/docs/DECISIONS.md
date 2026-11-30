@@ -257,6 +257,18 @@ Status values: `proposed`, `accepted`, `done`, `reverted`, `replaced by D-NNN`.
 - Canary result and decision (user, 2026-11-23): the canary test passed on the SE and the Pro Max with one known channel. A script `click()` on a `target="_blank"` link makes WebKit connect to the link's host before the app refuses the new window (TCP hits from that try only, no request data). A hostile demo can send a host name (at most 253 characters) and the phone's IP address. The user accepts this channel for now, because a demo holds no token and no other lesson data. Follow-up: a native block of the new-window navigation in react-native-webview.
 - Links: `docs/ISSUES.md` issue 19, `docs/TRANSPORT-SECURITY.md`, D-010, D-014.
 
+## D-019 Use the OrbiTutor palette "Grove" in both apps (2026-11-23) `accepted`
+
+- Area: phone and desktop fork
+- Problem: the rebrand to OrbiTutor (issue 22) needs one palette for both apps, made from the logo green. The light palette of issue 18 failed WCAG AA for five pairs: muted text (3.3 and 3.7), the orange accent (2.96), italic (3.72) and inline code (3.46).
+- How we found it: phase B mockups (`issue-22-phase-b-mockups.html` in the main session's notes folder) of three palettes on the Teach tab, a session with a check question, the Graph tab and the desktop window, in dark and light, with the contrast numbers.
+- Options: (A) "Grove": the issue 18 neutrals, and the logo green is the only brand color (buttons, links, rings, the selected tab); (B) "Orbit Night": neutrals with a green tint, mint buttons; (C) "Tile + Indigo": the charcoal of the logo tile, green actions, indigo links.
+- Decision and why: (A) (user, 2026-11-23). It keeps the issue 18 look that the user knows and adds the brand color only where an action is. The user also chose the full logo mark at all sizes (no separate small mark).
+- Change: phone `src/components/ui.tsx` (`DARK`, `LIGHT`). Fork (branch `feat/22-c-palette`): the preset with the id `default` is now "OrbiTutor" (dark), so every settings record that never chose a theme moves to it; the old palette is the new preset "Classic"; a new preset "OrbiTutor Light". A fork theme can now carry optional button colors (`buttons.primary`, `buttons.onPrimary`), because the fork filled buttons with the text color.
+- Validation: every text pair of both phone palettes and both fork presets passes 4.5:1, and the status inks pass 3:1 (`tests/palette.test.ts`; fork `tests/themes.test.ts`). The lowest text pair is light muted text on a panel, 4.96. Phone: 983 tests pass. Fork: all theme tests pass; the full suite has only the 3 known upstream failures. Not checked yet: screenshots on the Simulators and the fork window on the user's Mac.
+- Impact and trade-offs: the fork theme code (`src/core/themes.ts`) now differs more from upstream (the presets, the default id and the button colors), so an upstream change to that file can conflict. The bold, italic and code inks of the default theme are no longer the text color (the theme wave ruling of 2026-09-26 still holds for "Classic").
+- Links: `docs/ISSUES.md` issues 18 and 22, D-012 (keep the fork close to upstream).
+
 ## D-020 Host the website on Cloudflare Workers, deploy only by approval, and protect master (2026-11-29) `accepted`
 
 - Area: both (the website is in this repo; `master` holds the phone code and the website)
