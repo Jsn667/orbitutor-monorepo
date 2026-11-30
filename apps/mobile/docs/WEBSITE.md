@@ -8,9 +8,10 @@ The one-page website is in `website/` (issue 22, phase B2). It is plain HTML and
 - `website/public/index.html`: the page.
 - `website/public/404.html`: the "Page not found" page.
 - `website/public/style.css`: the styles. The colors are the Grove palette (issue 22, phase C). Light and dark mode follow the system setting.
-- `website/public/assets/orbitutor-logo.svg`: the logo and the favicon. Phase D can replace it with the final icon file.
+- `website/public/assets/orbitutor-logo.svg`: the logo and the SVG favicon. Phase D can replace it with the final icon file.
+- `website/public/favicon.ico`: the same logo at 16, 32 and 48 px, for browsers that ask for `/favicon.ico` by name. Make it again from the SVG when the logo changes.
 - `website/public/_headers`: the response headers (the Content Security Policy, the referrer policy and others). Cloudflare reads this file and does not serve it. Do not add comment lines to it.
-- `tests/website.test.ts`: checks the local links and files, the absence of external loads, the demo clip attributes, the AGPL notice, the LearnHarness credit, the link to the author's page, the headers and WCAG AA contrast.
+- `tests/website.test.ts`: checks the local links and files, the files allowed in the deploy folder, the absence of external loads, the demo clip attributes, the AGPL notice, the LearnHarness credit, the link to the author's page, the headers and WCAG AA contrast.
 
 ## Preview
 
@@ -113,4 +114,5 @@ Each project page shows the real app, like the LearnHarness site. Use the same r
 - Keep the LearnHarness credit in the About section and the footer, and keep the AGPL notice and the source links.
 - Keep the footer link to the author's page (`https://www.christiangonzalezlopez.com`). It lists the other projects.
 - Do not add scripts, analytics, web fonts or other external resources.
+- Put only web files in `website/public/` (HTML, CSS, images, video, `favicon.ico`, `_headers`). Cloudflare serves every file in that folder. A test fails on any other file and on any dotfile, such as `.env`.
 - Run `npx jest tests/website.test.ts` after each change.

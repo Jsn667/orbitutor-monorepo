@@ -4,8 +4,8 @@
  * exists, demo clips play muted and inline, and every text pair of both
  * color modes passes WCAG AA.
  */
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
 
 const SITE = join(__dirname, "..", "website", "public");
 const PAGES = ["index.html", "404.html"];
@@ -121,6 +121,48 @@ describe("the response headers", () => {
 		const sent = headers.match(/Content-Security-Policy: (.*)/)?.[1];
 		expect(meta).toBeDefined();
 		expect(sent).toBe(`${meta}; frame-ancestors 'none'`);
+	});
+
+	it("isolate the page from other sites", () => {
+		for (const line of [
+			"Referrer-Policy: no-referrer",
+			"X-Content-Type-Options: nosniff",
+			"Cross-Origin-Opener-Policy: same-origin",
+			"Cross-Origin-Resource-Policy: same-origin",
+		])
+			expect(headers).toContain(line);
+	});
+});
+
+/** Every file in the deploy folder, as a path relative to it. */
+function publishedFiles(dir = SITE): string[] {
+	return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+		const path = join(dir, entry.name);
+		return entry.isDirectory() ? publishedFiles(path) : [relative(SITE, path)];
+	});
+}
+
+describe("the deploy folder", () => {
+	// Cloudflare serves every file in website/public/. Only web files may be
+	// there: no dotfiles (.env, .git), no source, config, docs or data files.
+	const WEB_FILE = /\.(html|css|svg|ico|png|webp|jpg|jpeg|avif|mp4|webm)$/;
+	const files = publishedFiles();
+
+	it("holds only web files and the headers file", () => {
+		expect(files.length).toBeGreaterThan(0);
+		const other = files.filter((f) => f !== "_headers" && !WEB_FILE.test(f));
+		expect(other).toEqual([]);
+	});
+
+	it("holds no dotfiles or dot folders", () => {
+		expect(files.filter((f) => f.split(/[\\/]/).some((part) => part.startsWith(".")))).toEqual([]);
+	});
+
+	it("serves a favicon.ico for browsers that ask for it by name", () => {
+		expect(files).toContain("favicon.ico");
+		expect(readFileSync(join(SITE, "favicon.ico")).subarray(0, 4)).toEqual(
+			Buffer.from([0, 0, 1, 0]),
+		);
 	});
 });
 
