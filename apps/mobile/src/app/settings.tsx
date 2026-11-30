@@ -138,6 +138,9 @@ export default function SettingsScreen() {
 			<Pressable onPress={tapVersion} testID="version" accessibilityRole="text">
 				<Text style={[styles.hint, { color: c.muted }]}>
 					Version {Constants.expoConfig?.version ?? "unknown"}
+					{Constants.expoConfig?.ios?.buildNumber
+						? ` (${Constants.expoConfig.ios.buildNumber})`
+						: ""}
 				</Text>
 			</Pressable>
 		</Screen>

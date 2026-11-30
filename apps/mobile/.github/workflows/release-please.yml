@@ -1,0 +1,32 @@
+# OrbiTutor iPhone app. It reads the Conventional Commits on master and
+# keeps one release PR open with the next version (package.json and
+# app.json) and the CHANGELOG. A merge of that PR makes the tag and a
+# GitHub release. It uploads nothing to App Store Connect. See
+# docs/RELEASES.md.
+name: Release PR
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    if: github.repository == 'cnovelles/learnharness-mobile'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          target-branch: master
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
