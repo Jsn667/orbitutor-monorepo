@@ -2,9 +2,12 @@
 # docs/WEBSITE.md describes the setup and the secrets.
 #
 # - A pull request that changes the website runs a dry run (no secrets).
-# - On master, the deploy runs only after the CI workflow passes for the
-#   same commit, so a commit that fails the tests never reaches the site.
-# - "Run workflow" on master deploys the current master again.
+# - On master, the deploy job starts only after the CI workflow passes for
+#   the same commit, so a commit that fails the tests never reaches the site.
+# - The deploy job then WAITS for a manual approval. The GitHub environment
+#   "website" has a required reviewer and allows only master (repo settings,
+#   not this file). A merge alone never changes the live site.
+# - "Run workflow" on master deploys the current master again (also approved).
 name: Website
 
 on:
