@@ -19,7 +19,7 @@
 	--sans:
 		-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial,
 		sans-serif;
-	--radius: 14px;
+	--radius: 4px;
 	--wrap: 1080px;
 	color-scheme: light dark;
 }
@@ -83,7 +83,7 @@ a:focus-visible,
 .btn:focus-visible {
 	outline: 2px solid var(--accent);
 	outline-offset: 3px;
-	border-radius: 6px;
+	border-radius: 4px;
 }
 
 h1,
@@ -132,7 +132,7 @@ p {
 	padding: 8px 12px;
 	background: var(--primary);
 	color: var(--on-primary);
-	border-radius: 8px;
+	border-radius: 4px;
 	z-index: 10;
 }
 
@@ -589,7 +589,7 @@ p {
 	padding: 14px 16px;
 	background: var(--code-bg);
 	border: 1px solid var(--line);
-	border-radius: 10px;
+	border-radius: 4px;
 	overflow-x: auto;
 	font-size: 0.82rem;
 	line-height: 1.55;
