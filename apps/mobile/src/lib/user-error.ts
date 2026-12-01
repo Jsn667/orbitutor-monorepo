@@ -68,6 +68,9 @@ const GATEWAY_BODIES: Record<string, UserMessage> = {
 	"This phone is not paired, or its pairing was removed.": NOT_PAIRED,
 	"This action is available only on the desktop.": DESKTOP_ONLY,
 	"The LearnHarness server is not reachable.": MAC_NOT_READY,
+	// Issue 22 phase E: the renamed fork sends this text. Keep both until
+	// every Mac runs the renamed build.
+	"The OrbiTutor server is not reachable.": MAC_NOT_READY,
 };
 
 /** Practice refusals (issue 06). The session screen offers a sync for them. */

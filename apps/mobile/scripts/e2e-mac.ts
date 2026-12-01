@@ -313,7 +313,7 @@ const PROBE_RICH = {
 };
 
 const SECRET = "e".repeat(64);
-const DESKTOP = { "x-learnharness-desktop": SECRET };
+const DESKTOP = { "x-orbitutor-desktop": SECRET };
 
 async function main() {
 	const require = createRequire(import.meta.url);

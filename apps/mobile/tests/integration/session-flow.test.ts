@@ -62,7 +62,7 @@ type ForkHelpers = {
 };
 
 const SECRET = "d".repeat(64);
-const DESKTOP = { "x-learnharness-desktop": SECRET };
+const DESKTOP = { "x-orbitutor-desktop": SECRET };
 
 const OPENING = "Teach me how the tides work.";
 const PROBE_TEXT =

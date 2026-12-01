@@ -101,6 +101,10 @@ describe("describeError", () => {
 			"The LearnHarness server is not reachable.",
 			"LearnHarness on the Mac is not ready. Wait a moment, and then try again.",
 		],
+		[
+			"The OrbiTutor server is not reachable.",
+			"LearnHarness on the Mac is not ready. Wait a moment, and then try again.",
+		],
 	])("maps the gateway body %s (SessionModel keeps no status)", (error, expected) => {
 		expect(describeError(envelope({ error }), log)).toBe(expected);
 	});

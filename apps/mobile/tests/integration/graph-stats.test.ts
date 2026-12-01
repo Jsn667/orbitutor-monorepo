@@ -46,7 +46,7 @@ const { createPhoneAccessStore, createPhoneGateway } = require(
 );
 
 const SECRET = "e".repeat(64);
-const DESKTOP = { "x-learnharness-desktop": SECRET };
+const DESKTOP = { "x-orbitutor-desktop": SECRET };
 /** The golden teach session (95 messages, one compaction). */
 const GOLDEN_TEACH = "chat_mv27rrra_feff23b6";
 const GOLDEN_PRACTICE = "chat_mv293wv5_10656952";
