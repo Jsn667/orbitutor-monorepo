@@ -91,7 +91,7 @@ export function parsePairingPayload(text: string): PairingPayload {
 		// straight quotes to curly ones. The payload has no other double quotes.
 		raw = JSON.parse(text.trim().replace(/[“”„‟″]/g, '"'));
 	} catch {
-		throw new PairingError(userMessage("This is not a LearnHarness pairing code."));
+		throw new PairingError(userMessage("This is not an OrbiTutor pairing code."));
 	}
 	const value = raw as {
 		lh?: unknown;
@@ -101,11 +101,11 @@ export function parsePairingPayload(text: string): PairingPayload {
 		code?: unknown;
 	};
 	if (typeof value !== "object" || value === null || !("lh" in value))
-		throw new PairingError(userMessage("This is not a LearnHarness pairing code."));
+		throw new PairingError(userMessage("This is not an OrbiTutor pairing code."));
 	if (value.lh !== PROTOCOL)
 		throw new PairingError(
 			userMessage(
-				"This pairing code is from a different LearnHarness version. Update the app on the Mac and on the phone.",
+				"This pairing code is from a different OrbiTutor version. Update the app on the Mac and on the phone.",
 			),
 		);
 	if (typeof value.code !== "string" || value.code.length < 16)
@@ -157,7 +157,7 @@ function pairingRefusal(status: number): UserMessage {
 			"The pairing code is not valid or has expired. Show a new QR code on the Mac.",
 		);
 	if (status === 502)
-		return userMessage("LearnHarness on the Mac is not ready. Wait a moment, and then try again.");
+		return userMessage("OrbiTutor on the Mac is not ready. Wait a moment, and then try again.");
 	return userMessage(
 		"The Mac refused the pairing. Show a new QR code on the Mac, and then try again.",
 	);

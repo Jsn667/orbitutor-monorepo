@@ -64,7 +64,7 @@ export default function PairScreen() {
 		} else
 			setError(
 				userMessage(
-					"LearnHarness cannot use the camera. Allow the camera in Settings, or paste the pairing text below.",
+					"OrbiTutor cannot use the camera. Allow the camera in Settings, or paste the pairing text below.",
 				),
 			);
 	}
@@ -75,7 +75,7 @@ export default function PairScreen() {
 			<Section title="Scan the QR code" first>
 				<Body muted>
 					{
-						'On your Mac, open LearnHarness. Select "Phone Access…" in the LearnHarness menu, turn it on, and click "Show QR code".'
+						'On your Mac, open OrbiTutor. Select "Phone Access…" in the OrbiTutor menu, turn it on, and click "Show QR code".'
 					}
 				</Body>
 				{scanning ? (

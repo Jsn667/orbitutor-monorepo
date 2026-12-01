@@ -10,7 +10,7 @@
 #   2. Metro: npx expo start --clear
 #   3. The development build on the booted Simulator, with internet (jsDelivr).
 # Run: sh scripts/e2e-test.sh e2e/artifacts.yaml
-appId: dev.local.learnharnessmobile
+appId: com.orbitutor.app
 ---
 - launchApp:
     clearState: true

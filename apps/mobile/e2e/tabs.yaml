@@ -7,7 +7,7 @@
 #   2. Metro: npx expo start --clear
 #   3. The development build on the booted Simulator.
 # Run: npm run e2e:tabs
-appId: dev.local.learnharnessmobile
+appId: com.orbitutor.app
 ---
 - launchApp:
     clearState: true

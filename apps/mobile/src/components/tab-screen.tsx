@@ -44,7 +44,7 @@ export function statusText(state: ConnectionState): {
 			return {
 				label: "Not connected",
 				detail: userMessage(
-					`The phone cannot reach ${state.connection.name}. Make sure that the Mac is on, LearnHarness is open, and Phone Access is on. The phone and the Mac must be on the same Wi-Fi or both on Tailscale.`,
+					`The phone cannot reach ${state.connection.name}. Make sure that the Mac is on, OrbiTutor is open, and Phone Access is on. The phone and the Mac must be on the same Wi-Fi or both on Tailscale.`,
 				),
 				tone: "danger",
 			};

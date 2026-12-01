@@ -29,7 +29,7 @@ import {
 	type PerfExport,
 } from "../src/lib/perf-marks";
 
-const BUNDLE_ID = "dev.local.learnharnessmobile";
+const BUNDLE_ID = "com.orbitutor.app";
 const FILE_NAME = "perf-opens.json"; // src/lib/perf.ts PERF_FILE
 const ROOT = path.resolve(__dirname, "..");
 const OUT = path.join(ROOT, "perf", "results");

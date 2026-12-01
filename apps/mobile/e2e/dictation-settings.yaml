@@ -1,7 +1,7 @@
 # Issue 07 slice D: the Dictation section of Settings. Run it right after
 # e2e/dictation.yaml with the same test Mac (the phone is still paired).
 # Run: npm run e2e:dictation-settings
-appId: dev.local.learnharnessmobile
+appId: com.orbitutor.app
 ---
 - launchApp
 - extendedWaitUntil:

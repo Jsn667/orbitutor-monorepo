@@ -235,7 +235,7 @@ it("an older Mac refuses the route (error state 5); a Mac refusal shows its case
 	await fireEvent.press(await screen.findByTestId("folder-menu-rename"));
 	await dismissClosedModals();
 	expect(await screen.findByTestId("folder-error")).toHaveTextContent(
-		"Update LearnHarness on your Mac to change folders.",
+		"Update OrbiTutor on your Mac to change folders.",
 	);
 	expect(teach.getByText("Databases")).toBeTruthy();
 	mac.folderAnswer = { status: 400, body: { error: "Source no longer exists." } };

@@ -12,7 +12,7 @@ import OSLog
 import Speech
 
 /// Facts for a problem report: the engine, the locale, counts. Never the text.
-let dictationLog = Logger(subsystem: "dev.local.learnharnessmobile", category: "dictation")
+let dictationLog = Logger(subsystem: "com.orbitutor.app", category: "dictation")
 
 /// What the device can do for one language.
 public struct DictationStatus: Sendable {

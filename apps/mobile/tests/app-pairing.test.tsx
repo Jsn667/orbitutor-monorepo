@@ -121,7 +121,7 @@ it("text that is not a pairing code shows a clear error", async () => {
 	await renderRouter(APP, { initialUrl: "/" });
 	await fireEvent.changeText(await screen.findByTestId("pairing-text"), "hello");
 	await fireEvent.press(screen.getByTestId("pair"));
-	expect(await screen.findByText("This is not a LearnHarness pairing code.")).toBeTruthy();
+	expect(await screen.findByText("This is not an OrbiTutor pairing code.")).toBeTruthy();
 	expect(fetchMock).not.toHaveBeenCalled();
 });
 

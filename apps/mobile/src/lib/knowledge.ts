@@ -54,9 +54,7 @@ import { describeError, userMessage, type UserMessage } from "./user-error";
 // ─── Texts (docs/ISSUES.md issue 08, error states) ──────────────────────────
 
 /** State 2: an older fork build refuses the graph routes (403). */
-export const KNOWLEDGE_OLD_MAC = userMessage(
-	"Update LearnHarness on your Mac to see your knowledge.",
-);
+export const KNOWLEDGE_OLD_MAC = userMessage("Update OrbiTutor on your Mac to see your knowledge.");
 /** State 3: the Mac sent a body that is not valid, or another server failure. */
 export const KNOWLEDGE_NOT_LOADED = userMessage(
 	"Your knowledge could not be loaded. Pull to try again.",

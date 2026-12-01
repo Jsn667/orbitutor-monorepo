@@ -3,7 +3,7 @@
 # reveal) → the answered card. It needs a new test Mac (npm run e2e:mac):
 # the scripted lesson and the one-use pairing code are for one run.
 # Run: npm run e2e:teach
-appId: dev.local.learnharnessmobile
+appId: com.orbitutor.app
 ---
 - launchApp:
     clearState: true

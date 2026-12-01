@@ -1,19 +1,18 @@
 {
   "expo": {
-    "name": "LearnHarness",
-    "slug": "learnharness-mobile",
+    "name": "OrbiTutor",
+    "slug": "orbitutor",
     "version": "1.0.0",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
-    "scheme": "learnharnessmobile",
+    "scheme": "orbitutor",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/learnharness.icon",
-      "bundleIdentifier": "dev.local.learnharnessmobile",
-      "appleTeamId": "52B7323R6Q",
+      "icon": "./assets/orbitutor.icon",
+      "bundleIdentifier": "com.orbitutor.app",
       "infoPlist": {
-        "NSLocalNetworkUsageDescription": "LearnHarness connects to the LearnHarness desktop app on your Mac over your local network.",
-        "NSMicrophoneUsageDescription": "LearnHarness uses the microphone when you tap the dictation button. Speech becomes text on this iPhone."
+        "NSLocalNetworkUsageDescription": "OrbiTutor connects to the OrbiTutor desktop app on your Mac over your local network.",
+        "NSMicrophoneUsageDescription": "OrbiTutor uses the microphone when you tap the dictation button. Speech becomes text on this iPhone."
       },
       "requireFullScreen": true
     },
@@ -72,7 +71,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "LearnHarness uses the camera to scan the pairing QR code on your Mac.",
+          "cameraPermission": "OrbiTutor uses the camera to scan the pairing QR code on your Mac.",
           "recordAudioAndroid": false
         }
       ],

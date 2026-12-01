@@ -4,7 +4,7 @@
 #   npm run e2e:rich -- --device <udid> --test-output-dir e2e/screenshots/se
 # Maestro puts the screenshots in <dir>/rich-lesson/takeScreenshot/.
 # They are not in git (.gitignore).
-appId: dev.local.learnharnessmobile
+appId: com.orbitutor.app
 ---
 - runFlow: teach-cycle.yaml
 

@@ -1,4 +1,4 @@
-// Polyfills first: the shared LearnHarness code expects these web APIs.
+// Polyfills first: the shared OrbiTutor code expects these web APIs.
 import "@/shims/polyfills";
 
 import { Stack } from "expo-router";
@@ -29,7 +29,7 @@ function RootStack() {
 		<Stack screenOptions={options}>
 			<Stack.Protected guard={paired}>
 				{/* The tab bar; each tab has its own Stack and header. */}
-				<Stack.Screen name="(tabs)" options={{ headerShown: false, title: "LearnHarness" }} />
+				<Stack.Screen name="(tabs)" options={{ headerShown: false, title: "OrbiTutor" }} />
 				<Stack.Screen name="settings" options={{ title: "Settings" }} />
 				<Stack.Screen name="new-session" options={{ title: "New session" }} />
 				<Stack.Screen name="session/[id]" options={{ title: "Session" }} />

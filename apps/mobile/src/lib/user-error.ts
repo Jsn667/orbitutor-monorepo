@@ -37,14 +37,12 @@ export class UserFacingError extends Error {
 
 const FALLBACK = userMessage("Something went wrong. Try again.");
 const NOT_PAIRED = userMessage("This phone is not paired with the Mac anymore. Pair again.");
-const DESKTOP_ONLY = userMessage(
-	"The phone cannot do this yet. Use LearnHarness on the Mac for it.",
-);
+const DESKTOP_ONLY = userMessage("The phone cannot do this yet. Use OrbiTutor on the Mac for it.");
 const MAC_NOT_READY = userMessage(
-	"LearnHarness on the Mac is not ready. Wait a moment, and then try again.",
+	"OrbiTutor on the Mac is not ready. Wait a moment, and then try again.",
 );
 const NETWORK = userMessage(
-	"The phone lost the connection to the Mac. Check that the Mac is on and that LearnHarness is open, and then try again.",
+	"The phone lost the connection to the Mac. Check that the Mac is on and that OrbiTutor is open, and then try again.",
 );
 const STREAM_DROPPED = userMessage(
 	"The connection to the Mac dropped before the turn ended. Try again.",
@@ -81,7 +79,7 @@ export const PROBLEM_STILL_ACTIVE = userMessage(
 	"A problem is still active. Read the session again to see it.",
 );
 export const PLUGIN_PROBLEM = userMessage(
-	"This problem uses a plugin. Work on it in LearnHarness on the Mac.",
+	"This problem uses a plugin. Work on it in OrbiTutor on the Mac.",
 );
 export const DISMISS_FAILED = userMessage("The phone could not dismiss the problem. Try again.");
 
@@ -146,17 +144,17 @@ function fromEnvelope(body: unknown): UserMessage | null {
 		b.missing.every((s) => typeof s === "string")
 	) {
 		return userMessage(
-			`Your Mac has no ${slotList(b.missing)} model set. In LearnHarness on the Mac, open Settings, select a model, and then send your message again.`,
+			`Your Mac has no ${slotList(b.missing)} model set. In OrbiTutor on the Mac, open Settings, select a model, and then send your message again.`,
 		);
 	}
 	if (b.code === PROVIDER_KEY_MISSING_CODE && typeof b.provider === "string") {
 		if (b.provider === CLAUDE_CODE_PROVIDER)
 			return userMessage(
-				"Claude Code is not set up on your Mac. In LearnHarness on the Mac, open Settings → Providers and set it up.",
+				"Claude Code is not set up on your Mac. In OrbiTutor on the Mac, open Settings → Providers and set it up.",
 			);
 		const label = AUTH_PROVIDER_KEYS.find((p) => p.id === b.provider)?.label ?? b.provider;
 		return userMessage(
-			`The ${label} API key is missing on your Mac. In LearnHarness on the Mac, open Settings → Keys and add it.`,
+			`The ${label} API key is missing on your Mac. In OrbiTutor on the Mac, open Settings → Keys and add it.`,
 		);
 	}
 	if (typeof b.error === "string" && GATEWAY_BODIES[b.error]) return GATEWAY_BODIES[b.error];

@@ -281,7 +281,7 @@ describe("error states", () => {
 		await fireEvent.changeText(await screen.findByTestId("composer"), "Why?");
 		await fireEvent.press(screen.getByTestId("send"));
 		expect(
-			await screen.findByText("The phone cannot do this yet. Use LearnHarness on the Mac for it."),
+			await screen.findByText("The phone cannot do this yet. Use OrbiTutor on the Mac for it."),
 		).toBeTruthy();
 		expect(screen.getByTestId("composer").props.value).toBe("Why?");
 	});

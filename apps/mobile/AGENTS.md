@@ -53,11 +53,11 @@ Docs: https://docs.expo.dev/eas/index.md
 
 ## The user's real data
 
-The Mac app runs on the user's real courses in `~/Library/Application Support/LearnHarness/data`. Never lose this data.
+The Mac app runs on the user's real courses in `~/Library/Application Support/LearnHarness/data`. After the OrbiTutor install, the data is also in `~/Library/Application Support/OrbiTutor/data` (the first OrbiTutor start copies the old folder and keeps it). Never lose this data.
 
 - Never point a test, a test Mac or a script at the real folder. Use a temp `LH_DATA_DIR` with a copy of the golden data.
-- Before a step that can touch the real data (a fork build install, an upstream sync install, a folder migration, a store schema change), make a dated backup: copy `~/Library/Application Support/LearnHarness/` (without the Chromium cache folders) to `~/Development/learnharness-app-backups/<date>-<reason>/`. Compare the `data/` folders with `diff -rq` and parse each `.json` and `.jsonl` file.
-- Copy, never move or delete, the real folder.
+- Before a step that can touch the real data (a fork build install, an upstream sync install, a folder migration, a store schema change), make a dated backup: copy `~/Library/Application Support/LearnHarness/` and, if it exists, `~/Library/Application Support/OrbiTutor/` (without the Chromium cache folders) to `~/Development/learnharness-app-backups/<date>-<reason>/`. Compare the `data/` folders with `diff -rq` and parse each `.json` and `.jsonl` file.
+- Copy, never move or delete, the real folders.
 
 ## Error states
 

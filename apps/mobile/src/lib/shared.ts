@@ -1,5 +1,5 @@
 /**
- * The shared LearnHarness code that the phone uses, from the desktop fork
+ * The shared OrbiTutor code that the phone uses, from the desktop fork
  * (../learnharness, see metro.config.js). Import shared code from here only,
  * so one file shows what the phone takes from the fork.
  */

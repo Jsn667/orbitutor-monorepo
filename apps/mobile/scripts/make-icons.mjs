@@ -6,7 +6,7 @@
 // It uses @resvg/resvg-js and pngjs from the desktop fork's node_modules
 // (../learnharness, as `npm run e2e:mac`), so the phone repo gets no new
 // dependency. Outputs (all committed):
-//   - assets/learnharness.icon: the Icon Composer document for iOS 26
+//   - assets/orbitutor.icon: the Icon Composer document for iOS 26
 //     (one group: the mark over the glow). The file name changes in phase F.
 //   - assets/images/icon.png: 1024 x 1024, no alpha channel (App Store).
 //   - assets/images/splash-icon.png and splash-icon-dark.png: the mark,
@@ -22,7 +22,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FORK = path.resolve(ROOT, "..", "learnharness");
 const BRAND = path.join(ROOT, "assets", "brand");
 const IMAGES = path.join(ROOT, "assets", "images");
-const ICON_DOC = path.join(ROOT, "assets", "learnharness.icon");
+const ICON_DOC = path.join(ROOT, "assets", "orbitutor.icon");
 
 let Resvg, PNG;
 try {

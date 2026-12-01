@@ -74,7 +74,7 @@ export function checkName(raw: string): NameCheck {
 }
 
 export const NOT_EMPTY = userMessage("Move the sessions out first.");
-export const OLD_MAC = userMessage("Update LearnHarness on your Mac to change folders.");
+export const OLD_MAC = userMessage("Update OrbiTutor on your Mac to change folders.");
 export const NOT_SAVED = userMessage("Not saved. Check the connection to your Mac.");
 const GONE = userMessage("This folder or session is not on the Mac anymore. Refresh the list.");
 

@@ -8,7 +8,7 @@
 #   3. The build on the booted Simulator.
 # Run: npm run e2e:perf-open, then npm run perf:collect and npm run perf:chart.
 # The pairing clears the app state, so the flow starts with no old timings.
-appId: dev.local.learnharnessmobile
+appId: com.orbitutor.app
 ---
 - launchApp:
     clearState: true

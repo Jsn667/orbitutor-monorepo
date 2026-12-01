@@ -1,5 +1,5 @@
 /**
- * Replacement for `node:crypto` in the shared LearnHarness code (Metro maps
+ * Replacement for `node:crypto` in the shared OrbiTutor code (Metro maps
  * the import here). It covers only what the shared code uses:
  *  - createHash("sha256").update(...).digest("hex")  (src/core/coverage.ts)
  *  - randomBytes(n).toString("hex")                  (src/core/graph.ts)

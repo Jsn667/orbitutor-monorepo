@@ -2,7 +2,7 @@
  * A test Mac for the Simulator (end-to-end tests and manual checks): the fork
  * server in a temporary data folder, the fake model provider with a scripted
  * lesson, and the phone gateway on https://127.0.0.1 (the Simulator reaches
- * the host's loopback). It never touches the real LearnHarness data folder.
+ * the host's loopback). It never touches a real data folder (LearnHarness or OrbiTutor).
  *
  * Run: npm run e2e:mac
  * It writes the pairing text to e2e/.pairing.txt (Maestro reads it) and

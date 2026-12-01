@@ -8,7 +8,7 @@
 #   2. Metro: npx expo start --clear
 #   3. The development build on the booted Simulator.
 # Run: npm run e2e:graph-open
-appId: dev.local.learnharnessmobile
+appId: com.orbitutor.app
 ---
 - launchApp:
     clearState: true
@@ -49,7 +49,7 @@ appId: dev.local.learnharnessmobile
     visible: "[0-9]+ of .* nodes"
     timeout: 10000
 # 2. The node's session row: the route that the sheet pushes.
-- openLink: "learnharnessmobile://session/chat_mv27rrra_feff23b6?message=msg_mv28341k_00f1355e"
+- openLink: "orbitutor://session/chat_mv27rrra_feff23b6?message=msg_mv28341k_00f1355e"
 # iOS asks before it opens the link.
 - tapOn:
     text: "Open"

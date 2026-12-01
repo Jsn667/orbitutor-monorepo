@@ -4,6 +4,6 @@
   "private": true,
   "description": "Local Expo module: on-device dictation with Apple SpeechAnalyzer (iOS 26).",
   "license": "MIT",
-  "author": "LearnHarness Mobile",
+  "author": "OrbiTutor Mobile",
   "main": "src/index.ts"
 }

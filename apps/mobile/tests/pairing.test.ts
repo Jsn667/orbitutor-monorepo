@@ -118,16 +118,16 @@ describe("parsePairingPayload", () => {
 
 	it("refuses text that is not a pairing code", () => {
 		expect(() => parsePairingPayload("hello")).toThrow(PairingError);
-		expect(() => parsePairingPayload("{}")).toThrow("not a LearnHarness pairing code");
-		expect(() => parsePairingPayload("null")).toThrow("not a LearnHarness pairing code");
+		expect(() => parsePairingPayload("{}")).toThrow("not an OrbiTutor pairing code");
+		expect(() => parsePairingPayload("null")).toThrow("not an OrbiTutor pairing code");
 	});
 
 	it("refuses another protocol, including the plain HTTP protocol 1", () => {
 		expect(() => parsePairingPayload(payloadText({ lh: 1 }))).toThrow(
-			"different LearnHarness version",
+			"different OrbiTutor version",
 		);
 		expect(() => parsePairingPayload(payloadText({ lh: 3 }))).toThrow(
-			"different LearnHarness version",
+			"different OrbiTutor version",
 		);
 	});
 
@@ -285,7 +285,7 @@ describe("pair", () => {
 			[TAILSCALE]: { answer: json(502, { error: "The LearnHarness server is not reachable." }) },
 		});
 		await expect(pair(payload, "iPhone", net.fetchImpl)).rejects.toThrow(
-			"LearnHarness on the Mac is not ready.",
+			"OrbiTutor on the Mac is not ready.",
 		);
 	});
 

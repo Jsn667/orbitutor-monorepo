@@ -64,7 +64,7 @@ export interface DictationSnapshot {
 }
 
 export const DICTATION_MESSAGES = {
-	microphoneOff: userMessage("Microphone access is off for LearnHarness."),
+	microphoneOff: userMessage("Microphone access is off for OrbiTutor."),
 	iosTooOld: userMessage(
 		"Dictation on the iPhone needs iOS 26. Use Deepgram in Settings, or the keyboard mic.",
 	),

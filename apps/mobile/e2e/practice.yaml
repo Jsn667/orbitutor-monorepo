@@ -5,7 +5,7 @@
 # (npm run e2e:mac): the scripted practice and the one-use pairing code
 # are for one run.
 # Run: npm run e2e:practice
-appId: dev.local.learnharnessmobile
+appId: com.orbitutor.app
 ---
 - launchApp:
     clearState: true

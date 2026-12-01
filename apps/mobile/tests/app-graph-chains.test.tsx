@@ -256,7 +256,7 @@ it("an older Mac refuses the graph (state 2)", async () => {
 	graph = { status: 403, body: { error: "Route not allowed for phone access" } };
 	const view = await openChains();
 	expect(await view.findByTestId("chains-error")).toHaveTextContent(
-		"Update LearnHarness on your Mac to see your knowledge.",
+		"Update OrbiTutor on your Mac to see your knowledge.",
 	);
 	expect(view.queryByText(/Route not allowed/)).toBeNull();
 });

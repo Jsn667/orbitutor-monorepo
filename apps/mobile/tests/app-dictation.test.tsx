@@ -163,7 +163,7 @@ it("a refused microphone: the message has Open Settings, and no run starts", asy
 	const id = sessionWithProbe();
 	await renderRouter(APP, { initialUrl: `/session/${id}` });
 	await fireEvent.press(await screen.findByTestId("dictate"));
-	expect(await screen.findByText("Microphone access is off for LearnHarness.")).toBeTruthy();
+	expect(await screen.findByText("Microphone access is off for OrbiTutor.")).toBeTruthy();
 	expect(screen.getByTestId("dictation-open-settings")).toBeTruthy();
 	expect(mockNative.calls).toEqual([]);
 });

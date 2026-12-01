@@ -4,6 +4,6 @@
   "private": true,
   "description": "Local Expo module: a streaming fetch that pins the server certificate's public key (SPKI SHA-256).",
   "license": "MIT",
-  "author": "LearnHarness Mobile",
+  "author": "OrbiTutor Mobile",
   "main": "src/index.ts"
 }

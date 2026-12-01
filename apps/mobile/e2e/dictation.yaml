@@ -8,7 +8,7 @@
 #      EXPO_PUBLIC_LH_E2E_DICTATION_TEXT="The Moon makes two bulges." npx expo start --clear
 #   3. The development build on the booted Simulator.
 # Run: npm run e2e:dictation
-appId: dev.local.learnharnessmobile
+appId: com.orbitutor.app
 ---
 - launchApp:
     clearState: true

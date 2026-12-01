@@ -1,5 +1,5 @@
 /**
- * Web APIs that the shared LearnHarness code expects and that Hermes may not
+ * Web APIs that the shared OrbiTutor code expects and that Hermes may not
  * provide. Import this file first (src/app/_layout.tsx).
  */
 import * as ExpoCrypto from "expo-crypto";
