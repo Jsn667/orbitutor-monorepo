@@ -149,7 +149,6 @@ p {
 	background: color-mix(in srgb, var(--bg) 88%, transparent);
 	backdrop-filter: saturate(160%) blur(12px);
 	-webkit-backdrop-filter: saturate(160%) blur(12px);
-	border-bottom: 1px solid var(--line);
 }
 
 .nav-row {
@@ -525,6 +524,7 @@ p {
 
 .footer {
 	border-top: 1px solid var(--line);
+	background: var(--panel);
 	padding: 48px 0 56px;
 	font-size: 0.9rem;
 	color: var(--muted);
@@ -639,4 +639,15 @@ p {
 	color: var(--muted);
 	font-size: 0.9rem;
 	margin-top: 10px;
+}
+
+/* Header, main and footer: main takes the free height, so the footer stays at the bottom of a short page. */
+body {
+	display: flex;
+	flex-direction: column;
+	min-height: 100vh;
+	min-height: 100dvh;
+}
+body > main {
+	flex: 1 0 auto;
 }
