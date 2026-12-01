@@ -166,6 +166,35 @@ describe("the deploy folder", () => {
 	});
 });
 
+describe("the tab icon", () => {
+	// The app icon (assets/orbitutor-logo.svg) has a dark tile with a wide
+	// margin, so it looked small in a browser tab. favicon.svg is the glyph
+	// only, nearly full size, in the Grove green of each color mode.
+	const svg = readFileSync(join(SITE, "favicon.svg"), "utf8");
+	const fill = (block: string) => block.match(/fill:\s*(#[0-9a-f]{6})/i)?.[1].toLowerCase();
+	const darkAt = svg.indexOf("@media (prefers-color-scheme:dark)");
+
+	it.each(PAGES)("is the SVG icon of %s", (name) => {
+		const page = readFileSync(join(SITE, name), "utf8");
+		expect(page).toMatch(/<link rel="icon" href="\/?favicon\.svg" type="image\/svg\+xml" \/>/);
+	});
+
+	it("uses the Grove primary green of each mode", () => {
+		expect(darkAt).toBeGreaterThan(0);
+		expect(fill(svg.slice(0, darkAt))).toBe(light.primary);
+		expect(fill(svg.slice(darkAt))).toBe(dark.primary);
+	});
+
+	it("passes WCAG non-text contrast (3:1) on the page color of each mode", () => {
+		expect(contrast(light.primary, light.bg)).toBeGreaterThanOrEqual(3);
+		expect(contrast(dark.primary, dark.bg)).toBeGreaterThanOrEqual(3);
+	});
+
+	it("loads nothing and runs nothing", () => {
+		expect(svg).not.toMatch(/<script|href=|url\(|@import/i);
+	});
+});
+
 const TEXT_PAIRS: [string, string][] = [
 	["text", "bg"],
 	["text", "panel"],

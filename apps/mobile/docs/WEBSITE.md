@@ -8,8 +8,9 @@ The one-page website is in `website/` (issue 22, phase B2). It is plain HTML and
 - `website/public/index.html`: the page.
 - `website/public/404.html`: the "Page not found" page.
 - `website/public/style.css`: the styles. The colors are the Grove palette (issue 22, phase C). Light and dark mode follow the system setting.
-- `website/public/assets/orbitutor-logo.svg`: the logo and the SVG favicon. Phase D can replace it with the final icon file.
-- `website/public/favicon.ico`: the same logo at 16, 32 and 48 px, for browsers that ask for `/favicon.ico` by name. Make it again from the SVG when the logo changes.
+- `website/public/assets/orbitutor-logo.svg`: the logo in the page header, the hero and the footer. Phase D can replace it with the final icon file.
+- `website/public/favicon.svg`: the tab icon. It is the logo glyph only, with no tile, and it fills about 94% of the square. The app icon has a dark tile with a wide margin, so it looked smaller than other tab icons. The glyph is Grove primary green: `#0b7a4b` in light mode and `#2fd08a` in dark mode (a `prefers-color-scheme` rule inside the SVG). A test checks these colors against `style.css`.
+- `website/public/favicon.ico`: the tab icon at 16, 32 and 48 px, for browsers that ask for `/favicon.ico` by name. It has one color, `#138c58`, which has at least 3:1 contrast on light and dark tab bars. Make it again from `favicon.svg` when the icon changes.
 - `website/public/_headers`: the response headers (the Content Security Policy, the referrer policy and others). Cloudflare reads this file and does not serve it. Do not add comment lines to it.
 - `tests/website.test.ts`: checks the local links and files, the files allowed in the deploy folder, the absence of external loads, the demo clip attributes, the AGPL notice, the LearnHarness credit, the link to the author's page, the headers and WCAG AA contrast.
 
