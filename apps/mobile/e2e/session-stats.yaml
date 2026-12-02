@@ -33,8 +33,10 @@ appId: com.orbitutor.app
 - extendedWaitUntil:
     visible: "TEACHING"
     timeout: 30000
+# The dollars follow the fork's price catalog (pi-ai), so the flow checks
+# only their format, as tests/integration/graph-stats.test.ts does.
 - extendedWaitUntil:
-    visible: "Session stats: context 36\\.9k, cost \\$0\\.0141"
+    visible: "Session stats: context 36\\.9k, cost \\$0\\.[0-9]{4}"
     timeout: 30000
 - takeScreenshot: session-stats-1-line
 # 2. A tap opens the sheet: the totals, the state 9 note and the turn rows.
@@ -46,7 +48,7 @@ appId: com.orbitutor.app
     timeout: 10000
 - assertVisible: "Context \\(last call\\)"
 - assertVisible: "Total cost"
-- assertVisible: "\\$0\\.0141"
+- assertVisible: "\\$0\\.[0-9]{4}"
 - assertVisible: "Cache hit rate"
 - assertVisible: "81\\.9%"
 - assertVisible: "The Mac does not know the context limit of this model\\."
