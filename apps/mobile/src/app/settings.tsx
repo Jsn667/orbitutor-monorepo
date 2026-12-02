@@ -1,5 +1,6 @@
 /**
- * Settings: the paired Mac, the address in use, "Forget this Mac", the
+ * Settings: the paired Mac, the address in use, "Forget this Mac", where
+ * lessons run (issue 24: the modes that are not built show "Coming soon"), the
  * Dictation section (issue 07), and the hidden developer sections (feature flags, and the
  * performance panel of issue 21). Tap "Version" 7 times to open
  * the developer section on this phone. Development builds always show it.
@@ -20,6 +21,7 @@ import {
 	usePalette,
 } from "@/components/ui";
 import { DictationSection } from "@/components/dictation-settings";
+import { ModesSection } from "@/components/modes-section";
 import { PerfSection } from "@/components/perf-panel";
 import { useConnection } from "@/lib/connection-context";
 import { MODES } from "@/lib/feature-flags";
@@ -132,6 +134,8 @@ export default function SettingsScreen() {
 				<Row label="Paired" value={formatDate(connection.pairedAt)} />
 				<Button title="Forget this Mac" kind="danger" onPress={confirmForget} testID="forget" />
 			</Section>
+			{/* Mac remote is the only mode that is built (issue 24 part A). */}
+			<ModesSection inUse="macRemote" />
 			<DictationSection />
 			{showDeveloper ? <DeveloperSection /> : null}
 			{showDeveloper ? <PerfSection /> : null}
