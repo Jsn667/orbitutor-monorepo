@@ -1287,6 +1287,16 @@ Scope:
   - Not beta blockers, moved to issue 21: the node labels are the largest draw cost when zoomed in, and some frames of 58 to 67 ms are not explained (slice C frame rate check).
   - Graph tab check on the iPhone by the user (2026-12-02, real graph): all good (pinch, pan, fit, node sheet and Open, search, Chains with sort and sheet, cost).
 - D. **Performance (21).** The parked steps of 2026-11-18: the longer WebKit process count, a limit on islands that mount at the same time, and a profile of the 2.1 s reveal. Measure on the user's iPhone.
+  - Measured 2026-12-02 on the iPhone (iOS 27.2.1, over Wi-Fi; the iPhone port is broken), see `perf/results/2026-12-02-iphone-scroll-and-reveal.md`. User rule: measure first, fix only with proof of harm.
+  - WebKit count: about 12 processes on the list, no growth with each open. A cache, not a leak: the leak finding is closed.
+  - Island limit: NOT needed. No memory stop (no `JetsamEvent` report) in two long scrolls. No proof of harm.
+  - Reveal (2.36 s, longest session): the JS thread is busy 95% (React render and app code 1.4 s, Yoga and text measure 0.6 s, GC 0.15 s). The islands are not part of it. A Hermes profile is necessary to name the JS functions.
+  - New finding, proven harm: a long scroll up stutters more with each loaded page (the user felt it; the phone was not hot at the worst part). Memory grows 0.46 to 1.1 GB. The main thread is 55 to 58% busy, about 70% of it in the React Native view walk `updateClippedSubviewsWithClipRect`. Cause: the paged transcript adds 30 rows at once at the page edge and never removes far rows.
+  - User decision (2026-12-02): fix A, a sliding window with idle prefetch, in measured steps. Not B (FlashList v2): it builds each row while the user scrolls, and one rich row costs about 50 to 100 ms of JS.
+    1. Stop the view walk only, then measure the same scroll. Expected: the main thread load and the late frames in the middle of the scroll fall; the page edge stutter stays.
+    2. The sliding window (about 3 pages mounted, far rows as blocks of the same height) and the idle prefetch (older rows built a few at a time before the user reaches the top). Expected: the page edge stutter and the memory growth go.
+    3. Later, not for the beta: cheaper rows (each text is parsed for Markdown up to 4 times).
+       If a step does not give the expected numbers, stop and look again.
 - E. **Release.**
   - The paid Team ID in `ios.appleTeamId` (`52B7323R6Q`, set 2026-12-02), then the first TestFlight build for internal testers (no Apple review).
   - External testers need Beta App Review and the R1 permission (issue 23 D1) first.
