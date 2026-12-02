@@ -1267,3 +1267,22 @@ R2. The iPhone app needs the Mac app. App Store users need an OrbiTutor Mac buil
 ### Error states (for the release work that changes app code)
 
 - Steps 6 and D4(a) change app code. List their error states in their own issues before the code (for example: the privacy page does not open, no browser, the demo data fails to load).
+
+## 24 Early beta on TestFlight (OrbiTutor 0.9.0) `todo`
+
+User decision 2026-12-01: release an early beta with the base functionality (mode 1, Mac remote) to real testers for feedback. Do not wait for all features. This issue answers issue 23 D5 for the beta only; version 1 on the App Store stays open.
+
+Scope:
+
+- A. **Coming soon.** Settings shows a "Where lessons run" section for every learner (not only in the developer section). "Mac remote" is the mode in use. "On phone" (lessons on the phone, with Sign in with ChatGPT, issues 12 and 16) and "Cloud host" (issue 14) show a "Coming soon" label and cannot be selected. Their flags stay off. Mockup first, then the user approves.
+- B. **Dictation (07).** On-device dictation is done. The Deepgram check needs the user's Deepgram key. If no key is available before the beta, Deepgram shows "Coming soon" too.
+- C. **Graph (08).** Finish slice C (canvas) and slice G (checks).
+- D. **Performance (21).** The parked steps of 2026-11-18: the longer WebKit process count, a limit on islands that mount at the same time, and a profile of the 2.1 s reveal. Measure on the user's iPhone.
+- E. **Release.**
+  - The paid Team ID in `ios.appleTeamId`, then the first TestFlight build for internal testers (no Apple review).
+  - External testers need Beta App Review and the R1 permission (issue 23 D1) first.
+  - Feedback: TestFlight feedback (a screenshot and a comment) for the first beta.
+  - Mode 1 needs the OrbiTutor desktop app on each tester's Mac. The beta needs a desktop build that testers can install (Developer ID signing and notarization with the paid account).
+  - Version: phone release #23 is held. Change `release-as` in `release-please-config.json` to `0.9.0` when the beta is ready, so the first phone release is the beta build.
+
+Error states (part A): none new. A "Coming soon" row has no action. A tap on it does nothing and shows no error. VoiceOver reads "On phone, coming soon, not available".
