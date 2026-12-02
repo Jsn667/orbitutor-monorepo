@@ -10,6 +10,7 @@
     "ios": {
       "icon": "./assets/orbitutor.icon",
       "bundleIdentifier": "com.orbitutor.app",
+      "appleTeamId": "52B7323R6Q",
       "infoPlist": {
         "NSLocalNetworkUsageDescription": "OrbiTutor connects to the OrbiTutor desktop app on your Mac over your local network.",
         "NSMicrophoneUsageDescription": "OrbiTutor uses the microphone when you tap the dictation button. Speech becomes text on this iPhone."

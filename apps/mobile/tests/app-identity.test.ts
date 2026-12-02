@@ -10,9 +10,9 @@ import path from "node:path";
 const ROOT = path.resolve(__dirname, "..");
 const expo = JSON.parse(fs.readFileSync(path.join(ROOT, "app.json"), "utf8")).expo;
 
-/** The free Personal Team. Forum reports say that a free team keeps a bundle
- * id that it registers, so `com.orbitutor.app` must never build with it. */
-const FREE_TEAM = "52B7323R6Q";
+/** The paid Apple Developer Program team (individual, active 2026-12-02).
+ * Apple kept the id of the old free Personal Team for the paid team. */
+const PAID_TEAM = "52B7323R6Q";
 
 describe("the app identity", () => {
 	it("is OrbiTutor with the release bundle id and scheme", () => {
@@ -22,8 +22,8 @@ describe("the app identity", () => {
 		expect(expo.ios.bundleIdentifier).toBe("com.orbitutor.app");
 	});
 
-	it("never signs the release bundle id with the free team", () => {
-		expect(expo.ios.appleTeamId).not.toBe(FREE_TEAM);
+	it("signs the release bundle id with the paid team", () => {
+		expect(expo.ios.appleTeamId).toBe(PAID_TEAM);
 	});
 
 	it("names OrbiTutor in each permission text", () => {

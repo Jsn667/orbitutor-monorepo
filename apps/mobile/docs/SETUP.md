@@ -75,13 +75,11 @@ Install Tailscale before you pair. The phone gets the Mac's addresses only when 
    xcrun devicectl device install app --device <UDID> ~/Development/learnharness-mobile/build/release/Build/Products/Release-iphoneos/OrbiTutor.app
    ```
 
-6. On a free Apple ID, iOS refuses to open the app the first time. On the iPhone, go to Settings > General > VPN and Device Management. Select your Apple ID and tap "Trust".
+6. If iOS refuses to open the app the first time, go to Settings > General > VPN and Device Management on the iPhone. Select the developer and tap "Trust".
 
 The Release build has the JavaScript inside the app. It does not need Metro.
 
-CAUTION: Do not build for a device with the free Personal Team. The bundle id `com.orbitutor.app` belongs to the paid Apple Developer Program team (issue 23, D2). Forum reports say that a free team keeps a bundle id that it registers, and then the paid team cannot use it.
-
-The signing team is `ios.appleTeamId` in `app.json`. It is not set until the paid team is active, so a device build stops with "Signing requires a development team". Set it to the paid Team ID (developer.apple.com > Account > Membership details), then run `npx expo prebuild --platform ios --no-install` before the build. `tests/app-identity.test.ts` refuses the free team id.
+The signing team is `ios.appleTeamId` in `app.json`: the paid Apple Developer Program team `52B7323R6Q` (individual, active 2026-12-02). Apple kept the id of the old free Personal Team for the paid team. Xcode must show the team as "Individual", not "Personal Team" (Xcode > Settings > Accounts). After a change to `app.json`, run `npx expo prebuild --platform ios --no-install` before the build. `tests/app-identity.test.ts` checks the team id.
 
 ### From the LearnHarness phone app to OrbiTutor
 
@@ -105,11 +103,11 @@ OrbiTutor has a new bundle id, so iOS installs it as a new app next to the old L
 - Do not close the lid. A closed lid puts the Mac to sleep, unless an external display is connected.
 - Keep Tailscale connected on the Mac and the iPhone.
 
-## Free Apple ID: install again every 7 days
+## Profile expiry
 
-On a free Apple ID (Personal Team), the app stops opening 7 days after the install. Do step 4 again. Xcode can reuse the old profile, so the expiry date does not change. Check the date with `security cms -D -i build/release/Build/Products/Release-iphoneos/OrbiTutor.app/embedded.mobileprovision | plutil -extract ExpirationDate raw -o - -`. If it is the old date, move the old profile out of `~/Library/Developer/Xcode/UserData/Provisioning Profiles`, then build again. Your pairing stays in the Keychain, so you do not have to pair again.
+The paid team gives a development profile for 1 year. A free Apple ID gave a profile for 7 days only. If the app stops opening, do step 4 again. Xcode can reuse the old profile, so the expiry date does not change. Check the date with `security cms -D -i build/release/Build/Products/Release-iphoneos/OrbiTutor.app/embedded.mobileprovision | plutil -extract ExpirationDate raw -o - -`. If it is the old date, move the old profile out of `~/Library/Developer/Xcode/UserData/Provisioning Profiles`, then build again. Your pairing stays in the Keychain, so you do not have to pair again.
 
-A paid Apple Developer Program membership gives a profile for 1 year, and TestFlight.
+The paid membership also gives TestFlight (issue 24 part E).
 
 ## Problems and fixes
 
@@ -118,6 +116,6 @@ A paid Apple Developer Program membership gives a profile for 1 year, and TestFl
 | The phone says it cannot reach the Mac.                 | The Mac sleeps, OrbiTutor is closed, or Phone Access is off.                   | Wake the Mac. Open OrbiTutor. Turn on Phone Access.                                                                                                                                  |
 | `devicectl` times out (`NWError 60`) over Wi-Fi.        | The phone is locked, or the Mac cannot mount the developer disk image.         | Unlock the phone, keep the screen on, and run the install again.                                                                                                                     |
 | The phone connects at home but not away from home.      | Tailscale is off on one device, or the phone paired with no Tailscale address. | Turn on Tailscale on both devices. If Phone Access shows "Home Wi-Fi only" for the phone, remove the phone and pair again.                                                           |
-| The app does not open on the iPhone.                    | The 7-day profile of a free Apple ID expired.                                  | Install the app again (step 4).                                                                                                                                                      |
-| Xcode says that the bundle identifier is not available. | Another team registered `com.orbitutor.app`, or the free team registered it.   | Use the paid team (step 4). If the paid team gets this error, ask Apple Developer Support to release the id. Do not change the id: it is permanent after the first App Store upload. |
+| The app does not open on the iPhone.                    | The development profile expired.                                               | Install the app again (step 4).                                                                                                                                                      |
+| Xcode says that the bundle identifier is not available. | Another team registered `com.orbitutor.app`.                                   | Use the paid team (step 4). If the paid team gets this error, ask Apple Developer Support to release the id. Do not change the id: it is permanent after the first App Store upload. |
 | The phone asks you to pair again.                       | The Mac made a new certificate, or you removed the phone on the Mac.           | Pair again (step 5).                                                                                                                                                                 |
