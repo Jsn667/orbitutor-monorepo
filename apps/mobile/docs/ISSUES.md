@@ -829,11 +829,12 @@ Phases (one branch and one PR each, from master):
   - State (2026-11-24, side session, branch `claude/feat-22-b2-website-6f6af8`, not merged): the page is in `website/` (plain HTML and CSS, no scripts, light and dark, Grove palette). Research: `docs/reviews/2026-11-24-website-research.md`. Deploy notes: `docs/WEBSITE.md`. `tests/website.test.ts` checks the local links, the absence of external loads, the AGPL notice, the LearnHarness credit and WCAG AA for both modes.
   - User choices (2026-11-24): the mockup as shown; the logo with orbit rings in the hero now, real screenshots from the golden test data after phase D; the download cards link to the source and the setup guide ("Coming soon"); the proposed host is Cloudflare (nothing is deployed). Cloudflare tells new projects to use Workers, not Pages, so the site is an assets-only Worker (`website/wrangler.jsonc`, files in `website/public/`). The footer links to the author's page, which lists the other projects. Demo rules (screenshots and short clips from test data): `docs/WEBSITE.md`.
   - Open: the real download targets (a notarized Mac build, TestFlight or the App Store), the domain (`orbitutor.com`), the copyright holder name in the footer ("the OrbiTutor contributors" for now), and the repo links after phase G renames the repos.
-- G. The GitHub repos and local folders; fix the remotes and paths.
-  - State (2026-12-03, `in review`): the GitHub repos are renamed to `cnovelles/orbitutor` (desktop fork) and `cnovelles/orbitutor-mobile` (this repo). The old URLs redirect. Never create a repo or a fork with an old name: that stops the redirects.
-  - The branch `chore/22-g-repo-names` in each repo changes the names inside the repos (fork PR: https://github.com/cnovelles/orbitutor/pull/18). The fork must now be at `../orbitutor`.
-  - Open: the local folders `~/Development/learnharness` and `~/Development/learnharness-mobile` keep their names until the user approves each move. Until then, a symlink `orbitutor` next to a checkout points to the fork. After a move, run `git worktree repair`.
-  - The package name is now `orbitutor-mobile`, so release-please opens a new release PR. Close the old one (#23) then.
+- G. The GitHub repos and local folders; fix the remotes and paths. `done` (2026-12-03)
+  - The GitHub repos are `cnovelles/orbitutor` (desktop fork) and `cnovelles/orbitutor-mobile` (this repo). The old URLs redirect. Never create a repo or a fork with an old name: that stops the redirects.
+  - The names inside the repos: fork PR https://github.com/cnovelles/orbitutor/pull/18 and phone PR https://github.com/cnovelles/orbitutor-mobile/pull/39.
+  - The local folders are `~/Development/orbitutor` and `~/Development/orbitutor-mobile`. A symlink with each old name stays, because older branches and open sessions use the old paths. Remove the symlinks when no branch or session uses them.
+  - The default `git` on the Mac (2.21) has no `git worktree repair`. Use `/usr/bin/git`.
+  - The package name is `orbitutor-mobile`, so release-please opened PR #40. It replaces #23 (closed).
 
 ## Choppy load of a large session (bug, 2026-11-17) `todo`
 
