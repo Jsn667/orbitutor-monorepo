@@ -158,22 +158,110 @@
 					<p class="eyebrow">Download</p>
 					<h2 id="download-title">Get OrbiTutor</h2>
 					<p class="section-lede">
-						There is no public release yet. You can build both apps from the source today.
+						The desktop app is free and open source. Choose your platform below.
 					</p>
+					<p class="release-line">
+						<span class="badge" data-release-version>v0.8.0</span>
+						<a class="link" href="https://github.com/cnovelles/learnharness/releases/tag/v0.8.0"
+							>Release notes</a
+						>
+						<a class="link" href="https://github.com/cnovelles/learnharness/releases"
+							>All releases on GitHub</a
+						>
+					</p>
+					<ul class="downloads" aria-label="Desktop downloads">
+						<li class="download">
+							<h3>macOS · Apple Silicon</h3>
+							<p class="card-meta">arm64 · DMG</p>
+							<a
+								class="btn btn-primary"
+								data-download="mac-arm64"
+								aria-label="Download DMG for Apple Silicon Macs"
+								href="https://github.com/cnovelles/learnharness/releases/download/v0.8.0/OrbiTutor-0.8.0-arm64.dmg"
+								>Download DMG</a
+							>
+						</li>
+						<li class="downloads-more-item">
+							<details class="downloads-more">
+								<summary>More versions</summary>
+								<ul class="downloads-rest">
+									<li class="download">
+										<h3>macOS · Intel</h3>
+										<p class="card-meta">x64 · DMG</p>
+										<a
+											class="btn btn-primary"
+											data-download="mac-x64"
+											aria-label="Download DMG for Intel Macs"
+											href="https://github.com/cnovelles/learnharness/releases/download/v0.8.0/OrbiTutor-0.8.0-x64.dmg"
+											>Download DMG</a
+										>
+									</li>
+									<li class="download">
+										<h3>Windows</h3>
+										<p class="card-meta">x64 · installer</p>
+										<a
+											class="btn btn-primary"
+											data-download="windows-x64"
+											aria-label="Download installer for Windows"
+											href="https://github.com/cnovelles/learnharness/releases/download/v0.8.0/OrbiTutor-0.8.0-x64-setup.exe"
+											>Download installer</a
+										>
+									</li>
+									<li class="download">
+										<h3>Linux · AppImage</h3>
+										<p class="card-meta">x64 · recommended</p>
+										<a
+											class="btn btn-primary"
+											data-download="linux-appimage"
+											aria-label="Download AppImage for Linux"
+											href="https://github.com/cnovelles/learnharness/releases/download/v0.8.0/OrbiTutor-0.8.0-x86_64.AppImage"
+											>Download AppImage</a
+										>
+									</li>
+									<li class="download">
+										<h3>Linux · Debian/Ubuntu</h3>
+										<p class="card-meta">x64 · .deb</p>
+										<a
+											class="btn btn-primary"
+											data-download="linux-deb"
+											aria-label="Download .deb for Debian and Ubuntu"
+											href="https://github.com/cnovelles/learnharness/releases/download/v0.8.0/OrbiTutor-0.8.0-amd64.deb"
+											>Download .deb</a
+										>
+									</li>
+								</ul>
+							</details>
+						</li>
+					</ul>
+					<ul class="install-notes" aria-label="Install notes">
+						<li>
+							Which Mac do you have? Open the Apple menu, then About This Mac. "Chip: Apple M…" is
+							Apple Silicon. "Processor: Intel" is Intel.
+						</li>
+						<li>The Mac apps are signed with a Developer ID and notarized by Apple.</li>
+						<li>
+							The Windows installer is not signed. Windows SmartScreen can show a warning. Select
+							More info, then Run anyway.
+						</li>
+						<li>
+							Before you open the AppImage, make it executable:
+							<code>chmod +x OrbiTutor-*.AppImage</code>
+						</li>
+						<li>The installed app checks for updates and installs them when you quit it.</li>
+					</ul>
 					<div class="cards">
 						<article class="card">
 							<div class="card-head">
-								<h3>OrbiTutor for Mac</h3>
-								<span class="badge">Coming soon</span>
+								<h3>Run it from the source</h3>
 							</div>
-							<p class="card-meta">macOS</p>
-							<p>A signed and notarized build is not ready yet.</p>
+							<p class="card-meta">macOS, Windows, Linux</p>
+							<p>You can also run the desktop app from its source code.</p>
 							<details class="source">
-								<summary>Run it from the source</summary>
-								<p>You need Git and Node.js. Run these commands in Terminal:</p>
+								<summary>Show the commands</summary>
+								<p>You need Git and Node.js. Run these commands in a terminal:</p>
 								<pre
 									tabindex="0"
-									aria-label="Commands to run the Mac app from the source"
+									aria-label="Commands to run the desktop app from the source"
 								><code>git clone -b mobile/phone-access https://github.com/cnovelles/learnharness.git
 cd learnharness
 npm ci
@@ -182,12 +270,9 @@ npm run desktop:dev</code></pre>
 							</details>
 							<div class="card-actions">
 								<a
-									class="btn btn-primary"
+									class="btn btn-quiet"
 									href="https://github.com/cnovelles/learnharness/tree/mobile/phone-access"
 									>Source on GitHub</a
-								>
-								<a class="link" href="https://github.com/cnovelles/learnharness/releases"
-									>Releases on GitHub</a
 								>
 							</div>
 						</article>

@@ -49,6 +49,30 @@ const dark = colors(
 	css.slice(css.indexOf("@media (prefers-color-scheme: dark)"), css.indexOf("*,")),
 );
 
+/**
+ * The desktop downloads: GitHub release files of the fork, named as
+ * electron-builder names them (electron-builder.yml, plus the Mac names that
+ * the fork's Mac release script sets: docs/fork-releases.md).
+ */
+const RELEASE =
+	"https://github.com/cnovelles/learnharness/releases/download/v(\\d+\\.\\d+\\.\\d+)/";
+const RELEASE_FILE = new RegExp(`^${RELEASE}OrbiTutor-\\d+\\.\\d+\\.\\d+-`);
+const PLATFORM_FILES: Record<string, (v: string) => string> = {
+	"mac-arm64": (v) => `OrbiTutor-${v}-arm64.dmg`,
+	"mac-x64": (v) => `OrbiTutor-${v}-x64.dmg`,
+	"windows-x64": (v) => `OrbiTutor-${v}-x64-setup.exe`,
+	"linux-appimage": (v) => `OrbiTutor-${v}-x86_64.AppImage`,
+	"linux-deb": (v) => `OrbiTutor-${v}-amd64.deb`,
+};
+
+/** The `data-download` key and the href of each download button. */
+function downloads(page: string): [string, string][] {
+	return [...page.matchAll(/<a\s[^>]*data-download="([^"]+)"[^>]*href="([^"]+)"/g)].map((m) => [
+		m[1],
+		m[2],
+	]);
+}
+
 describe.each(PAGES)("the page %s", (name) => {
 	const page = readFileSync(join(SITE, name), "utf8");
 
@@ -80,11 +104,13 @@ describe.each(PAGES)("the page %s", (name) => {
 		}
 	});
 
-	it("links out only over HTTPS, with no store or download links", () => {
-		const hrefs = [...page.matchAll(/<a [^>]*href="([^"]*)"/g)].map((m) => m[1]);
+	it("links out only over HTTPS, with no store links and no stray downloads", () => {
+		const hrefs = [...page.matchAll(/<a\s[^>]*href="([^"]*)"/g)].map((m) => m[1]);
 		for (const h of hrefs.filter((h) => !h.startsWith("#") && !h.startsWith("/"))) {
 			expect(h).toMatch(/^https:\/\//);
-			expect(h).not.toMatch(/apps\.apple\.com|testflight|\.dmg$|\.zip$/i);
+			expect(h).not.toMatch(/apps\.apple\.com|testflight/i);
+			// A file download must be an installer of the desktop release (see below).
+			if (/\.(dmg|zip|exe|appimage|deb|pkg|msi)$/i.test(h)) expect(h).toMatch(RELEASE_FILE);
 		}
 	});
 });
@@ -112,6 +138,70 @@ describe("the home page", () => {
 
 	it("links to the author's page with the other projects", () => {
 		expect(html).toContain('href="https://www.christiangonzalezlopez.com"');
+	});
+});
+
+describe("the desktop downloads", () => {
+	const links = downloads(html);
+	const version = links[0]?.[1].match(new RegExp(`^${RELEASE}`))?.[1] ?? "";
+
+	it("has one button for each platform, Mac Intel included", () => {
+		expect(links.map(([key]) => key).sort()).toEqual(Object.keys(PLATFORM_FILES).sort());
+	});
+
+	it("points each button at the release file of its platform, all of one version", () => {
+		expect(version).toMatch(/^\d+\.\d+\.\d+$/);
+		for (const [key, href] of links) {
+			const base = `https://github.com/cnovelles/learnharness/releases/download/v${version}/`;
+			expect(href).toBe(base + PLATFORM_FILES[key](version));
+		}
+	});
+
+	it("names each button with its visible text first (WCAG label in name)", () => {
+		const buttons = [...html.matchAll(/<a\s[^>]*data-download=[^>]*>([\s\S]*?)<\/a/g)];
+		expect(buttons.length).toBe(Object.keys(PLATFORM_FILES).length);
+		for (const b of buttons) {
+			const label = b[0].match(/aria-label="([^"]+)"/)?.[1] ?? "";
+			const visible = b[1].replace(/\s+/g, " ").trim();
+			expect(visible.length).toBeGreaterThan(0);
+			expect(label.startsWith(visible)).toBe(true);
+		}
+	});
+
+	it("shows Apple Silicon first and puts the others in the More versions panel", () => {
+		const panel = html.match(/<details class="downloads-more">([\s\S]*?)<\/details>/)?.[1] ?? "";
+		expect(panel).toContain("<summary>More versions</summary>");
+		const inside = downloads(panel).map(([key]) => key);
+		expect(inside.sort()).toEqual(["linux-appimage", "linux-deb", "mac-x64", "windows-x64"]);
+		expect(links[0][0]).toBe("mac-arm64");
+	});
+
+	it("keeps the panel open on wide screens only where the browser supports it", () => {
+		// Without ::details-content support, the summary must stay visible,
+		// or four downloads are hidden on wide screens.
+		const guarded =
+			css.match(/@supports selector\(::details-content\) \{([\s\S]*?)\n\}/)?.[1] ?? "";
+		expect(guarded).toContain(".downloads-more > summary");
+		const outside = css.replace(guarded, "");
+		expect(outside).not.toMatch(/\.downloads-more > summary \{\s*display: none/);
+	});
+
+	it("shows the same version and links its release notes", () => {
+		expect(html).toContain(`<span class="badge" data-release-version>v${version}</span>`);
+		expect(html).toContain(
+			`href="https://github.com/cnovelles/learnharness/releases/tag/v${version}"`,
+		);
+	});
+
+	it("tells Mac users how to find their chip and Windows users about SmartScreen", () => {
+		expect(html).toContain("About This Mac");
+		expect(html).toContain("SmartScreen");
+		expect(html).toContain("chmod +x");
+	});
+
+	it("is the target of the Download link in the header", () => {
+		expect(html).toMatch(/<a href="#download" class="nav-cta">Download<\/a>/);
+		expect(html).toContain('id="download"');
 	});
 });
 

@@ -12,7 +12,8 @@ The one-page website is in `website/` (issue 22, phase B2). It is plain HTML and
 - `website/public/favicon.svg`: the tab icon. It is the logo glyph only, with no tile, and it fills about 94% of the square. The app icon has a dark tile with a wide margin, so it looked smaller than other tab icons. The glyph is Grove primary green: `#0b7a4b` in light mode and `#2fd08a` in dark mode (a `prefers-color-scheme` rule inside the SVG). A test checks these colors against `style.css`.
 - `website/public/favicon.ico`: the tab icon at 16, 32 and 48 px, for browsers that ask for `/favicon.ico` by name. It has one color, `#138c58`, which has at least 3:1 contrast on light and dark tab bars. Make it again from `favicon.svg` when the icon changes.
 - `website/public/_headers`: the response headers (the Content Security Policy, the referrer policy and others). Cloudflare reads this file and does not serve it. Do not add comment lines to it.
-- `tests/website.test.ts`: checks the local links and files, the files allowed in the deploy folder, the absence of external loads, the demo clip attributes, the AGPL notice, the LearnHarness credit, the link to the author's page, the headers and WCAG AA contrast.
+- `scripts/check-download-links.mjs`: a manual check that each desktop download exists on GitHub (see "Desktop downloads").
+- `tests/website.test.ts`: checks the desktop download links, the local links and files, the files allowed in the deploy folder, the absence of external loads, the demo clip attributes, the AGPL notice, the LearnHarness credit, the link to the author's page, the headers and WCAG AA contrast.
 
 ## Preview
 
@@ -109,9 +110,36 @@ Each project page shows the real app, like the LearnHarness site. Use the same r
 
 - The poster image shows before the clip loads, and for visitors who turn off autoplay. The test fails if a clip has no `muted`, `playsinline` or `poster`.
 
+## Desktop downloads
+
+The Download section (`#download` in `index.html`) is like learnharness.ai/download. It shows the release version, a link to the release notes, a link to all releases, and one card for each desktop installer:
+
+| Card                  | `data-download`  | File in the release             |
+| --------------------- | ---------------- | ------------------------------- |
+| macOS · Apple Silicon | `mac-arm64`      | `OrbiTutor-<v>-arm64.dmg`       |
+| macOS · Intel         | `mac-x64`        | `OrbiTutor-<v>-x64.dmg`         |
+| Windows               | `windows-x64`    | `OrbiTutor-<v>-x64-setup.exe`   |
+| Linux · AppImage      | `linux-appimage` | `OrbiTutor-<v>-x86_64.AppImage` |
+| Linux · Debian/Ubuntu | `linux-deb`      | `OrbiTutor-<v>-amd64.deb`       |
+
+On a phone (560 px or less), only the Apple Silicon card shows. The other four are in a closed "More versions" panel (a `<details>` element, no script). On wider screens the panel has no box (`display: contents`), its four cards join the same grid, and it is always open. A browser without `::details-content` support shows the panel with its summary on all screens, so every download stays reachable.
+
+Each link is a fixed GitHub URL: `https://github.com/cnovelles/learnharness/releases/download/v<v>/<file>`. The page has no script, so it does not ask GitHub for the latest release. The fork builds and uploads the files by hand: see `docs/fork-releases.md` in the fork.
+
+For each new desktop release:
+
+1. Wait until the release is published on GitHub. The files of a draft release give 404.
+2. In `index.html`, change the version in the badge, in the release notes link and in the five download links.
+3. Run `npx jest tests/website.test.ts`. The test fails if a link has a different version or a wrong file name.
+4. Run `node scripts/check-download-links.mjs`. It fails if a file does not exist on GitHub.
+5. Open a PR, merge it, and approve the deploy (see "Approve a deploy").
+
+The install notes under the cards say how to find the Mac chip, that the Mac apps are signed and notarized, that the Windows installer is not signed (SmartScreen), and how to make the AppImage executable. Change them when the signing changes.
+
 ## Rules for changes
 
-- Do not add a store link or a download URL before the release exists. When the App Store listing exists, change the test that blocks store links in the same commit.
+- Do not add a store link before the App Store listing exists. When it exists, change the test that blocks store links in the same commit.
+- A desktop download link must point to a published release of `cnovelles/learnharness` (see "Desktop downloads"). A test refuses any other file download.
 - Keep the LearnHarness credit in the About section and the footer, and keep the AGPL notice and the source links.
 - Keep the footer link to the author's page (`https://www.christiangonzalezlopez.com`). It lists the other projects.
 - Do not add scripts, analytics, web fonts or other external resources.
