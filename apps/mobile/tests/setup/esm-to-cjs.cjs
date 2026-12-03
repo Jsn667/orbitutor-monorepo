@@ -14,7 +14,7 @@ const path = require("node:path");
 const OUT = path.resolve(__dirname, "../.cache/esm-cjs");
 const FORK = process.env.LH_FORK_DIR
 	? path.resolve(process.env.LH_FORK_DIR)
-	: path.resolve(__dirname, "../../../learnharness");
+	: path.resolve(__dirname, "../../../orbitutor");
 
 /** Import path → file name. Keep in sync with jest.moduleNameMapper. */
 const PACKAGES = {

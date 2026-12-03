@@ -14,7 +14,7 @@ if [ ! -x "$OUT/host" ] || [ "$ROOT/scripts/hermes-run/host.cpp" -nt "$OUT/host"
 		-framework hermesvm -Wl,-rpath,"$HERMES/Library/Frameworks/macosx" \
 		-o "$OUT/host"
 fi
-"$ROOT/../learnharness/node_modules/.bin/esbuild" "$1" --bundle --format=iife \
+"$ROOT/../orbitutor/node_modules/.bin/esbuild" "$1" --bundle --format=iife \
 	--target=es2020 --platform=neutral --main-fields=module,main \
 	--outfile="$OUT/bundle.js" --log-level=warning
 "$OUT/host" "$OUT/bundle.js"

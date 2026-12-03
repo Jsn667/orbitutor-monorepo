@@ -21,7 +21,7 @@ import {
 } from "@/lib/session-stats";
 import { SessionModel, cliContextWindowOf, type LhMessage } from "@/lib/shared";
 
-const FORK = path.resolve(__dirname, "../../learnharness");
+const FORK = path.resolve(__dirname, "../../orbitutor");
 const CHAT = "chat_mv27rrra_feff23b6";
 
 interface DesktopStats {

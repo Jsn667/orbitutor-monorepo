@@ -1,7 +1,7 @@
 /**
  * Issue 09: the GraphStore, JobStore and SettingsStore adapters on a real
  * SQLite, with the rules of the desktop's fs adapters
- * (`../learnharness/src/store/graph.ts`, `jobs.ts`, `settings.ts`).
+ * (`../orbitutor/src/store/graph.ts`, `jobs.ts`, `settings.ts`).
  */
 import { CURRENT_GRAPH_FORMAT_VERSION, type GraphNode } from "@/lib/shared";
 import { NewerGraphFormatError } from "@/store/graph-store";

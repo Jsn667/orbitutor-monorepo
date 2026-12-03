@@ -1,6 +1,6 @@
 /**
  * Issue 09: the ChatStore adapter on a real SQLite. The rules come from the
- * desktop's fs adapter (`../learnharness/src/store/chats.ts`).
+ * desktop's fs adapter (`../orbitutor/src/store/chats.ts`).
  */
 import { CURRENT_CHAT_VERSION, type ChatRecord, type LhMessage } from "@/lib/shared";
 import { sha256OfBase64 } from "@/store/image-files";

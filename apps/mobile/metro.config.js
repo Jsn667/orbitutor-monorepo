@@ -1,12 +1,13 @@
 // Metro config: the phone app imports shared code directly from the desktop
-// fork (../learnharness): src/core and components/session-core.ts.
+// fork (../orbitutor): src/core and components/session-core.ts.
+const fs = require("node:fs");
 const path = require("node:path");
 const { getDefaultConfig } = require("expo/metro-config");
 
 const projectRoot = __dirname;
 const forkRoot = process.env.LH_FORK_DIR
 	? path.resolve(process.env.LH_FORK_DIR)
-	: path.resolve(projectRoot, "../learnharness");
+	: path.resolve(projectRoot, "../orbitutor");
 
 const config = getDefaultConfig(projectRoot);
 
@@ -24,10 +25,14 @@ config.resolver.nodeModulesPaths = [
 // The fork's shared core has two require cycles (native-messages and
 // compaction, plugin-questions and plugin-submissions). The phone cannot
 // change them. Without this pattern, each dev launch warns, and the warning
-// shows a toast that covers the bottom buttons on a small iPhone.
+// shows a toast that covers the bottom buttons on a small iPhone. The fork
+// folder can be a symlink to a folder with another name: match both names.
+const forkNames = [forkRoot, fs.realpathSync(forkRoot)]
+	.map((dir) => path.basename(dir).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+	.join("|");
 config.resolver.requireCycleIgnorePatterns = [
 	...(config.resolver.requireCycleIgnorePatterns ?? []),
-	/(^|[/\\])learnharness[/\\]src[/\\]core[/\\]/,
+	new RegExp(`(^|[/\\\\])(?:${forkNames})[/\\\\]src[/\\\\]core[/\\\\]`),
 ];
 
 // The math and Mermaid island pages (issue 05 slice C), built from the

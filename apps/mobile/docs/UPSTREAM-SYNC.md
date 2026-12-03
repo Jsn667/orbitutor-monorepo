@@ -4,9 +4,9 @@ Last update: 2026-11-29 (branch protection). Before: 2026-11-14. Read with `docs
 
 ## GitHub fork
 
-- Account: `cnovelles`. Fork: https://github.com/cnovelles/learnharness (public). Git remote `fork` in `~/Development/learnharness`. `origin` stays the upstream author's repository: never push there.
+- Account: `cnovelles`. Fork: https://github.com/cnovelles/orbitutor (public). Git remote `fork` in `~/Development/orbitutor`. `origin` stays the upstream author's repository: never push there.
 - Commit email for both repos: `278555343+cnovelles@users.noreply.github.com` (set in each repo's local git config). Never commit with a personal Gmail address. Do not add Co-Authored-By or "Generated with Claude Code" lines (global CLAUDE.md rule).
-- Pushed: `mobile/phone-access` at `c6e79ca` (issue 05 slice 0). PR: https://github.com/cnovelles/learnharness/pull/1 into the fork's `main` (upstream v0.6.1, `cb25c8e`). Mergeable.
+- Pushed: `mobile/phone-access` at `c6e79ca` (issue 05 slice 0). PR: https://github.com/cnovelles/orbitutor/pull/1 into the fork's `main` (upstream v0.6.1, `cb25c8e`). Mergeable.
 - Actions are on. All 5 checks passed for `82fdb3e` (typecheck, tests, lint; phone gateway integration; standalone builds for mac-arm64, linux-x64, windows-x64).
 - The release workflows ("Desktop release" on `v*` tags, "Notify website" on releases) stay on (user decision). Never push a `v*` tag by hand. Since D-021 (2026-11-29), a merged release-please PR makes the fork's `v*` tag and a draft release. Never publish a release on the fork before the Mac signing exists. At each upstream sync, keep the fork side of `version` and `homepage` in `package.json` and `publish.owner` in `electron-builder.yml` (fork `docs/fork-releases.md`).
 
@@ -28,7 +28,7 @@ What this changes for a sync:
 
 Upstream and the fork both use `v<version>` tags, and the two version lines are different (D-021). Upstream `v0.8.0` and fork `v0.8.0` are thus different commits with the same name. To keep them apart, the local clone stores upstream tags under `upstream/` (for example `upstream/v0.7.0`). The plain `v*` tags are the fork's tags.
 
-- Setup (done in `~/Development/learnharness` on 2026-11-30; do it again in each new clone):
+- Setup (done in `~/Development/orbitutor` on 2026-11-30; do it again in each new clone):
   ```bash
   git config remote.origin.tagOpt --no-tags
   git config --add remote.origin.fetch '+refs/tags/*:refs/tags/upstream/*'

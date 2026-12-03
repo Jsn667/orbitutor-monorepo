@@ -6,8 +6,8 @@ Last check: 2026-11-15, on an Intel MacBook Pro (macOS 26) and an iPhone 13 Pro 
 
 ## What you need
 
-- The fork in `~/Development/learnharness`, branch `mobile/phone-access`.
-- The phone app in `~/Development/learnharness-mobile`.
+- The fork in `~/Development/orbitutor`, branch `mobile/phone-access`.
+- The phone app in `~/Development/orbitutor-mobile`.
 - Xcode 26.4 or later, signed in with your Apple ID (Xcode > Settings > Accounts).
 - A Tailscale account. You create it yourself.
 
@@ -17,7 +17,7 @@ Last check: 2026-11-15, on an Intel MacBook Pro (macOS 26) and an iPhone 13 Pro 
 2. Run the build in the fork:
 
    ```bash
-   cd ~/Development/learnharness && npm run desktop:personal
+   cd ~/Development/orbitutor && npm run desktop:personal
    ```
 
 3. The app is in `dist-personal/mac/OrbiTutor.app` (on Apple silicon: `dist-personal/mac-arm64/`).
@@ -66,13 +66,13 @@ Install Tailscale before you pair. The phone gets the Mac's addresses only when 
 4. Build the Release build. `-allowProvisioningUpdates` lets Xcode make the provisioning profile (`npx expo run:ios` does not pass it, so its first build fails with "No profiles"):
 
    ```bash
-   cd ~/Development/learnharness-mobile/ios && LANG=en_US.UTF-8 xcodebuild -workspace OrbiTutor.xcworkspace -scheme OrbiTutor -configuration Release -destination id=<UDID> -derivedDataPath ../build/release -allowProvisioningUpdates build
+   cd ~/Development/orbitutor-mobile/ios && LANG=en_US.UTF-8 xcodebuild -workspace OrbiTutor.xcworkspace -scheme OrbiTutor -configuration Release -destination id=<UDID> -derivedDataPath ../build/release -allowProvisioningUpdates build
    ```
 
 5. Install the app:
 
    ```bash
-   xcrun devicectl device install app --device <UDID> ~/Development/learnharness-mobile/build/release/Build/Products/Release-iphoneos/OrbiTutor.app
+   xcrun devicectl device install app --device <UDID> ~/Development/orbitutor-mobile/build/release/Build/Products/Release-iphoneos/OrbiTutor.app
    ```
 
 6. If iOS refuses to open the app the first time, go to Settings > General > VPN and Device Management on the iPhone. Select the developer and tap "Trust".

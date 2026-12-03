@@ -117,7 +117,7 @@ function asciiOnly(script) {
 function forkRootDefault() {
 	return process.env.LH_FORK_DIR
 		? path.resolve(process.env.LH_FORK_DIR)
-		: path.resolve(ROOT, "../learnharness");
+		: path.resolve(ROOT, "../orbitutor");
 }
 
 /** Builds the pages if an input is newer than the output. Returns the output path. */

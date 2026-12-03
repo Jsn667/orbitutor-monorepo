@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   release-please:
-    if: github.repository == 'cnovelles/learnharness-mobile'
+    if: github.repository == 'cnovelles/orbitutor-mobile'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

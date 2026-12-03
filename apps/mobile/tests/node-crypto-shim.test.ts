@@ -10,7 +10,7 @@ import path from "node:path";
 import nodeCrypto from "node:crypto";
 import * as shim from "@/shims/node-crypto";
 
-const FORK = path.resolve(__dirname, "../../learnharness");
+const FORK = path.resolve(__dirname, "../../orbitutor");
 
 const nodeHex = (...parts: (string | Uint8Array)[]) => {
 	const h = nodeCrypto.createHash("sha256");

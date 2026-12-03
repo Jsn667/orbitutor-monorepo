@@ -8,7 +8,7 @@
  * fetch, the session API, the question form, and the shared SessionModel
  * (as the session screen uses it).
  *
- * Run: npm run test:integration (needs the fork at ../learnharness with its
+ * Run: npm run test:integration (needs the fork at ../orbitutor with its
  * packages installed). It boots `next dev` in the fork, so stop any
  * `npm run desktop:dev` first: both use the `.next/dev` lock.
  */
@@ -49,16 +49,16 @@ import { startForkServer } from "./fork-server";
 
 const FORK = process.env.LH_FORK_DIR
 	? path.resolve(process.env.LH_FORK_DIR)
-	: path.resolve(import.meta.dirname, "../../../learnharness");
+	: path.resolve(import.meta.dirname, "../../../orbitutor");
 
 const require = createRequire(import.meta.url);
 const { createPhoneAccessStore, createPhoneGateway } = require(
 	path.join(FORK, "electron/phone-access.cjs"),
 );
 type ForkHelpers = {
-	fake: typeof import("../../../learnharness/tests/helpers/fake-openai-provider.ts");
-	dev: typeof import("../../../learnharness/tests/helpers/next-dev-server.ts");
-	pinned: typeof import("../../../learnharness/tests/helpers/pinned-fetch.ts");
+	fake: typeof import("../../../orbitutor/tests/helpers/fake-openai-provider.ts");
+	dev: typeof import("../../../orbitutor/tests/helpers/next-dev-server.ts");
+	pinned: typeof import("../../../orbitutor/tests/helpers/pinned-fetch.ts");
 };
 
 const SECRET = "d".repeat(64);

@@ -41,8 +41,6 @@ describe("the app identity", () => {
 
 /**
  * Old-name forms that stay, and why:
- * - `../learnharness` and the folder names: the local folders and the GitHub
- *   repos keep their names until issue 22 phase G.
  * - The upstream links and the credit (`amosblomqvist/learnharness`,
  *   `learnharness.ai`, "upstream LearnHarness", "based on LearnHarness").
  * - The gateway text of a Mac that still runs LearnHarness (user-error.ts).
@@ -50,9 +48,8 @@ describe("the app identity", () => {
  *   "LearnHarness or OrbiTutor".
  */
 const ALLOWED = [
-	/(?:^|[^\w-])learnharness(?:-mobile)?(?=[/"'`\s,)\]}:]|$)/g,
-	/learnharness-(?:mobile|app-backups)/g,
-	/(?:cnovelles|amosblomqvist|hrdkj)\/learnharness[\w.-]*/g,
+	/learnharness-app-backups/g,
+	/(?:amosblomqvist|hrdkj)\/learnharness[\w.-]*/g,
 	/learnharness\.ai/g,
 	/[Uu]pstream LearnHarness/g,
 	/(?:based on|same as|fork of|uses) \[?LearnHarness/g,
@@ -63,7 +60,7 @@ const ALLOWED = [
 
 /** Code and agent rules. Docs keep their history and are not checked. */
 const CHECKED =
-	/^(?:src|modules|plugins|scripts|e2e|tests)\/|^(?:app\.json|AGENTS\.md|README\.md)$/;
+	/^(?:src|modules|plugins|scripts|e2e|tests)\/|^(?:app\.json|package(?:-lock)?\.json|tsconfig\.json|metro\.config\.js|AGENTS\.md|README\.md)$|^\.github\//;
 
 function trackedFiles(): string[] {
 	return execFileSync("git", ["ls-files"], { cwd: ROOT })

@@ -31,7 +31,7 @@ import {
 	type SourceDirectory,
 } from "@/lib/shared";
 
-const FORK = path.resolve(__dirname, "../../learnharness");
+const FORK = path.resolve(__dirname, "../../orbitutor");
 
 interface DesktopGroup {
 	key: string;

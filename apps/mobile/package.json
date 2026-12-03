@@ -1,5 +1,5 @@
 {
-  "name": "learnharness-mobile",
+  "name": "orbitutor-mobile",
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
@@ -65,8 +65,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test:native-pin": "sh modules/pinned-fetch/tests/run-pin-check-test.sh",
-    "test:integration": "../learnharness/node_modules/.bin/tsx --test --test-concurrency=1 tests/integration/*.test.ts",
-    "e2e:mac": "../learnharness/node_modules/.bin/tsx scripts/e2e-mac.ts",
+    "test:integration": "../orbitutor/node_modules/.bin/tsx --test --test-concurrency=1 tests/integration/*.test.ts",
+    "e2e:mac": "../orbitutor/node_modules/.bin/tsx scripts/e2e-mac.ts",
     "e2e:test": "sh scripts/e2e-test.sh e2e/first-turn.yaml",
     "e2e:teach": "sh scripts/e2e-test.sh e2e/teach-cycle.yaml",
     "e2e:rich": "sh scripts/e2e-test.sh e2e/rich-lesson.yaml",
@@ -89,8 +89,8 @@
     "hermes:run": "sh scripts/hermes-run/run.sh",
     "test:native-dictation": "sh modules/dictation/tests/run-engine-test.sh",
     "test:native-deepgram": "sh modules/dictation/tests/run-deepgram-test.sh",
-    "perf:collect": "../learnharness/node_modules/.bin/tsx scripts/perf-collect.ts",
-    "perf:chart": "../learnharness/node_modules/.bin/tsx scripts/perf-chart.ts"
+    "perf:collect": "../orbitutor/node_modules/.bin/tsx scripts/perf-collect.ts",
+    "perf:chart": "../orbitutor/node_modules/.bin/tsx scripts/perf-chart.ts"
   },
   "private": true,
   "license": "AGPL-3.0-only",
@@ -101,7 +101,7 @@
     ],
     "moduleNameMapper": {
       "^lh-island-pages$": "<rootDir>/.cache/island-pages/islands.js",
-      "^katex$": "<rootDir>/../learnharness/node_modules/katex/dist/katex.js",
+      "^katex$": "<rootDir>/../orbitutor/node_modules/katex/dist/katex.js",
       "^micromark-extension-math$": "<rootDir>/tests/.cache/esm-cjs/micromark-extension-math.cjs",
       "^mdast-util-math$": "<rootDir>/tests/.cache/esm-cjs/mdast-util-math.cjs",
       "^mdast-util-from-markdown$": "<rootDir>/tests/.cache/esm-cjs/mdast-util-from-markdown.cjs",
@@ -118,7 +118,7 @@
       "^typebox/format$": "<rootDir>/tests/.cache/esm-cjs/typebox-format.cjs",
       "^typebox/system$": "<rootDir>/tests/.cache/esm-cjs/typebox-system.cjs",
       "^typebox/value$": "<rootDir>/tests/.cache/esm-cjs/typebox-value.cjs",
-      "^@lh/(.*)$": "<rootDir>/../learnharness/$1",
+      "^@lh/(.*)$": "<rootDir>/../orbitutor/$1",
       "^@/(.*)$": "<rootDir>/src/$1"
     },
     "transformIgnorePatterns": [

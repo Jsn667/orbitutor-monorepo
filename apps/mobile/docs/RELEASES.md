@@ -1,6 +1,6 @@
 # Versions and releases (OrbiTutor iPhone app)
 
-Decision: D-021 in `docs/DECISIONS.md`. The desktop fork has the same scheme in its own file: `docs/fork-releases.md` in `cnovelles/learnharness`.
+Decision: D-021 in `docs/DECISIONS.md`. The desktop fork has the same scheme in its own file: `docs/fork-releases.md` in `cnovelles/orbitutor`.
 
 ## The version scheme
 

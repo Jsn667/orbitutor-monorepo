@@ -54,8 +54,7 @@ const dark = colors(
  * electron-builder names them (electron-builder.yml, plus the Mac names that
  * the fork's Mac release script sets: docs/fork-releases.md).
  */
-const RELEASE =
-	"https://github.com/cnovelles/learnharness/releases/download/v(\\d+\\.\\d+\\.\\d+)/";
+const RELEASE = "https://github.com/cnovelles/orbitutor/releases/download/v(\\d+\\.\\d+\\.\\d+)/";
 const RELEASE_FILE = new RegExp(`^${RELEASE}OrbiTutor-\\d+\\.\\d+\\.\\d+-`);
 const PLATFORM_FILES: Record<string, (v: string) => string> = {
 	"mac-arm64": (v) => `OrbiTutor-${v}-arm64.dmg`,
@@ -152,7 +151,7 @@ describe("the desktop downloads", () => {
 	it("points each button at the release file of its platform, all of one version", () => {
 		expect(version).toMatch(/^\d+\.\d+\.\d+$/);
 		for (const [key, href] of links) {
-			const base = `https://github.com/cnovelles/learnharness/releases/download/v${version}/`;
+			const base = `https://github.com/cnovelles/orbitutor/releases/download/v${version}/`;
 			expect(href).toBe(base + PLATFORM_FILES[key](version));
 		}
 	});
@@ -189,7 +188,7 @@ describe("the desktop downloads", () => {
 	it("shows the same version and links its release notes", () => {
 		expect(html).toContain(`<span class="badge" data-release-version>v${version}</span>`);
 		expect(html).toContain(
-			`href="https://github.com/cnovelles/learnharness/releases/tag/v${version}"`,
+			`href="https://github.com/cnovelles/orbitutor/releases/tag/v${version}"`,
 		);
 	});
 

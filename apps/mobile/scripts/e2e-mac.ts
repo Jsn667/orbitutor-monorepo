@@ -97,7 +97,7 @@ import path from "node:path";
 
 const FORK = process.env.LH_FORK_DIR
 	? path.resolve(process.env.LH_FORK_DIR)
-	: path.resolve(import.meta.dirname, "../../learnharness");
+	: path.resolve(import.meta.dirname, "../../orbitutor");
 const PAIRING_FILE = path.resolve(import.meta.dirname, "../e2e/.pairing.txt");
 const CONTROL_FILE = path.resolve(import.meta.dirname, "../e2e/.control.txt");
 

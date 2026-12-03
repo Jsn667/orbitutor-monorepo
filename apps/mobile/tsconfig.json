@@ -5,18 +5,18 @@
     "paths": {
       "@/*": ["./src/*"],
       "@/assets/*": ["./assets/*"],
-      "@lh/*": ["../learnharness/*"],
-      "mdast": ["../learnharness/node_modules/@types/mdast"],
-      "mdast-util-from-markdown": ["../learnharness/node_modules/mdast-util-from-markdown"],
-      "mdast-util-gfm": ["../learnharness/node_modules/mdast-util-gfm"],
-      "mdast-util-math": ["../learnharness/node_modules/mdast-util-math"],
-      "micromark-extension-gfm": ["../learnharness/node_modules/micromark-extension-gfm"],
-      "micromark-extension-math": ["../learnharness/node_modules/micromark-extension-math"],
-      "remend": ["../learnharness/node_modules/remend"],
-      "katex": ["../learnharness/node_modules/katex"],
-      "@shikijs/core": ["../learnharness/node_modules/@streamdown/code/node_modules/@shikijs/core"],
+      "@lh/*": ["../orbitutor/*"],
+      "mdast": ["../orbitutor/node_modules/@types/mdast"],
+      "mdast-util-from-markdown": ["../orbitutor/node_modules/mdast-util-from-markdown"],
+      "mdast-util-gfm": ["../orbitutor/node_modules/mdast-util-gfm"],
+      "mdast-util-math": ["../orbitutor/node_modules/mdast-util-math"],
+      "micromark-extension-gfm": ["../orbitutor/node_modules/micromark-extension-gfm"],
+      "micromark-extension-math": ["../orbitutor/node_modules/micromark-extension-math"],
+      "remend": ["../orbitutor/node_modules/remend"],
+      "katex": ["../orbitutor/node_modules/katex"],
+      "@shikijs/core": ["../orbitutor/node_modules/@streamdown/code/node_modules/@shikijs/core"],
       "@shikijs/engine-javascript": [
-        "../learnharness/node_modules/@streamdown/code/node_modules/@shikijs/engine-javascript"
+        "../orbitutor/node_modules/@streamdown/code/node_modules/@shikijs/engine-javascript"
       ]
     },
     "types": ["jest"],

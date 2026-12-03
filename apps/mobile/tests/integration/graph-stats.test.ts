@@ -10,7 +10,7 @@
  * (a direct request with the desktop header, then the fork's own desktop
  * helpers). The phone values must equal the desktop values.
  *
- * Run: npm run test:integration (needs the fork at ../learnharness with its
+ * Run: npm run test:integration (needs the fork at ../orbitutor with its
  * packages installed). It boots `next dev` in the fork, so stop any other
  * `next dev` of the fork first (`npm run desktop:dev`, a Maestro test Mac).
  */
@@ -38,7 +38,7 @@ import { startForkServer, type DevServer } from "./fork-server";
 
 const FORK = process.env.LH_FORK_DIR
 	? path.resolve(process.env.LH_FORK_DIR)
-	: path.resolve(import.meta.dirname, "../../../learnharness");
+	: path.resolve(import.meta.dirname, "../../../orbitutor");
 
 const require = createRequire(import.meta.url);
 const { createPhoneAccessStore, createPhoneGateway } = require(
@@ -54,7 +54,7 @@ const GOLDEN_PRACTICE = "chat_mv293wv5_10656952";
 const COST_NOW = Date.parse("2026-11-23T12:00:00.000Z");
 
 type Fork = {
-	pinned: typeof import("../../../learnharness/tests/helpers/pinned-fetch.ts");
+	pinned: typeof import("../../../orbitutor/tests/helpers/pinned-fetch.ts");
 	chainRows: any;
 	costFormat: any;
 	viewModel: any;

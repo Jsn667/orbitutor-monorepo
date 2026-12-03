@@ -469,7 +469,7 @@ describe("parser helpers", () => {
 describe("golden fixtures", () => {
 	// The fork's recorded sessions: every teacher text must draw as Markdown,
 	// never fall back to plain text.
-	const dir = path.resolve(__dirname, "../../learnharness/tests/fixtures/golden-data/chats");
+	const dir = path.resolve(__dirname, "../../orbitutor/tests/fixtures/golden-data/chats");
 	const texts: string[] = [];
 	for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".json"))) {
 		const record = JSON.parse(fs.readFileSync(path.join(dir, file), "utf8")) as {

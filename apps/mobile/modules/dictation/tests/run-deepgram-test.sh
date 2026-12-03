@@ -2,11 +2,11 @@
 # The Deepgram run, on macOS, against a fake Deepgram (deepgram-server.cjs):
 # the fixed URL (the same as the desktop's), audio before the socket opens,
 # a final result, a refused token, and a lost connection.
-# Needs the Xcode command line tools, Node, and the fork at ../learnharness
+# Needs the Xcode command line tools, Node, and the fork at ../orbitutor
 # (or LH_FORK) for the desktop's URL and the `ws` package.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
-fork=${LH_FORK:-$here/../../../../learnharness}
+fork=${LH_FORK:-$here/../../../../orbitutor}
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 desktop=$(cd "$fork" && node_modules/.bin/tsx -e 'import("./src/core/dictation.ts").then((m) => process.stdout.write(m.deepgramListenUrl("en")))')

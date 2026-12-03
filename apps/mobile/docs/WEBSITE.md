@@ -124,7 +124,7 @@ The Download section (`#download` in `index.html`) is like learnharness.ai/downl
 
 On a phone (560 px or less), only the Apple Silicon card shows. The other four are in a closed "More versions" panel (a `<details>` element, no script). On wider screens the panel has no box (`display: contents`), its four cards join the same grid, and it is always open. A browser without `::details-content` support shows the panel with its summary on all screens, so every download stays reachable.
 
-Each link is a fixed GitHub URL: `https://github.com/cnovelles/learnharness/releases/download/v<v>/<file>`. The page has no script, so it does not ask GitHub for the latest release. The fork builds and uploads the files by hand: see `docs/fork-releases.md` in the fork.
+Each link is a fixed GitHub URL: `https://github.com/cnovelles/orbitutor/releases/download/v<v>/<file>`. The page has no script, so it does not ask GitHub for the latest release. The fork builds and uploads the files by hand: see `docs/fork-releases.md` in the fork.
 
 For each new desktop release:
 
@@ -139,7 +139,7 @@ The install notes under the cards say how to find the Mac chip, that the Mac app
 ## Rules for changes
 
 - Do not add a store link before the App Store listing exists. When it exists, change the test that blocks store links in the same commit.
-- A desktop download link must point to a published release of `cnovelles/learnharness` (see "Desktop downloads"). A test refuses any other file download.
+- A desktop download link must point to a published release of `cnovelles/orbitutor` (see "Desktop downloads"). A test refuses any other file download.
 - Keep the LearnHarness credit in the About section and the footer, and keep the AGPL notice and the source links.
 - Keep the footer link to the author's page (`https://www.christiangonzalezlopez.com`). It lists the other projects.
 - Do not add scripts, analytics, web fonts or other external resources.

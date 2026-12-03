@@ -19,7 +19,7 @@ import { makeTestStore } from "../helpers/local-store";
 
 jest.setTimeout(60_000);
 
-const FORK = path.resolve(__dirname, "../../../learnharness");
+const FORK = path.resolve(__dirname, "../../../orbitutor");
 const GOLDEN = path.join(FORK, "tests/fixtures/golden-data");
 
 interface Desktop {
