@@ -1275,7 +1275,7 @@ R2. The iPhone app needs the Mac app. App Store users need an OrbiTutor Mac buil
 
 - Steps 6 and D4(a) change app code. List their error states in their own issues before the code (for example: the privacy page does not open, no browser, the demo data fails to load).
 
-## 24 Early beta on TestFlight (OrbiTutor 0.9.0) `todo`
+## 24 Early beta on TestFlight (OrbiTutor 0.9.0) `doing`
 
 User decision 2026-12-01: release an early beta with the base functionality (mode 1, Mac remote) to real testers for feedback. Do not wait for all features. This issue answers issue 23 D5 for the beta only; version 1 on the App Store stays open.
 
@@ -1306,6 +1306,8 @@ Scope:
   - **Next version: the standard list.** Use FlashList v2 as the scroll window, with one item for each Markdown block. Draw each formula and diagram once and save it as a picture with a known size. Prepare older text in pages, and parse each text once. The parked start is on the local branch `spike/24-d-standard-list` (`b1b2236`): the item splitter and its tests. The list is not connected to the session screen. Test it with the same long scroll on the iPhone.
 - E. **Release.**
   - The paid Team ID in `ios.appleTeamId` (`52B7323R6Q`, set 2026-12-02), then the first TestFlight build for internal testers (no Apple review).
+  - Uploaded 2026-12-03: build 0.9.0 (52) from the tag `v0.9.0`. The app record, the explicit App ID and the Apple Distribution certificate exist.
+  - Apple's warning: from April 2027, uploads need the iOS 27 SDK (Xcode 27).
   - External testers need Beta App Review and the R1 permission (issue 23 D1) first.
   - Feedback: TestFlight feedback (a screenshot and a comment) for the first beta.
   - Mode 1 needs the OrbiTutor desktop app on each tester's Mac. The beta needs a desktop build that testers can install (Developer ID signing and notarization with the paid account). The Developer ID Application certificate exists (2026-12-02). Notarization still needs a notary profile (`LH_NOTARY`, an app-specific password), and the fork's `electron-builder.yml` builds arm64 only: the user's Mac is Intel.
@@ -1349,3 +1351,20 @@ Error states (each has a test in `tests/pairing.test.ts`, `tests/connection-moni
 | Cancel on the phone                                                                          | No error. The polls stop, and the screen is ready for a new QR code. The Mac closes its prompt after 20 s. |
 
 The phone never shows the server's `error` text. A poll goes only to the address that answered the POST, through the pinned fetch, so the `pairingId` never goes to a server with another certificate.
+
+## 26 iPhone pairing with Windows and Linux `doing`
+
+User decisions (2026-12-03): Windows pairing comes in the next release. The Phone Access button is in Settings, General. The texts say "computer", not "Mac".
+
+- Desktop #21 (`feat/windows-phone-access`): Tailscale detection on Windows and Linux, the Phone Access button, the firewall help and the texts. The required checks pass. Not merged.
+- Phone #47 (`feat/any-computer`): the texts. The mode "Mac remote" is now "On computer". Not merged. The Maestro flows were not run.
+- Windows test app: the manual run 47265676789 of the workflow "Desktop release" in `cnovelles/orbitutor` (artifact `orbitutor-windows-x64`, kept for 7 days, never published).
+
+Check on a real Windows PC before the merge:
+
+1. Settings, General, Phone Access opens the window.
+2. Pair the iPhone over Wi-Fi: trust the network, allow the firewall question, click Allow.
+3. Pair over Tailscale. The address list must say "Tailscale".
+4. Open a session on the iPhone and send a message.
+
+Error state: the window cannot open. Settings shows "Phone Access could not open. Restart OrbiTutor, and then try again."

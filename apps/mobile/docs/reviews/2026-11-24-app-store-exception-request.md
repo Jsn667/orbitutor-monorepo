@@ -5,34 +5,33 @@ Status: DRAFT. Not sent. The user reads, changes and sends it. Issue 23, risk R1
 This is not legal advice. Before you send it:
 
 1. Fill in the parts in square brackets.
-2. Send it from your own account (for example a GitHub discussion, an issue, or the contact on the author's page).
+2. Send it from your own account: a discussion on https://github.com/amosblomqvist/learnharness/discussions.
 3. Keep the answer in writing. Add a link to it in issue 23.
+
+Updated 2026-12-03: the new repo names, the private TestFlight build, and the question about other contributors. Upstream has more than 10 contributors. If they kept their copyright, the author's permission alone may not be enough.
 
 ---
 
-Subject: Permission to distribute LearnHarness code in an iPhone app on the App Store
+Subject: Permission to share an iPhone app with LearnHarness code on TestFlight and the App Store
 
-Hello Amos,
+Hi Amos,
 
-My name is [your name]. I maintain OrbiTutor, a fork of LearnHarness with an iPhone app. The Mac app is the fork `cnovelles/learnharness` (renamed to OrbiTutor). The iPhone app is `cnovelles/learnharness-mobile`. Both are public and AGPL-3.0-only. Your copyright notices and the license stay in both repos.
+Thank you for LearnHarness. I maintain OrbiTutor, a public AGPL-3.0 fork with an iPhone app:
 
-The iPhone app pairs with the Mac app and runs the lessons from it. It uses some of your shared TypeScript code from `src/core` and the session model, without changes where possible.
+- Desktop app: https://github.com/cnovelles/orbitutor
+- iPhone app: https://github.com/cnovelles/orbitutor-mobile
 
-I want to publish the iPhone app on the Apple App Store, free of charge. Many people think that the App Store terms add restrictions that the AGPL does not permit (for example the limits on how many devices can install a copy). For this reason, I ask for your written permission before I upload a build.
+The iPhone app connects to the desktop app and includes some of your shared TypeScript code. I want to offer it free of charge on TestFlight and later on the App Store. So far, I have uploaded one private test build and have not shared it with other people.
 
-The request:
+Many people think that Apple's terms add limits that the AGPL does not allow. So I want to ask you for an additional permission under section 7 of the AGPL. It would cover only TestFlight and the App Store. The source stays public under the AGPL, with your copyright notices and a link to your project.
 
-- You give an additional permission under section 7 of the AGPL-3.0. It lets me (and others) distribute the LearnHarness code in the OrbiTutor iPhone app through the Apple App Store and TestFlight, under Apple's terms.
-- All other terms of the AGPL stay the same. The full source stays public under the AGPL, with your copyright notices and a link to your project.
-- The permission is only for the App Store and TestFlight. It does not change the license of your repository.
+This is a possible text. Please change it as you like:
 
-A possible text for the permission (please change it as you like):
+> Additional permission under GNU AGPL version 3 section 7: You may distribute this program, or a work based on it, through Apple TestFlight and the Apple App Store under the terms of those services, even where those terms add restrictions that the GNU AGPL does not permit. The complete source code of each version distributed this way must be available to everyone under the GNU AGPL version 3.
 
-> Additional permission under GNU AGPL version 3 section 7: As a special exception, the copyright holder of LearnHarness gives you permission to distribute this program, or a work based on it, through the Apple App Store and Apple TestFlight, under the terms of those services, even where those terms add restrictions that the GNU AGPL does not permit. The source code of each version distributed this way must be available to everyone under the GNU AGPL version 3, without this permission's restrictions on recipients.
+Can you also give this permission for the code from other contributors, or do I need to ask them too?
 
-If you prefer to say no, or to give a narrower permission, that is fine. I will not publish the app on the App Store without your answer.
+If you prefer to say no, I understand, and I will not share the iPhone app through Apple.
 
-Thank you for LearnHarness.
-
+Thank you,
 [your name]
-[the link to the OrbiTutor repository or website]
