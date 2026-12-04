@@ -1072,9 +1072,29 @@ Error states (each has a test in `tests/solo/`):
 
 Not built yet:
 
-- Appearance and General. They wait for the user's approval (`first-screen-mockup/appearance-general.png` in the session notes folder).
+- Appearance, General and the new Where lessons run screen. The user approved `first-screen-mockup/appearance-general.png` on 2026-12-04. This is the next task (see below).
 - GitHub Copilot and Grok. The desktop's sign-ins use the identity of other apps (GitHub's uses that of VS Code, Grok's that of the Grok command-line tool). In an App Store app this is a risk for the learner's account and for the review. The user decides.
 - The search keys, and the switches of the research, demo, visual and pdf tools. They come with those tools (slice F).
+
+### Slice E4: Appearance, General and Where lessons run (approved 2026-12-04, not started)
+
+The approved screens are in `first-screen-mockup/appearance-general.html` and `.png` (session notes folder):
+
+- Appearance: theme cards (Same as iPhone, OrbiTutor, OrbiTutor Light, Classic, Catppuccin Mocha, Gruvbox Dark), All themes, Reading font size, Session names in serif, Compact session list. Not on the phone: Colors, Reading font, Code ligatures, Heading weight, Transcript width, Adapt question layout.
+- General: the version, "The App Store updates OrbiTutor.", Release notes.
+- Where lessons run: the two choice cards, the paired computer, "Forget this computer".
+
+Where the code is:
+
+- Desktop: `components/settings/{appearance,appearance-section,theme-cards}.tsx` (names, order, limits) and `src/core/themes.ts` (`BUILTIN_THEMES`, `resolveTheme`, `effectiveColors`, `themeVars`).
+- Phone colors: `usePalette()`, `PALETTES` and `TYPE.prose` in `src/components/ui.tsx`. Other files that read the color scheme directly: `src/components/{markdown,graph-canvas,plan-graph}.tsx` and `src/app/(tabs)/_layout.tsx`. The web pages inside a lesson (islands) have their own colors.
+- Settings store: `usePhoneSettings` in `src/lib/use-phone-settings.ts`. It is for lessons on this phone.
+
+Before the code:
+
+1. List the error states here, with a message and a test for each.
+2. Decide where the phone saves Appearance, and write it in `docs/DECISIONS.md`. Appearance must also work with a paired computer, and the phone must not change the theme of the desktop.
+3. Check the contrast of each theme with the contrast test of the palettes.
 
 ### Slice A: built (2026-12-04), waits for the user's real lesson
 
