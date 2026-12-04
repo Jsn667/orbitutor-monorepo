@@ -1029,7 +1029,44 @@ Error states (each has a test):
 
 Some messages named the Mac when the lesson ran on this phone. They are now neutral (for example "This session is not here anymore."). PR #47 changes some of the same lines: keep the neutral text at the merge.
 
-Not checked: the Simulator and the iPhone.
+Checked on the iPhone SE Simulator (2026-12-04): the first screen, both choices, and the way back to the pairing. Not checked on the iPhone.
+
+### Slice E: the phone settings (Providers, Agent and Graph built 2026-12-04)
+
+How it works:
+
+- Settings shows Providers, Agent and Graph only while lessons run on this phone. A paired computer has these settings itself.
+- The settings are the desktop's `UserSettings` record in the phone's store, so sync (slice D) can share it. The API keys are in the Keychain of this device and do not sync.
+- A lesson uses the session's own model, then Strong, then the first model of the ChatGPT plan. The graph updates use Cheap. The desktop can give a session a model that the phone does not have: the phone then uses Strong and does not change the session.
+- The phone has 35 of the 36 API-key providers (`src/lib/provider-hosts.ts`, D-026). TypeSafe has no model in the catalog. The custom endpoint is not on the phone. The Google models of OpenCode are not on the phone.
+- "Set up your models" opens when lessons move to this phone and it has no connection.
+- The ChatGPT section and its test reply (issue 16) are gone.
+- With a Deepgram key on the phone, dictation needs no computer.
+
+Error states (each has a test in `tests/solo/`):
+
+| Error state                                      | What happens                                      | Message                                                                            |
+| ------------------------------------------------ | ------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| No model is set up                               | Nothing is saved, the text stays                  | Open Settings, connect a provider, and then try again.                             |
+| The key of the model is not on the phone         | The same                                          | The API key of this model is not on the phone. (and where to add it)               |
+| The saved model is gone                          | The same, when Strong cannot replace it           | This model is not available anymore. Open Settings and choose another model.       |
+| The provider refuses the key                     | The reply fails. Try again asks again             | The provider refused your API key. Check it in Settings, Providers.                |
+| The provider's limit, or no money on the account | The same                                          | You reached the usage limit of your provider.                                      |
+| The provider is not available                    | The same                                          | The provider is not available now. Try again later.                                |
+| A pasted key is not complete                     | It is not saved                                   | This is not a complete key. Copy the full key, and then paste it again.            |
+| The Keychain does not save or read a key         | The text stays                                    | The phone could not save the key. Try again.                                       |
+| The sign-in is stopped or refused                | The saved account stays                           | The messages of issue 16                                                           |
+| The models of the plan cannot be read            | The models of the API keys still show             | The phone could not reach ChatGPT. (with Try again in the setup)                   |
+| A setting is not saved                           | The old value stays                               | The phone could not save this setting. Check the free space, and then try again.   |
+| Cheap cannot be used now                         | The graph updates use the model of the lesson     | None                                                                               |
+| A wrong number                                   | It is not saved. The field shows the saved number | None                                                                               |
+| Dictation with no Deepgram key                   | No recording starts                               | Dictation with Deepgram needs a Deepgram key. Add it in Settings, under Providers. |
+
+Not built yet:
+
+- Appearance and General. They wait for the user's approval (`first-screen-mockup/appearance-general.png` in the session notes folder).
+- GitHub Copilot and Grok. The desktop's sign-ins use the identity of other apps (GitHub's uses that of VS Code, Grok's that of the Grok command-line tool). In an App Store app this is a risk for the learner's account and for the review. The user decides.
+- The search keys, and the switches of the research, demo, visual and pdf tools. They come with those tools (slice F).
 
 ### Slice A: built (2026-12-04), waits for the user's real lesson
 
