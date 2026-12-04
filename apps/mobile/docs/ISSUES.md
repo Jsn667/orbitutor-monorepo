@@ -985,9 +985,26 @@ Slices:
   - **Same names as the desktop** (user, 2026-12-04): the phone uses the section names, setting names and order of the desktop settings: Providers, Agent, Appearance, Graph, General. The models are Strong, Cheap and Vision. Do not make new names for the phone.
   - Sign-in is not only ChatGPT. The desktop has ChatGPT, GitHub Copilot and Grok (`NATIVE_SUBSCRIPTIONS`). Claude and Gemini need an API key: Anthropic and Google do not allow their subscriptions in other apps (official pages, read 2026-12-04).
   - Not on the phone: Keyboard, Claude Code (External CLI), File access, plugins. For later: System prompts, Model catalog, Concurrent worker requests.
-- **F. The assistants on the phone** (proposed 2026-12-04, the user has not decided): figures, demos, research and PDFs. `PHONE_TOOLS_OFF` turns them off today, so Cheap and Vision have little to do before this slice.
+- **F. The assistants on the phone** (2026-12-04, shown in the approved mockup; main recommends it before the standalone release): figures, demos, research and PDFs. `PHONE_TOOLS_OFF` turns them off today, so Cheap and Vision have little to do before this slice.
 
-The first mockups (2026-12-04) are replaced. The new mockup `settings-v2.png` waits for the user's approval. It is on the user's Mac in the session notes, folder `first-screen-mockup`.
+**The user approved the mockup `settings-v2.png` on 2026-12-04.** It is on the user's Mac in the session notes, folder `first-screen-mockup` (`settings-v2.html` is the source). Build order: C, E, F, then D.
+
+Start of C and E (nothing is built yet):
+
+1. List the error states of C and E here, before the code (for example: the sign-in is stopped, the key is wrong, the provider refuses, no internet, a saved model is gone, no provider is connected).
+2. Write the new network decision (D-026) in `docs/DECISIONS.md`. Today only `src/lib/openai-network.ts` reaches the internet, and only two OpenAI hosts. Each subscription and each key needs its own hosts. Update `docs/TRANSPORT-SECURITY.md` and the ESLint guard with it. Rule from the mockup of 2026-12-04: a key is saved in the Keychain and goes only to its own provider.
+3. Build C: `src/app/_layout.tsx` shows `pair` when the state is `unpaired`. The choice replaces the developer flags "On phone" and "Mac remote" for learners. Standalone mode stays off in release builds until sync works (slice D).
+4. Build E from the approved mockup. Copy the words from the desktop: `components/settings/{settings-dialog,keys-section,agent-section,appearance-section,subscription-connections}.tsx` and `components/setup-dialog.tsx` (the first-run setup).
+
+Facts for E:
+
+- The Grok and GitHub Copilot sign-ins use a device code (the learner types a code on a web page), so they need no return address. The code is in pi-ai `dist/auth/oauth/{xai,github-copilot}.js`. The hosts there are `auth.x.ai`, `github.com` and `api.individual.githubcopilot.com`. Not tested on the phone.
+- The engine has only the OpenAI stream today (`src/solo/engine/entry.ts`, `chatGPTEngine`). Other providers need their pi-ai streams in the bundle. Check each one on Hermes.
+- The phone has no model settings yet: `src/solo/phone-lessons.ts` picks the model. The store needs the desktop's `models` section (strong, cheap, vision).
+- The phone follows the light or dark mode of iOS. Appearance and General are in the mockup's list but not drawn: draw them before the build.
+- Screenshots of the desktop settings: copy the fork with `git archive` to a temporary folder, add `node_modules` (also those in `plugins/*`), and run `npm run dev` with a temporary `LH_DATA_DIR`, `LH_AUTH_FILE` and `LH_IGNORE_ENV_KEYS=1`. Delete the copy after.
+- The local fork checkout `~/Development/orbitutor` is 8 commits behind `fork/mobile/phone-access` (0.8.0, not 0.9.0). `components/settings` and `src/core` are the same in both. The phone engine is built from this checkout, so check the other engine files before the next build.
+- The web page title of the desktop app still says "Learning Harness" (`app/layout.tsx`, also in 0.9.0). Not fixed.
 
 ### Slice A: built (2026-12-04), waits for the user's real lesson
 
