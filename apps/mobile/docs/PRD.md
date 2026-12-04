@@ -5,11 +5,11 @@ Local tracker: this file and `docs/issues/`. Do not publish to GitHub: the fork'
 
 ## Status (read this first when you resume)
 
-Last update: 2026-12-03.
+Last update: 2026-12-04.
 
 - **Next (resume here).** The beta 0.9.0 is out (2026-12-03). Desktop 0.9.0 is public on GitHub, and orbitutor.com links to it. The phone release `v0.9.0` is build 52 on TestFlight, in the internal group `Internal`. Do not merge or release without the user's yes. The next steps, in this order:
-  1. **Windows pairing test (issue 26).** The user tests the Windows test app on a real PC. Then merge desktop #21 and phone #47.
-  2. **Phone #44.** Merge it before the next phone release. Until then, the phone release PR #46 says 0.9.0 again: do NOT merge #46 in that state. The release tool then picks the number itself (a `feat` gives 0.10.0).
+  1. **The solo version (issue 12, slice A).** Lessons on the iPhone with no computer. ChatGPT sign-in works on the user's iPhone (issue 16, phone #48, not merged). The user said to build the first solo lesson next. The standalone version is not released without sync (issue 10).
+  2. **Windows pairing test (issue 26).** It waits for the user and a real PC. Then ask before the merge of desktop #21 and phone #47. Phone release PR #46 says 0.10.0: merge it only with the user's yes.
   3. **The license permission (issue 23 D1).** The user sends `docs/reviews/2026-11-24-app-store-exception-request.md`. Other testers get the app only after the answer. Upstream has more than 10 contributors.
   4. **Testers.** Two developer friends are invited to App Store Connect (role Developer), not yet to the TestFlight group. One more friend: internal too (role Marketing). External testers need a beta review, and the reviewer has no computer with OrbiTutor: a demo mode first (issue 23 D4).
   5. **Scroll (issue 24 D).** The standard-list prototype, branch `spike/24-d-standard-list`.
