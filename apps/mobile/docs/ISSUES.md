@@ -981,9 +981,13 @@ Slices:
 - **B.** Practice, the knowledge graph (extraction), long lessons (compaction).
 - **C. The first screen** (user, 2026-12-04): a new learner chooses "Pair with a computer" or "Use without a computer". A note says that they can change it at any time in Settings, and Settings lets them. "Bring your own model" is for later. Today the first screen has only the pairing. Make a mockup and get the user's approval before the build.
 - **D. Sync** (issue 10) and the mode switch (issue 11).
-- **E. Settings on the phone** (user, 2026-12-04): the phone needs the setup options of the desktop: the model, the thinking level, the learner's own API keys, and the teaching, graph and summary options. This replaces "bring your own model is for later". Keys need more internet addresses than D-024 allows, so write a new decision first.
+- **E. Settings on the phone** (user, 2026-12-04): the phone needs the setup options of the desktop. This replaces "bring your own model is for later". The sign-ins and the keys need more internet addresses than D-024 allows, so write a new decision first.
+  - **Same names as the desktop** (user, 2026-12-04): the phone uses the section names, setting names and order of the desktop settings: Providers, Agent, Appearance, Graph, General. The models are Strong, Cheap and Vision. Do not make new names for the phone.
+  - Sign-in is not only ChatGPT. The desktop has ChatGPT, GitHub Copilot and Grok (`NATIVE_SUBSCRIPTIONS`). Claude and Gemini need an API key: Anthropic and Google do not allow their subscriptions in other apps (official pages, read 2026-12-04).
+  - Not on the phone: Keyboard, Claude Code (External CLI), File access, plugins. For later: System prompts, Model catalog, Concurrent worker requests.
+- **F. The assistants on the phone** (proposed 2026-12-04, the user has not decided): figures, demos, research and PDFs. `PHONE_TOOLS_OFF` turns them off today, so Cheap and Vision have little to do before this slice.
 
-Mockups of C and E (2026-12-04) wait for the user's approval. They are on the user's Mac in the session notes, folder `first-screen-mockup`.
+The first mockups (2026-12-04) are replaced. The new mockup `settings-v2.png` waits for the user's approval. It is on the user's Mac in the session notes, folder `first-screen-mockup`.
 
 ### Slice A: built (2026-12-04), waits for the user's real lesson
 
