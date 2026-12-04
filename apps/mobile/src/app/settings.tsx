@@ -1,11 +1,11 @@
 /**
  * Settings: the paired Mac, the address in use, "Forget this Mac", where
- * lessons run (issue 24: the modes that are not built show "Coming soon"), the
- * Dictation section (issue 07), and the hidden developer sections (feature flags, and the
+ * lessons run (issue 12 C), the Dictation section (issue 07), and the hidden developer sections (feature flags, and the
  * performance panel of issue 21). Tap "Version" 7 times to open
  * the developer section on this phone. Development builds always show it.
  */
 import Constants from "expo-constants";
+import { router } from "expo-router";
 import { useRef, useState } from "react";
 import { Alert, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 
@@ -15,6 +15,7 @@ import {
 	Button,
 	ErrorText,
 	FONT,
+	Icon,
 	Screen,
 	Section,
 	TYPE,
@@ -22,7 +23,7 @@ import {
 } from "@/components/ui";
 import { ChatGPTTestSection } from "@/components/chatgpt-test";
 import { DictationSection } from "@/components/dictation-settings";
-import { ModesSection } from "@/components/modes-section";
+import { LEARNER_MODES } from "@/components/modes-section";
 import { PerfSection } from "@/components/perf-panel";
 import { useConnection } from "@/lib/connection-context";
 import { MODES } from "@/lib/feature-flags";
@@ -145,11 +146,23 @@ export default function SettingsScreen() {
 					/>
 				</Section>
 			) : null}
-			{/* Learners have only Mac remote. Lessons on this phone are a developer mode (issue 12). */}
-			<ModesSection inUse={mode} />
+			<Section title="Where lessons run" first={!connection} testID="modes-section">
+				<Pressable
+					style={styles.link}
+					onPress={() => router.push("/where-lessons-run")}
+					accessibilityRole="button"
+					testID="where-lessons-run"
+				>
+					<Text style={[styles.rowLabel, styles.linkText, { color: c.text }]}>
+						{LEARNER_MODES[mode].title}
+					</Text>
+					<Icon name="chevron.right" size={12} color={c.muted} />
+				</Pressable>
+			</Section>
 			<DictationSection />
 			{showDeveloper ? <DeveloperSection /> : null}
-			{showDeveloper ? <ChatGPTTestSection /> : null}
+			{/* Slice E replaces this with Providers. */}
+			{showDeveloper || mode === "onPhone" ? <ChatGPTTestSection /> : null}
 			{showDeveloper ? <PerfSection /> : null}
 			<Pressable onPress={tapVersion} testID="version" accessibilityRole="text">
 				<Text style={[styles.hint, { color: c.muted }]}>
@@ -169,6 +182,8 @@ const styles = StyleSheet.create({
 	row: { gap: SPACE.xs },
 	rowLabel: { ...TYPE.prose, fontFamily: FONT.prose },
 	rowValue: { ...TYPE.xs, fontFamily: FONT.ui },
+	link: { flexDirection: "row", alignItems: "center", minHeight: 44 },
+	linkText: { flex: 1 },
 	switchRow: { flexDirection: "row", alignItems: "center", gap: SPACE.lg },
 	switchText: { flex: 1, gap: SPACE.xs },
 });

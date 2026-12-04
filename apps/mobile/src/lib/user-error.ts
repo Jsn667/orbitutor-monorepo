@@ -53,7 +53,7 @@ const STREAM_DROPPED = userMessage(
 const BY_STATUS: Record<number, UserMessage> = {
 	401: NOT_PAIRED,
 	403: DESKTOP_ONLY,
-	404: userMessage("The computer does not have this anymore. Go back and refresh the list."),
+	404: userMessage("This is not here anymore. Go back and refresh the list."),
 	409: userMessage("The teacher is still busy with a turn. Wait a moment, and then try again."),
 	413: userMessage("This is too long to send. Make it shorter, and then try again."),
 	502: MAC_NOT_READY,
@@ -83,6 +83,8 @@ export const PROBLEM_STILL_ACTIVE = userMessage(
 export const PLUGIN_PROBLEM = userMessage(
 	"This problem uses a plugin. Work on it in OrbiTutor on the computer.",
 );
+/** The first screen and "Where lessons run" (issue 12 C). */
+export const CHOICE_NOT_SAVED = userMessage("The phone could not save your choice. Try again.");
 export const DISMISS_FAILED = userMessage("The phone could not dismiss the problem. Try again.");
 
 /**
@@ -96,9 +98,7 @@ const MAC_INPUT_ERRORS: Record<string, UserMessage> = {
 	"This problem requires its registered submission editor": PLUGIN_PROBLEM,
 };
 
-export const SYNC_FAILED = userMessage(
-	"The phone could not read this session from the computer. Try again.",
-);
+export const SYNC_FAILED = userMessage("The phone could not read this session. Try again.");
 
 /**
  * Lessons on this phone (issue 12): the refusals (src/solo/lesson-turns.ts), and

@@ -181,7 +181,7 @@ describe("steer, stop, skip, retry and foreground (slice C)", () => {
 		await fireEvent.press(screen.getByTestId("stop-turn"));
 		expect(
 			await screen.findByText(
-				"The phone could not stop the turn. It still runs on the computer. Try again in a moment.",
+				"The phone could not stop the turn. It still runs. Try again in a moment.",
 			),
 		).toBeTruthy();
 		expect(screen.queryByText(/boom/)).toBeNull();
@@ -265,9 +265,7 @@ describe("steer, stop, skip, retry and foreground (slice C)", () => {
 		await act(async () => changes.forEach((fn) => fn("background")));
 		await act(async () => changes.forEach((fn) => fn("active")));
 		expect(
-			await screen.findByText(
-				"The phone could not read this session from the computer. Try again.",
-			),
+			await screen.findByText("The phone could not read this session. Try again."),
 		).toBeTruthy();
 		expect(screen.queryByText(/disk on fire/)).toBeNull();
 

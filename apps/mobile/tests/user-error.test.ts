@@ -79,7 +79,7 @@ describe("describeError", () => {
 	it.each([
 		[401, "This phone is not paired with the computer anymore. Pair again."],
 		[403, "The phone cannot do this yet. Use OrbiTutor on the computer for it."],
-		[404, "The computer does not have this anymore. Go back and refresh the list."],
+		[404, "This is not here anymore. Go back and refresh the list."],
 		[409, "The teacher is still busy with a turn. Wait a moment, and then try again."],
 		[413, "This is too long to send. Make it shorter, and then try again."],
 		[502, "OrbiTutor on the computer is not ready. Wait a moment, and then try again."],
@@ -150,10 +150,7 @@ describe("describeError", () => {
 
 	describe("SessionModel texts for slices C and D (issue 04)", () => {
 		it.each([
-			[
-				"Could not sync the saved session.",
-				"The phone could not read this session from the computer. Try again.",
-			],
+			["Could not sync the saved session.", "The phone could not read this session. Try again."],
 			["The steer failed (500).", "The teacher did not get your message. Try again."],
 			[
 				"The steer failed (401).",

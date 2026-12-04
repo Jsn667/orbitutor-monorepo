@@ -127,7 +127,7 @@ it("opening an existing session sends nothing", async () => {
 
 it("a session that is gone shows a clear error", async () => {
 	await renderRouter(APP, { initialUrl: "/session/chat_404" });
-	expect(await screen.findByText("This session is not on the computer any more.")).toBeTruthy();
+	expect(await screen.findByText("This session is not here anymore.")).toBeTruthy();
 });
 
 it("a malformed question shows Ask again, which sends retry-question; the new question opens the dock", async () => {

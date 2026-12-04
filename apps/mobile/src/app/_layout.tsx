@@ -9,7 +9,7 @@ import { useStackOptions } from "@/components/stack-options";
 import { Loading } from "@/components/ui";
 import { ConnectionProvider, useConnection } from "@/lib/connection-context";
 import { DictationProvider } from "@/lib/dictation-context";
-import { FlagsProvider } from "@/lib/flags-context";
+import { FlagsProvider, useFlags } from "@/lib/flags-context";
 import { ServerEventsProvider } from "@/lib/server-events-context";
 
 // Dev builds only: hide a known React Native warning that needs no action
@@ -23,18 +23,27 @@ LogBox.ignoreLogs(["Sending `onAnimatedValueUpdate` with no listeners registered
 function RootStack() {
 	const { state } = useConnection();
 	const options = useStackOptions();
-	if (state.status === "loading") return <Loading />;
+	const flags = useFlags().state;
+	if (state.status === "loading" || !flags.ready) return <Loading />;
 	const paired = state.status !== "unpaired";
+	// Lessons without a computer are not for learners before sync works (issue 12 D):
+	// with the flag off, an unpaired phone opens on the pairing, as before.
+	const choice = flags.flags.onPhone;
 	return (
 		<Stack screenOptions={options}>
-			<Stack.Protected guard={paired}>
+			<Stack.Protected guard={paired} redirectTo={choice ? "/welcome" : "/pair"}>
 				{/* The tab bar; each tab has its own Stack and header. */}
 				<Stack.Screen name="(tabs)" options={{ headerShown: false, title: "OrbiTutor" }} />
 				<Stack.Screen name="settings" options={{ title: "Settings" }} />
+				<Stack.Screen name="where-lessons-run" options={{ title: "Where lessons run" }} />
 				<Stack.Screen name="new-session" options={{ title: "New session" }} />
 				<Stack.Screen name="session/[id]" options={{ title: "Session" }} />
 			</Stack.Protected>
-			<Stack.Protected guard={!paired}>
+			<Stack.Protected guard={!paired && choice}>
+				<Stack.Screen name="welcome" options={{ title: "", headerShadowVisible: false }} />
+			</Stack.Protected>
+			{/* Settings opens the pairing too, while lessons run on this phone. */}
+			<Stack.Protected guard={!paired || state.status === "onPhone"}>
 				<Stack.Screen name="pair" options={{ title: "Pair with your computer" }} />
 			</Stack.Protected>
 		</Stack>

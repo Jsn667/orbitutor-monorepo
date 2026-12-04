@@ -100,6 +100,11 @@ export function resolveMode(preferred: ModeId, flags: Flags): { mode: ModeId; ch
 	return { mode: enabledModes(flags)[0] ?? "macRemote", changed: true };
 }
 
+/** How lessons run now: the learner's choice, or a computer before a choice. */
+export function currentMode({ chosen, flags }: Pick<FlagState, "chosen" | "flags">): ModeId {
+	return resolveMode(chosen ?? "macRemote", flags).mode;
+}
+
 export interface FlagStorage {
 	read(): Promise<string | null>;
 	write(value: string): Promise<void>;
@@ -111,6 +116,10 @@ export interface FlagState {
 	overrides: FlagOverrides;
 	/** The hidden developer section in Settings is open on this phone. */
 	developer: boolean;
+	/** Where the learner chose to run lessons (issue 12 C). Null: no choice yet. */
+	chosen: ModeId | null;
+	/** False until the saved record is read: the first screen waits for it. */
+	ready: boolean;
 }
 
 export interface FlagStore {
@@ -120,6 +129,8 @@ export interface FlagStore {
 	set(name: FlagName, value: boolean): Promise<void>;
 	reset(): Promise<void>;
 	unlockDeveloper(): Promise<void>;
+	/** Saves the learner's choice of where lessons run. */
+	choose(mode: ModeId): Promise<void>;
 }
 
 const RECORD_VERSION = 1;
@@ -131,11 +142,27 @@ export function createFlagStore({
 	defaults: Flags;
 	storage: FlagStorage;
 }): FlagStore {
-	let state: FlagState = { flags: { ...defaults }, overrides: {}, developer: false };
+	let state: FlagState = {
+		flags: { ...defaults },
+		overrides: {},
+		developer: false,
+		chosen: null,
+		ready: false,
+	};
 	const listeners = new Set<() => void>();
 
-	function make(overrides: FlagOverrides, developer: boolean): FlagState {
-		return { flags: effectiveFlags(defaults, overrides), overrides, developer };
+	function make(
+		overrides: FlagOverrides,
+		developer = state.developer,
+		chosen = state.chosen,
+	): FlagState {
+		return {
+			flags: effectiveFlags(defaults, overrides),
+			overrides,
+			developer,
+			chosen,
+			ready: true,
+		};
 	}
 
 	function publish(next: FlagState) {
@@ -143,10 +170,27 @@ export function createFlagStore({
 		for (const l of listeners) l();
 	}
 
+	/** Null for a damaged record or another version: the build defaults apply. */
+	function parseRecord(raw: string): FlagState | null {
+		try {
+			const r = JSON.parse(raw) as Record<string, unknown>;
+			if (r.v !== RECORD_VERSION) return null;
+			const chosen = typeof r.chosen === "string" && isFlagName(r.chosen) ? r.chosen : null;
+			return make(cleanOverrides(r.overrides), r.developer === true, chosen);
+		} catch {
+			return null;
+		}
+	}
+
 	/** Saves first; the state changes only after the save succeeds. */
 	async function commit(next: FlagState) {
 		await storage.write(
-			JSON.stringify({ v: RECORD_VERSION, overrides: next.overrides, developer: next.developer }),
+			JSON.stringify({
+				v: RECORD_VERSION,
+				overrides: next.overrides,
+				developer: next.developer,
+				chosen: next.chosen ?? undefined,
+			}),
 		);
 		publish(next);
 	}
@@ -158,18 +202,14 @@ export function createFlagStore({
 			return () => listeners.delete(listener);
 		},
 		async load() {
-			const raw = await storage.read();
-			if (raw === null) return;
+			let next = make({}, false, null);
 			try {
-				const parsed = JSON.parse(raw) as { v?: unknown; overrides?: unknown; developer?: unknown };
-				if (parsed.v === RECORD_VERSION) {
-					publish(make(cleanOverrides(parsed.overrides), parsed.developer === true));
-					return;
-				}
-			} catch {
-				/* damaged record: use the build defaults */
+				const raw = await storage.read();
+				if (raw !== null) next = parseRecord(raw) ?? next;
+			} finally {
+				// Also after a failed read: the app starts with the build defaults.
+				publish(next);
 			}
-			publish(make({}, false));
 		},
 		async set(name, value) {
 			const overrides: FlagOverrides = { ...state.overrides };
@@ -178,13 +218,19 @@ export function createFlagStore({
 			// Check the raw values: effectiveFlags would turn Mac remote back on silently.
 			if (enabledModes({ ...defaults, ...overrides }).length === 0)
 				throw new UserFacingError(userMessage("At least one mode must stay on."));
-			await commit(make(overrides, state.developer));
+			await commit(make(overrides));
 		},
 		async reset() {
-			await commit(make({}, state.developer));
+			await commit(make({}));
 		},
 		async unlockDeveloper() {
 			if (!state.developer) await commit(make(state.overrides, true));
+		},
+		async choose(mode) {
+			const overrides = { ...state.overrides };
+			// A computer can always be chosen, also after a developer turned it off.
+			if (mode === "macRemote") delete overrides.macRemote;
+			await commit(make(overrides, state.developer, mode));
 		},
 	};
 }

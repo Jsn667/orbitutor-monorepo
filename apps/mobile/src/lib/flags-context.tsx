@@ -15,8 +15,8 @@ import {
 } from "react";
 import {
 	createFlagStore,
+	currentMode,
 	parseBuildFlags,
-	resolveMode,
 	type FlagState,
 	type FlagStorage,
 	type FlagStore,
@@ -63,10 +63,10 @@ export function FlagsProvider({
 	return <FlagContext value={store}>{children}</FlagContext>;
 }
 
-/** How lessons run now: Mac remote when it is on (issue 11 adds the learner's choice). */
+/** How lessons run now (the learner's choice, issue 12 C). */
 export function useMode(): ModeId {
 	const store = use(FlagContext);
-	const read = () => (store ? resolveMode("macRemote", store.state().flags).mode : "macRemote");
+	const read = () => (store ? currentMode(store.state()) : "macRemote");
 	return useSyncExternalStore(store?.subscribe ?? noStore, read, read);
 }
 const noStore = () => () => {};

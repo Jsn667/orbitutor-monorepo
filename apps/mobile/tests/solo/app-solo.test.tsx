@@ -106,5 +106,5 @@ it("Settings works with no pairing", async () => {
 	await renderRouter(APP, { initialUrl: "/settings" });
 	expect(await screen.findByTestId("flag-onPhone")).toBeTruthy();
 	expect(screen.queryByTestId("forget")).toBeNull();
-	expect(screen.getByLabelText("On phone, in use")).toBeTruthy();
+	expect(screen.getByTestId("where-lessons-run")).toHaveTextContent("On this phone");
 });

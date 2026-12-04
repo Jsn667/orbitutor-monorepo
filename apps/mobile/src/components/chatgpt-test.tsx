@@ -1,7 +1,7 @@
 /**
- * "Developer: ChatGPT sign-in" in Settings (issue 16): signs in with ChatGPT
- * on this phone, asks for one short reply, and gets new tokens. It is a test
- * for the solo version (issue 12), not a feature for learners.
+ * The "ChatGPT" section of Settings (issue 16): signs in with ChatGPT
+ * on this phone, asks for one short reply, and gets new tokens. Slice E of
+ * issue 12 replaces it with Providers.
  */
 import { useEffect, useState } from "react";
 
@@ -30,7 +30,7 @@ export function ChatGPTTestSection() {
 		phone?.auth.account().then(setAccount, (e: unknown) => setError(describeError(e)));
 	}, [phone]);
 
-	const title = "Developer: ChatGPT sign-in";
+	const title = "ChatGPT";
 	if (!phone)
 		return (
 			<Section title={title}>
@@ -72,10 +72,7 @@ export function ChatGPTTestSection() {
 	}
 
 	return (
-		<Section
-			title={title}
-			hint="A test for lessons without a computer. It uses your ChatGPT plan for one short reply."
-		>
+		<Section title={title} hint="Lessons on this phone use your ChatGPT plan.">
 			{account?.tokens ? (
 				<>
 					<Body testID="chatgpt-account">{`Signed in: ${account.email ?? "ChatGPT account"}`}</Body>

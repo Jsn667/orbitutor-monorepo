@@ -989,7 +989,7 @@ Slices:
 
 **The user approved the mockup `settings-v2.png` on 2026-12-04.** It is on the user's Mac in the session notes, folder `first-screen-mockup` (`settings-v2.html` is the source). Build order: C, E, F, then D.
 
-Start of C and E (nothing is built yet):
+Start of C and E (C is built, see below):
 
 1. List the error states of C and E here, before the code (for example: the sign-in is stopped, the key is wrong, the provider refuses, no internet, a saved model is gone, no provider is connected).
 2. Write the new network decision (D-026) in `docs/DECISIONS.md`. Today only `src/lib/openai-network.ts` reaches the internet, and only two OpenAI hosts. Each subscription and each key needs its own hosts. Update `docs/TRANSPORT-SECURITY.md` and the ESLint guard with it. Rule from the mockup of 2026-12-04: a key is saved in the Keychain and goes only to its own provider.
@@ -1005,6 +1005,31 @@ Facts for E:
 - Screenshots of the desktop settings: copy the fork with `git archive` to a temporary folder, add `node_modules` (also those in `plugins/*`), and run `npm run dev` with a temporary `LH_DATA_DIR`, `LH_AUTH_FILE` and `LH_IGNORE_ENV_KEYS=1`. Delete the copy after.
 - The local fork checkout `~/Development/orbitutor` is 8 commits behind `fork/mobile/phone-access` (0.8.0, not 0.9.0). `components/settings` and `src/core` are the same in both. The phone engine is built from this checkout, so check the other engine files before the next build.
 - The web page title of the desktop app still says "Learning Harness" (`app/layout.tsx`, also in 0.9.0). Not fixed.
+
+### Slice C: the first screen (built 2026-12-04)
+
+How it works:
+
+- `src/app/welcome.tsx` is the first screen of an unpaired phone. "Pair with a computer" opens the pairing. "Use without a computer" saves the choice and opens the home screen.
+- Settings, "Where lessons run" (`src/app/where-lessons-run.tsx`) changes the choice. With no pairing, "On your computer" opens the pairing first. The lessons move only after the pairing works.
+- The choice is in the flag record (`chosen`). The flag "On phone" now says only if the build offers lessons on the phone. It is off by default, so a release build opens on the pairing, as before.
+- A test build for a new learner needs `EXPO_PUBLIC_LH_FLAGS=onPhone=1`. The developer switch is in Settings, and an unpaired phone cannot open Settings.
+- Until slice E, the "ChatGPT" section in Settings is the sign-in for lessons on this phone.
+
+Error states (each has a test):
+
+| Error state                                          | What happens                                                        | Message                                          |
+| ---------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------ |
+| The choice cannot be saved                           | The screen and the mode stay as they were                           | The phone could not save your choice. Try again. |
+| The saved choice cannot be read, or it is damaged    | The app starts with the build defaults                              | None. The first screen asks again if it must     |
+| The pairing from Settings fails or is cancelled      | Lessons stay on this phone                                          | The messages of the pairing                      |
+| The pairing works, but the choice cannot be saved    | Lessons stay on this phone. The pairing stays, so one tap is enough | The phone could not save your choice. Try again. |
+| The computer removed this phone                      | The first screen opens                                              | The message of the pairing, at the top           |
+| A newer build no longer offers lessons on this phone | Lessons run on the computer. The phone keeps its saved lessons      | None                                             |
+
+Some messages named the Mac when the lesson ran on this phone. They are now neutral (for example "This session is not here anymore."). PR #47 changes some of the same lines: keep the neutral text at the merge.
+
+Not checked: the Simulator and the iPhone.
 
 ### Slice A: built (2026-12-04), waits for the user's real lesson
 

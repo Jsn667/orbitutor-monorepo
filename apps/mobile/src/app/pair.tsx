@@ -9,6 +9,7 @@
  */
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from "expo-camera";
 import * as Device from "expo-device";
+import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, TextInput, View } from "react-native";
 
@@ -56,7 +57,9 @@ export default function PairScreen() {
 				signal: controller.signal,
 				onWaitingForAllow: () => setWaiting(true),
 			});
-			// The root layout now shows the home screen.
+			// The root layout now shows the home screen. From Settings, "Where
+			// lessons run" moves the lessons to the computer.
+			if (state.status === "onPhone") router.back();
 		} catch (err) {
 			// Cancel is not an error: the screen is ready for a new code.
 			if (!(err instanceof PairingCancelledError)) setError(describeError(err));

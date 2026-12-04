@@ -160,7 +160,7 @@ export async function readSession(
 	const res = await fetchImpl(`/api/chats/${id}`);
 	hooks.onResponse?.();
 	if (res.status === 404)
-		throw new UserFacingError(userMessage("This session is not on the computer any more."));
+		throw new UserFacingError(userMessage("This session is not here anymore."));
 	if (!res.ok) throw await failure(res);
 	const body = (await res.json()) as {
 		title?: unknown;

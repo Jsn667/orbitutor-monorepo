@@ -164,8 +164,6 @@ describe("readSession", () => {
 
 	it("says that the session is gone on 404", async () => {
 		const { fetchImpl } = fakeFetch(() => json({ error: "Not found" }, 404));
-		await expect(readSession(fetchImpl, "c1")).rejects.toThrow(
-			"This session is not on the computer any more.",
-		);
+		await expect(readSession(fetchImpl, "c1")).rejects.toThrow("This session is not here anymore.");
 	});
 });
