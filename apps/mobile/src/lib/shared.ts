@@ -232,7 +232,11 @@ export {
 } from "@orbitutor/core/contracts/graph";
 export type { JobRecord } from "@orbitutor/core/contracts/jobs";
 export { danglingQuestionOf, problemCountOf } from "@orbitutor/core/native-messages";
-export { sanitizeUserSettings, type UserSettings } from "@orbitutor/core/settings";
+export {
+	FACTORY_SETTINGS,
+	sanitizeUserSettings,
+	type UserSettings,
+} from "@orbitutor/core/settings";
 // Lessons on this phone (issue 12): the desktop's input rules and event bus.
 export {
 	ChatInputError,

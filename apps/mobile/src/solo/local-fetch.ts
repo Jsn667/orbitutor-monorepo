@@ -3,7 +3,14 @@
  * shared SessionModel use this fetch in place of the Mac fetch, so they are
  * the same in both modes. Only the routes that the screens use are here.
  */
-import { chatGPTCatalog } from "lh-solo-engine";
+import {
+	abortExtraction,
+	chatGPTCatalog,
+	compactionInFlight,
+	extractionStatuses,
+	graphCostSummary,
+	graphSnapshot,
+} from "lh-solo-engine";
 
 import {
 	ChatInputError,
@@ -101,39 +108,50 @@ function eventStream(): ReadableStream<Uint8Array> {
 	});
 }
 
-/** No graph yet: the extraction comes with slice B. */
-const NO_STAGE = { dollars: 0, unpricedRuns: 0, runs: 0, tokens: {} };
+/** Features with no data on the phone. */
 const READS: Record<string, unknown> = {
-	"/api/graph": {
-		nodes: [],
-		propositions: [],
-		edges: [],
-		logicalEdges: [],
-		impLinks: [],
-		chains: [],
-		clusters: [],
-		sessions: {},
-		fileSources: {},
-		nodeSessions: {},
-	},
-	"/api/graph/sources": { organization: { version: 1, folders: [], placements: {} }, sources: [] },
-	"/api/graph/costs": {
-		totalDollars: 0,
-		unpricedRuns: 0,
-		stages: { extraction: NO_STAGE, audit: NO_STAGE },
-		runs: [],
-	},
-	"/api/graph/status": { runs: [] },
 	"/api/jobs": { jobs: [] },
 	"/api/settings": { settings: null },
 };
 
 export function createLocalFetch(
-	store: Pick<LocalStore, "chats">,
+	store: Pick<LocalStore, "chats" | "graph">,
 	turns: LessonTurns,
 ): typeof globalThis.fetch {
-	const { chats } = store;
+	const { chats, graph } = store;
 	const mine = (id: string) => chats.originOf(id) === "local";
+	const myChats = () => chats.listChats().filter((c) => mine(c.id));
+
+	/** The graph reads of the desktop. Folders come with a later slice. */
+	const GRAPH: Record<string, () => unknown> = {
+		"/api/graph": () => graphSnapshot({ chatStore: chats, graphStore: graph }),
+		"/api/graph/sources": () => ({
+			organization: { version: 1, folders: [], placements: {} },
+			sources: myChats().map((c) => ({
+				id: c.id,
+				kind: "chat",
+				chatKind: c.kind,
+				label: c.title,
+				createdAt: c.createdAt,
+			})),
+		}),
+		// The learner's plan pays, so no run has a price.
+		"/api/graph/costs": () =>
+			graphCostSummary(
+				{ chats: myChats().flatMap((c) => chats.getChat(c.id) ?? []), sources: [] },
+				() => null,
+			),
+		"/api/graph/status": () => ({
+			runs: extractionStatuses().map(({ chatId, part, phase, startedAt, usage }) => ({
+				id: part ? `${chatId}#${part.i}` : chatId,
+				chatId,
+				title: (chats.getChat(chatId)?.title ?? "") + (part ? ` · ${part.i}/${part.n}` : ""),
+				phase,
+				startedAt,
+				usage,
+			})),
+		}),
+	};
 
 	function recordBody(record: ChatRecord) {
 		const { imageSnapshots: _images, ...rest } = record;
@@ -142,14 +160,16 @@ export function createLocalFetch(
 			pricing: sessionCost(record, () => null),
 			turnInFlight: turns.running(record.id),
 			turnError: turns.failure(record.id),
-			compacting: false,
+			compacting: compactionInFlight(record.id),
 		};
 	}
 
 	function create(body: Record<string, unknown>) {
-		if (body.kind === "practice") throw new SoloRefusal("notYet");
 		const title = typeof body.title === "string" ? body.title : "";
-		const chat = chats.createChat(titleFromPrompt(title || "Untitled session"));
+		const chat = chats.createChat(
+			titleFromPrompt(title || "Untitled session"),
+			body.kind === "practice" ? "practice" : undefined,
+		);
 		emit("chats-changed", {});
 		return json({ id: chat.id, title: chat.title });
 	}
@@ -209,6 +229,7 @@ export function createLocalFetch(
 		>;
 		const path = url.pathname;
 		if (method === "GET" && path in READS) return json(READS[path]);
+		if (method === "GET" && path in GRAPH) return json(GRAPH[path]!());
 		const found = /^\/api\/chats\/([A-Za-z0-9_-]+)(?:\/([a-z-]+))?$/.exec(path);
 		if (found)
 			return session(found[1]!, found[2] ?? "", method, url.searchParams, body, init.signal);
@@ -219,10 +240,11 @@ export function createLocalFetch(
 				return json({ models: chatGPTCatalog() });
 			case "GET /api/chats":
 				return json({
-					chats: chats
-						.listChats()
-						.filter((c) => mine(c.id))
-						.map((c) => ({ ...c, busy: turns.running(c.id), compacting: false })),
+					chats: myChats().map((c) => ({
+						...c,
+						busy: turns.running(c.id),
+						compacting: compactionInFlight(c.id),
+					})),
 				});
 			case "POST /api/chats":
 				return create(body);
@@ -233,6 +255,8 @@ export function createLocalFetch(
 				return json({ ok: true });
 			}
 			case "POST /api/activity/abort":
+				if (body.kind === "extraction")
+					return json({ ok: true, found: abortExtraction(String(body.id)) });
 				return typeof body.id === "string" && turns.abort(body.id)
 					? json({ ok: true })
 					: error("not_running", 409);

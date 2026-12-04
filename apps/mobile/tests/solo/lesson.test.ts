@@ -280,9 +280,8 @@ it("dismisses a question with no reply from the teacher", async () => {
 
 it("refuses the features that are not on the phone yet", async () => {
 	const a = app([]);
-	const res = await a.post("/api/chats", { title: "x", kind: "practice" });
-	expect(await res.json()).toEqual({ error: "solo:notYet" });
-	expect((await a.post("/api/graph/sources", {})).status).toBe(503);
+	const res = await a.post("/api/graph/sources", {});
+	expect([res.status, await res.json()]).toEqual([503, { error: "solo:notYet" }]);
 });
 
 it("does not show the sessions that the phone copied from the Mac", async () => {

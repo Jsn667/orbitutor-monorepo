@@ -6,14 +6,23 @@
  * - The input is saved before the turn starts.
  * - One turn at a time for each session.
  * - When the probe ends, the teacher starts by itself.
+ * - A lesson updates the knowledge graph after a turn. Practice does not.
+ * - A long session gets a summary between turns.
  */
 import {
 	collectToolCallIds,
+	composeInstructions,
+	createExtractionPipeline,
+	createPhonePracticeAgent,
 	createProberAgent,
 	createTeacherAgent,
+	effectiveThresholdTokens,
+	ensureCompacted,
+	kickCompaction,
 	persistTurn,
 	PHONE_TOOLS_OFF,
 	runPiTurn,
+	triggerExtraction,
 	TurnPersistenceError,
 	chatGPTStreamError,
 	type LessonAgent,
@@ -27,6 +36,7 @@ import {
 	dismissAppends,
 	ChatInputError,
 	emit,
+	FACTORY_SETTINGS,
 	hasProbeDone,
 	hasUnresolvedQuestion,
 	inputAppends,
@@ -74,20 +84,33 @@ export const REPLY_STOPPED = "The reply stopped before it was complete.";
 type TurnInput = ChatInput | { type: "steers"; steers: LhMessage[] };
 
 export interface LessonTurnsDeps {
-	store: Pick<LocalStore, "chats" | "jobs">;
+	store: Pick<LocalStore, "chats" | "graph" | "jobs">;
 	/** The model for a session. Throws a SoloRefusal. */
 	openEngine(record: ChatRecord): Promise<PiEngine>;
 	now?: () => string;
 	/** How often a live reply updates the screen. Default: the engine's 100 ms. */
 	updateFlushMs?: number;
+	/** New text that starts a graph update, and context that starts a summary, in tokens. */
+	limits?: { graph: number; context: number };
 }
+
+/** Messages of the learner (or of the app for them) that a reply must follow. */
+const NEEDS_REPLY = ["probe-handoff", "practice-thinking", "practice-next"];
 
 export type LessonTurns = ReturnType<typeof createLessonTurns>;
 
 export function createLessonTurns(deps: LessonTurnsDeps) {
-	const { chats, jobs } = deps.store;
+	const { chats, graph, jobs } = deps.store;
+	const stores = { chatStore: chats, graphStore: graph };
+	const limits = deps.limits ?? {
+		graph: FACTORY_SETTINGS.graph.extractionChunkTokens,
+		context: FACTORY_SETTINGS.compaction.thresholdTokens,
+	};
 	const now = deps.now ?? (() => new Date().toISOString());
-	const live = new Map<string, { agent: LessonAgent; handle?: PiTurnHandle }>();
+	const live = new Map<string, { agent: LessonAgent; engine: PiEngine; handle?: PiTurnHandle }>();
+	/** The graph updates use the model of the newest turn. */
+	let newest: PiEngine | undefined;
+	const extraction = createExtractionPipeline({ ...stores, engineFor: () => newest });
 	const failures = new Map<string, string>();
 	/** Messages that the learner sent during a turn and that no turn took yet. */
 	const waiting = new Map<string, LhMessage[]>();
@@ -144,7 +167,7 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 			(m) => m.role !== "custom" || !["plan-block", "compaction"].includes(m.customType),
 		);
 		const unanswered =
-			last?.role === "user" || (last?.role === "custom" && last.customType === "probe-handoff");
+			last?.role === "user" || (last?.role === "custom" && NEEDS_REPLY.includes(last.customType));
 		if (unanswered || needsContinuation(messages)) saveFailedReply(id, messages);
 	}
 
@@ -170,8 +193,25 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 		}
 	}
 
+	function summaryOf(record: ChatRecord, engine: PiEngine) {
+		const practice = record.kind === "practice";
+		const { provider, id, contextWindow } = engine.model;
+		return {
+			chatStore: chats,
+			engine,
+			canStart: () => !live.has(record.id),
+			modelId: `${provider}:${id}`,
+			kind: practice ? "practice" : hasProbeDone(record.messages) ? "teach" : "probe",
+			thresholdTokens: effectiveThresholdTokens(limits.context, contextWindow),
+			systemPromptTokens: Math.ceil(
+				composeInstructions(practice ? "practice" : "teacher").length / 4,
+			),
+		} as const;
+	}
+
 	/** The turn ended and its record is saved (or could not be saved). */
 	function end(id: string) {
+		const engine = live.get(id)?.engine;
 		try {
 			applyDismissal(id);
 		} catch (error) {
@@ -183,6 +223,11 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 		if (left.length > 0) waiting.set(id, left);
 		else waiting.delete(id);
 		emit("turn-settled", { chatId: id });
+		// The summary starts now, while the learner reads.
+		kickCompaction(() => {
+			const record = chats.getChat(id);
+			return record && engine ? summaryOf(record, engine) : null;
+		}, id);
 		const steer = handoffs.get(id);
 		handoffs.delete(id);
 		if (steer && hasProbeDone(chats.getChat(id)?.messages ?? []))
@@ -227,14 +272,25 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 					reasoningTokens: u.reasoning ?? 0,
 				}),
 		};
-		const agent = hasProbeDone(messages)
-			? createTeacherAgent(context, options)
-			: createProberAgent(
-					{ ...context, deliver: (steer) => void handoffs.set(id, steer) },
+		const practice = record.kind === "practice";
+		const agent = practice
+			? createPhonePracticeAgent(
+					{ chatId: id, chatStore: chats, graphNodes: () => graph.readNodes(), graph: stores },
 					options,
-				);
-		const turn: { agent: LessonAgent; handle?: PiTurnHandle } = { agent };
+				)
+			: hasProbeDone(messages)
+				? createTeacherAgent(context, options)
+				: createProberAgent(
+						{
+							...context,
+							graphStore: graph,
+							deliver: (steer) => void handoffs.set(id, steer),
+						},
+						options,
+					);
+		const turn: { agent: LessonAgent; engine: PiEngine; handle?: PiTurnHandle } = { agent, engine };
 		live.set(id, turn);
+		newest = engine;
 		failures.delete(id);
 		for (const message of waiting.get(id) ?? []) agent.steer(message);
 		const turnId = crypto.randomUUID();
@@ -262,6 +318,7 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 							model: `${engine.model.provider}:${engine.model.id}`,
 							steps,
 						});
+					if (!practice) triggerExtraction(stores, extraction, id, limits.graph);
 					end(id);
 				},
 			});
@@ -276,12 +333,24 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 	async function run(id: string, input: TurnInput): Promise<void> {
 		const before = get(id);
 		if (!before) throw new ChatInputError("Unknown chat");
-		if (before.kind === "practice") throw new SoloRefusal("notYet");
 		// The input must fit the record before the phone asks for a model.
 		if (input.type !== "steers") assertNativeSubmissionTarget(before.messages, input);
 		if (input.type === "retry") retryDrops(before.messages);
 		else appendsFor(before, input);
 		const engine = await deps.openEngine(before);
+		await ensureCompacted(
+			{
+				...summaryOf(before, engine),
+				projectMessages(current) {
+					try {
+						return [...current.messages, ...appendsFor(current, input)];
+					} catch {
+						return current.messages; // the checks below refuse this input
+					}
+				},
+			},
+			id,
+		);
 		const record = chats.getChat(id);
 		if (!record) throw new ChatInputError("Unknown chat");
 		start(record, input, engine);

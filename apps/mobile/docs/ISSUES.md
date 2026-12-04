@@ -1019,6 +1019,20 @@ Open:
 
 Release gate: the "On phone" flag stays off for learners until A to D are done. Other releases can go out before that.
 
+### Slice B: practice, the graph and long lessons
+
+Error states (listed before the code, 2026-12-04; each has a test in `tests/solo/`):
+
+| Error state                                         | What happens                                                                   | Message                                              |
+| --------------------------------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| The app closes during a reply in a practice session | At the next open, the session shows a failed reply. Try again asks again       | The reply stopped before it was complete. Try again. |
+| The graph update fails (plan limit, no internet)    | The lesson goes on. Nothing is saved, so the next turn updates the graph again | None: the learner's work is not affected             |
+| The app closes during a graph update                | The same                                                                       | None                                                 |
+| The summary of a long lesson fails                  | The lesson goes on with the full text. The next turn tries the summary again   | None, as long as the model still accepts the length  |
+| A message comes while the summary is made           | The message waits for the summary, then the turn starts                        | The desktop's "compacting" state                     |
+| The graph on the phone comes from a newer app       | The Graph tab shows an error. Lessons go on                                    | The phone could not answer the request.              |
+| A graph or folder change from the phone             | Refused                                                                        | Lessons on this phone cannot do this yet.            |
+
 ### Old scope
 
 - Upstream agents, tools, prompts (bundled as strings) and the turn runner with SQLite ports; Anthropic key in the Keychain; compaction; cost meter; extraction and auditor.

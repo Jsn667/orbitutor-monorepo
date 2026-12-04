@@ -8,15 +8,41 @@ import { OPENAI_MODELS } from "@earendil-works/pi-ai/providers/openai.models";
 import { chatGPTStream } from "@orbitutor/server/agent/chatgpt-stream.ts";
 import { DEFAULT_THINKING_ORDER } from "@orbitutor/core/settings";
 import type { PiEngine } from "@orbitutor/server/agent/models.ts";
+import {
+	createPracticeAgent,
+	type AgentBuildOptions,
+} from "@orbitutor/server/agent/teacher-agent.ts";
 import { phoneChatGPTBridge } from "./chatgpt-bridge";
+import { practiceTools, type PracticeToolContext } from "@orbitutor/server/agent/tools/practice.ts";
 
-export { createProberAgent, createTeacherAgent } from "@orbitutor/server/agent/teacher-agent.ts";
+export {
+	composeInstructions,
+	createProberAgent,
+	createTeacherAgent,
+} from "@orbitutor/server/agent/teacher-agent.ts";
+export {
+	abortExtraction,
+	createExtractionPipeline,
+	extractionStatuses,
+} from "@orbitutor/server/agent/subagents/extraction.ts";
+export {
+	compactionInFlight,
+	effectiveThresholdTokens,
+	ensureCompacted,
+	kickCompaction,
+} from "@orbitutor/server/server/compaction.ts";
+export { graphSnapshot } from "@orbitutor/core/graph";
+export { graphCostSummary } from "@orbitutor/core/cost-summary";
 export type { AgentBuildOptions, TeachingAgent } from "@orbitutor/server/agent/teacher-agent.ts";
 export type { PiEngine } from "@orbitutor/server/agent/models.ts";
 export { chatGPTStreamError } from "@orbitutor/server/agent/chatgpt-stream.ts";
 export { runPiTurn, type PiTurnHandle } from "@orbitutor/server/server/pi/ui-stream.ts";
 export { collectToolCallIds } from "@orbitutor/server/server/pi/call-ids.ts";
-export { persistTurn, TurnPersistenceError } from "@orbitutor/server/server/turn-service.ts";
+export {
+	persistTurn,
+	triggerExtraction,
+	TurnPersistenceError,
+} from "@orbitutor/server/server/turn-service.ts";
 export { configureChatGPT } from "./chatgpt-bridge";
 
 /** Tools that cannot run on the phone (no files, no sub-agents). */
@@ -26,6 +52,12 @@ export const PHONE_TOOLS_OFF: Record<string, boolean> = Object.fromEntries(
 		false,
 	]),
 );
+
+/** The desktop's practice agent. It does not filter its own tools, so the phone does. */
+export function createPhonePracticeAgent(context: PracticeToolContext, options: AgentBuildOptions) {
+	const tools = Object.entries(practiceTools(context)).filter(([t]) => !(t in PHONE_TOOLS_OFF));
+	return createPracticeAgent(context, { ...options, tools: Object.fromEntries(tools) });
+}
 
 type Model = PiEngine["model"];
 const CATALOG = Object.values(OPENAI_MODELS) as unknown as Model[];

@@ -4,7 +4,17 @@
  * source has Node types that the app's type check does not know.
  */
 declare module "lh-solo-engine" {
-	import type { CallUsage, ChatStore, JobStore, LhMessage } from "@/lib/shared";
+	import type {
+		CallUsage,
+		ChatRecord,
+		ChatStore,
+		GraphCostSummary,
+		GraphNode,
+		GraphSnapshot,
+		GraphStore,
+		JobStore,
+		LhMessage,
+	} from "@/lib/shared";
 
 	export interface EngineModel {
 		id: string;
@@ -42,11 +52,74 @@ declare module "lh-solo-engine" {
 		jobStore: JobStore;
 		spawn(): void;
 	}
+	/** The learner's graph, for the agents that may read it. */
+	interface Stores {
+		chatStore: ChatStore;
+		graphStore: GraphStore;
+	}
 	export function createProberAgent(
-		context: AgentContext & { deliver(steer: LhMessage): void },
+		context: AgentContext & { deliver(steer: LhMessage): void; graphStore: GraphStore },
 		options: AgentOptions,
 	): LessonAgent;
 	export function createTeacherAgent(context: AgentContext, options: AgentOptions): LessonAgent;
+
+	export function createPhonePracticeAgent(
+		context: {
+			chatId: string;
+			chatStore: ChatStore;
+			graphNodes(): readonly GraphNode[];
+			graph: Stores;
+		},
+		options: AgentOptions,
+	): LessonAgent;
+	/** The system prompt of an agent. */
+	export function composeInstructions(agent: "prober" | "teacher" | "practice"): string;
+
+	// The knowledge graph
+	export interface ExtractionPipeline {
+		runExtraction(chatId: string): Promise<unknown>;
+	}
+	export function createExtractionPipeline(
+		deps: Stores & { engineFor(): PiEngine | undefined },
+	): ExtractionPipeline;
+	/** Starts a graph update when the session has enough new text. Never throws. */
+	export function triggerExtraction(
+		stores: Stores,
+		pipeline: ExtractionPipeline,
+		chatId: string,
+		chunkTokens: number,
+	): void;
+	export function extractionStatuses(): {
+		chatId: string;
+		part?: { i: number; n: number };
+		phase: string;
+		startedAt: number;
+		usage: unknown;
+	}[];
+	export function abortExtraction(chatId: string): boolean;
+	export function graphSnapshot(stores: Stores): GraphSnapshot;
+	export function graphCostSummary(
+		input: { chats: Pick<ChatRecord, "title" | "extractions">[]; sources: never[] },
+		price: () => null,
+	): GraphCostSummary;
+
+	// Long lessons
+	export interface CompactionDeps {
+		chatStore: ChatStore;
+		engine: PiEngine;
+		canStart(): boolean;
+		modelId: string;
+		kind: "teach" | "practice" | "probe";
+		thresholdTokens: number;
+		systemPromptTokens: number;
+		projectMessages?(record: ChatRecord): readonly LhMessage[];
+	}
+	/** Waits for a running summary, and makes one when the session is too long. */
+	export function ensureCompacted(deps: CompactionDeps, chatId: string): Promise<void>;
+	/** Starts a summary in the background when the session is too long. */
+	export function kickCompaction(deps: () => CompactionDeps | null, chatId: string): void;
+	export function compactionInFlight(chatId: string): boolean;
+	export function effectiveThresholdTokens(setting: number, contextWindow: number): number;
 
 	export interface PiTurnHandle {
 		/** The turn's events from its start, then live. A cancel ends only this view. */

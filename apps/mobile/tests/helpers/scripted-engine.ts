@@ -4,8 +4,9 @@ import { chatGPTModel, type PiEngine } from "lh-solo-engine";
 type Block =
 	| { type: "text"; text: string }
 	| { type: "toolCall"; id: string; name: string; arguments: unknown };
-/** The blocks of a reply, an error text, or a reply that waits until the test ends it. */
-export type Scripted = Block[] | { error: string } | Promise<Block[]>;
+/** The blocks of a reply, an error text, a reply that waits until the test ends it, or one made from the request. */
+export type Scripted =
+	Block[] | { error: string } | Promise<Block[]> | ((context: unknown) => Block[]);
 
 let calls = 0;
 export const say = (text: string): Block => ({ type: "text", text });
@@ -56,7 +57,10 @@ export function scriptedEngine(replies: Scripted[]) {
 			signal?.addEventListener("abort", () => done(null)),
 		);
 		const result = (async () => {
-			const reply = await Promise.race([next, aborted]);
+			const reply = await Promise.race([
+				typeof next === "function" ? next(context) : next,
+				aborted,
+			]);
 			if (!reply) return message([], "aborted", "aborted");
 			if ("error" in reply) return message([], "error", reply.error);
 			return message(reply, reply.some((b) => b.type === "toolCall") ? "toolUse" : "stop");

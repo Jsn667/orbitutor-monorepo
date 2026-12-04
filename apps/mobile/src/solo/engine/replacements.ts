@@ -34,6 +34,8 @@ export const piEngineFor = unavailable;
 // agent/provider-events.ts and agent/background-capture.ts
 export const providerEventObserver = () => undefined;
 export const capturePreparedBackgroundPayload = () => {};
+export const createBackgroundCapture = () => undefined;
+export const backgroundCaptureStream = <T>(streamFn: T) => streamFn;
 
 // agent/prompt-segments.ts: the desktop's own segments, read at build time.
 export function effectivePromptSegments(agent: "prober" | "teacher" | "practice") {
