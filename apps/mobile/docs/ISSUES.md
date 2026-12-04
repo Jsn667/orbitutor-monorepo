@@ -1105,6 +1105,44 @@ Good to know:
 - Checked on 2026-12-04 on the iPhone SE Simulator (Release build), alone and with the test computer. Found and fixed: the text of the iOS status bar did not follow the theme, the switches of all settings were too high, and "Set up your models" opened at each start of the app.
 - Not checked: the iPhone, and the web pages inside a lesson (math, charts, demos) in the new themes.
 
+### Slice F: figures, demos, research and PDFs (planned 2026-12-04, waits for the user's approval)
+
+The mockup is `first-screen-mockup/assistants.html` and `.png` (session notes folder). Branch: `feat/12-f-assistants`, on `feat/12-e4-appearance`.
+
+Approach: the phone runs the desktop's own assistants (fork `src/agent/subagents/runner.ts`). Only the desktop-only parts get a phone version:
+
+- The desktop tests a demo and draws a figure in a hidden Chrome (`HeadlessApi`). The phone uses a hidden WebView, with the same page rules as the demos in the lesson (D-018). So a demo that the phone blocks fails its test before the learner sees it.
+- Results go into the lesson with the desktop's rules (fork `src/server/jobs.ts`): into the running turn, or in a new turn when no question is open.
+- Models: Cheap for research and demos, Vision for figures and PDFs, as on the desktop.
+
+Two parts, each with its own PR:
+
+- **F1.** Research, demos and figures. The assistant cards in the lesson. The Tools switches, Search engine and the Search keys.
+- **F2.** Attached pictures and PDFs: the paperclip, `pdf`, `show_image`, and a figure on a learner's picture or PDF page. It needs new native packages, so it needs a new build. The paperclip shows only while lessons run on this phone.
+
+Network decision to write before the code (D-028): research must read pages of any site, and D-026 allows only provider addresses. Proposal: a second fetch, only for research. It sends no key and no cookie, uses HTTPS only, and refuses local names and IP addresses, also after a redirect. Search keys use the provider rule of D-026.
+
+Error states (each gets a test):
+
+| Error state                                         | What happens                                                | Message                                                     |
+| --------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------- |
+| An assistant fails (limit, no internet, bad result) | The card shows it. The teacher gets the failure and goes on | Figure agent failed                                         |
+| No model for the assistant, or its key is gone      | The assistant does not start. The teacher gets the failure  | Figure agent needs model setup (with a button to the setup) |
+| The app closes or stops in the background           | The assistant starts again when the app opens               | The card shows the assistant as running                     |
+| A result comes while a question is open             | The result waits for the answer                             | None                                                        |
+| The turn with a result does not start               | The result stays saved and comes with the next turn         | None                                                        |
+| The session is deleted during the work              | The assistant stops. Its result is dropped                  | None                                                        |
+| The hidden page stops or does not answer            | The test fails, and the assistant tries again               | None, or the card shows that it failed                      |
+| A demo needs a file that the phone blocks           | The test fails, and the assistant fixes the demo            | The same                                                    |
+| No search key                                       | Research reads known pages only, and its result says so     | Add a search key in Providers to search the web             |
+| The chosen search engine has no key                 | The same. The phone does not use another engine             | The same                                                    |
+| A page is not public, not HTTPS or too large        | Research gets a refusal and tries another page              | None                                                        |
+| The picker is cancelled (F2)                        | The text stays                                              | None                                                        |
+| The file cannot be read or copied (F2)              | It is not attached. The text stays                          | The phone could not attach this file. Try again.            |
+| The file type or size does not work (F2)            | The same                                                    | The phone can attach pictures and PDFs of up to 25 MB.      |
+| A PDF is damaged or has a password (F2)             | The PDF reader fails, and the teacher says it               | PDF reader failed                                           |
+| An attached file is gone (F2)                       | The teacher gets the failure                                | None                                                        |
+
 ### Slice A: built (2026-12-04), waits for the user's real lesson
 
 How to turn it on (developers only, no new screen): Settings, General, "Developer: modes", On phone on, then Mac remote off. Mac remote on brings the Mac's lessons back. No data is deleted.
