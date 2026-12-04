@@ -1310,3 +1310,38 @@ Scope:
   - Version: phone release #23 is held. Change `release-as` in `release-please-config.json` to `0.9.0` when the beta is ready, so the first phone release is the beta build.
 
 Error states (part A): none new. A "Coming soon" row has no action. A tap on it does nothing and shows no error. VoiceOver reads "On phone, coming soon, not available".
+
+## 25 Pairing with "Allow" on the Mac (desktop protocol 3) `doing`
+
+The 2026-12-03 security review of the desktop gateway (fork PR cnovelles/learnharness#15) added a confirmation step: the Mac asks "Allow <phone>?" before it gives a token. The owner chose a poll design, like the OAuth device flow (RFC 8628). The QR payload says `"lh": 3`.
+
+Flow:
+
+1. `POST /phone/v1/pair` with the code. A right code gets 202 `{status: "pending", pairingId, pollAfterMs, expiresInMs, protocol: 3}`. The code is spent.
+2. The phone polls `GET /phone/v1/pair/<pairingId>` (no token) at the same address, every `pollAfterMs`. 202 means "not answered yet". 200 carries the token one time.
+
+Phone scope:
+
+- Accept `lh: 2` (the old flow: the POST answers 200 with the token) and `lh: 3`. The phone app ships before the 0.9.0 desktop, so no user sees "update the app" in normal use.
+- Each request keeps the 4 s timeout. The whole wait stops at `expiresInMs` plus 10 s.
+- While the phone polls, the pairing screen shows "Confirm on the Mac: click Allow." and a Cancel button (owner decision, 2026-12-03).
+
+Error states (each has a test in `tests/pairing.test.ts`, `tests/connection-monitor.test.ts` or `tests/app-pairing.test.tsx`):
+
+| State                                                                                        | Text on the phone                                                                                          |
+| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| A QR code from another protocol (`lh` not 2 or 3)                                            | "This pairing code is from a different OrbiTutor version. Update the app on the Mac and on the phone."     |
+| 401: wrong or expired code                                                                   | "The pairing code is not valid or has expired. Show a new QR code on the Mac."                             |
+| 429: too many wrong codes from this phone                                                    | "Too many wrong pairing codes came from this phone. Show a new QR code on the Mac."                        |
+| 403: "Don't Allow" on the Mac                                                                | "The Mac did not allow this phone. Show a new QR code on the Mac to try again."                            |
+| 408: no one answered on the Mac in time                                                      | "No one allowed this phone on the Mac in time. Show a new QR code on the Mac, and then try again."         |
+| 500: the Mac could not show the prompt                                                       | "The Mac could not ask you to allow this phone. Show a new QR code on the Mac, and then try again."        |
+| 404: the Mac no longer knows the pairing (no poll for 20 s, or the result was not collected) | "This pairing ended on the Mac. Show a new QR code on the Mac, and then try again."                        |
+| A network error or a timeout on one poll                                                     | Not final. The phone polls again.                                                                          |
+| No final answer before `expiresInMs` plus 10 s                                               | "The Mac stopped answering. Show a new QR code on the Mac, and then try again."                            |
+| A 202 without a valid `pairingId`, or a 200 without a token                                  | "The Mac sent an invalid pairing answer."                                                                  |
+| An answer with another protocol number                                                       | "The Mac runs a different phone protocol version."                                                         |
+| Any other status                                                                             | "The Mac refused the pairing. Show a new QR code on the Mac, and then try again."                          |
+| Cancel on the phone                                                                          | No error. The polls stop, and the screen is ready for a new QR code. The Mac closes its prompt after 20 s. |
+
+The phone never shows the server's `error` text. A poll goes only to the address that answered the POST, through the pinned fetch, so the `pairingId` never goes to a server with another certificate.

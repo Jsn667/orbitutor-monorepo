@@ -15,6 +15,7 @@ import {
 	pair,
 	parsePairingPayload,
 	type Connection,
+	type PairOptions,
 	type PinnedFetch,
 } from "./pairing";
 import { userMessage, type UserMessage } from "./user-error";
@@ -44,8 +45,15 @@ export interface ConnectionMonitor {
 	setForeground(foreground: boolean): void;
 	/** Ping now. Resolves after the state is updated. */
 	check(): Promise<void>;
-	/** Parse pairing text (QR or paste), pair, save. Throws PairingError. */
-	pairWith(text: string, deviceName: string): Promise<void>;
+	/**
+	 * Parse pairing text (QR or paste), pair, save. Throws PairingError, or
+	 * PairingCancelledError after an abort of `options.signal`.
+	 */
+	pairWith(
+		text: string,
+		deviceName: string,
+		options?: Pick<PairOptions, "signal" | "onWaitingForAllow">,
+	): Promise<void>;
 	/** Delete the stored connection on this phone. */
 	forget(): Promise<void>;
 	stop(): void;
@@ -142,9 +150,12 @@ export function createConnectionMonitor({
 			if (next) void check();
 		},
 		check,
-		async pairWith(text, deviceName) {
+		async pairWith(text, deviceName, options = {}) {
 			const payload = parsePairingPayload(text);
-			const connection = await pair(payload, deviceName, fetchImpl);
+			const connection = await pair(payload, deviceName, fetchImpl, {
+				signal: options.signal,
+				onWaitingForAllow: options.onWaitingForAllow,
+			});
 			await store.save(connection);
 			generation++;
 			set({

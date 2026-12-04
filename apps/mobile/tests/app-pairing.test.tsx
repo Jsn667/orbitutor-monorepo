@@ -40,6 +40,7 @@ const CODE = "c".repeat(24);
 const PIN = `sha256/${"A".repeat(42)}Q=`;
 /** The pin of the certificate that the fake Mac shows. */
 let mockMacPin = PIN;
+const CODE3 = "d".repeat(24);
 const PAYLOAD = JSON.stringify({
 	lh: 2,
 	name: "Studio Mac",
@@ -48,12 +49,36 @@ const PAYLOAD = JSON.stringify({
 	code: CODE,
 });
 
+/** A QR code from a protocol 3 Mac (it asks "Allow this phone?"). */
+const PAYLOAD3 = PAYLOAD.replace('"lh":2', '"lh":3').replace(CODE, CODE3);
+const PAIRING_ID = "p".repeat(43);
+
 /** The fake Mac. `pingStatus` changes what /phone/v1/ping answers. */
 let pingStatus = 200;
 let pairedDevices: string[] = [];
+/** The answer to a protocol 3 poll: null while the user did not click yet. */
+let allowAnswer: { status: number; body: unknown } | null = null;
+let polls = 0;
 const fakeMac = async (url: string, init?: RequestInit) => {
+	if (url.endsWith(`/phone/v1/pair/${PAIRING_ID}`)) {
+		polls++;
+		const answer = allowAnswer ?? { status: 202, body: { status: "pending", pollAfterMs: 0 } };
+		return new Response(JSON.stringify(answer.body), { status: answer.status });
+	}
 	if (url.endsWith("/phone/v1/pair")) {
 		const body = JSON.parse(String(init?.body));
+		if (body.code === CODE3)
+			// The fast poll (500 ms, the phone's lowest) keeps the test short.
+			return new Response(
+				JSON.stringify({
+					status: "pending",
+					pairingId: PAIRING_ID,
+					pollAfterMs: 0,
+					expiresInMs: 60_000,
+					protocol: 3,
+				}),
+				{ status: 202 },
+			);
 		if (body.code !== CODE)
 			return new Response(
 				JSON.stringify({
@@ -83,6 +108,8 @@ beforeEach(() => {
 	pingStatus = 200;
 	mockMacPin = PIN;
 	pairedDevices = [];
+	allowAnswer = null;
+	polls = 0;
 	fetchMock.mockReset();
 	fetchMock.mockImplementation(fakeMac);
 	globalThis.fetch = fetchMock as unknown as typeof fetch;
@@ -115,6 +142,65 @@ it("a refused code shows the Mac's message and stays on the pair screen", async 
 	expect(await screen.findByText(/The pairing code is not valid or has expired/)).toBeTruthy();
 	expect(screen).toHavePathname("/pair");
 	expect(mockKeychain.size).toBe(0);
+});
+
+describe("a protocol 3 Mac (Allow on the Mac)", () => {
+	const PAIRED3 = {
+		status: 200,
+		body: {
+			status: "paired",
+			token: "t".repeat(43),
+			deviceId: "dev_3",
+			protocol: 3,
+			server: { name: "Studio Mac", version: "0.9.0" },
+		},
+	};
+
+	async function pasteAndPair() {
+		await renderRouter(APP, { initialUrl: "/" });
+		await fireEvent.changeText(await screen.findByTestId("pairing-text"), PAYLOAD3);
+		await fireEvent.press(screen.getByTestId("pair"));
+		expect(await screen.findByText("Confirm on the Mac: click Allow.")).toBeTruthy();
+		expect(screen.getByTestId("pair-cancel")).toBeTruthy();
+		expect(screen.queryByTestId("pairing-text")).toBeNull();
+	}
+
+	it('shows "Confirm on the Mac: click Allow." while it waits, then the connected home', async () => {
+		await pasteAndPair();
+		await waitFor(() => expect(polls).toBeGreaterThan(0));
+		allowAnswer = PAIRED3;
+		expect(await (await inTab("teach")).findByText("Connected · Studio Mac")).toBeTruthy();
+		expect(JSON.parse(mockKeychain.get("lh.connection.v1")!)).toMatchObject({
+			token: "t".repeat(43),
+			deviceId: "dev_3",
+		});
+	});
+
+	it("Cancel stops the wait with no error, stores nothing, and shows the pair form again", async () => {
+		await pasteAndPair();
+		await waitFor(() => expect(polls).toBeGreaterThan(0));
+		await fireEvent.press(screen.getByTestId("pair-cancel"));
+		expect(await screen.findByTestId("pairing-text")).toBeTruthy();
+		expect(screen.queryByTestId("pair-error")).toBeNull();
+		const pollsAtCancel = polls;
+		// renderRouter uses fake timers: move the clock past more poll intervals.
+		await act(() => jest.advanceTimersByTimeAsync(3000));
+		expect(polls).toBe(pollsAtCancel);
+		expect(mockKeychain.size).toBe(0);
+	});
+
+	it("Don't Allow on the Mac shows a clear text, never the Mac's raw text", async () => {
+		allowAnswer = { status: 403, body: { error: "raw gateway text" } };
+		await pasteAndPair();
+		expect(
+			await screen.findByText(
+				"The Mac did not allow this phone. Show a new QR code on the Mac to try again.",
+			),
+		).toBeTruthy();
+		expect(screen.queryByText(/raw gateway text/)).toBeNull();
+		expect(screen).toHavePathname("/pair");
+		expect(mockKeychain.size).toBe(0);
+	});
 });
 
 it("text that is not a pairing code shows a clear error", async () => {

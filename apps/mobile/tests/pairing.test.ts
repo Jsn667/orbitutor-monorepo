@@ -6,14 +6,21 @@
  * The fake network acts like the native PinnedFetch: each server has a
  * certificate pin, and a request whose pin does not match is refused
  * BEFORE the server receives it. `received` shows what each server got.
+ *
+ * Protocol 2 (an older Mac): the POST answers 200 with the token.
+ * Protocol 3 (desktop 0.9.0): the POST answers 202, then the phone polls
+ * GET /phone/v1/pair/<id> until the Mac answers (see `pollingMac` below).
  */
 import {
+	PAIR_WAIT_MARGIN_MS,
+	PairingCancelledError,
 	PairingError,
 	PinMismatchError,
 	findReachableUrl,
 	gatewayOrigin,
 	isValidPin,
 	pair,
+	pairingRefusal,
 	parsePairingPayload,
 	remoteFetch,
 	type Connection,
@@ -101,6 +108,7 @@ describe("gatewayOrigin (new URL())", () => {
 describe("parsePairingPayload", () => {
 	it("reads the name, the https addresses, the pin and the code; ignores space around the text", () => {
 		expect(parsePairingPayload(`  ${payloadText()}\n`)).toEqual({
+			protocol: 2,
 			name: "Studio Mac",
 			urls: [TAILSCALE, LAN],
 			pin: PIN,
@@ -122,13 +130,16 @@ describe("parsePairingPayload", () => {
 		expect(() => parsePairingPayload("null")).toThrow("not an OrbiTutor pairing code");
 	});
 
+	it("accepts protocol 2 (an older Mac) and protocol 3 (Allow on the Mac)", () => {
+		expect(parsePairingPayload(payloadText({ lh: 2 })).protocol).toBe(2);
+		expect(parsePairingPayload(payloadText({ lh: 3 })).protocol).toBe(3);
+	});
+
 	it("refuses another protocol, including the plain HTTP protocol 1", () => {
-		expect(() => parsePairingPayload(payloadText({ lh: 1 }))).toThrow(
-			"different OrbiTutor version",
-		);
-		expect(() => parsePairingPayload(payloadText({ lh: 3 }))).toThrow(
-			"different OrbiTutor version",
-		);
+		for (const lh of [1, 4, "3", null])
+			expect(() => parsePairingPayload(payloadText({ lh }))).toThrow(
+				"This pairing code is from a different OrbiTutor version. Update the app on the Mac and on the phone.",
+			);
 	});
 
 	it("refuses a payload without a valid pin", () => {
@@ -174,7 +185,7 @@ describe("parsePairingPayload", () => {
 	});
 });
 
-describe("pair", () => {
+describe("pair with a protocol 2 Mac (the POST answers with the token)", () => {
 	const payload = parsePairingPayload(payloadText());
 
 	it("posts the code and the device name with the pin, and returns the connection with the pin", async () => {
@@ -212,7 +223,7 @@ describe("pair", () => {
 			[TAILSCALE]: { answer: "hang" },
 			[LAN]: { answer: json(200, PAIRED) },
 		});
-		expect((await pair(payload, "iPhone", net.fetchImpl, 20)).urls[0]).toBe(LAN);
+		expect((await pair(payload, "iPhone", net.fetchImpl, { timeoutMs: 20 })).urls[0]).toBe(LAN);
 	});
 
 	it("sends the code only to the server that passes the pin", async () => {
@@ -310,6 +321,261 @@ describe("pair", () => {
 		await expect(pair(payload, "iPhone", fakeNetwork({}).fetchImpl)).rejects.toThrow(
 			"The phone cannot reach Studio Mac.",
 		);
+	});
+});
+
+describe("pairingRefusal (texts written for the user, never the Mac's text)", () => {
+	it.each([
+		[401, "The pairing code is not valid or has expired. Show a new QR code on the Mac."],
+		[403, "The Mac did not allow this phone. Show a new QR code on the Mac to try again."],
+		[404, "This pairing ended on the Mac. Show a new QR code on the Mac, and then try again."],
+		[
+			408,
+			"No one allowed this phone on the Mac in time. Show a new QR code on the Mac, and then try again.",
+		],
+		[429, "Too many wrong pairing codes came from this phone. Show a new QR code on the Mac."],
+		[
+			500,
+			"The Mac could not ask you to allow this phone. Show a new QR code on the Mac, and then try again.",
+		],
+		[502, "OrbiTutor on the Mac is not ready. Wait a moment, and then try again."],
+		[418, "The Mac refused the pairing. Show a new QR code on the Mac, and then try again."],
+	])("%i", (status, text) => {
+		expect(pairingRefusal(status)).toBe(text);
+	});
+});
+
+describe("pair with a protocol 3 Mac (Allow on the Mac, then polls)", () => {
+	const payload = parsePairingPayload(payloadText({ lh: 3 }));
+	const PAIRING_ID = "p".repeat(43);
+	const PENDING = {
+		status: "pending",
+		pairingId: PAIRING_ID,
+		pollAfterMs: 2000,
+		expiresInMs: 60_000,
+		protocol: 3,
+	};
+	const PAIRED3 = { status: "paired", ...PAIRED, protocol: 3 };
+	type Step = Response | "unreachable" | "hang";
+
+	/**
+	 * A Mac at `origin` (the pin is PIN): the POST answers `start`, and each
+	 * poll takes the next step from `polls` (the last step repeats). A fake
+	 * clock moves with each wait, so the tests need no real time.
+	 */
+	function pollingMac({
+		start = json(202, PENDING),
+		polls = [json(200, PAIRED3)],
+		origin = TAILSCALE,
+		others = {},
+	}: {
+		start?: Response;
+		polls?: Step[];
+		origin?: string;
+		others?: Record<string, "unreachable">;
+	} = {}) {
+		let clock = 0;
+		const waits: number[] = [];
+		const requests: { url: string; method: string; pin: string; authorization: string | null }[] =
+			[];
+		let next = 0;
+		const fetchImpl: PinnedFetch = (url, init) => {
+			const at = new URL(url).origin;
+			if (at !== origin || others[at])
+				return Promise.reject(new TypeError("Network request failed"));
+			if (init.pin !== PIN) return Promise.reject(new PinMismatchError());
+			requests.push({
+				url,
+				method: init.method ?? "GET",
+				pin: init.pin,
+				authorization: new Headers(init.headers).get("authorization"),
+			});
+			const step: Step = url.endsWith("/phone/v1/pair")
+				? start
+				: polls[Math.min(next++, polls.length - 1)]!;
+			if (step === "unreachable") return Promise.reject(new TypeError("Network request failed"));
+			if (step === "hang")
+				return new Promise<Response>((_, reject) =>
+					init.signal?.addEventListener("abort", () => reject(new Error("aborted"))),
+				);
+			return Promise.resolve(step.clone());
+		};
+		const sleep = async (ms: number) => {
+			waits.push(ms);
+			clock += ms;
+		};
+		const polled = () => requests.filter((r) => r.method === "GET");
+		return { fetchImpl, sleep, now: () => clock, waits, requests, polled };
+	}
+
+	it("posts the code, polls the same address with the pin and no token, and returns the connection", async () => {
+		const mac = pollingMac({
+			origin: LAN,
+			polls: [json(202, { status: "pending", pollAfterMs: 2000 }), json(200, PAIRED3)],
+		});
+		const onWaitingForAllow = jest.fn();
+		const connection = await pair(payload, "Test iPhone", mac.fetchImpl, {
+			sleep: mac.sleep,
+			now: mac.now,
+			onWaitingForAllow,
+		});
+		expect(onWaitingForAllow).toHaveBeenCalledTimes(1);
+		expect(mac.requests).toEqual([
+			{ url: `${LAN}/phone/v1/pair`, method: "POST", pin: PIN, authorization: null },
+			{ url: `${LAN}/phone/v1/pair/${PAIRING_ID}`, method: "GET", pin: PIN, authorization: null },
+			{ url: `${LAN}/phone/v1/pair/${PAIRING_ID}`, method: "GET", pin: PIN, authorization: null },
+		]);
+		expect(mac.waits).toEqual([2000, 2000]);
+		expect(connection).toMatchObject({
+			name: "Studio Mac (server)",
+			urls: [LAN, TAILSCALE],
+			pin: PIN,
+			token: PAIRED.token,
+			deviceId: "dev_abc",
+		});
+	});
+
+	it.each([
+		[403, "The Mac did not allow this phone."],
+		[404, "This pairing ended on the Mac."],
+		[408, "No one allowed this phone on the Mac in time."],
+		[500, "The Mac could not ask you to allow this phone."],
+		[503, "The Mac refused the pairing."],
+	])("a poll answer %i stops the wait with a clear text", async (status, text) => {
+		const mac = pollingMac({
+			polls: [json(202, { status: "pending" }), json(status, { error: "raw Mac text" })],
+		});
+		const err = await pair(payload, "iPhone", mac.fetchImpl, {
+			sleep: mac.sleep,
+			now: mac.now,
+		}).catch((e: unknown) => e);
+		expect(err).toBeInstanceOf(PairingError);
+		expect((err as Error).message).toContain(text);
+		expect((err as Error).message).not.toContain("raw Mac text");
+		expect(mac.polled()).toHaveLength(2);
+	});
+
+	it.each([
+		[401, "The pairing code is not valid or has expired."],
+		[429, "Too many wrong pairing codes came from this phone."],
+	])("a POST answer %i is final and starts no poll", async (status, text) => {
+		const mac = pollingMac({ start: json(status, { error: "raw Mac text" }) });
+		await expect(
+			pair(payload, "iPhone", mac.fetchImpl, { sleep: mac.sleep, now: mac.now }),
+		).rejects.toThrow(text);
+		expect(mac.polled()).toEqual([]);
+	});
+
+	it("a network error or a timeout on a poll is not final: the phone polls again", async () => {
+		const mac = pollingMac({
+			polls: ["unreachable", "hang", json(202, { status: "pending" }), json(200, PAIRED3)],
+		});
+		const connection = await pair(payload, "iPhone", mac.fetchImpl, {
+			sleep: mac.sleep,
+			now: mac.now,
+			timeoutMs: 20,
+		});
+		expect(connection.token).toBe(PAIRED.token);
+		expect(mac.polled()).toHaveLength(4);
+	});
+
+	it("stops at expiresInMs plus the margin when the Mac never gives a final answer", async () => {
+		for (const polls of [[json(202, { status: "pending" })], ["unreachable" as const]]) {
+			const mac = pollingMac({ polls });
+			await expect(
+				pair(payload, "iPhone", mac.fetchImpl, { sleep: mac.sleep, now: mac.now }),
+			).rejects.toThrow(
+				"The Mac stopped answering. Show a new QR code on the Mac, and then try again.",
+			);
+			expect(mac.now()).toBe(60_000 + PAIR_WAIT_MARGIN_MS);
+			// One poll for each 2 s, and none after the limit.
+			expect(mac.polled()).toHaveLength((60_000 + PAIR_WAIT_MARGIN_MS) / 2000 - 1);
+		}
+	});
+
+	it("keeps the Mac's poll interval and time limit inside safe bounds", async () => {
+		const fast = pollingMac({
+			start: json(202, { ...PENDING, pollAfterMs: 0, expiresInMs: 10 * 24 * 3600 * 1000 }),
+			polls: [json(202, { status: "pending", pollAfterMs: -5 })],
+		});
+		await expect(
+			pair(payload, "iPhone", fast.fetchImpl, { sleep: fast.sleep, now: fast.now }),
+		).rejects.toThrow("The Mac stopped answering.");
+		expect(Math.min(...fast.waits)).toBeGreaterThanOrEqual(500);
+		expect(fast.now()).toBe(5 * 60_000 + PAIR_WAIT_MARGIN_MS);
+
+		const slow = pollingMac({
+			polls: [json(202, { status: "pending", pollAfterMs: 5000 }), json(200, PAIRED3)],
+		});
+		await pair(payload, "iPhone", slow.fetchImpl, { sleep: slow.sleep, now: slow.now });
+		expect(slow.waits).toEqual([2000, 5000]);
+	});
+
+	it("Cancel stops the polls and rejects with PairingCancelledError, not a text to show", async () => {
+		const controller = new AbortController();
+		const mac = pollingMac({ polls: [json(202, { status: "pending" })] });
+		const sleep = async (ms: number) => {
+			await mac.sleep(ms);
+			if (mac.polled().length === 2) controller.abort();
+		};
+		await expect(
+			pair(payload, "iPhone", mac.fetchImpl, { sleep, now: mac.now, signal: controller.signal }),
+		).rejects.toBeInstanceOf(PairingCancelledError);
+		expect(mac.polled()).toHaveLength(2);
+	});
+
+	it("Cancel during a poll that hangs ends the wait at once", async () => {
+		const controller = new AbortController();
+		const mac = pollingMac({ polls: ["hang"] });
+		const done = pair(payload, "iPhone", mac.fetchImpl, {
+			sleep: mac.sleep,
+			now: mac.now,
+			signal: controller.signal,
+			timeoutMs: 60_000,
+		});
+		await new Promise((r) => setTimeout(r, 0));
+		expect(mac.polled()).toHaveLength(1);
+		controller.abort();
+		await expect(done).rejects.toBeInstanceOf(PairingCancelledError);
+	});
+
+	it("refuses a 202 without a valid pairingId and sends no poll", async () => {
+		for (const pairingId of [undefined, "short", `../${"a".repeat(40)}`, 7]) {
+			const mac = pollingMac({ start: json(202, { ...PENDING, pairingId }) });
+			await expect(
+				pair(payload, "iPhone", mac.fetchImpl, { sleep: mac.sleep, now: mac.now }),
+			).rejects.toThrow("The Mac sent an invalid pairing answer.");
+			expect(mac.polled()).toEqual([]);
+		}
+		const notJson = pollingMac({ start: new Response("<html>", { status: 202 }) });
+		await expect(
+			pair(payload, "iPhone", notJson.fetchImpl, { sleep: notJson.sleep, now: notJson.now }),
+		).rejects.toThrow("The Mac sent an invalid pairing answer.");
+	});
+
+	it("refuses a final answer without a token or with another protocol", async () => {
+		const noToken = pollingMac({ polls: [json(200, { status: "paired", deviceId: "x" })] });
+		await expect(
+			pair(payload, "iPhone", noToken.fetchImpl, { sleep: noToken.sleep, now: noToken.now }),
+		).rejects.toThrow("The Mac sent an invalid pairing answer.");
+		const other = pollingMac({ polls: [json(200, { ...PAIRED3, protocol: 2 })] });
+		await expect(
+			pair(payload, "iPhone", other.fetchImpl, { sleep: other.sleep, now: other.now }),
+		).rejects.toThrow("The Mac runs a different phone protocol version.");
+	});
+
+	it("waits in real time between polls by default", async () => {
+		jest.useFakeTimers();
+		try {
+			const mac = pollingMac({ polls: [json(200, PAIRED3)] });
+			const done = pair(payload, "iPhone", mac.fetchImpl);
+			await jest.advanceTimersByTimeAsync(1999);
+			expect(mac.polled()).toEqual([]);
+			await jest.advanceTimersByTimeAsync(1);
+			expect((await done).token).toBe(PAIRED.token);
+		} finally {
+			jest.useRealTimers();
+		}
 	});
 });
 

@@ -9,7 +9,7 @@ import {
 	REMOVED_MESSAGE,
 	type ConnectionState,
 } from "@/lib/connection-monitor";
-import { PinMismatchError, type Connection } from "@/lib/pairing";
+import { PairingCancelledError, PinMismatchError, type Connection } from "@/lib/pairing";
 
 const PIN = `sha256/${"A".repeat(42)}Q=`;
 const CONNECTION: Connection = {
@@ -201,6 +201,110 @@ it("a refused pairing keeps the unpaired state and stores nothing", async () => 
 	expect(monitor.state().status).toBe("unpaired");
 	expect(store.value()).toBeNull();
 	monitor.stop();
+});
+
+describe("pairing with a protocol 3 Mac (Allow on the Mac)", () => {
+	const LAN = "https://192.168.1.20:47821";
+	const TEXT = JSON.stringify({
+		lh: 3,
+		name: "Studio Mac",
+		urls: [LAN],
+		pin: PIN,
+		code: "c".repeat(24),
+	});
+	/** The Mac: the POST answers 202; each poll is "pending" until `answer` is set. */
+	function askingMac() {
+		let answer: Response | null = null;
+		const polls: string[] = [];
+		const fetchImpl = async (url: string, init: RequestInit & { pin: string }) => {
+			if (init.pin !== PIN) throw new PinMismatchError();
+			if (url === `${LAN}/phone/v1/pair`)
+				return new Response(
+					JSON.stringify({
+						status: "pending",
+						pairingId: "p".repeat(43),
+						pollAfterMs: 2000,
+						expiresInMs: 60_000,
+						protocol: 3,
+					}),
+					{ status: 202 },
+				);
+			if (url === `${LAN}/phone/v1/pair/${"p".repeat(43)}`) {
+				polls.push(url);
+				return (
+					answer?.clone() ?? new Response(JSON.stringify({ status: "pending" }), { status: 202 })
+				);
+			}
+			if (url.endsWith("/phone/v1/ping")) return new Response("{}", { status: 200 });
+			throw new Error(`unexpected ${url}`);
+		};
+		return { fetchImpl, polls, allow: (res: Response) => (answer = res) };
+	}
+
+	it("reports the wait, then saves the connection when the user clicks Allow", async () => {
+		const m = askingMac();
+		const store = memoryStore();
+		const monitor = createConnectionMonitor({ store, fetchImpl: m.fetchImpl });
+		await monitor.start();
+		const onWaitingForAllow = jest.fn();
+		const done = monitor.pairWith(TEXT, "Sim iPhone", { onWaitingForAllow });
+		await jest.advanceTimersByTimeAsync(0);
+		expect(onWaitingForAllow).toHaveBeenCalledTimes(1);
+		await jest.advanceTimersByTimeAsync(4000);
+		expect(m.polls).toHaveLength(2);
+		expect(monitor.state().status).toBe("unpaired");
+		m.allow(
+			new Response(
+				JSON.stringify({
+					status: "paired",
+					token: "n".repeat(43),
+					deviceId: "dev_new",
+					protocol: 3,
+					server: { name: "Studio Mac" },
+				}),
+				{ status: 200 },
+			),
+		);
+		await jest.advanceTimersByTimeAsync(2000);
+		await done;
+		expect(monitor.state()).toMatchObject({ status: "connected", url: LAN });
+		expect(store.value()).toMatchObject({ token: "n".repeat(43), deviceId: "dev_new" });
+		monitor.stop();
+	});
+
+	it("Cancel stops the polls and stores nothing", async () => {
+		const m = askingMac();
+		const store = memoryStore();
+		const monitor = createConnectionMonitor({ store, fetchImpl: m.fetchImpl });
+		await monitor.start();
+		const controller = new AbortController();
+		const done = monitor.pairWith(TEXT, "Sim iPhone", { signal: controller.signal });
+		const failed = expect(done).rejects.toBeInstanceOf(PairingCancelledError);
+		await jest.advanceTimersByTimeAsync(2000);
+		controller.abort();
+		await failed;
+		await jest.advanceTimersByTimeAsync(10_000);
+		expect(m.polls).toHaveLength(1);
+		expect(monitor.state().status).toBe("unpaired");
+		expect(store.value()).toBeNull();
+		monitor.stop();
+	});
+
+	it("Don't Allow on the Mac (403) keeps the unpaired state and stores nothing", async () => {
+		const m = askingMac();
+		m.allow(new Response(JSON.stringify({ error: "raw" }), { status: 403 }));
+		const store = memoryStore();
+		const monitor = createConnectionMonitor({ store, fetchImpl: m.fetchImpl });
+		await monitor.start();
+		const failed = expect(monitor.pairWith(TEXT, "Sim iPhone")).rejects.toThrow(
+			"The Mac did not allow this phone.",
+		);
+		await jest.advanceTimersByTimeAsync(2000);
+		await failed;
+		expect(monitor.state().status).toBe("unpaired");
+		expect(store.value()).toBeNull();
+		monitor.stop();
+	});
 });
 
 it("forget deletes the connection and stops pinging", async () => {

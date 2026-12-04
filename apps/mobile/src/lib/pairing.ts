@@ -2,8 +2,14 @@
  * Pairing with the desktop fork's phone gateway (electron/phone-access.cjs).
  * Pure functions with an injectable fetch, so tests run without a phone.
  *
- * QR payload (protocol 2):
- * {"lh":2,"name":"<mac>","urls":["https://100.x.y.z:47821", ...],"pin":"sha256/<base64>","code":"<one-use code>"}
+ * QR payload (protocol 3; protocol 2 is the same with "lh":2):
+ * {"lh":3,"name":"<mac>","urls":["https://100.x.y.z:47821", ...],"pin":"sha256/<base64>","code":"<one-use code>"}
+ *
+ * Protocol 3 (desktop 0.9.0): the Mac asks "Allow <phone>?" before it gives a
+ * token. POST /phone/v1/pair answers 202 with a pairingId, and the phone polls
+ * GET /phone/v1/pair/<pairingId> until the Mac answers (like the OAuth device
+ * flow, RFC 8628). Protocol 2 (older Macs): the POST answers 200 with the
+ * token. The phone accepts both, so it can ship before the 0.9.0 desktop.
  *
  * The gateway has a self-signed certificate. The phone trusts no CA for it:
  * every request goes through a PinnedFetch, which checks the SHA-256 of the
@@ -14,9 +20,14 @@
 
 import { UserFacingError, userMessage, type UserMessage } from "./user-error";
 
-export const PROTOCOL = 2;
+/** The newest gateway protocol that the phone knows. */
+export const PROTOCOL = 3;
+/** The gateway protocols that the phone can pair with. */
+export const SUPPORTED_PROTOCOLS: readonly number[] = [2, PROTOCOL];
 
 export interface PairingPayload {
+	/** The `lh` value of the QR code: one of SUPPORTED_PROTOCOLS. */
+	protocol: number;
 	name: string;
 	urls: string[];
 	/** "sha256/" + base64 SHA-256 of the gateway certificate's SPKI. */
@@ -102,7 +113,7 @@ export function parsePairingPayload(text: string): PairingPayload {
 	};
 	if (typeof value !== "object" || value === null || !("lh" in value))
 		throw new PairingError(userMessage("This is not an OrbiTutor pairing code."));
-	if (value.lh !== PROTOCOL)
+	if (typeof value.lh !== "number" || !SUPPORTED_PROTOCOLS.includes(value.lh))
 		throw new PairingError(
 			userMessage(
 				"This pairing code is from a different OrbiTutor version. Update the app on the Mac and on the phone.",
@@ -124,6 +135,7 @@ export function parsePairingPayload(text: string): PairingPayload {
 			),
 		);
 	return {
+		protocol: value.lh,
 		name: typeof value.name === "string" && value.name ? value.name : "Mac",
 		urls,
 		pin: value.pin,
@@ -131,59 +143,256 @@ export function parsePairingPayload(text: string): PairingPayload {
 	};
 }
 
-/** fetch with a timeout. A timeout means "address not reachable", not an answer. */
+/**
+ * fetch with a timeout. A timeout means "no answer from this address", not a
+ * refusal. An abort of `outer` (Cancel) also stops the request.
+ */
 async function fetchWithTimeout(
 	fetchImpl: PinnedFetch,
 	url: string,
 	init: RequestInit & { pin: string },
 	ms: number,
+	outer?: AbortSignal,
 ): Promise<Response> {
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), ms);
+	const onOuterAbort = () => controller.abort();
+	outer?.addEventListener("abort", onOuterAbort);
 	try {
 		return await fetchImpl(url, { ...init, signal: controller.signal });
 	} finally {
 		clearTimeout(timer);
+		outer?.removeEventListener("abort", onOuterAbort);
 	}
 }
 
 /**
- * The text for a refused pairing, from the status. The gateway's 401 text
- * (fork electron/phone-access.cjs) is the same as the phone's text here.
+ * The text for a refused pairing, from the status. The phone never shows the
+ * Mac's own `error` text. The gateway's texts (fork electron/phone-access.cjs)
+ * are the same as most texts here.
  */
-function pairingRefusal(status: number): UserMessage {
-	if (status === 401)
-		return userMessage(
-			"The pairing code is not valid or has expired. Show a new QR code on the Mac.",
-		);
-	if (status === 502)
-		return userMessage("OrbiTutor on the Mac is not ready. Wait a moment, and then try again.");
-	return userMessage(
-		"The Mac refused the pairing. Show a new QR code on the Mac, and then try again.",
-	);
+export function pairingRefusal(status: number): UserMessage {
+	switch (status) {
+		case 401:
+			return userMessage(
+				"The pairing code is not valid or has expired. Show a new QR code on the Mac.",
+			);
+		case 403:
+			return userMessage(
+				"The Mac did not allow this phone. Show a new QR code on the Mac to try again.",
+			);
+		case 404:
+			return userMessage(
+				"This pairing ended on the Mac. Show a new QR code on the Mac, and then try again.",
+			);
+		case 408:
+			return userMessage(
+				"No one allowed this phone on the Mac in time. Show a new QR code on the Mac, and then try again.",
+			);
+		case 429:
+			return userMessage(
+				"Too many wrong pairing codes came from this phone. Show a new QR code on the Mac.",
+			);
+		case 500:
+			return userMessage(
+				"The Mac could not ask you to allow this phone. Show a new QR code on the Mac, and then try again.",
+			);
+		case 502:
+			return userMessage("OrbiTutor on the Mac is not ready. Wait a moment, and then try again.");
+		default:
+			return userMessage(
+				"The Mac refused the pairing. Show a new QR code on the Mac, and then try again.",
+			);
+	}
 }
+
+const STOPPED_ANSWERING = userMessage(
+	"The Mac stopped answering. Show a new QR code on the Mac, and then try again.",
+);
+const INVALID_ANSWER = userMessage("The Mac sent an invalid pairing answer.");
 
 const isPinMismatch = (err: unknown) =>
 	err instanceof PinMismatchError ||
 	(err as { name?: unknown } | null)?.name === "PinMismatchError";
 
+/** The user stopped the pairing on the phone (Cancel). Not an error to show. */
+export class PairingCancelledError extends Error {
+	constructor() {
+		super("The pairing was cancelled on the phone.");
+		this.name = "PairingCancelledError";
+	}
+}
+
+/** The time that each pairing request can take. */
+export const PAIR_REQUEST_TIMEOUT_MS = 4000;
+/** The phone waits this much longer than the Mac's `expiresInMs`. */
+export const PAIR_WAIT_MARGIN_MS = 10_000;
+/** The gateway's poll id: 32 random bytes in base64url (fork `randomToken(32)`). */
+const PAIRING_ID = /^[A-Za-z0-9_-]{43}$/;
+// Limits on the Mac's numbers, so a wrong value cannot make the phone poll
+// all the time or wait for hours.
+const POLL_MIN_MS = 500;
+const POLL_MAX_MS = 10_000;
+const POLL_DEFAULT_MS = 2000;
+const EXPIRES_MAX_MS = 5 * 60 * 1000;
+const EXPIRES_DEFAULT_MS = 60_000;
+
+function clampMs(value: unknown, min: number, max: number, fallback: number): number {
+	if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+	return Math.min(max, Math.max(min, value));
+}
+
+export interface PairOptions {
+	/** The time limit for each request. Default PAIR_REQUEST_TIMEOUT_MS. */
+	timeoutMs?: number;
+	/** Abort to cancel the pairing. pair() then rejects with PairingCancelledError. */
+	signal?: AbortSignal;
+	/** Called once when the Mac asks the user to allow the phone (protocol 3). */
+	onWaitingForAllow?: () => void;
+	/** For tests: the clock and the wait between polls. */
+	now?: () => number;
+	sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
+}
+
+function defaultSleep(ms: number, signal?: AbortSignal): Promise<void> {
+	return new Promise((resolve) => {
+		const done = () => {
+			clearTimeout(timer);
+			signal?.removeEventListener("abort", done);
+			resolve();
+		};
+		const timer = setTimeout(done, ms);
+		signal?.addEventListener("abort", done);
+	});
+}
+
+type TokenAnswer = {
+	token?: unknown;
+	deviceId?: unknown;
+	protocol?: unknown;
+	server?: { name?: unknown };
+};
+
+/** Read a 200 answer that carries the token, and make the connection. */
+async function connectionFrom(
+	res: Response,
+	payload: PairingPayload,
+	url: string,
+): Promise<Connection> {
+	let body: TokenAnswer;
+	try {
+		body = (await res.json()) as TokenAnswer;
+	} catch {
+		throw new PairingError(INVALID_ANSWER);
+	}
+	if (
+		typeof body !== "object" ||
+		body === null ||
+		typeof body.token !== "string" ||
+		typeof body.deviceId !== "string"
+	)
+		throw new PairingError(INVALID_ANSWER);
+	if (body.protocol !== payload.protocol)
+		throw new PairingError(userMessage("The Mac runs a different phone protocol version."));
+	// The address that answered goes first: it is the one that works now.
+	const urls = [url, ...payload.urls.filter((u) => u !== url)];
+	const name = typeof body.server?.name === "string" ? body.server.name : payload.name;
+	return {
+		name,
+		urls,
+		pin: payload.pin,
+		token: body.token,
+		deviceId: body.deviceId,
+		pairedAt: new Date().toISOString(),
+	};
+}
+
+/**
+ * Protocol 3: the Mac took the code and asks the user. Poll the same address
+ * until the Mac answers. A network error or a timeout on one poll is not
+ * final. The wait stops at `expiresInMs` plus PAIR_WAIT_MARGIN_MS.
+ */
+async function pollForAllow(
+	res: Response,
+	payload: PairingPayload,
+	url: string,
+	fetchImpl: PinnedFetch,
+	options: Required<Pick<PairOptions, "timeoutMs" | "now" | "sleep">> & PairOptions,
+): Promise<Connection> {
+	const { signal, now, sleep, timeoutMs } = options;
+	let start: { pairingId?: unknown; pollAfterMs?: unknown; expiresInMs?: unknown };
+	try {
+		start = (await res.json()) as typeof start;
+	} catch {
+		throw new PairingError(INVALID_ANSWER);
+	}
+	if (
+		typeof start !== "object" ||
+		start === null ||
+		typeof start.pairingId !== "string" ||
+		!PAIRING_ID.test(start.pairingId)
+	)
+		throw new PairingError(INVALID_ANSWER);
+	const pollUrl = `${url}/phone/v1/pair/${start.pairingId}`;
+	let pollAfter = clampMs(start.pollAfterMs, POLL_MIN_MS, POLL_MAX_MS, POLL_DEFAULT_MS);
+	const expiresIn = clampMs(start.expiresInMs, 0, EXPIRES_MAX_MS, EXPIRES_DEFAULT_MS);
+	const deadline = now() + expiresIn + PAIR_WAIT_MARGIN_MS;
+	options.onWaitingForAllow?.();
+
+	for (;;) {
+		await sleep(Math.min(pollAfter, Math.max(0, deadline - now())), signal);
+		if (signal?.aborted) throw new PairingCancelledError();
+		if (now() >= deadline) throw new PairingError(STOPPED_ANSWERING);
+		let poll: Response;
+		try {
+			poll = await fetchWithTimeout(
+				fetchImpl,
+				pollUrl,
+				{ method: "GET", pin: payload.pin },
+				timeoutMs,
+				signal,
+			);
+		} catch {
+			if (signal?.aborted) throw new PairingCancelledError();
+			continue; // not final: the Mac keeps the pairing for 20 s without a poll
+		}
+		if (signal?.aborted) throw new PairingCancelledError();
+		if (poll.status === 202) {
+			const body = (await poll.json().catch(() => null)) as { pollAfterMs?: unknown } | null;
+			pollAfter = clampMs(body?.pollAfterMs, POLL_MIN_MS, POLL_MAX_MS, pollAfter);
+			continue;
+		}
+		if (poll.status === 200) return connectionFrom(poll, payload, url);
+		throw new PairingError(pairingRefusal(poll.status));
+	}
+}
+
 /**
  * Try each address in order. The first address that answers (and passes the
  * pin) decides: a refusal there is final (the code is one-use). An
- * unreachable address, or one with another certificate, moves on.
+ * unreachable address, or one with another certificate, moves on. A 202
+ * (protocol 3) starts the poll at that address.
  */
 export async function pair(
 	payload: PairingPayload,
 	deviceName: string,
 	fetchImpl: PinnedFetch,
-	timeoutMs = 4000,
+	options: PairOptions = {},
 ): Promise<Connection> {
+	const settings = {
+		...options,
+		timeoutMs: options.timeoutMs ?? PAIR_REQUEST_TIMEOUT_MS,
+		now: options.now ?? Date.now,
+		sleep: options.sleep ?? defaultSleep,
+	};
+	const { signal } = settings;
 	if (!isValidPin(payload.pin))
 		throw new PairingError(
 			userMessage("The pairing code has no valid certificate pin. Show a new QR code on the Mac."),
 		);
 	let mismatch = false;
 	for (const candidate of payload.urls) {
+		if (signal?.aborted) throw new PairingCancelledError();
 		const url = gatewayOrigin(candidate);
 		if (!url) continue;
 		let res: Response;
@@ -197,34 +406,17 @@ export async function pair(
 					body: JSON.stringify({ code: payload.code, deviceName }),
 					pin: payload.pin,
 				},
-				timeoutMs,
+				settings.timeoutMs,
+				signal,
 			);
 		} catch (err) {
+			if (signal?.aborted) throw new PairingCancelledError();
 			if (isPinMismatch(err)) mismatch = true;
 			continue;
 		}
+		if (res.status === 202) return pollForAllow(res, payload, url, fetchImpl, settings);
 		if (!res.ok) throw new PairingError(pairingRefusal(res.status));
-		const body = (await res.json()) as {
-			token?: unknown;
-			deviceId?: unknown;
-			protocol?: unknown;
-			server?: { name?: unknown };
-		};
-		if (typeof body.token !== "string" || typeof body.deviceId !== "string")
-			throw new PairingError(userMessage("The Mac sent an invalid pairing answer."));
-		if (body.protocol !== PROTOCOL)
-			throw new PairingError(userMessage("The Mac runs a different phone protocol version."));
-		// The address that answered goes first: it is the one that works now.
-		const urls = [url, ...payload.urls.filter((u) => u !== url)];
-		const name = typeof body.server?.name === "string" ? body.server.name : payload.name;
-		return {
-			name,
-			urls,
-			pin: payload.pin,
-			token: body.token,
-			deviceId: body.deviceId,
-			pairedAt: new Date().toISOString(),
-		};
+		return connectionFrom(res, payload, url);
 	}
 	if (mismatch)
 		throw new PairingError(

@@ -2,10 +2,14 @@
  * Pair with the Mac: scan the QR code from "Phone Access…" in the desktop
  * app, or paste the pairing text ("Copy pairing text" on the Mac). The paste
  * field is for the iOS Simulator and for a phone without a working camera.
+ *
+ * With a protocol 3 Mac, the Mac asks "Allow <phone>?" after the code. While
+ * the phone polls for that answer, the screen shows "Confirm on the Mac:
+ * click Allow." and a Cancel button in place of the scan and paste sections.
  */
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from "expo-camera";
 import * as Device from "expo-device";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StyleSheet, TextInput, View } from "react-native";
 
 import {
@@ -15,10 +19,12 @@ import {
 	FONT,
 	Screen,
 	Section,
+	Spinner,
 	TYPE,
 	usePalette,
 } from "@/components/ui";
 import { useConnection } from "@/lib/connection-context";
+import { PairingCancelledError } from "@/lib/pairing";
 import { describeError, userMessage, type UserMessage } from "@/lib/user-error";
 import { SPACE } from "@/components/spacing";
 
@@ -30,23 +36,54 @@ export default function PairScreen() {
 	const [text, setText] = useState("");
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<UserMessage | null>(null);
+	/** True while the Mac asks the user to allow this phone. */
+	const [waiting, setWaiting] = useState(false);
 	const handled = useRef(false); // the camera reports the same code many times
+	const pairing = useRef<AbortController | null>(null);
+
+	// Stop the polls when the screen closes.
+	useEffect(() => () => pairing.current?.abort(), []);
 
 	const removedMessage = state.status === "unpaired" ? state.message : undefined;
 
 	async function submit(pairingText: string) {
+		const controller = new AbortController();
+		pairing.current = controller;
 		setBusy(true);
 		setError(null);
 		try {
-			await monitor.pairWith(pairingText, Device.deviceName ?? "iPhone");
+			await monitor.pairWith(pairingText, Device.deviceName ?? "iPhone", {
+				signal: controller.signal,
+				onWaitingForAllow: () => setWaiting(true),
+			});
 			// The root layout now shows the home screen.
 		} catch (err) {
-			setError(describeError(err));
+			// Cancel is not an error: the screen is ready for a new code.
+			if (!(err instanceof PairingCancelledError)) setError(describeError(err));
 			handled.current = false;
 		} finally {
+			if (pairing.current === controller) pairing.current = null;
+			setWaiting(false);
 			setBusy(false);
 		}
 	}
+
+	function cancel() {
+		pairing.current?.abort();
+	}
+
+	if (waiting)
+		return (
+			<Screen>
+				<Section title="Allow this phone" first>
+					<View style={styles.waiting} accessibilityLiveRegion="polite">
+						<Spinner />
+						<Body testID="pair-waiting">Confirm on the Mac: click Allow.</Body>
+					</View>
+					<Button title="Cancel" kind="plain" onPress={cancel} testID="pair-cancel" />
+				</Section>
+			</Screen>
+		);
 
 	function onScanned(result: BarcodeScanningResult) {
 		if (handled.current) return;
@@ -111,7 +148,7 @@ export default function PairScreen() {
 					accessibilityLabel="Pairing text"
 					value={text}
 					onChangeText={setText}
-					placeholder='{"lh":2,...}'
+					placeholder='{"lh":3,...}'
 					placeholderTextColor={c.muted}
 					autoCapitalize="none"
 					autoCorrect={false}
@@ -132,6 +169,7 @@ export default function PairScreen() {
 }
 
 const styles = StyleSheet.create({
+	waiting: { flexDirection: "row", alignItems: "center", gap: SPACE.sm },
 	camera: { aspectRatio: 1, borderRadius: 16, overflow: "hidden", backgroundColor: "#000" },
 	/** The pairing text is JSON: the mono font. */
 	input: {

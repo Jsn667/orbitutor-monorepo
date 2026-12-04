@@ -120,6 +120,9 @@ before(async () => {
 		tlsDir: path.join(server.home, "phone-access-tls"),
 		info: { name: "Test Mac", version: "test" },
 		log: (line: string) => gatewayLog.push(line),
+		// A protocol 3 gateway asks "Allow this phone?": the test user allows it.
+		// An older gateway ignores this option.
+		confirmPairing: async () => true,
 	});
 	const address: AddressInfo = await gateway.start({ host: "127.0.0.1", port: 0 });
 	gatewayURL = `https://127.0.0.1:${address.port}`;

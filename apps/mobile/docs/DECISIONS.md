@@ -305,3 +305,15 @@ Status values: `proposed`, `accepted`, `done`, `reverted`, `replaced by D-NNN`.
 - Validation: `tests/app-config.test.ts` (the build number and its error state); the fork's `tests/desktop-platform.test.ts` checks the feed owner and the homepage.
 - Impact and trade-offs: this replaces the rule "never push a `v*` tag on the fork". A merged release PR now makes a `v*` tag and a draft release there. The tag cannot start `release.yml`, because a tag from `GITHUB_TOKEN` starts no workflow, and nobody publishes the draft by hand until the Mac signing exists. At each upstream sync, the `version`, `homepage` and `publish.owner` lines can conflict: keep the fork side.
 - Links: `docs/RELEASES.md`, `docs/UPSTREAM-SYNC.md`, issue 23 (PR #17, the App Store plan).
+
+## D-022 The Mac asks "Allow this phone?", and the phone polls for the answer (2026-12-03) `accepted`
+
+- Area: both
+- Problem: before, a right pairing code gave a token at once. A person who saw the QR code (or the copied pairing text) could pair a phone without the Mac owner's knowledge.
+- How we found it: the security review of the desktop gateway on 2026-12-03 (fork PR cnovelles/learnharness#15).
+- Options: (a) no change; (b) the Mac holds the HTTP answer until the user clicks Allow (up to 60 s); (c) the Mac answers 202 with a pairing id, and the phone polls a status route, like the OAuth device flow (RFC 8628).
+- Decision and why: (c) (owner, 2026-12-03). (b) needs one request that stays open for more than 60 s. The phone's pinned fetch has no "connected" event, so the phone could not tell a slow Mac from an address that does not answer. With (c) each request is short (4 s timeout), a network change during the wait is not final, and a Cancel on the phone only stops the polls. The phone accepts `lh: 2` and `lh: 3`, so the phone app can ship before the 0.9.0 desktop. The owner chose a Cancel button and the texts (issue 25).
+- Change: fork `3286022b` (PROTOCOL 3, `handlePair`, `handlePairPoll`); phone `src/lib/pairing.ts` (`pair`, `pollForAllow`, `pairingRefusal`), `src/lib/connection-monitor.ts`, `src/app/pair.tsx`.
+- Validation: `tests/pairing.test.ts` (each status, network errors and timeouts during the polls, the time limit, Cancel, protocol 2), `tests/connection-monitor.test.ts`, `tests/app-pairing.test.tsx`. A live run of the phone's `pair()` against the fork's gateway at `3286022b` (Node pinned fetch): Allow pairs after the click; Don't Allow, a failed prompt and no answer give the 403, 500 and 408 texts; Cancel stops the wait. Not measured on a real iPhone yet.
+- Impact and trade-offs: pairing needs a click on the Mac. The pairing id is a secret for about 60 s; it goes only through the pinned fetch to the address that took the code. A phone that stops polling for 20 s (for example, the app is in the background) gets "This pairing ended on the Mac" and must scan a new code.
+- Links: issue 25 in `docs/ISSUES.md`, fork PR cnovelles/learnharness#15.

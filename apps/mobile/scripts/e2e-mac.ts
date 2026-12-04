@@ -452,6 +452,9 @@ async function main() {
 		tlsDir: path.join(server.home, "phone-access-tls"),
 		info: { name: "Test Mac", version: "e2e" },
 		log: (line: string) => console.log(`[gateway] ${line}`),
+		// A protocol 3 gateway asks "Allow this phone?": the test Mac allows it.
+		// An older gateway ignores this option.
+		confirmPairing: async () => true,
 	});
 	const gatewayHost = process.env.LH_E2E_GATEWAY_HOST || "127.0.0.1";
 	const address: AddressInfo = await gateway.start({ host: gatewayHost, port: 0 });
