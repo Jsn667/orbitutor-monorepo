@@ -9,6 +9,7 @@ import { providerKeys } from "@/lib/provider-keys";
 import { providerFetch } from "@/lib/provider-network";
 import { openPhoneStore, type LocalStore } from "@/store/local-store";
 
+import { deepgramGrant } from "./deepgram-token";
 import { createLessonTurns } from "./lesson-turns";
 import { createLocalFetch } from "./local-fetch";
 import { createPhoneModels } from "./phone-models";
@@ -19,7 +20,7 @@ function createLessons(store: LocalStore) {
 	const models = createPhoneModels({
 		phone,
 		settings: () => store.settings.readSettings(),
-		key: providerKeys.get,
+		keys: providerKeys.all,
 		fetchFor: providerFetch,
 	});
 	const turns = createLessonTurns({
@@ -27,7 +28,9 @@ function createLessons(store: LocalStore) {
 		openEngine: models.forSession,
 		openCheapEngine: models.cheap,
 	});
-	return { store, models, fetch: createLocalFetch(store, turns) };
+	const dictationToken = async () =>
+		deepgramGrant((await providerKeys.all()).DEEPGRAM_API_KEY, providerFetch("deepgram"));
+	return { store, models, fetch: createLocalFetch(store, turns, dictationToken) };
 }
 
 let lessons: ReturnType<typeof createLessons> | null = null;

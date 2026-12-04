@@ -1,10 +1,11 @@
 /**
- * The fetch of the lessons on this phone (issue 12). The lesson engine is
- * large, so it loads at the first request, not when the app starts.
+ * The lessons on this phone (issue 12). The lesson engine is large, so it
+ * loads at the first use, not when the app starts.
  */
-export const phoneLessonFetch = ((input: RequestInfo | URL, init?: RequestInit) =>
+const load = () =>
 	// eslint-disable-next-line @typescript-eslint/no-require-imports
-	(require("./phone-lessons") as typeof import("./phone-lessons")).phoneLessonFetch(
-		input,
-		init,
-	)) as typeof globalThis.fetch;
+	require("./phone-lessons") as typeof import("./phone-lessons");
+
+export const phoneLessonFetch = ((input: RequestInfo | URL, init?: RequestInit) =>
+	load().phoneLessonFetch(input, init)) as typeof globalThis.fetch;
+export const phoneLessons = () => load().phoneLessons();

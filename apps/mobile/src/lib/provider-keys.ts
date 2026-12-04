@@ -32,9 +32,7 @@ function change(edit: (keys: Keys) => void): Promise<void> {
 }
 
 export const providerKeys = {
-	async get(name: string): Promise<string | null> {
-		return (await read())[name] ?? null;
-	},
+	all: read,
 	/** The saved keys as the desktop shows them: "…ab12 · 64 chars". */
 	async masked(): Promise<Record<string, string>> {
 		return Object.fromEntries(

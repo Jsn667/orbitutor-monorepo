@@ -116,6 +116,7 @@ const READS: Record<string, unknown> = {
 export function createLocalFetch(
 	store: Pick<LocalStore, "chats" | "graph" | "settings">,
 	turns: LessonTurns,
+	dictationToken?: () => Promise<{ status: number; body: object }>,
 ): typeof globalThis.fetch {
 	const { chats, graph } = store;
 	const mine = (id: string) => chats.originOf(id) === "local";
@@ -237,6 +238,10 @@ export function createLocalFetch(
 				return new LocalResponse(200, until(init.signal, eventStream()));
 			case "GET /api/settings":
 				return json({ settings: store.settings.readSettings() });
+			case "GET /api/stt/token": {
+				const grant = await dictationToken?.();
+				return json(grant?.body ?? {}, grant?.status ?? 502);
+			}
 			case "GET /api/models":
 				return json({ models: modelCatalog() });
 			case "GET /api/chats":

@@ -1,8 +1,9 @@
 // Polyfills first: the shared OrbiTutor code expects these web APIs.
 import "@/shims/polyfills";
 
-import { Stack } from "expo-router";
+import { Stack, router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { useEffect, useRef } from "react";
 import { LogBox } from "react-native";
 
 import { useStackOptions } from "@/components/stack-options";
@@ -11,6 +12,7 @@ import { ConnectionProvider, useConnection } from "@/lib/connection-context";
 import { DictationProvider } from "@/lib/dictation-context";
 import { FlagsProvider, useFlags } from "@/lib/flags-context";
 import { ServerEventsProvider } from "@/lib/server-events-context";
+import { phoneLessons } from "@/solo";
 
 // Dev builds only: hide a known React Native warning that needs no action
 // (it comes after a native-driven animation stops listening). Any warning
@@ -24,6 +26,19 @@ function RootStack() {
 	const { state } = useConnection();
 	const options = useStackOptions();
 	const flags = useFlags().state;
+	// Lessons moved to this phone, and it has no model yet: set one up now.
+	const before = useRef(state.status);
+	useEffect(() => {
+		const moved = before.current !== "loading" && before.current !== state.status;
+		before.current = state.status;
+		if (!moved || state.status !== "onPhone") return;
+		phoneLessons()
+			?.models.connected()
+			.then(
+				(connected) => connected || router.push("/setup-models"),
+				(e: unknown) => console.warn("the connections were not read", e),
+			);
+	}, [state.status]);
 	if (state.status === "loading" || !flags.ready) return <Loading />;
 	const paired = state.status !== "unpaired";
 	// Lessons without a computer are not for learners before sync works (issue 12 D):
@@ -36,6 +51,10 @@ function RootStack() {
 				<Stack.Screen name="(tabs)" options={{ headerShown: false, title: "OrbiTutor" }} />
 				<Stack.Screen name="settings" options={{ title: "Settings" }} />
 				<Stack.Screen name="where-lessons-run" options={{ title: "Where lessons run" }} />
+				<Stack.Screen name="setup-models" options={{ title: "Set up your models" }} />
+				<Stack.Screen name="providers" options={{ title: "Providers" }} />
+				<Stack.Screen name="agent" options={{ title: "Agent" }} />
+				<Stack.Screen name="graph-settings" options={{ title: "Graph" }} />
 				<Stack.Screen name="new-session" options={{ title: "New session" }} />
 				<Stack.Screen name="session/[id]" options={{ title: "Session" }} />
 			</Stack.Protected>

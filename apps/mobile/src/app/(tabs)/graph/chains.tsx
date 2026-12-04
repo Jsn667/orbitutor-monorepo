@@ -245,7 +245,7 @@ function Entries({
 	});
 }
 
-function ChainsView({ knowledge, stale }: { knowledge: Knowledge; stale: string | null }) {
+export function ChainsView({ knowledge, stale }: { knowledge: Knowledge; stale: string | null }) {
 	const c = usePalette();
 	const [query, setQuery] = useState("");
 	const [sort, setSort] = useState<ChainSort>(DEFAULT_CHAIN_SORT);

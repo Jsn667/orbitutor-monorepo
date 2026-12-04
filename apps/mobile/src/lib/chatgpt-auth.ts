@@ -54,12 +54,7 @@ const TEXT = {
 	pasted: userMessage(
 		"This is not the address of this sign-in. Copy the full address from Safari, and then paste it again.",
 	),
-	limit: userMessage("You reached the usage limit of your ChatGPT plan. Try again later."),
-	notAllowed: userMessage("Your ChatGPT account does not allow OrbiTutor to use its plan."),
 	unavailable: userMessage("ChatGPT is not available now. Try again later."),
-	incomplete: userMessage("The reply from ChatGPT stopped early. Try again."),
-	noModel: userMessage("Your ChatGPT account has no model that OrbiTutor can use."),
-	request: userMessage("ChatGPT did not accept the request. Try again."),
 };
 export type ChatGPTErrorCode = keyof typeof TEXT;
 

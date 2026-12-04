@@ -15,15 +15,14 @@ import {
 	Button,
 	ErrorText,
 	FONT,
-	Icon,
 	Screen,
 	Section,
 	TYPE,
 	usePalette,
 } from "@/components/ui";
-import { ChatGPTTestSection } from "@/components/chatgpt-test";
 import { DictationSection } from "@/components/dictation-settings";
 import { LEARNER_MODES } from "@/components/modes-section";
+import { SettingRow } from "@/components/setting-controls";
 import { PerfSection } from "@/components/perf-panel";
 import { useConnection } from "@/lib/connection-context";
 import { MODES } from "@/lib/feature-flags";
@@ -32,6 +31,13 @@ import { describeError, type UserMessage } from "@/lib/user-error";
 import { SPACE } from "@/components/spacing";
 
 const UNLOCK_TAPS = 7;
+
+/** The desktop's sections, in its order. Appearance and General come next. */
+const PHONE_SETTINGS = [
+	{ route: "/providers", label: "Providers", icon: "key" },
+	{ route: "/agent", label: "Agent", icon: "cpu" },
+	{ route: "/graph-settings", label: "Graph", icon: "point.3.connected.trianglepath.dotted" },
+] as const;
 
 function formatDate(iso: string): string {
 	const date = new Date(iso);
@@ -147,22 +153,29 @@ export default function SettingsScreen() {
 				</Section>
 			) : null}
 			<Section title="Where lessons run" first={!connection} testID="modes-section">
-				<Pressable
-					style={styles.link}
+				<SettingRow
+					label={LEARNER_MODES[mode].title}
 					onPress={() => router.push("/where-lessons-run")}
-					accessibilityRole="button"
 					testID="where-lessons-run"
-				>
-					<Text style={[styles.rowLabel, styles.linkText, { color: c.text }]}>
-						{LEARNER_MODES[mode].title}
-					</Text>
-					<Icon name="chevron.right" size={12} color={c.muted} />
-				</Pressable>
+				/>
 			</Section>
-			<DictationSection />
+			{mode === "onPhone" ? (
+				// A paired computer has these settings itself.
+				<Section title="Settings">
+					{PHONE_SETTINGS.map((item) => (
+						<SettingRow
+							key={item.route}
+							label={item.label}
+							icon={item.icon}
+							onPress={() => router.push(item.route)}
+							testID={`settings${item.route.replace("/", "-")}`}
+						/>
+					))}
+				</Section>
+			) : (
+				<DictationSection />
+			)}
 			{showDeveloper ? <DeveloperSection /> : null}
-			{/* Slice E replaces this with Providers. */}
-			{showDeveloper || mode === "onPhone" ? <ChatGPTTestSection /> : null}
 			{showDeveloper ? <PerfSection /> : null}
 			<Pressable onPress={tapVersion} testID="version" accessibilityRole="text">
 				<Text style={[styles.hint, { color: c.muted }]}>
@@ -182,8 +195,6 @@ const styles = StyleSheet.create({
 	row: { gap: SPACE.xs },
 	rowLabel: { ...TYPE.prose, fontFamily: FONT.prose },
 	rowValue: { ...TYPE.xs, fontFamily: FONT.ui },
-	link: { flexDirection: "row", alignItems: "center", minHeight: 44 },
-	linkText: { flex: 1 },
 	switchRow: { flexDirection: "row", alignItems: "center", gap: SPACE.lg },
 	switchText: { flex: 1, gap: SPACE.xs },
 });

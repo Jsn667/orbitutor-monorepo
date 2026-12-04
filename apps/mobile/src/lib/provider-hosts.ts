@@ -6,6 +6,8 @@
 export const PROVIDER_HOSTS: Readonly<Record<string, readonly string[]>> = {
 	/** The ChatGPT plan: the sign-in and the replies. */
 	chatgpt: ["https://auth.openai.com", "https://api.openai.com"],
+	/** Dictation: the token for one run. */
+	deepgram: ["https://api.deepgram.com"],
 	"ant-ling": ["https://api.ant-ling.com"],
 	anthropic: ["https://api.anthropic.com"],
 	baseten: ["https://inference.baseten.co"],

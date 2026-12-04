@@ -7,6 +7,7 @@ import {
 	chatGPTModel,
 	keyEngine,
 	providerModels,
+	thinkingLevels,
 	type EngineModel,
 	type PiEngine,
 } from "lh-solo-engine";
@@ -31,10 +32,27 @@ export interface PhoneModelsDeps {
 	/** Null when this build cannot sign in to ChatGPT. */
 	phone: ChatGPTPhone | null;
 	settings(): UserSettings | null;
-	/** The saved API key, by the desktop's name (for example GEMINI_API_KEY). */
-	key(name: string): Promise<string | null>;
+	/** The saved API keys, by the desktop's names (for example GEMINI_API_KEY). */
+	keys(): Promise<Record<string, string>>;
 	fetchFor(provider: string): typeof fetch;
 }
+
+/** A model in the menus of Settings and of New session. */
+export interface ModelOption {
+	provider: string;
+	id: string;
+	name: string;
+	/** It can read pictures. */
+	vision: boolean;
+	levels: string[];
+}
+const option = (m: EngineModel): ModelOption => ({
+	provider: m.provider,
+	id: m.id,
+	name: m.name,
+	vision: m.input.includes("image"),
+	levels: thinkingLevels(m),
+});
 
 type Spec = { provider: string; id: string; thinkingLevel?: string };
 
@@ -83,13 +101,32 @@ export function createPhoneModels(deps: PhoneModelsDeps) {
 		const model = providerModels(provider).find((m) => m.id === id);
 		const info = AUTH_PROVIDER_KEYS.find((p) => p.id === provider);
 		if (!model || !info) throw new SoloRefusal("modelGone");
-		const key = await deps.key(info.envVar);
+		const key = (await deps.keys())[info.envVar];
 		if (!key) throw new SoloRefusal("keyMissing");
 		return keyEngine(model, key, deps.fetchFor(provider), thinkingLevel);
 	}
 
+	const signedIn = async () => Boolean((await deps.phone?.auth.account())?.tokens);
+
 	return {
-		chatGPT,
+		/** True when the phone has a sign-in or an API key for a model. */
+		async connected(): Promise<boolean> {
+			const keys = await deps.keys();
+			return AUTH_PROVIDER_KEYS.some((p) => keys[p.envVar]) || signedIn();
+		},
+		/** The models that the learner can choose. `error`: the plan's models cannot be read now. */
+		async list(): Promise<{ models: ModelOption[]; error?: unknown }> {
+			const keys = await deps.keys();
+			const own = AUTH_PROVIDER_KEYS.filter((p) => keys[p.envVar]).flatMap((p) =>
+				providerModels(p.id),
+			);
+			try {
+				const plan = (await signedIn()) ? await chatGPT(true) : [];
+				return { models: [...plan, ...own].map(option) };
+			} catch (error) {
+				return { models: own.map(option), error };
+			}
+		},
 		/** The session's own model, then Strong. With no Strong model: the first one of the plan. */
 		async forSession(record: ChatRecord): Promise<PiEngine> {
 			const { strong } = resolveSettings(deps.settings()).models;

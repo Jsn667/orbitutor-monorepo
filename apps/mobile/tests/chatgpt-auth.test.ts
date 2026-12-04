@@ -5,7 +5,6 @@
 import crypto from "node:crypto";
 
 import { API, ChatGPTAuth, ISSUER, type ChatGPTDeps, type SavedState } from "@/lib/chatgpt-auth";
-import { askOnce } from "@/lib/chatgpt-reply";
 
 const { publicKey, privateKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
 const jwk = { ...publicKey.export({ format: "jwk" }), kid: "k1" };
@@ -243,42 +242,4 @@ it("an ended sign-in removes the tokens; a lost network keeps them", async () =>
 	t.grantError = { status: 400, body: { error: "invalid_grant" } };
 	await expect(t.auth.accessToken(true)).rejects.toEqual(code("expired"));
 	expect(t.saved!.account!.tokens).toBeUndefined();
-});
-
-describe("one reply", () => {
-	const models = { models: [{ slug: "hidden" }, { slug: "gpt-test", visibility: "list" }] };
-	const fetchWith = (events: string, status = 200) => {
-		const bodies: string[] = [];
-		const f = (async (url: string, init?: RequestInit) => {
-			if (url.endsWith("/models")) return new Response(JSON.stringify(models));
-			bodies.push(init!.body as string);
-			return new Response(events, { status });
-		}) as typeof fetch;
-		return { f, bodies };
-	};
-	const event = (e: object) => `event: x\ndata: ${JSON.stringify(e)}\n\n`;
-	const delta = (d: string) => event({ type: "response.output_text.delta", delta: d });
-
-	it("streams the text with the first visible model", async () => {
-		const seen: string[] = [];
-		const { f, bodies } = fetchWith(
-			delta("Blue ") + delta("light.") + event({ type: "response.completed" }),
-		);
-		const reply = await askOnce(f, "t", "Why?", (s) => seen.push(s));
-		expect(reply).toMatchObject({ model: "gpt-test", text: "Blue light." });
-		expect(seen).toEqual(["Blue ", "Blue light."]);
-		expect(JSON.parse(bodies[0]!)).toMatchObject({ store: false, stream: true });
-	});
-
-	it.each([
-		["incomplete", delta("Blue"), 200],
-		["limit", "", 429],
-		["notAllowed", "", 403],
-		["expired", "", 401],
-		["unavailable", "", 503],
-		["request", "", 400],
-	])("error state %s", async (want, events, status) => {
-		const { f } = fetchWith(events, status);
-		await expect(askOnce(f, "t", "Why?", () => {})).rejects.toEqual(code(want));
-	});
 });

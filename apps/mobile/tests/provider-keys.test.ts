@@ -15,18 +15,18 @@ it("keeps two keys that are saved at the same time, and masks them", async () =>
 		providerKeys.set("OPENAI_API_KEY", "sk-1234567890"),
 		providerKeys.set("XAI_API_KEY", "short"),
 	]);
-	expect(await providerKeys.get("OPENAI_API_KEY")).toBe("sk-1234567890");
+	expect((await providerKeys.all()).OPENAI_API_KEY).toBe("sk-1234567890");
 	expect(await providerKeys.masked()).toEqual({
 		OPENAI_API_KEY: "…7890 · 13 chars",
 		XAI_API_KEY: "… · 5 chars",
 	});
 	await providerKeys.remove("XAI_API_KEY");
-	expect(await providerKeys.get("XAI_API_KEY")).toBeNull();
+	expect(Object.keys(await providerKeys.all())).toEqual(["OPENAI_API_KEY"]);
 });
 
 it("a save that fails says so, and the next one works", async () => {
 	jest.mocked(SecureStore.setItemAsync).mockRejectedValueOnce(new Error("locked"));
 	await expect(providerKeys.set("A", "1")).rejects.toThrow("locked");
 	await providerKeys.set("B", "2");
-	expect(await providerKeys.get("B")).toBe("2");
+	expect((await providerKeys.all()).B).toBe("2");
 });

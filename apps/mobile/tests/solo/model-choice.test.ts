@@ -34,7 +34,7 @@ function choice(
 	const phoneModels = createPhoneModels({
 		phone,
 		settings: () => ({ version: 1, models }),
-		key: async (name) => keys[name] ?? null,
+		keys: async () => keys,
 		fetchFor: () => jest.fn(),
 	});
 	return { pick: phoneModels.forSession, cheap: phoneModels.cheap, fetch };
