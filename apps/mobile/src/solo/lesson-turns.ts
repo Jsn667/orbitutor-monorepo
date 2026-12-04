@@ -21,6 +21,7 @@ import {
 	kickCompaction,
 	persistTurn,
 	PHONE_TOOLS_OFF,
+	providerStreamError,
 	runPiTurn,
 	triggerExtraction,
 	TurnPersistenceError,
@@ -36,13 +37,14 @@ import {
 	dismissAppends,
 	ChatInputError,
 	emit,
-	FACTORY_SETTINGS,
+	graphToolsEnabled,
 	hasProbeDone,
 	hasUnresolvedQuestion,
 	inputAppends,
 	needsContinuation,
 	newMessageId,
 	newUserSteer,
+	resolveSettings,
 	retryDrops,
 	steerDelivered,
 	type CallUsage,
@@ -61,6 +63,8 @@ export type SoloCode =
 	| "notAllowed"
 	| "unavailable"
 	| "noModel"
+	| "keyMissing"
+	| "modelGone"
 	| "store"
 	| "save"
 	| "notYet";
@@ -84,13 +88,15 @@ export const REPLY_STOPPED = "The reply stopped before it was complete.";
 type TurnInput = ChatInput | { type: "steers"; steers: LhMessage[] };
 
 export interface LessonTurnsDeps {
-	store: Pick<LocalStore, "chats" | "graph" | "jobs">;
+	store: Pick<LocalStore, "chats" | "graph" | "jobs" | "settings">;
 	/** The model for a session. Throws a SoloRefusal. */
 	openEngine(record: ChatRecord): Promise<PiEngine>;
+	/** The Cheap model, for the graph updates. Null: they use the model of the lesson. */
+	openCheapEngine?(): Promise<PiEngine | null>;
 	now?: () => string;
 	/** How often a live reply updates the screen. Default: the engine's 100 ms. */
 	updateFlushMs?: number;
-	/** New text that starts a graph update, and context that starts a summary, in tokens. */
+	/** In place of the saved settings: new text that starts a graph update, and context that starts a summary, in tokens. */
 	limits?: { graph: number; context: number };
 }
 
@@ -102,13 +108,10 @@ export type LessonTurns = ReturnType<typeof createLessonTurns>;
 export function createLessonTurns(deps: LessonTurnsDeps) {
 	const { chats, graph, jobs } = deps.store;
 	const stores = { chatStore: chats, graphStore: graph };
-	const limits = deps.limits ?? {
-		graph: FACTORY_SETTINGS.graph.extractionChunkTokens,
-		context: FACTORY_SETTINGS.compaction.thresholdTokens,
-	};
+	const settings = () => resolveSettings(deps.store.settings.readSettings());
 	const now = deps.now ?? (() => new Date().toISOString());
 	const live = new Map<string, { agent: LessonAgent; engine: PiEngine; handle?: PiTurnHandle }>();
-	/** The graph updates use the model of the newest turn. */
+	/** The model of the graph updates, from the newest turn. */
 	let newest: PiEngine | undefined;
 	const extraction = createExtractionPipeline({ ...stores, engineFor: () => newest });
 	const failures = new Map<string, string>();
@@ -202,7 +205,10 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 			canStart: () => !live.has(record.id),
 			modelId: `${provider}:${id}`,
 			kind: practice ? "practice" : hasProbeDone(record.messages) ? "teach" : "probe",
-			thresholdTokens: effectiveThresholdTokens(limits.context, contextWindow),
+			thresholdTokens: effectiveThresholdTokens(
+				deps.limits?.context ?? settings().compaction.thresholdTokens,
+				contextWindow,
+			),
 			systemPromptTokens: Math.ceil(
 				composeInstructions(practice ? "practice" : "teacher").length / 4,
 			),
@@ -239,7 +245,7 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 			});
 	}
 
-	function start(record: ChatRecord, input: TurnInput, engine: PiEngine) {
+	function start(record: ChatRecord, input: TurnInput, engine: PiEngine, cheap: PiEngine | null) {
 		const { id } = record;
 		const drops = input.type === "retry" ? retryDrops(record.messages) : null;
 		const appends = appendsFor(record, input);
@@ -250,7 +256,9 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 		if (appends.length > 0) save(id, merged);
 		if (open) return emit("record-changed", { chatId: id });
 		const { provider, id: modelId } = engine.model;
-		if (record.settings?.model?.id !== modelId)
+		const effective = settings();
+		// With no Strong model, the session keeps the model that it starts with.
+		if (!record.settings?.model && !effective.models.strong)
 			chats.saveSettings(id, { ...record.settings, model: { provider, id: modelId } });
 
 		// The failed replies stay in the record. Only the agent does not see them.
@@ -261,7 +269,7 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 			engine,
 			messages,
 			chatId: id,
-			toolToggles: PHONE_TOOLS_OFF,
+			toolToggles: { ...effective.agent.tools, ...PHONE_TOOLS_OFF },
 			onUsage: (u: Parameters<Parameters<typeof createTeacherAgent>[1]["onUsage"]>[0]) =>
 				void steps.push({
 					inputTokens: u.input,
@@ -273,9 +281,15 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 				}),
 		};
 		const practice = record.kind === "practice";
+		const graphTools = graphToolsEnabled(effective);
 		const agent = practice
 			? createPhonePracticeAgent(
-					{ chatId: id, chatStore: chats, graphNodes: () => graph.readNodes(), graph: stores },
+					{
+						chatId: id,
+						chatStore: chats,
+						graphNodes: () => graph.readNodes(),
+						...(graphTools ? { graph: stores } : {}),
+					},
 					options,
 				)
 			: hasProbeDone(messages)
@@ -283,14 +297,14 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 				: createProberAgent(
 						{
 							...context,
-							graphStore: graph,
+							...(graphTools ? { graphStore: graph } : {}),
 							deliver: (steer) => void handoffs.set(id, steer),
 						},
 						options,
 					);
 		const turn: { agent: LessonAgent; engine: PiEngine; handle?: PiTurnHandle } = { agent, engine };
 		live.set(id, turn);
-		newest = engine;
+		newest = cheap ?? engine;
 		failures.delete(id);
 		for (const message of waiting.get(id) ?? []) agent.steer(message);
 		const turnId = crypto.randomUUID();
@@ -301,7 +315,8 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 				agent,
 				usedToolCallIds: new Set(collectToolCallIds(merged)),
 				updateFlushMs: deps.updateFlushMs,
-				onError: (error) => chatGPTStreamError(String(error)),
+				onError: (error) =>
+					(provider === "chatgpt" ? chatGPTStreamError : providerStreamError)(String(error)),
 				onSettleError: errorText,
 				onSettleFailure: (error, reported) => {
 					failures.set(id, reported ?? errorText(error));
@@ -318,7 +333,13 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 							model: `${engine.model.provider}:${engine.model.id}`,
 							steps,
 						});
-					if (!practice) triggerExtraction(stores, extraction, id, limits.graph);
+					if (!practice && effective.graph.enabled)
+						triggerExtraction(
+							stores,
+							extraction,
+							id,
+							deps.limits?.graph ?? effective.graph.extractionChunkTokens,
+						);
 					end(id);
 				},
 			});
@@ -338,6 +359,7 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 		if (input.type === "retry") retryDrops(before.messages);
 		else appendsFor(before, input);
 		const engine = await deps.openEngine(before);
+		const cheap = (await deps.openCheapEngine?.()) ?? null;
 		await ensureCompacted(
 			{
 				...summaryOf(before, engine),
@@ -353,7 +375,7 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 		);
 		const record = chats.getChat(id);
 		if (!record) throw new ChatInputError("Unknown chat");
-		start(record, input, engine);
+		start(record, input, engine, cheap);
 	}
 
 	return {

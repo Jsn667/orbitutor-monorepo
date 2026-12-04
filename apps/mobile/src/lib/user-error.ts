@@ -112,8 +112,25 @@ const SIGN_IN = userMessage(
 const LIMIT = userMessage("You reached the usage limit of your ChatGPT plan. Try again later.");
 const NOT_ALLOWED = userMessage("Your ChatGPT account does not allow this. Check your plan.");
 const NO_MODEL = userMessage("ChatGPT offers no model that works for this lesson.");
+const MODEL_GONE = userMessage(
+	"This model is not available anymore. Open Settings and choose another model.",
+);
 const SOLO_TEXTS: Record<string, UserMessage> = {
-	"solo:signIn": userMessage("Open Settings and sign in with ChatGPT, and then try again."),
+	"solo:signIn": userMessage("Open Settings, connect a provider, and then try again."),
+	"solo:keyMissing": userMessage(
+		"The API key of this model is not on the phone. Open Settings, add it in Providers, and then try again.",
+	),
+	"solo:modelGone": MODEL_GONE,
+	"The provider's usage limit is reached.": userMessage(
+		"You reached the usage limit of your provider. Check your account there, or try again later.",
+	),
+	"The provider refused the API key.": userMessage(
+		"The provider refused your API key. Check it in Settings, Providers.",
+	),
+	"The provider does not offer this model.": MODEL_GONE,
+	"The provider is not available.": userMessage(
+		"The provider is not available now. Try again later.",
+	),
 	"solo:network": userMessage(
 		"The phone could not reach ChatGPT. Check your internet connection, and then try again.",
 	),

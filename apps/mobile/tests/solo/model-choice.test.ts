@@ -1,11 +1,12 @@
 /** The model of a lesson on this phone, and the texts of the engine's errors (issue 12). */
-import { chatGPTStreamError } from "lh-solo-engine";
+import { chatGPTStreamError, providerStreamError } from "lh-solo-engine";
 
 import { ChatGPTError } from "@/lib/chatgpt-auth";
 import type { ChatGPTPhone } from "@/lib/chatgpt-native";
-import type { ChatRecord } from "@/lib/shared";
+import type { ChatRecord, UserSettings } from "@/lib/shared";
 import { describeError } from "@/lib/user-error";
-import { createModelChoice, phoneLessonFetch } from "@/solo/phone-lessons";
+import { phoneLessonFetch } from "@/solo/phone-lessons";
+import { createPhoneModels } from "@/solo/phone-models";
 
 jest.mock("@/lib/chatgpt-native", () => ({ chatGPTPhone: () => null }));
 jest.mock("@/store/expo-sql", () => {
@@ -21,11 +22,27 @@ const MODELS = [
 const record = (id?: string) =>
 	({ settings: id ? { model: { provider: "chatgpt", id } } : undefined }) as ChatRecord;
 
-function choice(answer: () => unknown, token = async () => "token") {
+const signedOut = () => Promise.reject(new ChatGPTError("expired"));
+function choice(
+	answer: () => unknown,
+	token = async () => "token",
+	models: NonNullable<UserSettings["models"]> = {},
+	keys: Record<string, string> = {},
+) {
 	const fetch = jest.fn(async () => answer());
 	const phone = { auth: { accessToken: token }, fetch } as unknown as ChatGPTPhone;
-	return { pick: createModelChoice(phone), fetch };
+	const phoneModels = createPhoneModels({
+		phone,
+		settings: () => ({ version: 1, models }),
+		key: async (name) => keys[name] ?? null,
+		fetchFor: () => jest.fn(),
+	});
+	return { pick: phoneModels.forSession, cheap: phoneModels.cheap, fetch };
 }
+const CLAUDE = { provider: "anthropic", id: "claude-opus-4-5" };
+const GEMINI = { provider: "google", id: "gemini-2.5-pro" };
+const KEYS = { ANTHROPIC_API_KEY: "sk-a", GEMINI_API_KEY: "g" };
+const own = (model: typeof CLAUDE) => ({ settings: { model } }) as ChatRecord;
 const ok = (models: unknown) => () => ({ ok: true, json: async () => ({ models }) });
 
 it("takes the first model that the engine knows, and keeps the session's own model", async () => {
@@ -43,10 +60,66 @@ it.each([
 	["notAllowed", () => ({ ok: false, status: 403 }), undefined],
 	["limit", () => ({ ok: false, status: 429 }), undefined],
 	["unavailable", () => ({ ok: false, status: 500 }), undefined],
-	["signIn", ok(MODELS), () => Promise.reject(new ChatGPTError("expired"))],
+	["signIn", ok(MODELS), signedOut],
 	["network", ok(MODELS), () => Promise.reject(new ChatGPTError("network"))],
 ])("refuses with %s", async (code, answer, token) => {
 	await expect(choice(answer, token).pick(record())).rejects.toMatchObject({ code });
+});
+
+it("a session uses its own model, then Strong, with no ChatGPT sign-in", async () => {
+	const strong = { model: CLAUDE, thinkingLevel: "high" as const };
+	const a = choice(ok(MODELS), signedOut, { strong }, KEYS);
+	expect(await a.pick(record())).toMatchObject({ model: CLAUDE, level: "high" });
+	expect((await a.pick(own(GEMINI))).model).toMatchObject(GEMINI);
+	// A desktop session can have a model that this phone cannot use.
+	const desktopOnly = own({ provider: "claude-code", id: "opus" });
+	expect((await a.pick(desktopOnly)).model).toMatchObject(CLAUDE);
+	expect((await a.pick(record("gpt-5"))).model).toMatchObject(CLAUDE);
+});
+
+it("says what is wrong with the saved model", async () => {
+	const strong = { model: CLAUDE };
+	await expect(choice(ok(MODELS), signedOut, { strong }).pick(record())).rejects.toMatchObject({
+		code: "keyMissing",
+	});
+	const gone = { model: { provider: "anthropic", id: "claude-0" } };
+	await expect(
+		choice(ok(MODELS), signedOut, { strong: gone }, KEYS).pick(record()),
+	).rejects.toMatchObject({ code: "modelGone" });
+	await expect(choice(ok(MODELS), signedOut).pick(own(CLAUDE))).rejects.toMatchObject({
+		code: "keyMissing",
+	});
+});
+
+it("the graph updates use Cheap, or the lesson's model when Cheap cannot be used", async () => {
+	const cheap = { model: GEMINI };
+	expect(await choice(ok(MODELS)).cheap()).toBeNull();
+	expect((await choice(ok(MODELS), signedOut, { cheap }, KEYS).cheap())?.model).toMatchObject(
+		GEMINI,
+	);
+	const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+	expect(await choice(ok(MODELS), signedOut, { cheap }).cheap()).toBeNull();
+	warn.mockRestore();
+});
+
+it("has its own message for each error text of a provider, with no part of the key", () => {
+	const raw = [
+		"429 Too many requests",
+		"402 Insufficient balance",
+		"401 Incorrect API key provided: sk-abcd",
+		"403 Forbidden",
+		"404 model: claude-0",
+		"529 overloaded_error",
+		"terminated",
+	];
+	const shown = raw.map((text) => {
+		const log = jest.fn();
+		const message = describeError({ message: providerStreamError(text) }, log);
+		expect(log).not.toHaveBeenCalled();
+		return message;
+	});
+	expect(new Set(shown).size).toBe(5);
+	expect(shown.join()).not.toContain("sk-");
 });
 
 it("has its own message for each error text of the engine", () => {

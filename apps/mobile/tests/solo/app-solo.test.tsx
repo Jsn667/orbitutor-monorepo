@@ -96,7 +96,7 @@ it("without a ChatGPT sign-in, the text goes back to the composer", async () => 
 	mockPhone.signedIn = false;
 	await start("Teach me the seasons.");
 	expect(
-		await screen.findByText("Open Settings and sign in with ChatGPT, and then try again."),
+		await screen.findByText("Open Settings, connect a provider, and then try again."),
 	).toBeTruthy();
 	await waitFor(() => expect(screen.getByTestId("composer")).toBeTruthy());
 	expect(screen.getByDisplayValue("Teach me the seasons.")).toBeTruthy();

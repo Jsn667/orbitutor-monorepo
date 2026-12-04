@@ -125,13 +125,13 @@ test("the ChatGPT return address listens only on this phone", () => {
 	expect(source).toContain("requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback)");
 });
 
-test("only the OpenAI file may go around the pinned transport", () => {
+test("only the provider network file may go around the pinned transport", () => {
 	const config = require("../eslint.config.js");
 	const open = config.filter(
 		(entry: { rules?: Record<string, unknown> }) =>
 			entry.rules?.["no-restricted-imports"] === "off",
 	);
 	expect(open.map((entry: { files: string[] }) => entry.files)).toEqual([
-		["src/lib/openai-network.ts"],
+		["src/lib/provider-network.ts"],
 	]);
 });

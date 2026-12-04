@@ -21,6 +21,9 @@ declare module "lh-solo-engine" {
 		api: string;
 		provider: string;
 		contextWindow: number;
+		name: string;
+		baseUrl: string;
+		input: string[];
 	}
 	/** A model and the function that streams its replies. */
 	export interface PiEngine {
@@ -58,7 +61,7 @@ declare module "lh-solo-engine" {
 		graphStore: GraphStore;
 	}
 	export function createProberAgent(
-		context: AgentContext & { deliver(steer: LhMessage): void; graphStore: GraphStore },
+		context: AgentContext & { deliver(steer: LhMessage): void; graphStore?: GraphStore },
 		options: AgentOptions,
 	): LessonAgent;
 	export function createTeacherAgent(context: AgentContext, options: AgentOptions): LessonAgent;
@@ -68,7 +71,7 @@ declare module "lh-solo-engine" {
 			chatId: string;
 			chatStore: ChatStore;
 			graphNodes(): readonly GraphNode[];
-			graph: Stores;
+			graph?: Stores;
 		},
 		options: AgentOptions,
 	): LessonAgent;
@@ -149,7 +152,23 @@ declare module "lh-solo-engine" {
 	export function configureChatGPT(accessToken: () => Promise<string>): void;
 	export const PHONE_TOOLS_OFF: Record<string, boolean>;
 	export function chatGPTModel(id: string): EngineModel | null;
-	export function chatGPTCatalog(): { provider: string; id: string; contextWindow: number }[];
-	export function chatGPTEngine(model: EngineModel, doFetch: typeof fetch): PiEngine;
+	export function modelCatalog(): { provider: string; id: string; contextWindow: number }[];
+	export function chatGPTEngine(
+		model: EngineModel,
+		doFetch: typeof fetch,
+		thinking?: string,
+	): PiEngine;
+	/** The chat models of a provider (an id of AUTH_PROVIDER_KEYS) that the phone can use. */
+	export function providerModels(provider: string): EngineModel[];
+	/** The saved text of a provider's error. */
+	export function providerStreamError(message: string): string;
+	export function thinkingLevels(model: EngineModel): string[];
+	/** A model that the learner's own API key pays for. */
+	export function keyEngine(
+		model: EngineModel,
+		apiKey: string,
+		doFetch: typeof fetch,
+		thinking?: string,
+	): PiEngine;
 	export type { CallUsage };
 }

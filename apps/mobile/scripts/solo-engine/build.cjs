@@ -81,7 +81,15 @@ exports.buildSoloEngine = function buildSoloEngine(monorepoRoot = MONOREPO) {
 			// The engine skips the graph and the summaries under tests. The phone's tests need them.
 			"process.env.NODE_ENV": '"production"',
 		},
-		alias: { "node:crypto": path.join(ROOT, "src/shims/node-crypto.ts") },
+		alias: {
+			"node:crypto": path.join(ROOT, "src/shims/node-crypto.ts"),
+			"lh-model-catalog": path.join(
+				root,
+				"node_modules/@earendil-works/pi-ai/dist/models.generated.js",
+			),
+		},
+		// Each request that does not name its own fetch is for Google (D-026).
+		inject: [path.join(ENGINE, "google-fetch.ts")],
 		logLevel: "error",
 		metafile: true,
 	};
@@ -114,7 +122,11 @@ if (require.main === module) {
 		setup(build) {
 			build.onResolve({ filter: /^(\.|@orbitutor\/server\/|#server\/)/ }, (a) => {
 				const file = importedFile(server, a.path, a.resolveDir);
-				if (/pi-ai\/dist\/utils\/provider-env\.js$/.test(file)) return { path: shared };
+				// The Anthropic package reads sign-in files with these. The phone has only keys.
+				if (/@anthropic-ai\/sdk\/.*\/node\.mjs$/.test(file))
+					return { path: path.join(path.dirname(shared), "no-node.ts") };
+				if (/pi-ai\/dist\/(utils\/provider-env|env-api-keys)\.js$/.test(file))
+					return { path: shared };
 				const name = path.relative(server, file);
 				if (!name.startsWith("..") && REPLACED.test(name)) return { path: shared };
 				return undefined;

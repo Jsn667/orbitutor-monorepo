@@ -112,8 +112,8 @@ module.exports = defineConfig([
 		},
 	},
 	{
-		// The only way to the internet: OpenAI's two hosts (D-024, issue 16).
-		files: ["src/lib/openai-network.ts"],
+		// The only way to the internet: each provider's own address (D-024, D-026).
+		files: ["src/lib/provider-network.ts"],
 		rules: { "no-restricted-imports": "off" },
 	},
 	prettierConfig,

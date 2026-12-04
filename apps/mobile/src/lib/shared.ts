@@ -233,6 +233,11 @@ export {
 export type { JobRecord } from "@orbitutor/core/contracts/jobs";
 export { danglingQuestionOf, problemCountOf } from "@orbitutor/core/native-messages";
 export {
+	graphToolsEnabled,
+	resolveConversationSpec,
+	resolveSettings,
+} from "@orbitutor/core/settings-resolution";
+export {
 	FACTORY_SETTINGS,
 	sanitizeUserSettings,
 	type UserSettings,

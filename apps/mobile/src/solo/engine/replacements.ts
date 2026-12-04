@@ -59,5 +59,13 @@ export const checkLearnerImage = unavailable;
 export const checkPdfPage = unavailable;
 export const resolveSourcePath = unavailable;
 
-// pi-ai utils/provider-env.js: no environment on the phone, so no API key from one.
+// pi-ai utils/provider-env.js and env-api-keys.js: no environment on the phone,
+// so no API key from one.
 export const getProviderEnvValue = () => undefined;
+export const getEnvApiKey = () => undefined;
+export const findEnvKeys = () => undefined;
+export const ANTHROPIC_FEDERATION_RULE_ID_ENV = "ANTHROPIC_FEDERATION_RULE_ID";
+export const ANTHROPIC_IDENTITY_TOKEN_FILE_ENV = "ANTHROPIC_IDENTITY_TOKEN_FILE";
+export const ANTHROPIC_ORGANIZATION_ID_ENV = "ANTHROPIC_ORGANIZATION_ID";
+export const ANTHROPIC_SERVICE_ACCOUNT_ID_ENV = "ANTHROPIC_SERVICE_ACCOUNT_ID";
+export const ANTHROPIC_WORKSPACE_ID_ENV = "ANTHROPIC_WORKSPACE_ID";

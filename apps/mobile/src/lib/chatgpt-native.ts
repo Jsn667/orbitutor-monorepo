@@ -10,7 +10,12 @@ import * as SecureStore from "expo-secure-store";
 
 import type { NativeLoopbackAuth } from "../../modules/loopback-auth/src";
 import { ChatGPTAuth, type SavedState } from "./chatgpt-auth";
-import { checkOpenAIUrl, closeOpenAISheet, openAIFetch, openOpenAISheet } from "./openai-network";
+import {
+	checkProviderUrl,
+	closeChatGPTSheet,
+	openChatGPTSheet,
+	providerFetch,
+} from "./provider-network";
 
 const KEY = "lh.chatgpt.v1";
 const OPTIONS: SecureStore.SecureStoreOptions = {
@@ -30,6 +35,7 @@ export function chatGPTPhone(): ChatGPTPhone | null {
 	if (instance) return instance;
 	const native = requireOptionalNativeModule<NativeLoopbackAuth>("LoopbackAuth");
 	if (!native) return null;
+	const chatGPTFetch = providerFetch("chatgpt");
 	let listener: { remove(): void } | null = null;
 	const stopListening = () => {
 		listener?.remove();
@@ -37,7 +43,7 @@ export function chatGPTPhone(): ChatGPTPhone | null {
 		native.stop();
 	};
 	const auth = new ChatGPTAuth({
-		fetch: openAIFetch,
+		fetch: chatGPTFetch,
 		now: Date.now,
 		randomBytes: getRandomBytes,
 		randomUUID,
@@ -52,11 +58,11 @@ export function chatGPTPhone(): ChatGPTPhone | null {
 			return native.start(state, RETURN_URL);
 		},
 		stopListening,
-		openSheet: (url) => openOpenAISheet(url, RETURN_URL),
-		closeSheet: closeOpenAISheet,
-		openSafari: async (url) => void (await Linking.openURL(checkOpenAIUrl(url))),
+		openSheet: (url) => openChatGPTSheet(url, RETURN_URL),
+		closeSheet: closeChatGPTSheet,
+		openSafari: async (url) => void (await Linking.openURL(checkProviderUrl("chatgpt", url))),
 		verify: (...args) => native.verifyRS256(...args),
 	});
-	instance = { auth, fetch: openAIFetch };
+	instance = { auth, fetch: chatGPTFetch };
 	return instance;
 }

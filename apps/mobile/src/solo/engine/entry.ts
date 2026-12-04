@@ -4,15 +4,23 @@
  * `npm run hermes:run` all use that one file.
  */
 import { clampThinkingLevel, getSupportedThinkingLevels } from "@earendil-works/pi-ai";
-import { OPENAI_MODELS } from "@earendil-works/pi-ai/providers/openai.models";
+import { streamSimple as anthropic } from "@earendil-works/pi-ai/api/anthropic-messages";
+import { streamSimple as google } from "@earendil-works/pi-ai/api/google-generative-ai";
+import { streamSimple as mistral } from "@earendil-works/pi-ai/api/mistral-conversations";
+import { streamSimple as completions } from "@earendil-works/pi-ai/api/openai-completions";
+import { streamSimple as responses } from "@earendil-works/pi-ai/api/openai-responses";
+import { streamSimple as piMessages } from "@earendil-works/pi-ai/api/pi-messages";
+import { AssistantMessageEventStream } from "@earendil-works/pi-ai/utils/event-stream";
+import { MODELS } from "lh-model-catalog";
 import { chatGPTStream } from "@orbitutor/server/agent/chatgpt-stream.ts";
 import { DEFAULT_THINKING_ORDER } from "@orbitutor/core/settings";
 import type { PiEngine } from "@orbitutor/server/agent/models.ts";
+import { phoneChatGPTBridge } from "./chatgpt-bridge";
+import { configureGoogle } from "./google-fetch";
 import {
 	createPracticeAgent,
 	type AgentBuildOptions,
 } from "@orbitutor/server/agent/teacher-agent.ts";
-import { phoneChatGPTBridge } from "./chatgpt-bridge";
 import { practiceTools, type PracticeToolContext } from "@orbitutor/server/agent/tools/practice.ts";
 
 export {
@@ -60,7 +68,108 @@ export function createPhonePracticeAgent(context: PracticeToolContext, options: 
 }
 
 type Model = PiEngine["model"];
-const CATALOG = Object.values(OPENAI_MODELS) as unknown as Model[];
+type Stream = PiEngine["streamFn"];
+const STREAMS = {
+	"anthropic-messages": anthropic,
+	"google-generative-ai": google,
+	"mistral-conversations": mistral,
+	"openai-completions": completions,
+	"openai-responses": responses,
+	"pi-messages": piMessages,
+} as unknown as Record<string, Stream | undefined>;
+
+/** The chat models of a provider that the phone can use with a key. */
+export function providerModels(provider: string): Model[] {
+	const all = Object.values((MODELS as Record<string, Record<string, Model>>)[provider] ?? {});
+	// Google's package has one fetch for the whole engine (google-fetch.ts).
+	return all.filter(
+		(m) => STREAMS[m.api] && (m.api !== "google-generative-ai" || provider === "google"),
+	);
+}
+const CATALOG = providerModels("openai");
+
+export const thinkingLevels = (model: Model): string[] => getSupportedThinkingLevels(model);
+
+/** The desktop's rule: the chosen level, or the first default that the model supports. */
+function levelFor(model: Model, chosen?: string) {
+	const supported = getSupportedThinkingLevels(model);
+	return clampThinkingLevel(
+		model,
+		(chosen as (typeof supported)[number] | undefined) ??
+			DEFAULT_THINKING_ORDER.find((l) => supported.includes(l)) ??
+			"off",
+	);
+}
+
+/**
+ * The saved text of a provider's error. The provider's own text can have a part
+ * of the key, so it is not saved. src/lib/user-error.ts has the message of each.
+ */
+export function providerStreamError(message: string): string {
+	if (/\b(402|429)\b|quota|rate.?limit|credit|billing|balance/i.test(message))
+		return "The provider's usage limit is reached.";
+	if (/\b40[13]\b|api.?key|unauthori[sz]ed|authentication|permission/i.test(message))
+		return "The provider refused the API key.";
+	if (/\b404\b|model.{0,80}(not found|not exist|unavailable|not supported)/i.test(message))
+		return "The provider does not offer this model.";
+	if (/\b5\d\d\b|overloaded|unavailable/i.test(message)) return "The provider is not available.";
+	return "The reply stopped before it was complete.";
+}
+
+/** The same stream, with the saved text in place of the provider's error. */
+function withSavedError(stream: Stream): Stream {
+	return (model, context, options) => {
+		const output = new AssistantMessageEventStream();
+		void (async () => {
+			for await (const event of await stream(model, context, options))
+				output.push(
+					event.type === "error" && event.reason === "error"
+						? {
+								...event,
+								error: {
+									...event.error,
+									errorMessage: providerStreamError(event.error.errorMessage ?? ""),
+								},
+							}
+						: event,
+				);
+			output.end();
+		})();
+		return output;
+	};
+}
+
+/** A provider's model with the learner's key (the desktop's piEngineForSpec). */
+export function keyEngine(
+	model: Model,
+	apiKey: string,
+	doFetch: typeof fetch,
+	thinking?: string,
+): PiEngine {
+	const level = levelFor(model, thinking);
+	const isGoogle = model.api === "google-generative-ai";
+	if (isGoogle) configureGoogle(doFetch);
+	return {
+		model,
+		level,
+		streamFn: (requestModel, context, options) =>
+			withSavedError(STREAMS[model.api]!)(
+				requestModel.provider === "anthropic"
+					? ({
+							...requestModel,
+							compat: { ...requestModel.compat, supportsMessageThreads: false },
+						} as Model)
+					: requestModel,
+				context,
+				{
+					...options,
+					apiKey,
+					...(isGoogle ? {} : { fetch: doFetch }),
+					reasoning: level === "off" ? undefined : level,
+				},
+			),
+	};
+}
 
 /** The engine's facts for a model of the ChatGPT plan (the desktop's rule): null when unknown. */
 export function chatGPTModel(id: string): Model | null {
@@ -76,12 +185,8 @@ export function chatGPTModel(id: string): Model | null {
 		: null;
 }
 
-export function chatGPTEngine(model: Model, doFetch: typeof fetch): PiEngine {
-	const supported = getSupportedThinkingLevels(model);
-	const level = clampThinkingLevel(
-		model,
-		DEFAULT_THINKING_ORDER.find((l) => supported.includes(l)) ?? "off",
-	);
+export function chatGPTEngine(model: Model, doFetch: typeof fetch, thinking?: string): PiEngine {
+	const level = levelFor(model, thinking);
 	const stream = chatGPTStream(phoneChatGPTBridge, () => false);
 	return {
 		model,
@@ -96,9 +201,8 @@ export function chatGPTEngine(model: Model, doFetch: typeof fetch): PiEngine {
 }
 
 /** Each known model's context window, as the desktop's `GET /api/models` gives it. */
-export const chatGPTCatalog = () =>
-	CATALOG.filter((m) => m.api === "openai-responses").map((m) => ({
-		provider: "chatgpt",
-		id: m.id,
-		contextWindow: m.contextWindow,
-	}));
+export const modelCatalog = () =>
+	[
+		...CATALOG.flatMap((m) => chatGPTModel(m.id) ?? []),
+		...Object.keys(MODELS).flatMap(providerModels),
+	].map(({ provider, id, contextWindow }) => ({ provider, id, contextWindow }));
