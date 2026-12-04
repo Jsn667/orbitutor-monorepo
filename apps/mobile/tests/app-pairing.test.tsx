@@ -227,13 +227,15 @@ describe("a paired phone", () => {
 		);
 	});
 
-	it("opens connected, and settings show the Mac and the address in use", async () => {
+	it("opens connected, and Where lessons run shows the computer", async () => {
 		await renderRouter(APP, { initialUrl: "/" });
 		const teach = await inTab("teach");
 		expect(await teach.findByText("Connected · Studio Mac")).toBeTruthy();
 		await fireEvent.press(await headerButton("open-settings"));
-		expect(await screen.findByTestId("mac-name")).toHaveTextContent("Studio Mac");
-		expect(screen.getByTestId("mac-address")).toHaveTextContent("https://192.168.1.20:47821");
+		await fireEvent.press(await screen.findByTestId("where-lessons-run"));
+		expect(await screen.findByTestId("forget")).toBeTruthy();
+		expect(screen.getByText("Studio Mac")).toBeTruthy();
+		expect(screen.getByText("Connected")).toBeTruthy();
 	});
 
 	it("shows what to check when the Mac does not answer", async () => {
@@ -270,9 +272,9 @@ describe("a paired phone", () => {
 		expect(mockKeychain.size).toBe(1);
 	});
 
-	it('"Forget this Mac" asks first, then deletes the pairing', async () => {
+	it('"Forget this computer" asks first, then deletes the pairing', async () => {
 		const alert = jest.spyOn(Alert, "alert");
-		await renderRouter(APP, { initialUrl: "/settings" });
+		await renderRouter(APP, { initialUrl: "/where-lessons-run" });
 		await fireEvent.press(await screen.findByTestId("forget"));
 		expect(alert).toHaveBeenCalledWith(
 			"Forget this computer?",
@@ -294,7 +296,7 @@ describe("a paired phone", () => {
 
 		it("is hidden in a release build until Version is tapped 7 times, and stays open", async () => {
 			(globalThis as unknown as { __DEV__: boolean }).__DEV__ = false;
-			await renderRouter(APP, { initialUrl: "/settings" });
+			await renderRouter(APP, { initialUrl: "/general" });
 			const version = await screen.findByTestId("version");
 			for (let i = 0; i < 6; i++) await fireEvent.press(version);
 			expect(screen.queryByText("Developer: modes")).toBeNull();
@@ -304,7 +306,7 @@ describe("a paired phone", () => {
 		});
 
 		it("saves a mode switch on this phone and refuses to turn off the last mode", async () => {
-			await renderRouter(APP, { initialUrl: "/settings" });
+			await renderRouter(APP, { initialUrl: "/general" });
 			expect(await screen.findByText("Developer: modes")).toBeTruthy();
 			expect(screen.getByTestId("flag-onPhone").props.value).toBe(false);
 

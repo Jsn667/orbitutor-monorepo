@@ -2,11 +2,12 @@
  * The settings of lessons on this phone in the real screens (issue 12 E): the
  * setup, Providers, Agent, Graph and the menus of New session.
  */
-import { fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
+import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 import path from "node:path";
 
 import { ChatGPTError, type Account } from "@/lib/chatgpt-auth";
 import { makeTestStore } from "../helpers/local-store";
+import { inTab } from "../helpers/tabs";
 
 const mockKeychain = new Map<string, string>();
 const mockPhone = {
@@ -21,7 +22,11 @@ const mockPhone = {
 jest.mock("expo-secure-store", () => ({
 	AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY: 0,
 	WHEN_UNLOCKED_THIS_DEVICE_ONLY: 6,
-	getItemAsync: async (key: string) => mockKeychain.get(key) ?? null,
+	getItemAsync: async (key: string) => {
+		// The real Keychain can give the pairing before the choice.
+		if (key === "lh.flags.v1") await new Promise((done) => setTimeout(done, 20));
+		return mockKeychain.get(key) ?? null;
+	},
 	setItemAsync: async (key: string, value: string) => {
 		if (mockPhone.keysFail && key === "lh.keys.v1") throw new Error("keychain refused");
 		mockKeychain.set(key, value);
@@ -224,4 +229,11 @@ it("a new session keeps the model that the learner chose for it", async () => {
 		model: { provider: "chatgpt", id: "gpt-5" },
 		thinkingLevel: "low",
 	});
+});
+
+it("a start with no model does not open the setup: only a move to this phone does", async () => {
+	await open("/");
+	await (await inTab("teach")).findByText("On this phone");
+	await act(() => jest.advanceTimersByTimeAsync(500));
+	expect(screen).toHavePathname("/");
 });

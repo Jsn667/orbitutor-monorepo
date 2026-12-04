@@ -104,7 +104,9 @@ it("without a ChatGPT sign-in, the text goes back to the composer", async () => 
 
 it("Settings works with no pairing", async () => {
 	await renderRouter(APP, { initialUrl: "/settings" });
-	expect(await screen.findByTestId("flag-onPhone")).toBeTruthy();
+	const row = await screen.findByTestId("where-lessons-run");
+	expect(row).toHaveTextContent("On this phone");
+	await fireEvent.press(row);
+	expect(await screen.findByLabelText("On this phone, in use")).toBeTruthy();
 	expect(screen.queryByTestId("forget")).toBeNull();
-	expect(screen.getByTestId("where-lessons-run")).toHaveTextContent("On this phone");
 });

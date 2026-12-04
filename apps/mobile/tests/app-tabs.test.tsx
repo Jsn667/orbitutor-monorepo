@@ -85,7 +85,7 @@ it("a session opens over the tabs, and back returns to the tab", async () => {
 it("the gear opens Settings from the Practice tab", async () => {
 	await renderRouter(APP, { initialUrl: "/practice" });
 	await fireEvent.press(await headerButton("open-settings", "practice"));
-	expect(await screen.findByTestId("mac-name")).toHaveTextContent("Studio Mac");
+	expect(await screen.findByTestId("where-lessons-run")).toBeTruthy();
 	expect(screen).toHavePathname("/settings");
 });
 

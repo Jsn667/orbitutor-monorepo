@@ -23,7 +23,7 @@ import {
 	type ProblemCardData,
 } from "@/lib/practice";
 import { Markdown } from "./markdown";
-import { FONT, Icon, LABEL, TYPE, alpha, usePalette } from "./ui";
+import { FONT, Icon, LABEL, ReadingText, TYPE, alpha, usePalette } from "./ui";
 import { SPACE } from "./spacing";
 
 export function ProblemCard({ id, data }: { id: string; data: ProblemCardData }) {
@@ -53,7 +53,9 @@ export function PracticeThinking({ id, data }: { id: string; data: PracticeThink
 			testID={`practice-thinking-${id}`}
 		>
 			<Text style={[LABEL, { color: c.muted }]}>YOUR THINKING</Text>
-			{data.text ? <Text style={[styles.thought, { color: c.muted }]}>{data.text}</Text> : null}
+			{data.text ? (
+				<ReadingText style={[styles.thought, { color: c.muted }]}>{data.text}</ReadingText>
+			) : null}
 			{data.images > 0 ? (
 				<Text style={[styles.note, { color: c.muted }]}>
 					{data.images === 1

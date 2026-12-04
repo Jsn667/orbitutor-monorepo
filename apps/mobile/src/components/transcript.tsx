@@ -21,7 +21,7 @@ import { Markdown } from "./markdown";
 import { ProbeCard } from "./probe-card";
 import { ConcludeCard, NextProblemLine, PracticeThinking, ProblemCard } from "./practice-cards";
 import { ConfidenceRail } from "./confidence-rail";
-import { FONT, LABEL, TYPE, alpha, usePalette } from "./ui";
+import { FONT, LABEL, ReadingText, TYPE, alpha, usePalette } from "./ui";
 import { SPACE } from "./spacing";
 import { RevealScope, RevealSlot, useRevealActive } from "./reveal";
 
@@ -83,7 +83,7 @@ function Tucked({
 						<Markdown text={text} compact style={[styles.small, { color: c.text }]} />
 					</View>
 				) : (
-					<Text style={[styles.thought, { color: c.muted }]}>{text}</Text>
+					<ReadingText style={[styles.thought, { color: c.muted }]}>{text}</ReadingText>
 				)
 			) : null}
 		</Pressable>
@@ -105,7 +105,9 @@ function AnswerCardView({ id, card }: { id: string; card: AnsweredCard }) {
 			{card.readingThinking ? (
 				<View style={[styles.rail, { borderColor: alpha(c.muted, 0.3) }]} testID={`reading-${id}`}>
 					<Text style={[LABEL, { color: c.muted }]}>YOUR THINKING</Text>
-					<Text style={[styles.thought, { color: c.muted }]}>{card.readingThinking}</Text>
+					<ReadingText style={[styles.thought, { color: c.muted }]}>
+						{card.readingThinking}
+					</ReadingText>
 				</View>
 			) : null}
 			<View
@@ -161,10 +163,12 @@ function AnswerCardView({ id, card }: { id: string; card: AnsweredCard }) {
 				))}
 				{card.other ? (
 					<View style={[styles.option, { borderColor: c.primary }]}>
-						<Text style={[styles.small, { color: c.text }]}>“{card.other}”</Text>
+						<ReadingText style={[styles.small, { color: c.text }]}>“{card.other}”</ReadingText>
 					</View>
 				) : null}
-				{card.text ? <Text style={[styles.body, { color: c.text }]}>“{card.text}”</Text> : null}
+				{card.text ? (
+					<ReadingText style={[styles.body, { color: c.text }]}>“{card.text}”</ReadingText>
+				) : null}
 				{card.confidence !== undefined ? (
 					<ConfidenceRail value={card.confidence} testID={`confidence-${id}`} />
 				) : null}
@@ -314,7 +318,7 @@ function Row({ row, onOpenPlan }: { row: TranscriptRow; onOpenPlan: () => void }
 					testID={`user-${row.id}`}
 				>
 					<Text style={[LABEL, { color: c.muted }]}>YOU</Text>
-					<Text style={[styles.body, { color: c.text }]}>{row.text}</Text>
+					<ReadingText style={[styles.body, { color: c.text }]}>{row.text}</ReadingText>
 				</View>
 			);
 		case "text":

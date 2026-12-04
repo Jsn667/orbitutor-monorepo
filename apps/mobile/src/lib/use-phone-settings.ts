@@ -8,14 +8,11 @@ import { phoneLessons } from "@/solo";
 import type { ModelOption } from "@/solo/phone-models";
 
 import { DEFAULT_THINKING_ORDER, type UserSettings } from "./shared";
-import { describeError, userMessage, type UserMessage } from "./user-error";
+import { describeError, SETTING_NOT_SAVED, type UserMessage } from "./user-error";
 
 export type { ModelOption };
 type Level = (typeof DEFAULT_THINKING_ORDER)[number];
 
-export const NOT_SAVED = userMessage(
-	"The phone could not save this setting. Check the free space, and then try again.",
-);
 const listeners = new Set<() => void>();
 /** A setting, a key or a sign-in changed: each open screen reads it again. */
 export function settingsChanged() {
@@ -45,7 +42,7 @@ export function usePhoneSettings() {
 			return true;
 		} catch (e) {
 			console.warn("the setting was not saved", e);
-			setError(NOT_SAVED);
+			setError(SETTING_NOT_SAVED);
 			return false;
 		}
 	}

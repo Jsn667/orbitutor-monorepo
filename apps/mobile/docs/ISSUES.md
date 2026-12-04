@@ -1072,11 +1072,10 @@ Error states (each has a test in `tests/solo/`):
 
 Not built yet:
 
-- Appearance, General and the new Where lessons run screen. The user approved `first-screen-mockup/appearance-general.png` on 2026-12-04. This is the next task (see below).
 - GitHub Copilot and Grok. The desktop's sign-ins use the identity of other apps (GitHub's uses that of VS Code, Grok's that of the Grok command-line tool). In an App Store app this is a risk for the learner's account and for the review. The user decides.
 - The search keys, and the switches of the research, demo, visual and pdf tools. They come with those tools (slice F).
 
-### Slice E4: Appearance, General and Where lessons run (approved 2026-12-04, not started)
+### Slice E4: Appearance, General and Where lessons run (approved and built 2026-12-04)
 
 The approved screens are in `first-screen-mockup/appearance-general.html` and `.png` (session notes folder):
 
@@ -1084,21 +1083,31 @@ The approved screens are in `first-screen-mockup/appearance-general.html` and `.
 - General: the version, "The App Store updates OrbiTutor.", Release notes.
 - Where lessons run: the two choice cards, the paired computer, "Forget this computer".
 
-Where the code is:
+Where the code is: `src/lib/appearance.ts` (the saved settings), `src/lib/palette.ts` (the colors of the themes), `src/app/{appearance,general,where-lessons-run}.tsx`.
 
-- Desktop: `components/settings/{appearance,appearance-section,theme-cards}.tsx` (names, order, limits) and `src/core/themes.ts` (`BUILTIN_THEMES`, `resolveTheme`, `effectiveColors`, `themeVars`).
-- Phone colors: `usePalette()`, `PALETTES` and `TYPE.prose` in `src/components/ui.tsx`. Other files that read the color scheme directly: `src/components/{markdown,graph-canvas,plan-graph}.tsx` and `src/app/(tabs)/_layout.tsx`. The web pages inside a lesson (islands) have their own colors.
-- Settings store: `usePhoneSettings` in `src/lib/use-phone-settings.ts`. It is for lessons on this phone.
+Decisions: D-027 (where the phone saves Appearance, and the colors of the themes).
 
-Before the code:
+Error states (listed before the code; each has a test in `tests/app-appearance.test.tsx`):
 
-1. List the error states here, with a message and a test for each.
-2. Decide where the phone saves Appearance, and write it in `docs/DECISIONS.md`. Appearance must also work with a paired computer, and the phone must not change the theme of the desktop.
-3. Check the contrast of each theme with the contrast test of the palettes.
+| Error state                                       | What happens                                       | Message                                                                          |
+| ------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------- |
+| The phone cannot save a choice                    | The old look stays                                 | The phone could not save this setting. Check the free space, and then try again. |
+| The saved appearance is damaged or cannot be read | The app uses the standard look. A new choice saves | None                                                                             |
+| The saved theme is not in this version            | The app uses "Same as iPhone"                      | None                                                                             |
+| A theme has colors that are too faint to read     | The phone makes only these colors stronger         | None                                                                             |
+| The release notes do not open                     | The screen stays                                   | Could not open the link.                                                         |
+| The phone cannot delete the pairing               | The pairing stays                                  | The phone could not forget this computer. Try again.                             |
+| The computer cannot be reached                    | The screen shows it. "Forget this computer" works  | Not connected                                                                    |
+
+Good to know:
+
+- The hidden developer sections moved from Settings to General, with the version (tap it 7 times). The addresses of the computer are not on the phone anymore, as in the mockup.
+- Checked on 2026-12-04 on the iPhone SE Simulator (Release build), alone and with the test computer. Found and fixed: the text of the iOS status bar did not follow the theme, the switches of all settings were too high, and "Set up your models" opened at each start of the app.
+- Not checked: the iPhone, and the web pages inside a lesson (math, charts, demos) in the new themes.
 
 ### Slice A: built (2026-12-04), waits for the user's real lesson
 
-How to turn it on (developers only, no new screen): Settings, "Developer: modes", On phone on, then Mac remote off. Mac remote on brings the Mac's lessons back. No data is deleted.
+How to turn it on (developers only, no new screen): Settings, General, "Developer: modes", On phone on, then Mac remote off. Mac remote on brings the Mac's lessons back. No data is deleted.
 
 How it works (D-025):
 

@@ -76,6 +76,7 @@ export function SwitchRow({
 				accessibilityLabel={label}
 				value={value}
 				trackColor={{ true: c.accent }}
+				style={styles.switch}
 				onValueChange={onChange}
 			/>
 		</SettingRow>
@@ -327,6 +328,8 @@ const styles = StyleSheet.create({
 	row: { flexDirection: "row", alignItems: "center", gap: SPACE.md, minHeight: 48 },
 	text: { flex: 1, gap: SPACE.xs },
 	hint: { ...TYPE.xs, fontFamily: FONT.ui },
+	/** React Native puts a Switch at the top of its row. */
+	switch: { alignSelf: "center" },
 	number: { width: 96 },
 	sheet: { flex: 1, padding: SPACE.lg, gap: SPACE.md },
 	model: { maxWidth: 170, minHeight: 32, justifyContent: "center" },

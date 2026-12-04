@@ -85,6 +85,11 @@ export const PLUGIN_PROBLEM = userMessage(
 );
 /** The first screen and "Where lessons run" (issue 12 C). */
 export const CHOICE_NOT_SAVED = userMessage("The phone could not save your choice. Try again.");
+export const FORGET_FAILED = userMessage("The phone could not forget this computer. Try again.");
+/** The phone settings (issue 12 E). */
+export const SETTING_NOT_SAVED = userMessage(
+	"The phone could not save this setting. Check the free space, and then try again.",
+);
 export const DISMISS_FAILED = userMessage("The phone could not dismiss the problem. Try again.");
 
 /**

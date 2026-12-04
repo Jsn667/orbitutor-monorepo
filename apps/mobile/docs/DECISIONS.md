@@ -365,3 +365,16 @@ Status values: `proposed`, `accepted`, `done`, `reverted`, `replaced by D-NNN`.
 - Validation: `tests/provider-network.test.ts` (no address of another provider, no redirect) and `tests/solo/provider-engine.test.ts` (the list is the same as the catalog).
 - Impact and trade-offs: a new provider address needs an app update. Some providers are gateways (for example OpenRouter), so a lesson then goes through their servers.
 - Links: D-024, issue 12 slice E, `docs/TRANSPORT-SECURITY.md`.
+
+## D-027 Appearance belongs to the phone, and faint theme colors get stronger (2026-12-04) `accepted`
+
+- Area: phone
+- Problem: the phone gets the desktop's Appearance settings (issue 12 E4). They must work with a paired computer and without one, and the phone must not change the theme of the desktop.
+- How we found it: the `UserSettings` record of the phone's store is for lessons on this phone, and it will sync (slice D). A measurement of the 13 desktop themes showed that 7 have text colors under WCAG AA (for example the quiet text of NvChad Onedark, 2.4:1).
+- Options for the place: (a) the `UserSettings` record; (b) the desktop's settings, through the pairing; (c) a record of its own on this phone.
+- Decision and why: (c), in the Keychain item `lh.appearance.v1`, like the feature flags. It is the only place that works in each mode and never syncs. The phone reads it before the first screen, so no other theme shows first. It has the desktop's field names, and the desktop's code checks it.
+- Colors: each theme comes from the desktop's list (`src/core/themes.ts`). The phone mixes a color that is too faint with the text color of the theme, until it passes. A color that passes does not change. The OrbiTutor, OrbiTutor Light and Classic themes do not change.
+- "Same as iPhone" is only on the phone: OrbiTutor in dark mode, and OrbiTutor Light in light mode. Another theme also sets the light or dark mode of the iOS parts of the app.
+- Validation: `tests/palette.test.ts` (all themes) and `tests/app-appearance.test.tsx`.
+- Impact and trade-offs: some themes look a little different from the desktop. A new phone starts with the standard look.
+- Links: D-019, D-025, issue 12 slice E4.

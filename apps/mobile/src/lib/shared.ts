@@ -244,6 +244,7 @@ export {
 	EXTRACTION_CHUNK_TOKENS_FLOOR,
 	FACTORY_SETTINGS,
 	sanitizeUserSettings,
+	type AppearanceSettings,
 	type ModelSlotName,
 	type UserSettings,
 } from "@orbitutor/core/settings";
@@ -271,3 +272,11 @@ export {
 	newMessageId,
 	newUserSteer,
 } from "@orbitutor/core/native-messages";
+// The desktop's themes (issue 12 E4).
+export {
+	BUILTIN_THEMES,
+	DEFAULT_THEME_ID,
+	resolveTheme,
+	themeVars,
+	type Theme,
+} from "@orbitutor/core/themes";

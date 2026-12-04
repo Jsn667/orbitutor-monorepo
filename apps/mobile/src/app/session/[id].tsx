@@ -61,6 +61,8 @@ import {
 	Spinner,
 	StatusLine,
 	usePalette,
+	useReading,
+	useSessionNameFont,
 } from "@/components/ui";
 import { ArtifactActionsProvider } from "@/components/artifact-card";
 import { useMacFetch } from "@/lib/connection-context";
@@ -103,6 +105,7 @@ function Composer({
 	waiting: boolean;
 }) {
 	const c = usePalette();
+	const inputStyle = useReading(styles.composerInput);
 	const [text, setText] = useState(initialText);
 	const [sending, setSending] = useState(false);
 	async function send() {
@@ -141,7 +144,7 @@ function Composer({
 					placeholder="Ask, answer, or steer the lesson…"
 					placeholderTextColor={c.muted}
 					multiline
-					style={[styles.composerInput, { color: c.text }]}
+					style={[inputStyle, { color: c.text }]}
 				/>
 				<MicButton input={dictation} />
 				{stop ? (
@@ -252,9 +255,10 @@ function HeaderTitle({
 	practice: boolean;
 }) {
 	const c = usePalette();
+	const nameFont = useSessionNameFont();
 	return (
 		<View style={styles.headerTitle}>
-			<Text style={[styles.headerName, { color: c.text }]} numberOfLines={1}>
+			<Text style={[styles.headerName, nameFont, { color: c.text }]} numberOfLines={1}>
 				{title}
 			</Text>
 			{practice ? (
@@ -756,7 +760,7 @@ const styles = StyleSheet.create({
 	headerTitle: { alignItems: "center", maxWidth: 200 },
 	practiceTag: { flexDirection: "row", alignItems: "center", gap: SPACE.xs },
 	/** Header A (user decision 2026-11-15): the title font at 17 pt in the bar. */
-	headerName: { fontSize: 17, lineHeight: 22, fontFamily: FONT.title, fontWeight: "700" },
+	headerName: { fontSize: 17, lineHeight: 22 },
 	latestRow: {
 		position: "absolute",
 		left: 0,

@@ -1,4 +1,4 @@
-/** Small shared UI pieces. Colors follow the system light or dark mode. */
+/** Small shared UI pieces, in the colors of the learner's theme. */
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import {
 	AccessibilityInfo,
@@ -11,94 +11,19 @@ import {
 	useColorScheme,
 	View,
 	type RefreshControlProps,
+	type TextProps,
 	type TextStyle,
 	type ViewStyle,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import Svg, { Circle } from "react-native-svg";
+import { chosenTheme, useAppearance } from "@/lib/appearance";
+import { PALETTES, paletteOf, type Palette } from "@/lib/palette";
 import type { UserMessage } from "@/lib/user-error";
 import { SPACE } from "./spacing";
 
-/**
- * The OrbiTutor colors (issue 22, palette "Grove", user decision
- * 2026-11-23): the issue 18 neutrals with the logo green for buttons,
- * links and the selected tab. Dark mode is the desktop's default theme
- * "OrbiTutor"; light mode is its "OrbiTutor Light" theme (fork
- * src/core/themes.ts). Every text pair passes WCAG AA
- * (tests/palette.test.ts).
- */
-export interface Palette {
-	/** The page. */
-	bg: string;
-	/** Cards, the composer, the user band (`--card`). */
-	panel: string;
-	/** Borders (`--border`). */
-	line: string;
-	/** Strong lines: plan graph boxes and arrows (`--lh-line-strong`). */
-	lineStrong: string;
-	text: string;
-	muted: string;
-	/** A selected option, a pressed row (`--accent`, the hover surface). */
-	hover: string;
-	/** Filled buttons and the selected border (`--primary`). */
-	primary: string;
-	onPrimary: string;
-	/** Links and list markers (`--lh-accent`). */
-	accent: string;
-	onAccent: string;
-	/** Bold, italic and inline code text (`--lh-ink-strong`, `-italic`, `-code`). */
-	strong: string;
-	italic: string;
-	code: string;
-	/** Code block and inline code background: the page mixed with black in
-	 *  oklab, 86% (dark) or 96% (light), as the desktop `color-mix`. */
-	codeBg: string;
-	danger: string;
-	ok: string;
-	warning: string;
-}
-
-const DARK: Palette = {
-	bg: "#141414",
-	panel: "#1c1c1c",
-	line: "#3a3a3a",
-	lineStrong: "#e6e6e6",
-	text: "#e6e6e6",
-	muted: "#9a9a9a",
-	hover: "#2a2a2a",
-	primary: "#2fd08a",
-	onPrimary: "#0b2117",
-	accent: "#38d892",
-	onAccent: "#0b2117",
-	strong: "#f2f2f2",
-	italic: "#8fe3bb",
-	code: "#f0a37f",
-	codeBg: "#0e0e0e",
-	danger: "#f26b6b",
-	ok: "#38d892",
-	warning: "#f2b544",
-};
-const LIGHT: Palette = {
-	bg: "#faf9f5",
-	panel: "#f0eee6",
-	line: "#e0ddd2",
-	lineStrong: "#3d3d3a",
-	text: "#3d3d3a",
-	muted: "#67665f",
-	hover: "#e2e0d8",
-	primary: "#0b7a4b",
-	onPrimary: "#ffffff",
-	accent: "#0b7a4b",
-	onAccent: "#ffffff",
-	strong: "#22221f",
-	italic: "#0b7a4b",
-	code: "#a8502f",
-	codeBg: "#edece8",
-	danger: "#b83232",
-	ok: "#0b7a4b",
-	warning: "#8a5e12",
-};
+export type { Palette };
 
 /**
  * The desktop's fonts, embedded in the app (`expo-font` in app.json). iOS
@@ -145,11 +70,31 @@ export function alpha(hex: string, opacity: number): string {
 	return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${opacity})`;
 }
 
-/** Both palettes, for the contrast test. */
-export const PALETTES: Readonly<Record<"dark" | "light", Palette>> = { dark: DARK, light: LIGHT };
-
+/** The colors of the learner's theme (issue 12 E4). */
 export function usePalette(): Palette {
-	return useColorScheme() === "dark" ? DARK : LIGHT;
+	const theme = chosenTheme(useAppearance());
+	const scheme = useColorScheme() === "dark" ? "dark" : "light";
+	return theme ? paletteOf(theme.id) : PALETTES[scheme];
+}
+
+/** A text style at the learner's "Reading font size". The styles are for the standard size. */
+export function useReading(style: TextStyle): TextStyle {
+	const scale = useAppearance().proseFontSize / TYPE.prose.fontSize;
+	if (scale === 1) return style;
+	const { fontSize = TYPE.prose.fontSize, lineHeight = fontSize * 1.5 } = style;
+	return { ...style, fontSize: fontSize * scale, lineHeight: Math.round(lineHeight * scale) };
+}
+
+/** Text that the learner reads or wrote, at the "Reading font size". */
+export function ReadingText({ style, ...props }: TextProps) {
+	return <Text {...props} style={useReading(StyleSheet.flatten(style) ?? {})} />;
+}
+
+/** The font of a session name ("Session names in serif"). */
+export function useSessionNameFont(): TextStyle {
+	return useAppearance().sessionNameSerif
+		? { fontFamily: FONT.title, fontWeight: "700" }
+		: { fontFamily: FONT.prose, fontWeight: "900" };
 }
 
 export function Screen({
