@@ -977,28 +977,45 @@ Facts from a bundle test (esbuild, fork `def68242`; nothing has run on Hermes ye
 
 Slices:
 
-- **A. First solo lesson** (next): probe, plan, teach, check; saved on the phone; behind the developer flag "On phone". Tests first with a fake provider, then a real lesson on the user's iPhone. Error states to list before the code: no ChatGPT sign-in, the plan limit, no internet, the app goes to the background during a reply, a reply that stops early, a store that cannot write.
+- **A. First solo lesson** (built, see below): probe, plan, teach, check; saved on the phone; behind the developer flag "On phone". Tests first with a fake provider, then a real lesson on the user's iPhone. Error states to list before the code: no ChatGPT sign-in, the plan limit, no internet, the app goes to the background during a reply, a reply that stops early, a store that cannot write.
 - **B.** Practice, the knowledge graph (extraction), long lessons (compaction).
 - **C. The first screen** (user, 2026-12-04): a new learner chooses "Pair with a computer" or "Use without a computer". A note says that they can change it at any time in Settings, and Settings lets them. "Bring your own model" is for later. Today the first screen has only the pairing. Make a mockup and get the user's approval before the build.
 - **D. Sync** (issue 10) and the mode switch (issue 11).
 
-### Slice A: error states (listed before the code, 2026-12-04)
+### Slice A: built (2026-12-04), waits for the user's real lesson
 
-How to turn it on (developers only, no new screen): Settings, "Developer: modes", On phone on, Mac remote off.
+How to turn it on (developers only, no new screen): Settings, "Developer: modes", On phone on, then Mac remote off. Mac remote on brings the Mac's lessons back. No data is deleted.
 
-| Error state                                            | What happens                                                                               | Message                                                   |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
-| No ChatGPT sign-in, or it ended                        | The turn is refused before anything is saved. The text goes back to the composer           | Sign in with ChatGPT in Settings.                         |
-| No internet at the start of a turn                     | Refused before anything is saved, when the model list is not known yet                     | Check the internet connection.                            |
-| The account has no model that the engine knows         | Refused before anything is saved                                                           | ChatGPT offers no model that works for lessons.           |
-| The ChatGPT plan limit                                 | The reply fails. The learner's text stays saved. Try again asks again                      | The plan limit is reached. Try again later.               |
-| The reply stops early (network, app in the background) | The reply fails, with what came so far. Try again asks again                               | The reply stopped before it was complete.                 |
-| The app closes during a reply                          | At the next open, the session shows a failed turn with Try again. No turn starts by itself | The reply stopped before it was complete.                 |
-| The app closes between the probe and the plan          | The same: Try again starts the teacher                                                     | The reply stopped before it was complete.                 |
-| The store does not open (old build, failed migration)  | No session list                                                                            | The phone cannot open its saved data.                     |
-| The input cannot be saved                              | No turn starts. The text goes back to the composer                                         | The phone could not save this. Check the free space.      |
-| The reply cannot be saved                              | The turn ends with an error                                                                | The phone could not save the reply. Check the free space. |
-| A feature of slice B (practice, dictation on the Mac)  | Refused                                                                                    | Lessons on this phone cannot do this yet.                 |
+How it works (D-025):
+
+- `scripts/solo-engine/build.cjs` makes one file, `lh-solo-engine`, from the desktop's lesson engine. Metro and Jest use that same file. `src/solo/engine/` has the phone's replacements for the desktop-only parts.
+- `src/solo/lesson-turns.ts` runs and saves a turn with the desktop's rules. `src/solo/local-fetch.ts` answers the desktop's routes. `src/solo/phone-lessons.ts` picks the model.
+- `useMode()` chooses the fetch. The screens stay the same.
+
+Error states (listed before the code; each has a test in `tests/solo/`):
+
+| Error state                                           | What happens                                                                 | Message                                                                                |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| No ChatGPT sign-in, or it ended                       | Refused before anything is saved. The text goes back to the composer         | Open Settings and sign in with ChatGPT, and then try again.                            |
+| No internet at the start                              | Refused before anything is saved, when the model list is not known yet       | The phone could not reach ChatGPT. Check your internet connection, and then try again. |
+| No model that the engine knows                        | Refused before anything is saved                                             | ChatGPT offers no model that works for this lesson.                                    |
+| The ChatGPT plan limit                                | The reply fails. The learner's text stays saved. Try again asks again        | You reached the usage limit of your ChatGPT plan. Try again later.                     |
+| The reply stops early                                 | The reply fails. Try again asks again                                        | The reply stopped before it was complete. Try again.                                   |
+| The app closes during a reply                         | At the next open, the session shows a failed reply. No turn starts by itself | The same                                                                               |
+| The app closes between the probe and the plan         | The same. Try again starts the teacher                                       | The same                                                                               |
+| The store does not open (old build, failed migration) | Each request is refused                                                      | The phone cannot open its saved lessons. Close the app and open it again.              |
+| The input cannot be saved                             | No turn starts. The text goes back to the composer                           | The phone could not save this. Check the free space on the phone, and then try again.  |
+| The reply cannot be saved                             | The turn ends with an error                                                  | The reply could not be saved. Check the free space, and then try again.                |
+| A feature of slice B (for example practice)           | Refused                                                                      | Lessons on this phone cannot do this yet.                                              |
+
+Checks: Jest (a whole lesson with the desktop engine, SQLite and scripted replies). On the Simulator, a Release build did a whole lesson against a fake ChatGPT server on the Mac: the real stream code on Hermes, the probe, the plan, the check, the plan limit, and Try again after the app closed during a reply.
+
+Open:
+
+- A real lesson on the user's iPhone (test build 0.9.0 (55) is installed).
+- A reply while the app is in the background: iOS can stop it. Measure it on the iPhone before any fix.
+- The speed of the store and of the first engine load on the iPhone.
+- Some messages still name the Mac (for example for a session that is gone). Slice C reads them all.
 
 Release gate: the "On phone" flag stays off for learners until A to D are done. Other releases can go out before that.
 

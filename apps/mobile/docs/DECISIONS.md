@@ -341,3 +341,14 @@ Status values: `proposed`, `accepted`, `done`, `reverted`, `replaced by D-NNN`.
 - Validation: the unit tests and the native test on macOS. It works on the user's iPhone (issue 16, 2026-12-04).
 - Impact and trade-offs: the app now has a second way to the network. It reaches only OpenAI's two hosts.
 - Links: issue 16, `docs/TRANSPORT-SECURITY.md`.
+
+## D-025 The phone runs the desktop's lesson engine, behind the same routes (2026-12-04) `accepted`
+
+- Area: phone
+- Problem: lessons with no computer need an engine on the phone. A second engine would drift away from the desktop's.
+- Options: (a) write a small engine for the phone; (b) bundle the desktop's engine and replace its desktop-only files.
+- Decision and why: (b). The prompts, the tools and the turn runner come from the fork at build time. The phone answers the desktop's routes itself, so the screens and the shared `SessionModel` do not change.
+- Change: `scripts/solo-engine/build.cjs`, `src/solo/`, `useMode()` in `src/lib/flags-context.tsx`.
+- Validation: `tests/solo/`, and a whole lesson in a Release build on the Simulator (issue 12).
+- Impact and trade-offs: the bundle is larger. The engine loads only at the first request of a lesson on the phone. The phone's turn rules are a short copy of the fork's `src/server/chat-handler.ts`: read that file again after each upstream sync. A Node module that a sync adds to the engine makes the build fail.
+- Links: issue 12, D-024.
