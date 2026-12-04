@@ -176,7 +176,7 @@ export function DictationSection() {
 			<View style={styles.row}>
 				<Text style={[styles.rowLabel, { color: c.text }]}>Language</Text>
 				<Text style={[styles.rowValue, { color: c.muted }]} testID="dictation-language">
-					{language === null ? "Checking…" : `${language} (set on the Mac)`}
+					{language === null ? "Checking…" : `${language} (set on the computer)`}
 				</Text>
 			</View>
 			{choice === "on-device" && language !== null ? (
@@ -184,8 +184,8 @@ export function DictationSection() {
 			) : null}
 			{choice === "deepgram" ? (
 				<Text style={[styles.hint, { color: c.muted }]}>
-					The Mac must be reachable and have a Deepgram key (on the Mac: Settings, Keys). The Mac
-					gives the phone a short-lived token; the key stays on the Mac.
+					The computer must be reachable and have a Deepgram key (on the computer: Settings, Keys).
+					The computer gives the phone a short-lived token; the key stays on the computer.
 				</Text>
 			) : null}
 		</Section>

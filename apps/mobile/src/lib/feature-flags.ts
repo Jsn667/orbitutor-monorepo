@@ -24,13 +24,13 @@ export type FlagOverrides = Partial<Flags>;
 export const MODES: readonly { id: ModeId; title: string; detail: string }[] = [
 	{
 		id: "macRemote",
-		title: "Mac remote",
-		detail: "Lessons run on your Mac. The desktop app must be open.",
+		title: "On computer",
+		detail: "Lessons run on your computer. The desktop app must be open.",
 	},
 	{
 		id: "onPhone",
 		title: "On phone",
-		detail: "Lessons run on this phone. Changes sync to the Mac later.",
+		detail: "Lessons run on this phone. Changes sync to the computer later.",
 	},
 	{ id: "cloudHost", title: "Cloud host", detail: "Lessons run on your own server." },
 ];

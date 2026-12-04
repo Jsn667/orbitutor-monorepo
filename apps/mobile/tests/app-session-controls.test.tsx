@@ -108,7 +108,9 @@ describe("steer, stop, skip, retry and foreground (slice C)", () => {
 		await fireEvent.changeText(screen.getByTestId("composer"), "Faster please.");
 		await fireEvent.press(screen.getByTestId("send"));
 		expect(
-			await screen.findByText("The phone cannot do this yet. Use OrbiTutor on the Mac for it."),
+			await screen.findByText(
+				"The phone cannot do this yet. Use OrbiTutor on the computer for it.",
+			),
 		).toBeTruthy();
 		expect(screen.getByTestId("composer").props.value).toBe("Faster please.");
 		expect(screen.queryByTestId("queued-steers")).toBeNull();
@@ -179,7 +181,7 @@ describe("steer, stop, skip, retry and foreground (slice C)", () => {
 		await fireEvent.press(screen.getByTestId("stop-turn"));
 		expect(
 			await screen.findByText(
-				"The phone could not stop the turn. It still runs on the Mac. Try again in a moment.",
+				"The phone could not stop the turn. It still runs on the computer. Try again in a moment.",
 			),
 		).toBeTruthy();
 		expect(screen.queryByText(/boom/)).toBeNull();
@@ -263,14 +265,18 @@ describe("steer, stop, skip, retry and foreground (slice C)", () => {
 		await act(async () => changes.forEach((fn) => fn("background")));
 		await act(async () => changes.forEach((fn) => fn("active")));
 		expect(
-			await screen.findByText("The phone could not read this session from the Mac. Try again."),
+			await screen.findByText(
+				"The phone could not read this session from the computer. Try again.",
+			),
 		).toBeTruthy();
 		expect(screen.queryByText(/disk on fire/)).toBeNull();
 
 		// Meanwhile the Mac has a new message. Try again reads it.
-		mac.chats.get(id)!.messages.push(mac.assistant([{ type: "text", text: "New on the Mac." }]));
+		mac.chats
+			.get(id)!
+			.messages.push(mac.assistant([{ type: "text", text: "New on the computer." }]));
 		await fireEvent.press(screen.getByTestId("retry-turn"));
-		expect(await screen.findByText("New on the Mac.")).toBeTruthy();
+		expect(await screen.findByText("New on the computer.")).toBeTruthy();
 		await waitFor(() => expect(screen.queryByTestId("session-error")).toBeNull());
 	});
 

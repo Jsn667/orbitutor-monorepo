@@ -74,9 +74,11 @@ export function checkName(raw: string): NameCheck {
 }
 
 export const NOT_EMPTY = userMessage("Move the sessions out first.");
-export const OLD_MAC = userMessage("Update OrbiTutor on your Mac to change folders.");
-export const NOT_SAVED = userMessage("Not saved. Check the connection to your Mac.");
-const GONE = userMessage("This folder or session is not on the Mac anymore. Refresh the list.");
+export const OLD_MAC = userMessage("Update OrbiTutor on your computer to change folders.");
+export const NOT_SAVED = userMessage("Not saved. Check the connection to your computer.");
+const GONE = userMessage(
+	"This folder or session is not on the computer anymore. Refresh the list.",
+);
 
 /** The Mac's folder refusals (fork src/core/source-organization.ts and the gateway). */
 const MAC_FOLDER_ERRORS: Record<string, UserMessage> = {
@@ -109,11 +111,11 @@ export function describeFolderError(error: unknown): UserMessage {
 		if (e.status === 403) return OLD_MAC;
 		if (e.status === 409 && body.code === "folder-limit")
 			return userMessage(
-				`This Mac has the most folders it can keep (${MAX_FOLDERS}). Delete a folder first.`,
+				`This computer has the most folders it can keep (${MAX_FOLDERS}). Delete a folder first.`,
 			);
 		if (e.status === 400) {
 			const known = typeof body.error === "string" ? MAC_FOLDER_ERRORS[body.error] : undefined;
-			return known ?? userMessage("The Mac did not accept this folder change.");
+			return known ?? userMessage("The computer did not accept this folder change.");
 		}
 	}
 	return describeError(error);

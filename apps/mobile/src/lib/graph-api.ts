@@ -65,7 +65,7 @@ function parseSourceDirectory(body: unknown): SourceDirectory {
 		!isRecord(organization.placements) ||
 		!Array.isArray(body.sources)
 	)
-		throw new SessionApiError("The Mac sent folders that are not valid.");
+		throw new SessionApiError("The computer sent folders that are not valid.");
 	const folders = organization.folders.filter(
 		(f): f is SourceDirectory["organization"]["folders"][number] =>
 			isRecord(f) &&
@@ -106,7 +106,7 @@ export async function readPropositions(fetchImpl: typeof fetch): Promise<GraphNo
 	if (!res.ok) throw await failure(res);
 	const body: unknown = await res.json();
 	if (!isRecord(body) || !Array.isArray(body.propositions))
-		throw new SessionApiError("The Mac sent a graph that is not valid.");
+		throw new SessionApiError("The computer sent a graph that is not valid.");
 	return body.propositions.filter(
 		(p): p is GraphNode => isRecord(p) && typeof p.id === "string" && Array.isArray(p.provenance),
 	);
@@ -183,7 +183,7 @@ export function parseGraphSnapshot(body: unknown): GraphSnapshot {
 		!isRecord(body.nodeSessions) ||
 		(body.positions !== undefined && !isRecord(body.positions))
 	)
-		throw new SessionApiError("The Mac sent a graph that is not valid.");
+		throw new SessionApiError("The computer sent a graph that is not valid.");
 	const nodeSessions: Record<string, string[]> = {};
 	for (const [id, chats] of Object.entries(body.nodeSessions)) {
 		const list = strings(chats);
@@ -297,7 +297,7 @@ export function parseGraphCosts(body: unknown): GraphCostSummary {
 	const extraction = isRecord(stages) ? stageOf(stages.extraction) : null;
 	const audit = isRecord(stages) ? stageOf(stages.audit) : null;
 	if (!isRecord(body) || !extraction || !audit || !Array.isArray(body.runs))
-		throw new SessionApiError("The Mac sent graph costs that are not valid.");
+		throw new SessionApiError("The computer sent graph costs that are not valid.");
 	return {
 		...planOf(body),
 		totalDollars: isNumber(body.totalDollars) ? body.totalDollars : 0,
@@ -329,7 +329,7 @@ export interface PipelineRun {
 /** Check a `GET /api/graph/status` body. */
 export function parseGraphStatus(body: unknown): PipelineRun[] {
 	if (!isRecord(body) || !Array.isArray(body.runs))
-		throw new SessionApiError("The Mac sent a pipeline status that is not valid.");
+		throw new SessionApiError("The computer sent a pipeline status that is not valid.");
 	return listOf(body.runs, (v) =>
 		isRecord(v) &&
 		isString(v.id) &&

@@ -116,14 +116,16 @@ export function parsePairingPayload(text: string): PairingPayload {
 	if (typeof value.lh !== "number" || !SUPPORTED_PROTOCOLS.includes(value.lh))
 		throw new PairingError(
 			userMessage(
-				"This pairing code is from a different OrbiTutor version. Update the app on the Mac and on the phone.",
+				"This pairing code is from a different OrbiTutor version. Update the app on the computer and on the phone.",
 			),
 		);
 	if (typeof value.code !== "string" || value.code.length < 16)
 		throw new PairingError(userMessage("The pairing code is incomplete."));
 	if (!isValidPin(value.pin))
 		throw new PairingError(
-			userMessage("The pairing code has no valid certificate pin. Show a new QR code on the Mac."),
+			userMessage(
+				"The pairing code has no valid certificate pin. Show a new QR code on the computer.",
+			),
 		);
 	const urls = Array.isArray(value.urls)
 		? [...new Set(value.urls.map(gatewayOrigin).filter((u): u is string => u !== null))]
@@ -131,12 +133,12 @@ export function parsePairingPayload(text: string): PairingPayload {
 	if (urls.length === 0)
 		throw new PairingError(
 			userMessage(
-				"The Mac has no network address. Connect it to Wi-Fi or Tailscale and show a new code.",
+				"The computer has no network address. Connect it to Wi-Fi or Tailscale and show a new code.",
 			),
 		);
 	return {
 		protocol: value.lh,
-		name: typeof value.name === "string" && value.name ? value.name : "Mac",
+		name: typeof value.name === "string" && value.name ? value.name : "your computer",
 		urls,
 		pin: value.pin,
 		code: value.code,
@@ -175,41 +177,43 @@ export function pairingRefusal(status: number): UserMessage {
 	switch (status) {
 		case 401:
 			return userMessage(
-				"The pairing code is not valid or has expired. Show a new QR code on the Mac.",
+				"The pairing code is not valid or has expired. Show a new QR code on the computer.",
 			);
 		case 403:
 			return userMessage(
-				"The Mac did not allow this phone. Show a new QR code on the Mac to try again.",
+				"The computer did not allow this phone. Show a new QR code on the computer to try again.",
 			);
 		case 404:
 			return userMessage(
-				"This pairing ended on the Mac. Show a new QR code on the Mac, and then try again.",
+				"This pairing ended on the computer. Show a new QR code on the computer, and then try again.",
 			);
 		case 408:
 			return userMessage(
-				"No one allowed this phone on the Mac in time. Show a new QR code on the Mac, and then try again.",
+				"No one allowed this phone on the computer in time. Show a new QR code on the computer, and then try again.",
 			);
 		case 429:
 			return userMessage(
-				"Too many wrong pairing codes came from this phone. Show a new QR code on the Mac.",
+				"Too many wrong pairing codes came from this phone. Show a new QR code on the computer.",
 			);
 		case 500:
 			return userMessage(
-				"The Mac could not ask you to allow this phone. Show a new QR code on the Mac, and then try again.",
+				"The computer could not ask you to allow this phone. Show a new QR code on the computer, and then try again.",
 			);
 		case 502:
-			return userMessage("OrbiTutor on the Mac is not ready. Wait a moment, and then try again.");
+			return userMessage(
+				"OrbiTutor on the computer is not ready. Wait a moment, and then try again.",
+			);
 		default:
 			return userMessage(
-				"The Mac refused the pairing. Show a new QR code on the Mac, and then try again.",
+				"The computer refused the pairing. Show a new QR code on the computer, and then try again.",
 			);
 	}
 }
 
 const STOPPED_ANSWERING = userMessage(
-	"The Mac stopped answering. Show a new QR code on the Mac, and then try again.",
+	"The computer stopped answering. Show a new QR code on the computer, and then try again.",
 );
-const INVALID_ANSWER = userMessage("The Mac sent an invalid pairing answer.");
+const INVALID_ANSWER = userMessage("The computer sent an invalid pairing answer.");
 
 const isPinMismatch = (err: unknown) =>
 	err instanceof PinMismatchError ||
@@ -293,7 +297,7 @@ async function connectionFrom(
 	)
 		throw new PairingError(INVALID_ANSWER);
 	if (body.protocol !== payload.protocol)
-		throw new PairingError(userMessage("The Mac runs a different phone protocol version."));
+		throw new PairingError(userMessage("The computer runs a different phone protocol version."));
 	// The address that answered goes first: it is the one that works now.
 	const urls = [url, ...payload.urls.filter((u) => u !== url)];
 	const name = typeof body.server?.name === "string" ? body.server.name : payload.name;
@@ -388,7 +392,9 @@ export async function pair(
 	const { signal } = settings;
 	if (!isValidPin(payload.pin))
 		throw new PairingError(
-			userMessage("The pairing code has no valid certificate pin. Show a new QR code on the Mac."),
+			userMessage(
+				"The pairing code has no valid certificate pin. Show a new QR code on the computer.",
+			),
 		);
 	let mismatch = false;
 	for (const candidate of payload.urls) {
@@ -421,12 +427,12 @@ export async function pair(
 	if (mismatch)
 		throw new PairingError(
 			userMessage(
-				`A device answered at the address of ${payload.name}, but it is not ${payload.name}. Nothing was sent. Check the network, then show a new QR code on the Mac.`,
+				`A device answered at the address of ${payload.name}, but it is not ${payload.name}. Nothing was sent. Check the network, then show a new QR code on the computer.`,
 			),
 		);
 	throw new PairingError(
 		userMessage(
-			`The phone cannot reach ${payload.name}. Check that the phone and the Mac are on the same Wi-Fi or both on Tailscale.`,
+			`The phone cannot reach ${payload.name}. Check that the phone and the computer are on the same Wi-Fi or both on Tailscale.`,
 		),
 	);
 }

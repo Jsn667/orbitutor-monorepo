@@ -13,7 +13,7 @@ appId: com.orbitutor.app
 - scrollUntilVisible:
     element:
       id: "dictation-model"
-- assertVisible: "en (set on the Mac)"
+- assertVisible: "en (set on the computer)"
 - takeScreenshot: dictation-settings-1-on-device
 - tapOn:
     id: "dictation-engine-deepgram"

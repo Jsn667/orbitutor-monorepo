@@ -76,14 +76,16 @@ export const DICTATION_MESSAGES = {
 	microphoneFailed: userMessage("The microphone did not start. Try again."),
 	failed: userMessage("Dictation stopped. Try again."),
 	deepgramNoKey: userMessage(
-		"Dictation with Deepgram needs a Deepgram key on the Mac. Add it in the Mac's Settings, under Keys.",
+		"Dictation with Deepgram needs a Deepgram key on the computer. Add it in the computer's Settings, under Keys.",
 	),
 	deepgramMacUnreachable: userMessage(
-		"Dictation with Deepgram needs the Mac, and the Mac is not reachable. Use the iPhone engine in Settings.",
+		"Dictation with Deepgram needs the computer, and the computer is not reachable. Use the iPhone engine in Settings.",
 	),
 	deepgramNoAnswer: userMessage("Deepgram did not answer. Try again."),
 	deepgramLost: userMessage("Dictation stopped: the connection to Deepgram was lost."),
-	deepgramLanguage: userMessage("Deepgram does not know the dictation language set on the Mac."),
+	deepgramLanguage: userMessage(
+		"Deepgram does not know the dictation language set on the computer.",
+	),
 } as const;
 
 /** The engine codes that have their own message. Other codes get `failed`. */

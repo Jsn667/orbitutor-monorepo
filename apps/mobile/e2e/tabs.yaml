@@ -61,7 +61,7 @@ appId: com.orbitutor.app
 - tapOn:
     id: "open-settings"
 - extendedWaitUntil:
-    visible: "Forget this Mac"
+    visible: "Forget this computer"
     timeout: 10000
 - assertVisible:
     id: "mac-name"

@@ -102,13 +102,14 @@ export default function SettingsScreen() {
 	const taps = useRef(0);
 	if (!("connection" in state)) return null;
 	const { connection } = state;
-	const address = state.status === "connected" ? state.url : "None (the Mac is not reachable now)";
+	const address =
+		state.status === "connected" ? state.url : "None (the computer is not reachable now)";
 	const showDeveloper = __DEV__ || flags.state.developer;
 
 	function confirmForget() {
 		Alert.alert(
-			"Forget this Mac?",
-			`This phone deletes its pairing with ${connection.name}. To connect again, you must scan a new QR code. To remove this phone from the Mac too, use "Phone Access…" on the Mac.`,
+			"Forget this computer?",
+			`This phone deletes its pairing with ${connection.name}. To connect again, you must scan a new QR code. To remove this phone from the computer too, use "Phone Access…" on the computer.`,
 			[
 				{ text: "Cancel", style: "cancel" },
 				{ text: "Forget", style: "destructive", onPress: () => void monitor.forget() },
@@ -127,12 +128,17 @@ export default function SettingsScreen() {
 
 	return (
 		<Screen>
-			<Section title="Mac" first>
+			<Section title="Computer" first>
 				<Body testID="mac-name">{connection.name}</Body>
 				<Row label="Address in use" value={address} testID="mac-address" />
 				<Row label="All addresses" value={connection.urls.join("\n")} testID="mac-addresses" />
 				<Row label="Paired" value={formatDate(connection.pairedAt)} />
-				<Button title="Forget this Mac" kind="danger" onPress={confirmForget} testID="forget" />
+				<Button
+					title="Forget this computer"
+					kind="danger"
+					onPress={confirmForget}
+					testID="forget"
+				/>
 			</Section>
 			{/* Mac remote is the only mode that is built (issue 24 part A). */}
 			<ModesSection inUse="macRemote" />

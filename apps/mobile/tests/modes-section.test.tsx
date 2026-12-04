@@ -20,7 +20,7 @@ describe("ModesSection", () => {
 	});
 
 	it("marks the mode in use and labels the others coming soon", () => {
-		expect(screen.getByLabelText("Mac remote, in use")).toBeTruthy();
+		expect(screen.getByLabelText("On computer, in use")).toBeTruthy();
 		expect(screen.getByLabelText("On phone, coming soon, not available")).toBeTruthy();
 		expect(screen.getByLabelText("Cloud host, coming soon, not available")).toBeTruthy();
 		expect(screen.getAllByText("Coming soon")).toHaveLength(2);

@@ -25,7 +25,7 @@ describe("describeError", () => {
 			log,
 		);
 		expect(text).toBe(
-			"Your Mac has no Strong model set. In OrbiTutor on the Mac, open Settings, select a model, and then send your message again.",
+			"Your computer has no Strong model set. In OrbiTutor on the computer, open Settings, select a model, and then send your message again.",
 		);
 	});
 
@@ -57,7 +57,7 @@ describe("describeError", () => {
 			log,
 		);
 		expect(text).toBe(
-			"The Anthropic API key is missing on your Mac. In OrbiTutor on the Mac, open Settings → Keys and add it.",
+			"The Anthropic API key is missing on your computer. In OrbiTutor on the computer, open Settings → Keys and add it.",
 		);
 	});
 
@@ -72,17 +72,17 @@ describe("describeError", () => {
 			log,
 		);
 		expect(text).toBe(
-			"Claude Code is not set up on your Mac. In OrbiTutor on the Mac, open Settings → Providers and set it up.",
+			"Claude Code is not set up on your computer. In OrbiTutor on the computer, open Settings → Providers and set it up.",
 		);
 	});
 
 	it.each([
-		[401, "This phone is not paired with the Mac anymore. Pair again."],
-		[403, "The phone cannot do this yet. Use OrbiTutor on the Mac for it."],
-		[404, "The Mac does not have this anymore. Go back and refresh the list."],
+		[401, "This phone is not paired with the computer anymore. Pair again."],
+		[403, "The phone cannot do this yet. Use OrbiTutor on the computer for it."],
+		[404, "The computer does not have this anymore. Go back and refresh the list."],
 		[409, "The teacher is still busy with a turn. Wait a moment, and then try again."],
 		[413, "This is too long to send. Make it shorter, and then try again."],
-		[502, "OrbiTutor on the Mac is not ready. Wait a moment, and then try again."],
+		[502, "OrbiTutor on the computer is not ready. Wait a moment, and then try again."],
 	])("maps HTTP status %i", (status, expected) => {
 		const err = new SessionApiError("raw text from the server", status, { error: "raw" });
 		expect(describeError(err, log)).toBe(expected);
@@ -91,19 +91,19 @@ describe("describeError", () => {
 	it.each([
 		[
 			"This phone is not paired, or its pairing was removed.",
-			"This phone is not paired with the Mac anymore. Pair again.",
+			"This phone is not paired with the computer anymore. Pair again.",
 		],
 		[
 			"This action is available only on the desktop.",
-			"The phone cannot do this yet. Use OrbiTutor on the Mac for it.",
+			"The phone cannot do this yet. Use OrbiTutor on the computer for it.",
 		],
 		[
 			"The LearnHarness server is not reachable.",
-			"OrbiTutor on the Mac is not ready. Wait a moment, and then try again.",
+			"OrbiTutor on the computer is not ready. Wait a moment, and then try again.",
 		],
 		[
 			"The OrbiTutor server is not reachable.",
-			"OrbiTutor on the Mac is not ready. Wait a moment, and then try again.",
+			"OrbiTutor on the computer is not ready. Wait a moment, and then try again.",
 		],
 	])("maps the gateway body %s (SessionModel keeps no status)", (error, expected) => {
 		expect(describeError(envelope({ error }), log)).toBe(expected);
@@ -112,12 +112,12 @@ describe("describeError", () => {
 	it("maps a dropped stream", () => {
 		expect(
 			describeError({ message: "The connection dropped before the turn completed." }, log),
-		).toBe("The connection to the Mac dropped before the turn ended. Try again.");
+		).toBe("The connection to the computer dropped before the turn ended. Try again.");
 	});
 
 	it("maps a network failure", () => {
 		expect(describeError(new TypeError("Network request failed"), log)).toBe(
-			"The phone lost the connection to the Mac. Check that the Mac is on and that OrbiTutor is open, and then try again.",
+			"The phone lost the connection to the computer. Check that the computer is on and that OrbiTutor is open, and then try again.",
 		);
 	});
 
@@ -129,7 +129,7 @@ describe("describeError", () => {
 			describeError(new PairingError(userMessage("The pairing code is incomplete.")), log),
 		).toBe("The pairing code is incomplete.");
 		expect(describeError(new NotPairedError(), log)).toBe(
-			"This phone is not paired with a Mac. Pair it first.",
+			"This phone is not paired with a computer. Pair it first.",
 		);
 		expect(log).not.toHaveBeenCalled();
 	});
@@ -152,11 +152,17 @@ describe("describeError", () => {
 		it.each([
 			[
 				"Could not sync the saved session.",
-				"The phone could not read this session from the Mac. Try again.",
+				"The phone could not read this session from the computer. Try again.",
 			],
 			["The steer failed (500).", "The teacher did not get your message. Try again."],
-			["The steer failed (401).", "This phone is not paired with the Mac anymore. Pair again."],
-			["The steer failed (403).", "The phone cannot do this yet. Use OrbiTutor on the Mac for it."],
+			[
+				"The steer failed (401).",
+				"This phone is not paired with the computer anymore. Pair again.",
+			],
+			[
+				"The steer failed (403).",
+				"The phone cannot do this yet. Use OrbiTutor on the computer for it.",
+			],
 		])("maps %j", (raw, text) => {
 			expect(describeError({ message: raw }, log)).toBe(text);
 			expect(log).not.toHaveBeenCalled();
@@ -184,9 +190,9 @@ describe("describeError", () => {
 			],
 			[
 				"This problem requires its registered submission editor",
-				"This problem uses a plugin. Work on it in OrbiTutor on the Mac.",
+				"This problem uses a plugin. Work on it in OrbiTutor on the computer.",
 			],
-		])("maps the Mac's practice refusal %j (issue 06)", (raw, text) => {
+		])("maps the computer's practice refusal %j (issue 06)", (raw, text) => {
 			expect(describeError({ message: JSON.stringify({ error: raw }) }, log)).toBe(text);
 			expect(log).not.toHaveBeenCalled();
 		});

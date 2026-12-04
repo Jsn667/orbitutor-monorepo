@@ -114,7 +114,7 @@ appId: com.orbitutor.app
 - waitForAnimationToEnd
 # 5. The blocked host and the failed demo show a note, no WebView.
 - scrollUntilVisible:
-    element: "This demo needs a file from the internet that the phone blocks\\. Open it on the Mac\\."
+    element: "This demo needs a file from the internet that the phone blocks\\. Open it on the computer\\."
     direction: DOWN
     centerElement: true
 - scrollUntilVisible:

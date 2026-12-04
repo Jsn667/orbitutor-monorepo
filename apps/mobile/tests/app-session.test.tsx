@@ -127,7 +127,7 @@ it("opening an existing session sends nothing", async () => {
 
 it("a session that is gone shows a clear error", async () => {
 	await renderRouter(APP, { initialUrl: "/session/chat_404" });
-	expect(await screen.findByText("This session is not on the Mac any more.")).toBeTruthy();
+	expect(await screen.findByText("This session is not on the computer any more.")).toBeTruthy();
 });
 
 it("a malformed question shows Ask again, which sends retry-question; the new question opens the dock", async () => {
@@ -235,7 +235,7 @@ describe("error states", () => {
 		await fireEvent.changeText(await screen.findByTestId("opening-text"), OPENING);
 		await fireEvent.press(screen.getByTestId("start-session"));
 
-		expect(await screen.findByText(/Your Mac has no Strong model set\./)).toBeTruthy();
+		expect(await screen.findByText(/Your computer has no Strong model set\./)).toBeTruthy();
 		// No raw server text, and no phone-only bubble for the refused text.
 		expect(screen.queryByText(/models_not_configured|No model configured/)).toBeNull();
 		expect(within(screen.getByTestId("transcript-scroll")).queryByText(OPENING)).toBeNull();
@@ -281,7 +281,9 @@ describe("error states", () => {
 		await fireEvent.changeText(await screen.findByTestId("composer"), "Why?");
 		await fireEvent.press(screen.getByTestId("send"));
 		expect(
-			await screen.findByText("The phone cannot do this yet. Use OrbiTutor on the Mac for it."),
+			await screen.findByText(
+				"The phone cannot do this yet. Use OrbiTutor on the computer for it.",
+			),
 		).toBeTruthy();
 		expect(screen.getByTestId("composer").props.value).toBe("Why?");
 	});
@@ -399,7 +401,7 @@ describe("teach-phase checks", () => {
 		await fireEvent.press(await screen.findByTestId("option-moon"));
 		await fireEvent.press(screen.getByTestId("submit-answer"));
 
-		expect(await screen.findByText(/Your Mac has no Strong model set\./)).toBeTruthy();
+		expect(await screen.findByText(/Your computer has no Strong model set\./)).toBeTruthy();
 		expect(await screen.findByTestId("dock-question")).toBeTruthy();
 		expect(screen.getByTestId("option-moon").props.accessibilityState).toMatchObject({
 			selected: true,

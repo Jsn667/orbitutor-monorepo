@@ -17,7 +17,8 @@ export const ENGINE_CHOICES: readonly { id: EngineChoice; title: string; detail:
 	{
 		id: "deepgram",
 		title: "Deepgram",
-		detail: "Speech goes to Deepgram through the internet. Needs the Mac and its Deepgram key.",
+		detail:
+			"Speech goes to Deepgram through the internet. Needs the computer and its Deepgram key.",
 	},
 ];
 

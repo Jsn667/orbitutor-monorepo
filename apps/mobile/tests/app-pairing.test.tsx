@@ -82,7 +82,8 @@ const fakeMac = async (url: string, init?: RequestInit) => {
 		if (body.code !== CODE)
 			return new Response(
 				JSON.stringify({
-					error: "The pairing code is not valid or has expired. Show a new QR code on the Mac.",
+					error:
+						"The pairing code is not valid or has expired. Show a new QR code on the computer.",
 				}),
 				{ status: 401 },
 			);
@@ -160,7 +161,7 @@ describe("a protocol 3 Mac (Allow on the Mac)", () => {
 		await renderRouter(APP, { initialUrl: "/" });
 		await fireEvent.changeText(await screen.findByTestId("pairing-text"), PAYLOAD3);
 		await fireEvent.press(screen.getByTestId("pair"));
-		expect(await screen.findByText("Confirm on the Mac: click Allow.")).toBeTruthy();
+		expect(await screen.findByText("Confirm on the computer: click Allow.")).toBeTruthy();
 		expect(screen.getByTestId("pair-cancel")).toBeTruthy();
 		expect(screen.queryByTestId("pairing-text")).toBeNull();
 	}
@@ -194,7 +195,7 @@ describe("a protocol 3 Mac (Allow on the Mac)", () => {
 		await pasteAndPair();
 		expect(
 			await screen.findByText(
-				"The Mac did not allow this phone. Show a new QR code on the Mac to try again.",
+				"The computer did not allow this phone. Show a new QR code on the computer to try again.",
 			),
 		).toBeTruthy();
 		expect(screen.queryByText(/raw gateway text/)).toBeNull();
@@ -243,7 +244,7 @@ describe("a paired phone", () => {
 		expect(
 			await (
 				await inTab("teach")
-			).findByText(/The phone cannot reach Studio Mac\. Make sure that the Mac is on/),
+			).findByText(/The phone cannot reach Studio Mac\. Make sure that the computer is on/),
 		).toBeTruthy();
 	});
 
@@ -251,7 +252,7 @@ describe("a paired phone", () => {
 		pingStatus = 401;
 		await renderRouter(APP, { initialUrl: "/" });
 		expect(await screen.findByTestId("removed-message")).toHaveTextContent(
-			"This phone was removed on the Mac. Pair again.",
+			"This phone was removed on the computer. Pair again.",
 		);
 		expect(screen).toHavePathname("/pair");
 		expect(mockKeychain.size).toBe(0);
@@ -274,7 +275,7 @@ describe("a paired phone", () => {
 		await renderRouter(APP, { initialUrl: "/settings" });
 		await fireEvent.press(await screen.findByTestId("forget"));
 		expect(alert).toHaveBeenCalledWith(
-			"Forget this Mac?",
+			"Forget this computer?",
 			expect.stringContaining("Studio Mac"),
 			expect.any(Array),
 		);

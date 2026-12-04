@@ -35,7 +35,7 @@ function RootStack() {
 				<Stack.Screen name="session/[id]" options={{ title: "Session" }} />
 			</Stack.Protected>
 			<Stack.Protected guard={!paired}>
-				<Stack.Screen name="pair" options={{ title: "Pair with your Mac" }} />
+				<Stack.Screen name="pair" options={{ title: "Pair with your computer" }} />
 			</Stack.Protected>
 		</Stack>
 	);

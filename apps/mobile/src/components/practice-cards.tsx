@@ -57,8 +57,8 @@ export function PracticeThinking({ id, data }: { id: string; data: PracticeThink
 			{data.images > 0 ? (
 				<Text style={[styles.note, { color: c.muted }]}>
 					{data.images === 1
-						? "1 image. Open it on the Mac."
-						: `${data.images} images. Open them on the Mac.`}
+						? "1 image. Open it on the computer."
+						: `${data.images} images. Open them on the computer.`}
 				</Text>
 			) : null}
 		</View>

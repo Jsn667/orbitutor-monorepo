@@ -51,7 +51,7 @@ appId: com.orbitutor.app
 - assertVisible: "\\$0\\.[0-9]{4}"
 - assertVisible: "Cache hit rate"
 - assertVisible: "81\\.9%"
-- assertVisible: "The Mac does not know the context limit of this model\\."
+- assertVisible: "The computer does not know the context limit of this model\\."
 - assertVisible: "#1 · deepseek-v4\\.1-flash · openrouter"
 - assertNotVisible: "Unpriced turns"
 - takeScreenshot: session-stats-2-sheet

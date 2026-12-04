@@ -123,19 +123,19 @@ describe("describeFolderError", () => {
 			),
 		).toBe(NOT_EMPTY);
 		expect(describeFolderError(refused(400, { error: "Folder no longer exists." }))).toBe(
-			"This folder or session is not on the Mac anymore. Refresh the list.",
+			"This folder or session is not on the computer anymore. Refresh the list.",
 		);
 		expect(describeFolderError(refused(409, { error: "x", code: "folder-limit" }))).toBe(
-			"This Mac has the most folders it can keep (500). Delete a folder first.",
+			"This computer has the most folders it can keep (500). Delete a folder first.",
 		);
 	});
 
 	it("never shows raw server text", () => {
 		expect(describeFolderError(refused(400, { error: "SyntaxError at position 3" }))).toBe(
-			"The Mac did not accept this folder change.",
+			"The computer did not accept this folder change.",
 		);
 		expect(describeFolderError(refused(400, null))).toBe(
-			"The Mac did not accept this folder change.",
+			"The computer did not accept this folder change.",
 		);
 		const log = jest.spyOn(console, "warn").mockImplementation(() => {});
 		expect(
@@ -143,7 +143,7 @@ describe("describeFolderError", () => {
 		).toBe("Something went wrong. Try again.");
 		log.mockRestore();
 		expect(describeFolderError(refused(401, {}))).toBe(
-			"This phone is not paired with the Mac anymore. Pair again.",
+			"This phone is not paired with the computer anymore. Pair again.",
 		);
 	});
 });
@@ -187,7 +187,7 @@ describe("changeFolders", () => {
 	it("refuses a body that is not a folder list", async () => {
 		const bad = jest.fn(async () => answer(200, { ok: true })) as unknown as typeof fetch;
 		await expect(changeFolders(bad, { action: "delete-folder", id: "x" })).rejects.toThrow(
-			"The Mac sent folders that are not valid.",
+			"The computer sent folders that are not valid.",
 		);
 	});
 });

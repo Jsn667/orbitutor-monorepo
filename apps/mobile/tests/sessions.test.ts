@@ -61,7 +61,7 @@ describe("listSessions", () => {
 
 	it("reports a status when the answer is not JSON", async () => {
 		const { fetchImpl } = fakeFetch(() => new Response("oops", { status: 502 }));
-		await expect(listSessions(fetchImpl)).rejects.toThrow("The Mac answered with status 502.");
+		await expect(listSessions(fetchImpl)).rejects.toThrow("The computer answered with status 502.");
 	});
 });
 
@@ -111,7 +111,7 @@ describe("startSession", () => {
 	it("refuses an answer with an unsafe id (the id goes into paths)", async () => {
 		const { fetchImpl } = fakeFetch(() => json({ id: "../settings" }));
 		await expect(startSession(fetchImpl, "x", new OpeningPrompts())).rejects.toThrow(
-			"The Mac sent an invalid session.",
+			"The computer sent an invalid session.",
 		);
 	});
 });
@@ -165,7 +165,7 @@ describe("readSession", () => {
 	it("says that the session is gone on 404", async () => {
 		const { fetchImpl } = fakeFetch(() => json({ error: "Not found" }, 404));
 		await expect(readSession(fetchImpl, "c1")).rejects.toThrow(
-			"This session is not on the Mac any more.",
+			"This session is not on the computer any more.",
 		);
 	});
 });

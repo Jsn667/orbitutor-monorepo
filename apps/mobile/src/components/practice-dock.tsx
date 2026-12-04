@@ -182,7 +182,7 @@ export function PracticeDock({
 							<>
 								{waiting ? (
 									<Text style={[styles.quiet, styles.grow, { color: c.muted }]}>
-										The Mac is making the history shorter…
+										The computer is making the history shorter…
 									</Text>
 								) : (
 									<View style={styles.grow} />

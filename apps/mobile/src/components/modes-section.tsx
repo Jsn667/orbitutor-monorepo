@@ -12,16 +12,16 @@ import { MODES, type ModeId } from "@/lib/feature-flags";
 
 /** The learner-facing text of each mode. The developer section keeps the short MODES text. */
 const LEARNER_TEXT: Record<ModeId, string> = {
-	macRemote: "Lessons run in OrbiTutor on your Mac. Keep the desktop app open.",
-	onPhone: "Lessons run on this phone, with Sign in with ChatGPT. No Mac needed.",
-	cloudHost: "Lessons run on your own server, so your Mac can stay off.",
+	macRemote: "Lessons run in OrbiTutor on your computer. Keep the desktop app open.",
+	onPhone: "Lessons run on this phone, with Sign in with ChatGPT. No computer needed.",
+	cloudHost: "Lessons run on your own server, so your computer can stay off.",
 };
 
 export function ModesSection({ inUse }: { inUse: ModeId }) {
 	return (
 		<Section
 			title="Where lessons run"
-			hint="This beta runs lessons on your Mac. The other ways are on the way."
+			hint="This beta runs lessons on your computer. The other ways are on the way."
 			testID="modes-section"
 		>
 			{MODES.map((mode) => (

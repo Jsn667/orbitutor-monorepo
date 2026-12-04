@@ -78,7 +78,7 @@ export default function PairScreen() {
 				<Section title="Allow this phone" first>
 					<View style={styles.waiting} accessibilityLiveRegion="polite">
 						<Spinner />
-						<Body testID="pair-waiting">Confirm on the Mac: click Allow.</Body>
+						<Body testID="pair-waiting">Confirm on the computer: click Allow.</Body>
 					</View>
 					<Button title="Cancel" kind="plain" onPress={cancel} testID="pair-cancel" />
 				</Section>
@@ -112,7 +112,7 @@ export default function PairScreen() {
 			<Section title="Scan the QR code" first>
 				<Body muted>
 					{
-						'On your Mac, open OrbiTutor. Select "Phone Access…" in the OrbiTutor menu, turn it on, and click "Show QR code".'
+						'On your computer, open OrbiTutor. On a Mac, select "Phone Access…" in the OrbiTutor menu. On Windows, select it in Settings, General. Turn it on, and click "Show QR code".'
 					}
 				</Body>
 				{scanning ? (
@@ -142,7 +142,7 @@ export default function PairScreen() {
 				)}
 			</Section>
 			<Section title="Or paste the pairing text">
-				<Body muted>{'On the Mac, click "Copy pairing text". Then paste it here.'}</Body>
+				<Body muted>{'On the computer, click "Copy pairing text". Then paste it here.'}</Body>
 				<TextInput
 					testID="pairing-text"
 					accessibilityLabel="Pairing text"

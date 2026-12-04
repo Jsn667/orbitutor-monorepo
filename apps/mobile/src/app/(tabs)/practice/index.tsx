@@ -66,7 +66,7 @@ export default function PracticeTab() {
 		>
 			{list.error ? <ErrorBanner testID="sessions-error" text={list.error} /> : null}
 			{chats === null ? (
-				note(connected ? "Loading…" : "Connect to the Mac to see your sessions.")
+				note(connected ? "Loading…" : "Connect to the computer to see your sessions.")
 			) : chats.length === 0 ? (
 				note("Start a practice session to begin.")
 			) : (

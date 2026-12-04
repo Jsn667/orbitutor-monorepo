@@ -67,7 +67,7 @@ it("with no address that worked yet, uses the first saved address", async () => 
 
 it("refuses when the phone is not paired, and sends nothing", async () => {
 	const { macFetch, calls } = setup({ status: "unpaired" });
-	await expect(macFetch("/api/chats")).rejects.toThrow("This phone is not paired with a Mac.");
+	await expect(macFetch("/api/chats")).rejects.toThrow("This phone is not paired with a computer.");
 	expect(calls).toHaveLength(0);
 });
 

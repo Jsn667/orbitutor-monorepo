@@ -35,7 +35,7 @@ export function isSessionId(id: unknown): id is string {
 }
 
 export async function failure(res: Response): Promise<SessionApiError> {
-	let message = `The Mac answered with status ${res.status}.`;
+	let message = `The computer answered with status ${res.status}.`;
 	let body: unknown;
 	try {
 		body = await res.json();
@@ -102,7 +102,7 @@ export async function startSession(
 	if (!res.ok) throw await failure(res);
 	const body = (await res.json()) as { id?: unknown };
 	if (!isSessionId(body.id))
-		throw new UserFacingError(userMessage("The Mac sent an invalid session."));
+		throw new UserFacingError(userMessage("The computer sent an invalid session."));
 	prompts.put(body.id, first);
 	return body.id;
 }
@@ -160,7 +160,7 @@ export async function readSession(
 	const res = await fetchImpl(`/api/chats/${id}`);
 	hooks.onResponse?.();
 	if (res.status === 404)
-		throw new UserFacingError(userMessage("This session is not on the Mac any more."));
+		throw new UserFacingError(userMessage("This session is not on the computer any more."));
 	if (!res.ok) throw await failure(res);
 	const body = (await res.json()) as {
 		title?: unknown;

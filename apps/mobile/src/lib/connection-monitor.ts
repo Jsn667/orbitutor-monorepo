@@ -22,7 +22,7 @@ import { userMessage, type UserMessage } from "./user-error";
 
 export const PING_INTERVAL_MS = 30_000;
 
-export const REMOVED_MESSAGE = userMessage("This phone was removed on the Mac. Pair again.");
+export const REMOVED_MESSAGE = userMessage("This phone was removed on the computer. Pair again.");
 
 export type ConnectionState =
 	| { status: "loading" }

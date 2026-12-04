@@ -174,14 +174,14 @@ it("Settings: choose Deepgram; the next run takes the Mac's token and language",
 	await renderRouter(APP, { initialUrl: "/settings" });
 	expect(await screen.findByTestId("dictation-engine-on-device")).toBeTruthy();
 	// The on-device engine uses the phone's language for "multi".
-	expect(await screen.findByText(/\(set on the Mac\)$/)).toBeTruthy();
+	expect(await screen.findByText(/\(set on the computer\)$/)).toBeTruthy();
 	await waitFor(() =>
 		expect(screen.getByTestId("dictation-model")).toHaveTextContent("Downloaded"),
 	);
 
 	await fireEvent.press(screen.getByTestId("dictation-engine-deepgram"));
 	await waitFor(() => expect(mockKeychain.get("lh.dictation.engine")).toBe("deepgram"));
-	expect(await screen.findByText("multi (set on the Mac)")).toBeTruthy();
+	expect(await screen.findByText("multi (set on the computer)")).toBeTruthy();
 
 	const id = sessionWithProbe();
 	await act(async () => {
@@ -201,7 +201,7 @@ it("Deepgram with no key on the Mac: a clear message, no socket", async () => {
 	await fireEvent.press(await screen.findByTestId("dictate"));
 	expect(
 		await screen.findByText(
-			"Dictation with Deepgram needs a Deepgram key on the Mac. Add it in the Mac's Settings, under Keys.",
+			"Dictation with Deepgram needs a Deepgram key on the computer. Add it in the computer's Settings, under Keys.",
 		),
 	).toBeTruthy();
 	expect(mockNative.calls).toEqual([]);
