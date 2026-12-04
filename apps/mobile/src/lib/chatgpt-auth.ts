@@ -212,6 +212,9 @@ export class ChatGPTAuth {
 				code,
 				code_verifier: verifier,
 				redirect_uri: redirectUri,
+			}).catch((e: unknown) => {
+				// A refused code is not an ended sign-in.
+				throw e instanceof ChatGPTError && e.code === "expired" ? new ChatGPTError("identity") : e;
 			});
 			const who = await this.identity(body.id_token, clientId, nonce);
 			if (old && old.subject !== who.subject) throw new ChatGPTError("otherAccount");

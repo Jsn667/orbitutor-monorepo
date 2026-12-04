@@ -167,6 +167,7 @@ it.each<[string, (t: ReturnType<typeof setup>) => void]>([
 	["identity", (t) => (t.deps.verify = () => false)],
 	["plan", (t) => (t.scope = "openid profile email")],
 	["network", (t) => (t.offline = true)],
+	["identity", (t) => (t.grantError = { status: 400, body: { error: "invalid_grant" } })],
 	["unavailable", (t) => (t.grantError = { status: 503, body: {} })],
 	["listener", (t) => (t.listenFails = true)],
 ])("error state %s: nothing is saved", async (want, change) => {
