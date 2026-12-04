@@ -352,3 +352,16 @@ Status values: `proposed`, `accepted`, `done`, `reverted`, `replaced by D-NNN`.
 - Validation: `tests/solo/`, and a whole lesson in a Release build on the Simulator (issue 12).
 - Impact and trade-offs: the bundle is larger. The engine loads only at the first request of a lesson on the phone. The phone's turn rules are a short copy of the fork's `src/server/chat-handler.ts`: read that file again after each upstream sync. A Node module that a sync adds to the engine makes the build fail.
 - Links: issue 12, D-024.
+
+## D-026 Each provider gets only its own address, from one file (2026-12-04) `accepted`
+
+- Area: phone
+- Problem: the phone settings let the learner connect other providers (issue 12 E). D-024 allows only two OpenAI addresses.
+- How we found it: the approved mockup of 2026-12-04 has GitHub Copilot, Grok and API keys for 37 providers. The desktop's provider catalog has a fixed address for each model (36 of the 37 providers; TypeSafe has no model in the catalog).
+- Options: (a) allow each HTTPS address; (b) keep one fixed list of addresses for all providers; (c) keep a fixed list for each provider, made from the desktop's catalog at build time.
+- Decision and why: (c). With (a), a fault or a changed address could send a key to any server. With (b), it could send a key to another provider. With (c), a request names its provider, and the network file refuses an address that is not in that provider's list. A key is in the Keychain (this device only) and goes only to its own provider.
+- Change: `src/lib/openai-network.ts` becomes `src/lib/provider-network.ts`. It stays the only file that may import `expo/fetch` and `expo-web-browser`. HTTPS only, no redirects, no cookies. The sign-in addresses (`auth.openai.com`, `auth.x.ai`, `github.com`, `api.github.com`) are in the same list by hand.
+- Not on the phone: a custom address (the desktop's custom endpoint), because it can be any server.
+- Validation: not built yet. Tests must show that a provider's key cannot go to another provider's address, and that a redirect fails.
+- Impact and trade-offs: a new provider address needs an app update. Some providers are gateways (for example OpenRouter), so a lesson then goes through their servers.
+- Links: D-024, issue 12 slice E, `docs/TRANSPORT-SECURITY.md`.
