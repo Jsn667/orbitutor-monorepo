@@ -1302,12 +1302,16 @@ Scope:
     2. The sliding window (about 3 pages mounted, far rows as blocks of the same height) and the idle prefetch (older rows built a few at a time before the user reaches the top). Expected: the page edge stutter and the memory growth go.
     3. Later, not for the beta: cheaper rows (each text is parsed for Markdown up to 4 times).
        If a step does not give the expected numbers, stop and look again.
+  - **User decision (2026-12-03): set aside for the beta.** Some lag in a very long scroll is acceptable, because few users go that far. The custom sliding window is NOT merged. It measured better (fewer long pauses), but the text and the scroll bar jumped near the top. The cause of the jumps is not proven. Reference: local branch `perf/24-d-sliding-window` (`ebc51c1`).
+  - **Next version: the standard list.** Use FlashList v2 as the scroll window, with one item for each Markdown block. Draw each formula and diagram once and save it as a picture with a known size. Prepare older text in pages, and parse each text once. The parked start is on the local branch `spike/24-d-standard-list` (`b1b2236`): the item splitter and its tests. The list is not connected to the session screen. Test it with the same long scroll on the iPhone.
 - E. **Release.**
   - The paid Team ID in `ios.appleTeamId` (`52B7323R6Q`, set 2026-12-02), then the first TestFlight build for internal testers (no Apple review).
   - External testers need Beta App Review and the R1 permission (issue 23 D1) first.
   - Feedback: TestFlight feedback (a screenshot and a comment) for the first beta.
   - Mode 1 needs the OrbiTutor desktop app on each tester's Mac. The beta needs a desktop build that testers can install (Developer ID signing and notarization with the paid account). The Developer ID Application certificate exists (2026-12-02). Notarization still needs a notary profile (`LH_NOTARY`, an app-specific password), and the fork's `electron-builder.yml` builds arm64 only: the user's Mac is Intel.
-  - Version: phone release #23 is held. Change `release-as` in `release-please-config.json` to `0.9.0` when the beta is ready, so the first phone release is the beta build.
+  - Version: `release-as` is `0.9.0`, so the first phone release is the beta build. Release PR #40 replaces #23.
+  - Upload details: `ios.privacyManifests` in `app.json` has the API reasons of the app and the Expo libraries (`tests/app-identity.test.ts` checks them). `expo-secure-store` links the Face ID code, so the Face ID text stays and names OrbiTutor. No code asks for Face ID.
+  - Encryption facts (issue 23 D6): the app uses the HTTPS of iOS and SHA-256 hashes (`@noble/hashes`, the certificate pin, file names). It has no encryption code of its own. `usesNonExemptEncryption` is not set until the user answers.
 
 Error states (part A): none new. A "Coming soon" row has no action. A tap on it does nothing and shows no error. VoiceOver reads "On phone, coming soon, not available".
 

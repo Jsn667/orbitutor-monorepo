@@ -33,9 +33,47 @@ describe("the app identity", () => {
 			...expo.plugins
 				.filter((p: unknown) => Array.isArray(p) && p[0] === "expo-camera")
 				.map((p: [string, { cameraPermission: string }]) => p[1].cameraPermission),
+			// expo-secure-store links the Face ID code, so the upload needs a text.
+			...expo.plugins
+				.filter((p: unknown) => Array.isArray(p) && p[0] === "expo-secure-store")
+				.map((p: [string, { faceIDPermission: string }]) => p[1].faceIDPermission),
 		];
-		expect(texts).toHaveLength(3);
+		expect(texts).toHaveLength(4);
 		for (const text of texts) expect(text).toMatch(/^OrbiTutor /);
+	});
+});
+
+/** The "required reason" API types that Apple checks at the upload. */
+type PrivacyApi = { NSPrivacyAccessedAPIType: string; NSPrivacyAccessedAPITypeReasons: string[] };
+
+/** The reasons that each iOS library in node_modules declares for itself. */
+function libraryReasons(): string[] {
+	const found = new Set<string>();
+	const modules = path.join(ROOT, "node_modules");
+	for (const name of fs.readdirSync(modules)) {
+		const file = path.join(modules, name, "ios", "PrivacyInfo.xcprivacy");
+		if (!name.startsWith("expo") || !fs.existsSync(file)) continue;
+		const text = fs.readFileSync(file, "utf8");
+		for (const [, reason] of text.matchAll(/<string>([0-9A-Z]{4}\.\d)<\/string>/g))
+			found.add(reason);
+	}
+	return [...found].sort();
+}
+
+describe("the App Store upload details (issue 24 E)", () => {
+	const manifest = expo.ios.privacyManifests;
+
+	it("declares each API reason that an Expo library uses", () => {
+		const declared = manifest.NSPrivacyAccessedAPITypes.flatMap(
+			(api: PrivacyApi) => api.NSPrivacyAccessedAPITypeReasons,
+		);
+		const used = libraryReasons();
+		expect(used).not.toHaveLength(0);
+		expect(declared).toEqual(expect.arrayContaining(used));
+	});
+
+	it("declares no tracking", () => {
+		expect(manifest.NSPrivacyTracking).toBe(false);
 	});
 });
 

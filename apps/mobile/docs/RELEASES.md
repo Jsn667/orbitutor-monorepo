@@ -5,9 +5,9 @@ Decision: D-021 in `docs/DECISIONS.md`. The desktop fork has the same scheme in 
 ## The version scheme
 
 - The iPhone app has its own [semver](https://semver.org) line. The Mac app (the desktop fork) has a different line. The two apps do not share a number.
-- The first version is `0.8.0`. The app stays on `0.x` until the public launch. The launch release is `1.0.0`.
+- The first version is `0.9.0` (the TestFlight beta). The app stays on `0.x` until the public launch. The launch release is `1.0.0`.
 - The pairing protocol number (`PROTOCOL` in `src/lib/pairing.ts`) decides which phone and Mac versions work together. Raise it for each change that an older Mac or an older phone cannot read. Each release note gives the protocol number and the Mac versions that work with it.
-- The tag is `v<version>`, for example `v0.8.0`.
+- The tag is `v<version>`, for example `v0.9.0`.
 
 How the next version comes from the commits (Conventional Commits):
 
@@ -21,13 +21,13 @@ How the next version comes from the commits (Conventional Commits):
 
 | iOS key                                    | Source                                                                                          | Example |
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------- | ------- |
-| `CFBundleShortVersionString` (the version) | `version` in `app.json`. release-please changes it.                                             | `0.8.0` |
+| `CFBundleShortVersionString` (the version) | `version` in `app.json`. release-please changes it.                                             | `0.9.0` |
 | `CFBundleVersion` (the build number)       | `buildNumber()` in `app.config.ts`: the number of commits on the branch, or `IOS_BUILD_NUMBER`. | `31`    |
 
 - App Store Connect refuses an upload with a build number that it already has. Upload only builds of `master`, so that the number grows.
 - To upload a second build of the same commit, set `IOS_BUILD_NUMBER` to a higher number for that build. A value that is not a positive whole number stops the build with a message.
 - `ios/` is generated (`npx expo prebuild`), so a new version or build number reaches the Xcode project only after a prebuild.
-- Settings shows both numbers at the bottom, for example "Version 0.8.0 (31)".
+- Settings shows both numbers at the bottom, for example "Version 0.9.0 (31)".
 
 ## How a release starts
 
@@ -37,7 +37,7 @@ How the next version comes from the commits (Conventional Commits):
 4. Merge the release PR. release-please then makes the tag and a GitHub release. It uploads nothing to App Store Connect.
 5. Build and upload the iOS app from the tagged commit (the App Store plan, issue 23 in PR #17).
 
-The first release uses `"release-as": "0.8.0"` in `release-please-config.json`. After the `0.8.0` release PR merges, remove `release-as`, or each later release stays `0.8.0`.
+The first release uses `"release-as": "0.9.0"` in `release-please-config.json`. After the `0.9.0` release PR merges, remove `release-as`, or each later release stays `0.9.0`.
 
 ## One-time setup
 
