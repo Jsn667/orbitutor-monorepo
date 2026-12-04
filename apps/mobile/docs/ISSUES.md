@@ -981,6 +981,9 @@ Slices:
 - **B.** Practice, the knowledge graph (extraction), long lessons (compaction).
 - **C. The first screen** (user, 2026-12-04): a new learner chooses "Pair with a computer" or "Use without a computer". A note says that they can change it at any time in Settings, and Settings lets them. "Bring your own model" is for later. Today the first screen has only the pairing. Make a mockup and get the user's approval before the build.
 - **D. Sync** (issue 10) and the mode switch (issue 11).
+- **E. Settings on the phone** (user, 2026-12-04): the phone needs the setup options of the desktop: the model, the thinking level, the learner's own API keys, and the teaching, graph and summary options. This replaces "bring your own model is for later". Keys need more internet addresses than D-024 allows, so write a new decision first.
+
+Mockups of C and E (2026-12-04) wait for the user's approval. They are on the user's Mac in the session notes, folder `first-screen-mockup`.
 
 ### Slice A: built (2026-12-04), waits for the user's real lesson
 
@@ -1012,7 +1015,9 @@ Checks: Jest (a whole lesson with the desktop engine, SQLite and scripted replie
 
 Open:
 
-- A real lesson on the user's iPhone (test build 0.9.0 (55) is installed).
+- The user's real lesson on the iPhone (2026-12-04, build 55): the probe and the teaching work with Mac remote off. Two findings:
+  - The app opened on "Pair with your Mac", although the phone was paired before. The cause is not known. Builds 54 and 55 have the same signing identity, and slice A did not change how the pairing is saved. Watch for it at the next install.
+  - A new learner must pair with a Mac before the ChatGPT sign-in. Slice C fixes this.
 - A reply while the app is in the background: iOS can stop it. Measure it on the iPhone before any fix.
 - The speed of the store and of the first engine load on the iPhone.
 - Some messages still name the Mac (for example for a session that is gone). Slice C reads them all.
@@ -1020,6 +1025,8 @@ Open:
 Release gate: the "On phone" flag stays off for learners until A to D are done. Other releases can go out before that.
 
 ### Slice B: practice, the graph and long lessons
+
+State (2026-12-04): built in phone PR #50, on top of #49, not merged. Jest passes. Not run on the Simulator or the iPhone yet. Folders on the phone are not built.
 
 Error states (listed before the code, 2026-12-04; each has a test in `tests/solo/`):
 
