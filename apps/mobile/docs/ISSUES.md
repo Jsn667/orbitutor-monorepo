@@ -1071,7 +1071,7 @@ The owner chose to start the solo version now. The new order: this test, the fir
 
 - Built: Settings, "Developer: ChatGPT sign-in" (tap "Version" 7 times in a release build). It signs in, asks for one short reply, renews the sign-in and signs out.
 - The sign-in page opens in the system's sign-in sheet, so the app stays in front. "Use Safari instead" tests Safari and the pasted address.
-- Not done: the test on the iPhone.
+- Result (2026-12-04): **works**. The user tested build 0.9.0 (54) on the iPhone 13 Pro Max and answered "It works" to the steps: sign-in in the sheet, one short reply, renew. The times and the Safari fallback were not recorded. A wait in the background (for example, a code from Mail) was not tested alone.
 
 Error states (each has a message in `src/lib/chatgpt-auth.ts` and a test): cancelled; permission declined; no plan permission; no network; a sign-in that the phone cannot check; a different account; an ended sign-in; the Keychain fails; the return address does not start; a wrong pasted address; the plan limit; an account that is not allowed; ChatGPT not available; a reply that stops early; no model; a refused request; an old build without the native module; a sign-out that ChatGPT did not confirm.
 

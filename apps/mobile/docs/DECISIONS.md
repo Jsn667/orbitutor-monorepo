@@ -338,6 +338,6 @@ Status values: `proposed`, `accepted`, `done`, `reverted`, `replaced by D-NNN`.
 - Options: (a) API keys only; (b) the learner signs in on a computer and moves the tokens to the phone; (c) "Continue with ChatGPT" on the phone, with a return address on `127.0.0.1` in the app.
 - Decision and why: (c). The owner asked for a version without the Mac that uses the ChatGPT plan. OpenAI allows this for open-source apps and needs a return address on `127.0.0.1`. (a) stays the fallback. OpenAI's documents do not mention phones.
 - Change: `modules/loopback-auth`, `src/lib/chatgpt-auth.ts`, `src/lib/openai-network.ts` (the only file that may go around the pinned transport).
-- Validation: the unit tests and the native test on macOS. The test on a real iPhone is in issue 16.
+- Validation: the unit tests and the native test on macOS. It works on the user's iPhone (issue 16, 2026-12-04).
 - Impact and trade-offs: the app now has a second way to the network. It reaches only OpenAI's two hosts.
 - Links: issue 16, `docs/TRANSPORT-SECURITY.md`.
