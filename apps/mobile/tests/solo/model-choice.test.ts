@@ -5,9 +5,12 @@ import { ChatGPTError } from "@/lib/chatgpt-auth";
 import type { ChatGPTPhone } from "@/lib/chatgpt-native";
 import type { ChatRecord } from "@/lib/shared";
 import { describeError } from "@/lib/user-error";
-import { createModelChoice } from "@/solo/phone-lessons";
+import { createModelChoice, phoneLessonFetch } from "@/solo/phone-lessons";
 
 jest.mock("@/lib/chatgpt-native", () => ({ chatGPTPhone: () => null }));
+jest.mock("@/store/expo-sql", () => {
+	throw new Error("no native module");
+});
 
 const MODELS = [
 	{ slug: "gpt-5.5", visibility: "hide" },
@@ -54,4 +57,16 @@ it("has its own message for each error text of the engine", () => {
 		expect(log).not.toHaveBeenCalled();
 		expect(shown).not.toMatch(/API-key|Providers/);
 	}
+});
+
+it("refuses each request when the phone's store does not open", async () => {
+	const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+	const res = await phoneLessonFetch("/api/chats");
+	expect(warn).toHaveBeenCalledTimes(1);
+	warn.mockRestore();
+	const log = jest.fn();
+	expect(describeError({ status: res.status, body: await res.json() }, log)).toMatch(
+		/saved lessons/,
+	);
+	expect(log).not.toHaveBeenCalled();
 });
