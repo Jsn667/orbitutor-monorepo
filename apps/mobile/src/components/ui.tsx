@@ -173,6 +173,7 @@ export function Screen({
 				<ScrollView
 					contentContainerStyle={styles.scroll}
 					keyboardShouldPersistTaps="handled"
+					automaticallyAdjustKeyboardInsets
 					refreshControl={refreshControl}
 				>
 					{body}

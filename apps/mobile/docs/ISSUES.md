@@ -1043,6 +1043,14 @@ How it works:
 - The ChatGPT section and its test reply (issue 16) are gone.
 - With a Deepgram key on the phone, dictation needs no computer.
 
+Checks on 2026-12-04 (iPhone SE Simulator, Release build, no real key):
+
+- The setup, Providers, Agent, Graph and the New session menus work.
+- All five request formats of the providers work on the Hermes engine, against a local server: a streamed reply, and a refused key.
+- Found and fixed: the keyboard covered the key field on a small iPhone.
+- Seen once, and not again: a gap above the Teach list directly after the first setup.
+- Not checked: a real provider key, and the first load of the larger engine on the iPhone.
+
 Error states (each has a test in `tests/solo/`):
 
 | Error state                                      | What happens                                      | Message                                                                            |
