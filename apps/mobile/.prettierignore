@@ -11,3 +11,7 @@ tests/.cache/
 
 # Icon Composer document (written by Xcode)
 assets/orbitutor.icon/
+
+# release-please writes these files in its own format
+app.json
+CHANGELOG.md
