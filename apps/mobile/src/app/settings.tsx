@@ -20,6 +20,7 @@ import {
 	TYPE,
 	usePalette,
 } from "@/components/ui";
+import { ChatGPTTestSection } from "@/components/chatgpt-test";
 import { DictationSection } from "@/components/dictation-settings";
 import { ModesSection } from "@/components/modes-section";
 import { PerfSection } from "@/components/perf-panel";
@@ -144,6 +145,7 @@ export default function SettingsScreen() {
 			<ModesSection inUse="macRemote" />
 			<DictationSection />
 			{showDeveloper ? <DeveloperSection /> : null}
+			{showDeveloper ? <ChatGPTTestSection /> : null}
 			{showDeveloper ? <PerfSection /> : null}
 			<Pressable onPress={tapVersion} testID="version" accessibilityRole="text">
 				<Text style={[styles.hint, { color: c.muted }]}>

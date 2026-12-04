@@ -106,5 +106,10 @@ module.exports = defineConfig([
 			"no-restricted-imports": ["error", NETWORK_IMPORTS],
 		},
 	},
+	{
+		// The only way to the internet: OpenAI's two hosts (D-024, issue 16).
+		files: ["src/lib/openai-network.ts"],
+		rules: { "no-restricted-imports": "off" },
+	},
 	prettierConfig,
 ]);

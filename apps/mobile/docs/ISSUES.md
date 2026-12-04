@@ -1039,7 +1039,7 @@ Blocked by: 04.
 - The open deadline commits (`251fde8`, `e725d12`, `681637e`, `cc2b9ce`) have new hashes on the new branch. A build of the new branch has all of them.
 - The rebrand fork PR #2 (`feat/22-c-palette`) is based on the old branch: rebase it after the force-push.
 
-## 16 ChatGPT sign-in on a real iPhone (test) `todo`
+## 16 ChatGPT sign-in on a real iPhone (test) `doing`
 
 Blocked by: a development build on the user's iPhone (needs Xcode 26.4 or later).
 
@@ -1064,6 +1064,16 @@ Acceptance:
 - On the user's real iPhone (not only the Simulator): sign-in completes, one streamed reply arrives, and the token refresh works.
 - A short report in this issue: works / works only with the paste fallback / does not work, with the iOS version and the steps. If it does not work, mode 3 uses API keys only, and the learner signs in to ChatGPT on the Mac for mode 1.
 - No real tokens in the repository, logs or tests. Automatic tests use a fake OAuth server.
+
+### State (2026-12-03, branch `feat/16-chatgpt-sign-in`)
+
+The owner chose to start the solo version now. The new order: this test, the first solo lesson (issue 12), the other lesson features, a start without pairing, and sync last (issue 10). A solo lesson does not need sync.
+
+- Built: Settings, "Developer: ChatGPT sign-in" (tap "Version" 7 times in a release build). It signs in, asks for one short reply, renews the sign-in and signs out.
+- The sign-in page opens in the system's sign-in sheet, so the app stays in front. "Use Safari instead" tests Safari and the pasted address.
+- Not done: the test on the iPhone.
+
+Error states (each has a message in `src/lib/chatgpt-auth.ts` and a test): cancelled; permission declined; no plan permission; no network; a sign-in that the phone cannot check; a different account; an ended sign-in; the Keychain fails; the return address does not start; a wrong pasted address; the plan limit; an account that is not allowed; ChatGPT not available; a reply that stops early; no model; a refused request; an old build without the native module; a sign-out that ChatGPT did not confirm.
 
 ## 17 Feature flags for the modes `done`
 

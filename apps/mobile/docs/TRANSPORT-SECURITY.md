@@ -42,6 +42,16 @@ Dictation with Deepgram adds one network path that does not go to the Mac.
 - Guards: `tests/transport-security.test.ts` allows native network code only in `PinnedSession.swift` and `DeepgramRun.swift`, and checks the fixed host, the `wss` scheme and the certificate handling. `modules/dictation/tests/run-deepgram-test.sh` tests the run against a local server (audio before the socket opens, a refused token, a lost connection).
 - The on-device engine sends nothing. iOS itself downloads the speech model (AssetInventory); the app does not open that connection.
 
+## ChatGPT (issue 16, 2026-12-03)
+
+Lessons without a computer need a path to OpenAI. It does not go to the Mac.
+
+- Path: `src/lib/openai-network.ts` is the only file in `src/` that may import `expo/fetch` and `expo-web-browser` (one ESLint exception, checked by a test). It accepts only `https://auth.openai.com` and `https://api.openai.com`, refuses redirects and sends no cookies.
+- Trust: the system's certificate check, as for Deepgram.
+- The return address: `modules/loopback-auth/ios/LoopbackServer.swift` listens only on `127.0.0.1`, only during a sign-in. It accepts one `GET /auth/callback` with the expected `state` and the right `Host`. The link back to the app never carries the code.
+- The tokens are in the Keychain (this device only). They never go into a URL, except the ID token as `id_token_hint` to OpenAI's sign-in page.
+- Guards: `tests/openai-network.test.ts`, `tests/transport-security.test.ts`, `sh modules/loopback-auth/tests/run-test.sh`.
+
 ## Other policies
 
 | Policy                               | ATS                        | Reach                                 | Notes                                                                                                                                                                 |

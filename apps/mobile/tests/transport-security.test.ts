@@ -76,12 +76,14 @@ test("the pinned policy is safe only while app code has no other way to the netw
 	);
 });
 
-test("native network code is only in the two audited files", () => {
+test("native network code is only in the audited files", () => {
 	// docs/TRANSPORT-SECURITY.md: the pinned session to the Mac, and the
-	// Deepgram socket (issue 07). A new native path needs an audit first.
+	// Deepgram socket (issue 07), and the return address of the ChatGPT sign-in,
+	// which listens only on 127.0.0.1 (issue 16). A new native path needs an audit first.
 	const allowed = new Set([
 		"modules/pinned-fetch/ios/PinnedSession.swift",
 		"modules/dictation/ios/DeepgramRun.swift",
+		"modules/loopback-auth/ios/LoopbackServer.swift",
 	]);
 	const root = path.join(__dirname, "..");
 	const network = /URLSession\(|URLSession\.shared|NWConnection|CFStreamCreate|nw_connection/;
@@ -113,4 +115,23 @@ test("the Deepgram socket goes only to Deepgram's host, with the system's certif
 	// The app's only public way in takes a language, not a URL.
 	expect(source).toMatch(/public convenience init\(\s*language: String, token: String/);
 	expect(source).not.toMatch(/public (convenience )?init\(\s*url:/);
+});
+
+test("the ChatGPT return address listens only on this phone", () => {
+	const source = fs.readFileSync(
+		path.join(__dirname, "..", "modules/loopback-auth/ios/LoopbackServer.swift"),
+		"utf8",
+	);
+	expect(source).toContain("requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback)");
+});
+
+test("only the OpenAI file may go around the pinned transport", () => {
+	const config = require("../eslint.config.js");
+	const open = config.filter(
+		(entry: { rules?: Record<string, unknown> }) =>
+			entry.rules?.["no-restricted-imports"] === "off",
+	);
+	expect(open.map((entry: { files: string[] }) => entry.files)).toEqual([
+		["src/lib/openai-network.ts"],
+	]);
 });
