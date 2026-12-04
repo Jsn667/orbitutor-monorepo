@@ -31,8 +31,12 @@ config.resolver.requireCycleIgnorePatterns = [
 const { buildIslandPages } = require("./scripts/island-pages/build.cjs");
 const islandPages = buildIslandPages();
 
+// The desktop lesson engine for lessons on the phone (issue 12).
+const { buildSoloEngine } = require("./scripts/solo-engine/build.cjs");
+
 const shims = {
 	"lh-island-pages": islandPages,
+	"lh-solo-engine": buildSoloEngine(),
 	"node:crypto": path.resolve(projectRoot, "src/shims/node-crypto.ts"),
 	crypto: path.resolve(projectRoot, "src/shims/node-crypto.ts"),
 };

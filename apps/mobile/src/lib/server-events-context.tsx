@@ -8,6 +8,7 @@ import { createContext, use, useEffect, useRef, useState, type ReactNode } from 
 import { AppState } from "react-native";
 
 import { useConnection, useMacFetch } from "./connection-context";
+import { isReady } from "./connection-monitor";
 import { openEventsChannel } from "./events-channel";
 import { createEventHub, type EventHub, type EventListener } from "./server-events";
 
@@ -18,7 +19,7 @@ export function ServerEventsProvider({ children }: { children: ReactNode }) {
 	const macFetch = useMacFetch();
 	const [hub] = useState(createEventHub);
 	const [foreground, setForeground] = useState(AppState.currentState !== "background");
-	const connected = state.status === "connected";
+	const connected = isReady(state);
 
 	useEffect(() => {
 		const sub = AppState.addEventListener("change", (s) => setForeground(s === "active"));

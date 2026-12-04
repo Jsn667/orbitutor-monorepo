@@ -100,6 +100,47 @@ export const SYNC_FAILED = userMessage(
 	"The phone could not read this session from the computer. Try again.",
 );
 
+/**
+ * Lessons on this phone (issue 12): the refusals (src/solo/lesson-turns.ts), and
+ * the texts that the lesson engine saves with a failed reply. A session from
+ * the Mac can have the same saved texts, so their messages fit both.
+ */
+const STOPPED = userMessage("The reply stopped before it was complete. Try again.");
+const SIGN_IN = userMessage(
+	"Your ChatGPT sign-in is missing or ended. Sign in with ChatGPT again.",
+);
+const LIMIT = userMessage("You reached the usage limit of your ChatGPT plan. Try again later.");
+const NOT_ALLOWED = userMessage("Your ChatGPT account does not allow this. Check your plan.");
+const NO_MODEL = userMessage("ChatGPT offers no model that works for this lesson.");
+const SOLO_TEXTS: Record<string, UserMessage> = {
+	"solo:signIn": userMessage("Open Settings and sign in with ChatGPT, and then try again."),
+	"solo:network": userMessage(
+		"The phone could not reach ChatGPT. Check your internet connection, and then try again.",
+	),
+	"solo:limit": LIMIT,
+	"solo:notAllowed": NOT_ALLOWED,
+	"solo:unavailable": userMessage("ChatGPT is not available now. Try again later."),
+	"solo:noModel": NO_MODEL,
+	"solo:store": userMessage(
+		"The phone cannot open its saved lessons. Close the app and open it again.",
+	),
+	"solo:save": userMessage(
+		"The phone could not save this. Check the free space on the phone, and then try again.",
+	),
+	"solo:notYet": userMessage("Lessons on this phone cannot do this yet."),
+	"The reply stopped before it was complete.": STOPPED,
+	"The reply could not be saved.": userMessage(
+		"The reply could not be saved. Check the free space, and then try again.",
+	),
+};
+const CHATGPT_PATTERNS: [RegExp, UserMessage][] = [
+	[/^ChatGPT plan usage limit reached\./, LIMIT],
+	[/^(ChatGPT plan permission is missing|Your ChatGPT session expired)\./, SIGN_IN],
+	[/^This ChatGPT account or workspace does not permit/, NOT_ALLOWED],
+	[/^The selected model is unavailable for this ChatGPT account\./, NO_MODEL],
+	[/^ChatGPT (request cancelled|returned an incomplete response|request failed)/, STOPPED],
+];
+
 /** SessionModel's own error texts (fork session-core.ts). */
 const SESSION_MODEL_TEXTS: Record<string, UserMessage> = {
 	"The connection dropped before the turn completed.": STREAM_DROPPED,
@@ -116,6 +157,8 @@ const SESSION_MODEL_PATTERNS: [RegExp, UserMessage][] = [
 ];
 
 function fromPattern(message: string): UserMessage | null {
+	const chatGPT = CHATGPT_PATTERNS.find(([pattern]) => pattern.test(message));
+	if (chatGPT) return chatGPT[1];
 	for (const [pattern, text] of SESSION_MODEL_PATTERNS) {
 		const m = pattern.exec(message);
 		if (!m) continue;
@@ -159,6 +202,7 @@ function fromEnvelope(body: unknown): UserMessage | null {
 			`The ${label} API key is missing on your computer. In OrbiTutor on the computer, open Settings → Keys and add it.`,
 		);
 	}
+	if (typeof b.error === "string" && SOLO_TEXTS[b.error]) return SOLO_TEXTS[b.error]!;
 	if (typeof b.error === "string" && GATEWAY_BODIES[b.error]) return GATEWAY_BODIES[b.error];
 	if (typeof b.error === "string" && MAC_INPUT_ERRORS[b.error]) return MAC_INPUT_ERRORS[b.error];
 	return null;
@@ -207,6 +251,7 @@ export function describeError(
 		if (typeof e.message === "string" && e.message) {
 			const known =
 				SESSION_MODEL_TEXTS[e.message] ??
+				SOLO_TEXTS[e.message] ??
 				GATEWAY_BODIES[e.message] ??
 				fromPattern(e.message) ??
 				fromEnvelope(parseJson(e.message));

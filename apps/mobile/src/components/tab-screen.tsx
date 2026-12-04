@@ -10,7 +10,7 @@ import { Pressable, type RefreshControlProps, StyleSheet, Text, View } from "rea
 import { SPACE } from "./spacing";
 import { Button, ErrorBanner, Icon, LABEL, Screen, usePalette } from "./ui";
 import { useConnection } from "@/lib/connection-context";
-import type { ConnectionState } from "@/lib/connection-monitor";
+import { isReady, type ConnectionState } from "@/lib/connection-monitor";
 import type { SessionKind } from "@/lib/sessions";
 import { userMessage, type UserMessage } from "@/lib/user-error";
 
@@ -24,6 +24,12 @@ export function statusText(state: ConnectionState): {
 			return {
 				label: "Connected",
 				detail: userMessage(`Connected to ${state.connection.name}.`),
+				tone: "ok",
+			};
+		case "onPhone":
+			return {
+				label: "On this phone",
+				detail: userMessage("Lessons run on this phone."),
 				tone: "ok",
 			};
 		case "checking":
@@ -147,7 +153,7 @@ export function TabScreen({
 	children: ReactNode;
 }) {
 	const { state } = useConnection();
-	const connected = state.status === "connected";
+	const connected = isReady(state);
 	const add = kind ? NEW[kind] : null;
 	return (
 		<Screen refreshControl={refreshControl} scroll={scroll}>

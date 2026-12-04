@@ -26,7 +26,7 @@ import { ModesSection } from "@/components/modes-section";
 import { PerfSection } from "@/components/perf-panel";
 import { useConnection } from "@/lib/connection-context";
 import { MODES } from "@/lib/feature-flags";
-import { useFlags } from "@/lib/flags-context";
+import { useFlags, useMode } from "@/lib/flags-context";
 import { describeError, type UserMessage } from "@/lib/user-error";
 import { SPACE } from "@/components/spacing";
 
@@ -101,16 +101,18 @@ export default function SettingsScreen() {
 	const { state, monitor } = useConnection();
 	const flags = useFlags();
 	const taps = useRef(0);
-	if (!("connection" in state)) return null;
-	const { connection } = state;
+	const mode = useMode();
+	// Lessons on this phone need no computer. Its pairing stays, and shows again with Mac remote.
+	const connection = "connection" in state ? state.connection : null;
+	if (!connection && state.status !== "onPhone") return null;
 	const address =
 		state.status === "connected" ? state.url : "None (the computer is not reachable now)";
 	const showDeveloper = __DEV__ || flags.state.developer;
 
-	function confirmForget() {
+	function confirmForget(name: string) {
 		Alert.alert(
 			"Forget this computer?",
-			`This phone deletes its pairing with ${connection.name}. To connect again, you must scan a new QR code. To remove this phone from the computer too, use "Phone Access…" on the computer.`,
+			`This phone deletes its pairing with ${name}. To connect again, you must scan a new QR code. To remove this phone from the computer too, use "Phone Access…" on the computer.`,
 			[
 				{ text: "Cancel", style: "cancel" },
 				{ text: "Forget", style: "destructive", onPress: () => void monitor.forget() },
@@ -129,20 +131,22 @@ export default function SettingsScreen() {
 
 	return (
 		<Screen>
-			<Section title="Computer" first>
-				<Body testID="mac-name">{connection.name}</Body>
-				<Row label="Address in use" value={address} testID="mac-address" />
-				<Row label="All addresses" value={connection.urls.join("\n")} testID="mac-addresses" />
-				<Row label="Paired" value={formatDate(connection.pairedAt)} />
-				<Button
-					title="Forget this computer"
-					kind="danger"
-					onPress={confirmForget}
-					testID="forget"
-				/>
-			</Section>
-			{/* Mac remote is the only mode that is built (issue 24 part A). */}
-			<ModesSection inUse="macRemote" />
+			{connection ? (
+				<Section title="Computer" first>
+					<Body testID="mac-name">{connection.name}</Body>
+					<Row label="Address in use" value={address} testID="mac-address" />
+					<Row label="All addresses" value={connection.urls.join("\n")} testID="mac-addresses" />
+					<Row label="Paired" value={formatDate(connection.pairedAt)} />
+					<Button
+						title="Forget this computer"
+						kind="danger"
+						onPress={() => confirmForget(connection.name)}
+						testID="forget"
+					/>
+				</Section>
+			) : null}
+			{/* Learners have only Mac remote. Lessons on this phone are a developer mode (issue 12). */}
+			<ModesSection inUse={mode} />
 			<DictationSection />
 			{showDeveloper ? <DeveloperSection /> : null}
 			{showDeveloper ? <ChatGPTTestSection /> : null}

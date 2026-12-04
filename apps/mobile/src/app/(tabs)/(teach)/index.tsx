@@ -21,6 +21,7 @@ import { TabScreen } from "@/components/tab-screen";
 import { ContinueCard, ShelfGroup, useTeachShelf } from "@/components/teach-shelf";
 import { ErrorBanner, FONT, TYPE, usePalette } from "@/components/ui";
 import { useConnection } from "@/lib/connection-context";
+import { isReady } from "@/lib/connection-monitor";
 import type { ChatListItem } from "@/lib/shared";
 import { continueSession, teachSections } from "@/lib/teach-shelf";
 import type { UserMessage } from "@/lib/user-error";
@@ -28,7 +29,7 @@ import type { UserMessage } from "@/lib/user-error";
 export default function TeachTab() {
 	const { state } = useConnection();
 	const c = usePalette();
-	const connected = state.status === "connected";
+	const connected = isReady(state);
 	const list = useSessionList(connected);
 	const shelf = useTeachShelf(connected);
 	const chats = useMemo(

@@ -21,7 +21,11 @@ export function ModesSection({ inUse }: { inUse: ModeId }) {
 	return (
 		<Section
 			title="Where lessons run"
-			hint="This beta runs lessons on your computer. The other ways are on the way."
+			hint={
+				inUse === "macRemote"
+					? "This beta runs lessons on your computer. The other ways are on the way."
+					: undefined
+			}
 			testID="modes-section"
 		>
 			{MODES.map((mode) => (

@@ -982,6 +982,24 @@ Slices:
 - **C. The first screen** (user, 2026-12-04): a new learner chooses "Pair with a computer" or "Use without a computer". A note says that they can change it at any time in Settings, and Settings lets them. "Bring your own model" is for later. Today the first screen has only the pairing. Make a mockup and get the user's approval before the build.
 - **D. Sync** (issue 10) and the mode switch (issue 11).
 
+### Slice A: error states (listed before the code, 2026-12-04)
+
+How to turn it on (developers only, no new screen): Settings, "Developer: modes", On phone on, Mac remote off.
+
+| Error state                                            | What happens                                                                               | Message                                                   |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
+| No ChatGPT sign-in, or it ended                        | The turn is refused before anything is saved. The text goes back to the composer           | Sign in with ChatGPT in Settings.                         |
+| No internet at the start of a turn                     | Refused before anything is saved, when the model list is not known yet                     | Check the internet connection.                            |
+| The account has no model that the engine knows         | Refused before anything is saved                                                           | ChatGPT offers no model that works for lessons.           |
+| The ChatGPT plan limit                                 | The reply fails. The learner's text stays saved. Try again asks again                      | The plan limit is reached. Try again later.               |
+| The reply stops early (network, app in the background) | The reply fails, with what came so far. Try again asks again                               | The reply stopped before it was complete.                 |
+| The app closes during a reply                          | At the next open, the session shows a failed turn with Try again. No turn starts by itself | The reply stopped before it was complete.                 |
+| The app closes between the probe and the plan          | The same: Try again starts the teacher                                                     | The reply stopped before it was complete.                 |
+| The store does not open (old build, failed migration)  | No session list                                                                            | The phone cannot open its saved data.                     |
+| The input cannot be saved                              | No turn starts. The text goes back to the composer                                         | The phone could not save this. Check the free space.      |
+| The reply cannot be saved                              | The turn ends with an error                                                                | The phone could not save the reply. Check the free space. |
+| A feature of slice B (practice, dictation on the Mac)  | Refused                                                                                    | Lessons on this phone cannot do this yet.                 |
+
 Release gate: the "On phone" flag stays off for learners until A to D are done. Other releases can go out before that.
 
 ### Old scope

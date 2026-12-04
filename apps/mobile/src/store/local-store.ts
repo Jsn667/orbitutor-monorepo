@@ -54,9 +54,11 @@ export function createLocalStore(deps: LocalStoreDeps): LocalStore {
 
 export const PHONE_DATABASE = "local-store.db";
 
+let phoneStore: LocalStore | null = null;
+
 /**
- * Opens the phone's store, or null when it cannot. `log` gets the reason
- * (never the screen: issue 11 adds a message before mode 3 needs the store).
+ * Opens the phone's store once, or gives null when it cannot. `log` gets the reason
+ * (never the screen).
  */
 export function openPhoneStore(log: (reason: unknown) => void): LocalStore | null {
 	try {
@@ -65,7 +67,11 @@ export function openPhoneStore(log: (reason: unknown) => void): LocalStore | nul
 		const { phoneImageFiles } =
 			// eslint-disable-next-line @typescript-eslint/no-require-imports
 			require("./phone-image-files") as typeof import("./phone-image-files");
-		return createLocalStore({ db: openPhoneDatabase(PHONE_DATABASE), files: phoneImageFiles() });
+		phoneStore ??= createLocalStore({
+			db: openPhoneDatabase(PHONE_DATABASE),
+			files: phoneImageFiles(),
+		});
+		return phoneStore;
 	} catch (error) {
 		log(error);
 		return null;

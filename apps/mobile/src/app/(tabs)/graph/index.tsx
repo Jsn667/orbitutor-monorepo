@@ -20,6 +20,7 @@ import { SPACE } from "@/components/spacing";
 import { TabScreen } from "@/components/tab-screen";
 import { Body, Button, ErrorText, FONT, Field, TYPE, Title, usePalette } from "@/components/ui";
 import { useConnection } from "@/lib/connection-context";
+import { isReady } from "@/lib/connection-monitor";
 import {
 	KNOWLEDGE_EMPTY,
 	KNOWLEDGE_EMPTY_TITLE,
@@ -119,7 +120,7 @@ function GraphView({ knowledge, stale }: { knowledge: Knowledge; stale: string |
 export default function GraphTab() {
 	const { state } = useConnection();
 	const c = usePalette();
-	const connected = state.status === "connected";
+	const connected = isReady(state);
 	const data = useGraphKnowledge();
 	const view = graphTabView(data.knowledge, data.error, connected);
 

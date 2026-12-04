@@ -16,9 +16,11 @@ import {
 import {
 	createFlagStore,
 	parseBuildFlags,
+	resolveMode,
 	type FlagState,
 	type FlagStorage,
 	type FlagStore,
+	type ModeId,
 } from "./feature-flags";
 
 const KEY = "lh.flags.v1";
@@ -60,6 +62,14 @@ export function FlagsProvider({
 	}, [store]);
 	return <FlagContext value={store}>{children}</FlagContext>;
 }
+
+/** How lessons run now: Mac remote when it is on (issue 11 adds the learner's choice). */
+export function useMode(): ModeId {
+	const store = use(FlagContext);
+	const read = () => (store ? resolveMode("macRemote", store.state().flags).mode : "macRemote");
+	return useSyncExternalStore(store?.subscribe ?? noStore, read, read);
+}
+const noStore = () => () => {};
 
 export function useFlags(): { state: FlagState; store: FlagStore } {
 	const store = use(FlagContext);

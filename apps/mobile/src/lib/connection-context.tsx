@@ -18,11 +18,13 @@ import {
 	type ConnectionState,
 } from "./connection-monitor";
 import { secureConnectionStore } from "./connection-store";
+import { useMode } from "./flags-context";
 import { createMacFetch } from "./mac-fetch";
 import { nativePinnedFetch } from "./native-pinned-fetch";
 import type { PinnedFetch } from "./pairing";
 import type { SessionMirror } from "@/store/mirror";
 import { phoneSessionMirror } from "@/store/phone-mirror";
+import { phoneLessonFetch } from "@/solo";
 
 const MonitorContext = createContext<ConnectionMonitor | null>(null);
 export const MacFetchContext = createContext<typeof globalThis.fetch | null>(null);
@@ -63,14 +65,18 @@ export function ConnectionProvider({
 		const sub = AppState.addEventListener("change", (s) => monitor.setForeground(s === "active"));
 		return () => sub.remove();
 	}, [monitor]);
+	const onPhone = useMode() === "onPhone";
 	return (
 		<MonitorContext value={monitor}>
-			<MacFetchContext value={macFetch}>{children}</MacFetchContext>
+			<MacFetchContext value={onPhone ? phoneLessonFetch : macFetch}>{children}</MacFetchContext>
 		</MonitorContext>
 	);
 }
 
-/** The fetch to the paired Mac (relative paths, for example "/api/chats"). Stable. */
+/**
+ * The fetch to the paired Mac (relative paths, for example "/api/chats"), or to
+ * this phone when lessons run here (issue 12). It changes only with the mode.
+ */
 export function useMacFetch(): typeof globalThis.fetch {
 	const macFetch = use(MacFetchContext);
 	if (!macFetch) throw new Error("useMacFetch must be used inside ConnectionProvider");
@@ -82,9 +88,12 @@ export function useOptionalMacFetch(): typeof globalThis.fetch | null {
 	return use(MacFetchContext) ?? null;
 }
 
+const ON_PHONE: ConnectionState = { status: "onPhone" };
+
 export function useConnection(): { state: ConnectionState; monitor: ConnectionMonitor } {
 	const monitor = use(MonitorContext);
 	if (!monitor) throw new Error("useConnection must be used inside ConnectionProvider");
 	const state = useSyncExternalStore(monitor.subscribe, monitor.state, monitor.state);
-	return { state, monitor };
+	const onPhone = useMode() === "onPhone";
+	return { state: onPhone ? ON_PHONE : state, monitor };
 }

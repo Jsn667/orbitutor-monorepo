@@ -119,6 +119,7 @@ export {
 } from "@orbitutor/core/usage-format";
 export {
 	sessionCacheHitRate,
+	sessionCost,
 	subscriptionLabel,
 	subscriptionLabels,
 	type SessionPricing,
@@ -232,3 +233,27 @@ export {
 export type { JobRecord } from "@orbitutor/core/contracts/jobs";
 export { danglingQuestionOf, problemCountOf } from "@orbitutor/core/native-messages";
 export { sanitizeUserSettings, type UserSettings } from "@orbitutor/core/settings";
+// Lessons on this phone (issue 12): the desktop's input rules and event bus.
+export {
+	ChatInputError,
+	dismissAppends,
+	inputAppends,
+	parseChatInput,
+	parseDismissInput,
+	parseUserSteerInput,
+	retryDrops,
+	assertNativeSubmissionTarget,
+	type DismissInput,
+} from "@orbitutor/core/input-events";
+export { emit, subscribe } from "@orbitutor/core/events";
+export { buildProbeHandoffSteer, steerDelivered } from "@orbitutor/core/contracts/jobs";
+export { titleFromPrompt } from "@orbitutor/core/contracts/graph";
+export type { CallUsage } from "@orbitutor/core/contracts/chat";
+export {
+	asAgentMessages,
+	hasProbeDone,
+	hasUnresolvedQuestion,
+	needsContinuation,
+	newMessageId,
+	newUserSteer,
+} from "@orbitutor/core/native-messages";
