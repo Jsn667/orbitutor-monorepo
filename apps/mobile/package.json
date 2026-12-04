@@ -1,6 +1,6 @@
 {
   "name": "orbitutor-mobile",
-  "version": "1.0.0",
+  "version": "0.9.0",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/jetbrains-mono": "^0.4.1",
