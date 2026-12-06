@@ -78,6 +78,46 @@ function getChat(id: string): ChatRecord | null {
 	return parsed as ChatRecord;
 }
 
+/** The sidebar's summary of one record (shared with the hosted Postgres
+ *  adapter, src/store/pg/chats.ts). Null when the record's messages fail the
+ *  projection: per-record isolation (Wave B) — a record whose messages fail
+ *  (e.g. pre-Wave-B UIMessage-format scratch — the zero-back-compat wipe
+ *  makes these "corrupt") must not blank the whole sidebar — same isolation
+ *  getChat's per-file catch gives. */
+export function chatSummaryOf(record: ChatRecord): ChatSummary | null {
+	const { messages, tree: _tree, turns: _turns, extractions: _extractions, imageSnapshots: _imageSnapshots, sideChats: _sideChats, ...summary } = record;
+	try {
+		return {
+			// turns and extractions stay out of the list payload (list =
+			// summaries; usage aggregates ride the full record, the picker
+			// never needs them).
+			...summary,
+			// Normalized kind: absent record field reads as teach.
+			kind: summary.kind ?? "teach",
+			messageCount: messages.length,
+			// Record-derived status for the session picker: phase from the
+			// transcript's explicit events (probe_done concluded / verdict
+			// accepted — docs/archive/probe-teach-split.md §4), pending question
+			// from the native dangling-call scan. Wave D: both folds read
+			// the NATIVE record (core/phases.ts phaseAt3Lh +
+			// native-messages.ts danglingQuestionOf). Liveness (busy) is
+			// NOT record-derived — the API route merges it (ChatListItem).
+			phase: phaseAt3Lh(messages),
+			pendingQuestion: danglingQuestionOf(messages) !== null,
+			// Practice: a posed problem with no conclude (the sidebar's
+			// "Problem waiting"); false on teaching sessions, which
+			// have no problem tool.
+			pendingProblem: activeProblemOf(messages) !== null,
+			// Practice: all problems posed through a clean result (the
+			// phone's Practice tab count; done = this, less the waiting one).
+			problemCount: problemCountOf(messages),
+		};
+	} catch (err) {
+		console.error(`[chat ${summary.id}] summary projection failed:`, err);
+		return null;
+	}
+}
+
 function listChats(): ChatSummary[] {
 	try {
 		fs.mkdirSync(PATHS.chats, { recursive: true });
@@ -86,42 +126,7 @@ function listChats(): ChatSummary[] {
 			.filter((f) => f.endsWith(".json"))
 			.map((f) => getChat(f.slice(0, -5)))
 			.filter((r): r is ChatRecord => r !== null)
-			.map(({ messages, tree, turns, extractions, imageSnapshots: _imageSnapshots, sideChats: _sideChats, ...summary }) => {
-				// Per-record isolation (Wave B): a record whose messages fail the
-				// projection (e.g. pre-Wave-B UIMessage-format scratch — the
-				// zero-back-compat wipe makes these "corrupt") must not blank the
-				// whole sidebar — same isolation getChat's per-file catch gives.
-				try {
-					return {
-						// turns and extractions stay out of the list payload (list =
-						// summaries; usage aggregates ride the full record, the picker
-						// never needs them).
-						...summary,
-						// Normalized kind: absent record field reads as teach.
-						kind: summary.kind ?? "teach",
-						messageCount: messages.length,
-						// Record-derived status for the session picker: phase from the
-						// transcript's explicit events (probe_done concluded / verdict
-						// accepted — docs/archive/probe-teach-split.md §4), pending question
-						// from the native dangling-call scan. Wave D: both folds read
-						// the NATIVE record (core/phases.ts phaseAt3Lh +
-						// native-messages.ts danglingQuestionOf). Liveness (busy) is
-						// NOT record-derived — the API route merges it (ChatListItem).
-						phase: phaseAt3Lh(messages),
-						pendingQuestion: danglingQuestionOf(messages) !== null,
-						// Practice: a posed problem with no conclude (the sidebar's
-						// "Problem waiting"); false on teaching sessions, which
-						// have no problem tool.
-						pendingProblem: activeProblemOf(messages) !== null,
-						// Practice: all problems posed through a clean result (the
-						// phone's Practice tab count; done = this, less the waiting one).
-						problemCount: problemCountOf(messages),
-					};
-				} catch (err) {
-					console.error(`[chat ${summary.id}] summary projection failed:`, err);
-					return null;
-				}
-			})
+			.map(chatSummaryOf)
 			.filter((s) => s !== null)
 			.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 	} catch {
@@ -142,11 +147,16 @@ function saveMessages(id: string, messages: LhMessage[]): void {
 	writeChat(record);
 }
 
-/** A synchronous read/merge/write keeps concurrent worker and turn writes from losing snapshots. */
-function saveImageSnapshot(id: string, snapshotId: string, image: ImageSnapshot): void {
+/** The snapshot id is the SHA-256 of the image bytes (shared with the hosted adapter). */
+export function assertImageSnapshotIdentity(snapshotId: string, image: ImageSnapshot): void {
 	if (!/^[a-f0-9]{64}$/.test(snapshotId) || createHash("sha256").update(Buffer.from(image.data, "base64")).digest("hex") !== snapshotId) {
 		throw new Error("Invalid image snapshot identity");
 	}
+}
+
+/** A synchronous read/merge/write keeps concurrent worker and turn writes from losing snapshots. */
+function saveImageSnapshot(id: string, snapshotId: string, image: ImageSnapshot): void {
+	assertImageSnapshotIdentity(snapshotId, image);
 	const record = getChat(id);
 	if (!record) throw new Error(`Chat not found: ${id}`);
 	if (record.imageSnapshots?.[snapshotId]) return;

@@ -6,15 +6,16 @@ import type { PluginTaskRecord } from "@orbitutor/core/plugin-workers";
 import { validatePluginInferenceOptions } from "@orbitutor/core/plugin-validation";
 import { safePluginDataDirectory, type CorePluginDataLocation } from "./plugin-data-paths.ts";
 
-const safeId = (value: unknown): value is string => typeof value === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(value);
+export const safePluginTaskId = (value: unknown): value is string => typeof value === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(value);
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const timestamp = (v: unknown) => typeof v === "string" && Number.isFinite(Date.parse(v));
 const nonnegative = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >= 0;
-function validate(value: unknown, expected: string): PluginTaskRecord {
+/** Shared with the hosted Postgres adapter (src/store/pg/plugin-records.ts). */
+export function validatePluginTaskRecord(value: unknown, expected: string): PluginTaskRecord {
 	const invalid = () => { throw new Error(`Corrupt or unsupported plugin task record: ${expected}`); };
 	if (!object(value)) return invalid();
 	const r = value;
-	if (r.version !== 1 || r.id !== expected || !safeId(r.id) || !safeId(r.definitionId) || typeof r.requestId !== "string" || !r.requestId.length) return invalid();
+	if (r.version !== 1 || r.id !== expected || !safePluginTaskId(r.id) || !safePluginTaskId(r.definitionId) || typeof r.requestId !== "string" || !r.requestId.length) return invalid();
 	if (!timestamp(r.createdAt) || !timestamp(r.updatedAt) || typeof r.prompt !== "string" || !Object.hasOwn(r, "input")) return invalid();
 	if (r.maxTurns !== undefined && (!Number.isSafeInteger(r.maxTurns) || (r.maxTurns as number) < 1)) return invalid();
 	if (!Number.isSafeInteger(r.turns) || (r.turns as number) < 0) return invalid();
@@ -45,12 +46,29 @@ function validate(value: unknown, expected: string): PluginTaskRecord {
 	return r as unknown as PluginTaskRecord;
 }
 
+/** Serialize first, checking unsupported JSON values instead of silently
+ * dropping a result, coercing NaN, or executing custom toJSON methods; then
+ * validate the round-trip. Shared with the hosted Postgres adapter. */
+export function serializePluginTaskRecord(record: PluginTaskRecord): string {
+	const seen = new Set<object>();
+	const jsonSafe = (v: unknown): void => {
+		if (v === undefined || v === null || typeof v === "string" || typeof v === "boolean") return;
+		if (typeof v === "number" && Number.isFinite(v)) return;
+		if (!v || typeof v !== "object" || (!Array.isArray(v) && Object.getPrototypeOf(v) !== Object.prototype) || seen.has(v)) throw new Error("Plugin task record must contain finite JSON data");
+		seen.add(v); for (const child of Object.values(v)) jsonSafe(child); seen.delete(v);
+	};
+	jsonSafe(record);
+	const data = JSON.stringify(record, null, "\t");
+	validatePluginTaskRecord(JSON.parse(data), record.id);
+	return data;
+}
+
 /** Atomic one-file-per-task plugin-local records. One writer per directory;
  * this is not an interprocess lock. Never falls back past corrupt JSON. */
 export function createPluginTaskRecordStore(directory: string): PluginTaskRecordStore {
 	// Plugin data directories are runtime inputs, never deployment assets.
 	const root = path.resolve(/* turbopackIgnore: true */ directory);
-	const filename = (id: string) => { if (!safeId(id)) throw new Error("Invalid plugin task id"); return path.join(/* turbopackIgnore: true */ root, `${id}.json`); };
+	const filename = (id: string) => { if (!safePluginTaskId(id)) throw new Error("Invalid plugin task id"); return path.join(/* turbopackIgnore: true */ root, `${id}.json`); };
 	const directoryExists = () => {
 		let stat: fs.Stats;
 		try { stat = fs.lstatSync(root); } catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return false; throw error; }
@@ -68,7 +86,7 @@ export function createPluginTaskRecordStore(directory: string): PluginTaskRecord
 		} catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return null; throw error; }
 		let parsed: unknown;
 		try { parsed = JSON.parse(raw); } catch { throw new Error(`Corrupt plugin task JSON: ${id}`); }
-		return validate(parsed, id);
+		return validatePluginTaskRecord(parsed, id);
 	};
 	return {
 		get,
@@ -84,18 +102,7 @@ export function createPluginTaskRecordStore(directory: string): PluginTaskRecord
 		},
 		save(record) {
 			const file = filename(record.id);
-			// Serialize first, checking unsupported JSON values instead of silently
-			// dropping a result, coercing NaN, or executing custom toJSON methods.
-			const seen = new Set<object>();
-			const jsonSafe = (v: unknown): void => {
-				if (v === undefined || v === null || typeof v === "string" || typeof v === "boolean") return;
-				if (typeof v === "number" && Number.isFinite(v)) return;
-				if (!v || typeof v !== "object" || (!Array.isArray(v) && Object.getPrototypeOf(v) !== Object.prototype) || seen.has(v)) throw new Error("Plugin task record must contain finite JSON data");
-				seen.add(v); for (const child of Object.values(v)) jsonSafe(child); seen.delete(v);
-			};
-			jsonSafe(record);
-			const data = JSON.stringify(record, null, "\t");
-			validate(JSON.parse(data), record.id);
+			const data = serializePluginTaskRecord(record);
 			if (!directoryExists()) fs.mkdirSync(root, { recursive: true });
 			directoryExists();
 			const temp = path.join(root, `.${record.id}.${randomUUID()}.tmp`);
@@ -134,7 +141,7 @@ function safeTaskDirectory(rootPluginsDirectory: string, pluginId: string, core?
  * taskId is authoritative when present; requestId locates an acceptance whose
  * core-job link was not committed before a crash. Unsafe/corrupt data throws. */
 export function readPluginTaskRecord(rootPluginsDirectory: string, pluginId: string, taskId?: string, requestId?: string, core?: CorePluginDataLocation): PluginTaskRecord | null {
-	if (taskId !== undefined && !safeId(taskId)) throw new Error("Invalid plugin task id");
+	if (taskId !== undefined && !safePluginTaskId(taskId)) throw new Error("Invalid plugin task id");
 	if (requestId !== undefined && (typeof requestId !== "string" || !requestId.length)) throw new Error("Invalid plugin task request id");
 	if (taskId === undefined && requestId === undefined) throw new Error("A task id or request id is required");
 	const directory = safeTaskDirectory(rootPluginsDirectory, pluginId, core);
