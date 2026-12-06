@@ -18,8 +18,9 @@ const validStamp = (s: Stamp) => s && [s.epoch, s.authorityRevision, s.revision]
 /** Next dev also uses parent/child IPC. IPC alone is not our desktop
  * transport: require the same launch markers set by Electron startServer.
  * These identify the transport, not a substitute for admission/lease checks. */
+// IPC alone is not the shell: `next dev` also forks its server with IPC (to Next's CLI, which never answers).
 function desktopIPCConnected(): boolean {
- return process.env.LH_DESKTOP_SERVER === "1" && (process.env.LH_DESKTOP_API_SECRET?.length ?? 0) >= 64 && typeof process.send === "function" && process.connected === true;
+ return process.env.LH_DESKTOP_SERVER === "1" && process.env.LH_DESKTOP_IPC === "1" && (process.env.LH_DESKTOP_API_SECRET?.length ?? 0) >= 64 && typeof process.send === "function" && process.connected === true;
 }
 function runtimeConnected(): boolean { return desktopIPCConnected() || webSubscriptionsEnabled(); }
 function bridge(): BridgeState {
