@@ -4,7 +4,7 @@
  * route modules separately and each would otherwise get its own instance.
  *
  * `withUser(handler)` (session → lease → ensureUserData → runAsUser → flush)
- * is WS1's to implement; this file only fixes its signature.
+ * lives in with-user.ts.
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 
@@ -37,11 +37,3 @@ export function requireUser(): UserContext {
 
 /** A Next route handler (`(request, context) => Response`). */
 export type RouteHandler<C = unknown> = (request: Request, context: C) => Response | Promise<Response>;
-
-/** Wrap a route handler so it runs as the signed-in user. WS1 implements it. */
-export function withUser<C = unknown>(handler: RouteHandler<C>): RouteHandler<C> {
-	void handler;
-	return () => {
-		throw new Error("withUser is not implemented yet (WS1)");
-	};
-}

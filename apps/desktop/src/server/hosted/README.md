@@ -9,10 +9,17 @@ Keep hosted logic in this folder, with thin hooks into existing files.
 | Module | Exports |
 |---|---|
 | `mode.ts` | `isHosted()`: `process.env.ORBITUTOR_HOSTED === "1"`, read per call. |
-| `user-context.ts` | `UserContext {userId, sessionId, epoch}`; `runAsUser(ctx, fn)`, `currentUser()`, `requireUser()` (throws with no context) on one `AsyncLocalStorage` anchored on `globalThis.__lhHostedUserContext`; `withUser(handler)` and `RouteHandler`: signature only, WS1 implements it. |
+| `user-context.ts` | `UserContext {userId, sessionId, epoch}`; `runAsUser(ctx, fn)`, `currentUser()`, `requireUser()` (throws with no context) on one `AsyncLocalStorage` anchored on `globalThis.__lhHostedUserContext`; `RouteHandler`. |
 | `user-data.ts` | `interface UserData { stores; scratchDir; flush(): Promise<void>; dispose(): Promise<void> }`; `UserDataLoader = (userId) => Promise<UserData>`; `configureUserDataLoader(loader)`; `registerUserData(userId, data)`, `unregisterUserData(userId)` (no flush/dispose), `getLoadedUserData(userId)` (throws when not loaded), `ensureUserData(userId)` (loads once through the loader; concurrent callers share the load; failures are not cached). Registry on `globalThis.__lhHostedUserData`. WS2/WS3 supply the loader. |
 | `active-stores.ts` | `interface Stores`, `desktopStores` (the fs adapters), `activeStores()`, `stores` (delegating). Re-exported by `src/server/stores.ts`. |
 | `env.ts` | `HOSTED_ENV_VARS`, `HOSTED_TEST_ENV_VARS`, `requireEnv(name)`, `optionalEnv(name)`. The variables are documented in `apps/desktop/.env.hosted.example`. |
+| `with-user.ts` (WS1) | `withUser(handler)`: desktop pass-through; hosted: CSRF (403) → session row (401) → `ensureOwnership` → `ensureUserData` → `runAsUser` → handler → `flush()` for POST/PUT/PATCH/DELETE. Wraps every `app/api/**` handler except `app/api/auth/[...all]`. |
+| `auth.ts` (WS1) | Better Auth instance (`getAuth()`, pg Pool on `DATABASE_URL`), `getSession(headers)` (database lookup on every call, no cookie cache), `requireSession()` for server components (redirects to `/sign-in`). |
+| `auth-providers.ts` (WS1) | Provider registry → Better Auth `socialProviders` / `genericOAuth`; `AUTH_PROVIDERS` enables entries; `mock-oidc` only with `ORBITUTOR_E2E=1` outside production (`assertHostedAuthConfig`, run at boot from `instrumentation.ts`). |
+| `request-guards.ts` (WS1) | `SESSION_COOKIE_NAME` (`__Secure-better-auth.session_token`), `hasSessionCookie`, `hostedCsrfRefusal` (mutations need `Origin` = `BETTER_AUTH_URL`'s origin). |
+| `callback-url.ts` (WS1) | `isSafeCallbackPath`: post-sign-in redirects are relative paths only. |
+| `ownership.ts` | `ensureOwnership(userId)` and `proxyOwnershipHook(request)`: no-op placeholders that WS3 replaces (lease, fly-replay). |
+| `capabilities.ts` | `hostedRouteRefusal(pathname, method)`, called by `proxy.ts` in hosted mode. WS7 owns it (WS1 left a stub). |
 
 ## Stores
 
@@ -56,3 +63,23 @@ Tests: `tests/helpers/in-memory-user-data.ts` is a test-only loader.
   Docker users.
 - `npm run dev:hosted -w orbitutor`: `next dev` with `ORBITUTOR_HOSTED=1`,
   loading `apps/desktop/.env.hosted.local` (copy `.env.hosted.example`).
+
+## Authentication (WS1)
+
+- Routes: Better Auth under `/api/auth/*` (`/sign-in/social` with
+  `{provider, callbackURL}`, `/callback/<providerId>`, `/get-session`,
+  `/sign-out`); the page `/sign-in`. Both 404 on the desktop.
+- `proxy.ts` matches pages and `/api` (except `/api/uploads/*` and the
+  streamed plugin document route, which must not have bodies buffered). On
+  the desktop page requests pass through and `/api` keeps the desktop policy.
+  Hosted: `hostedRouteRefusal` → CSRF on mutating `/api` → API without a
+  session cookie 401, pages without a valid session → `/sign-in` → WS3's
+  `proxyOwnershipHook`.
+- Cookies are always `Secure` (`useSecureCookies`), also over
+  `http://127.0.0.1` in dev and e2e: browsers accept Secure cookies on
+  localhost, so no non-secure exception is configured.
+- Sign-in rate limit: 20 per 10 s per client IP (`fly-client-ip` only),
+  stored in Postgres (`rateLimit`).
+- Tables: `db/migrations/0010_better_auth.sql` (camelCase columns, no RLS);
+  `0101_user_secrets_user_fk.sql` adds the `"user"` foreign keys to WS4's tables.
+

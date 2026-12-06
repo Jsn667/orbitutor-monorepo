@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { NextRequest } from "next/server";
-import { proxy } from "../proxy.ts";
+import { desktopProxy as proxy } from "../proxy.ts";
 import { browserAPIRefusal, browserHostAllowed, browserOnlyMode } from "../src/server/desktop-access.ts";
 
 const secret = "a".repeat(64);

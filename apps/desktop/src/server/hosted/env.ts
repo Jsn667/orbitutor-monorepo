@@ -25,7 +25,7 @@ export const HOSTED_ENV_VARS = [
 ] as const;
 
 /** Test-only variables; never set in production. */
-export const HOSTED_TEST_ENV_VARS = ["ORBITUTOR_E2E", "MOCK_OIDC_ISSUER"] as const;
+export const HOSTED_TEST_ENV_VARS = ["ORBITUTOR_E2E", "MOCK_OIDC_ISSUER", "MOCK_OIDC_CLIENT_ID", "MOCK_OIDC_CLIENT_SECRET"] as const;
 
 export type HostedEnvVar = (typeof HOSTED_ENV_VARS)[number] | (typeof HOSTED_TEST_ENV_VARS)[number];
 
