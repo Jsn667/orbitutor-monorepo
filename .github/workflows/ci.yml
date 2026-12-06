@@ -28,6 +28,7 @@ jobs:
       desktop: ${{ steps.filter.outputs.desktop }}
       mobile: ${{ steps.filter.outputs.mobile }}
       website: ${{ steps.filter.outputs.website }}
+      hosted: ${{ steps.filter.outputs.hosted }}
     steps:
       - uses: actions/checkout@v7
       - id: filter
@@ -52,6 +53,11 @@ jobs:
             website:
               - *shared
               - "apps/website/**"
+            # The hosted image (Dockerfile.hosted, fly.toml) builds the desktop.
+            hosted:
+              - *shared
+              - "apps/desktop/**"
+              - ".github/workflows/hosted.yml"
 
   core:
     name: Core typecheck
@@ -159,6 +165,27 @@ jobs:
       - run: node scripts/smoke-plan-labels.mjs
       - run: node scripts/build-server.mjs
       - run: node scripts/smoke-server.mjs --electron
+
+  # The hosted server image builds (no push, no secrets), so a broken
+  # Dockerfile.hosted or payload fails here and not after the merge in
+  # hosted.yml.
+  hosted-image:
+    name: Hosted image build
+    needs: changes
+    if: needs.changes.outputs.hosted == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/desktop/Dockerfile.hosted
+          platforms: linux/amd64
+          push: false
+          cache-from: type=gha,scope=hosted
+          cache-to: type=gha,scope=hosted,mode=max
 
   mobile:
     name: Mobile format, lint, typecheck, tests

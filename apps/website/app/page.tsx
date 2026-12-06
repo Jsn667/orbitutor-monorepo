@@ -25,6 +25,9 @@ export default function Home() {
 								<a href="#about">About</a>
 							</li>
 							<li>
+								<a href="https://app.orbitutor.com/sign-in">Sign in</a>
+							</li>
+							<li>
 								<a href="#download" className="nav-cta">
 									Download
 								</a>
@@ -46,6 +49,9 @@ export default function Home() {
 							<div className="actions">
 								<a className="btn btn-primary" href="#download">
 									Get OrbiTutor
+								</a>{" "}
+								<a className="btn btn-quiet" href="https://app.orbitutor.com/sign-in">
+									Use on the web
 								</a>{" "}
 								<a className="btn btn-quiet" href="https://github.com/Jsn667/orbitutor-monorepo">
 									View the source

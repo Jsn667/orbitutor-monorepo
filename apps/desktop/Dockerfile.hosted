@@ -1,0 +1,100 @@
+# syntax=docker/dockerfile:1
+#
+# The hosted OrbiTutor server (app.orbitutor.com): the desktop's Next.js
+# server in hosted mode (ORBITUTOR_HOSTED=1), see docs/web-app/PLAN.md and
+# docs/web-app/DEPLOY.md.
+#
+# Build from the MONOREPO ROOT (npm workspaces need the root lockfile):
+#
+#   docker buildx build --platform linux/amd64 \
+#     -f apps/desktop/Dockerfile.hosted -t orbitutor-hosted .
+#
+# The build context filter is apps/desktop/Dockerfile.hosted.dockerignore
+# (BuildKit reads <Dockerfile>.dockerignore next to the Dockerfile).
+#
+# - No secrets are baked in: every key, URL and password comes from the
+#   machine's environment at run time (Fly secrets). The context filter keeps
+#   .env*, auth.json and the subscription credential files out of the build,
+#   and scripts/build-server.mjs refuses a payload that contains them.
+# - The image runs the standalone payload of scripts/build-server.mjs, the
+#   same one the Electron shell starts, with Chromium for puppeteer-core.
+
+ARG NODE_IMAGE=node:26.14.0-trixie-slim
+
+# ---------------------------------------------------------------------------
+# Build: install the workspace, build the Core plugins and the Next
+# standalone server payload.
+FROM ${NODE_IMAGE} AS build
+WORKDIR /repo
+# The server never runs Electron; skip its binary (as the CI website job).
+ENV NEXT_TELEMETRY_DISABLED=1 \
+    ELECTRON_SKIP_BINARY_DOWNLOAD=1
+
+# Dependencies first, so a source change reuses this layer. npm ci needs the
+# package.json of every workspace named in the lockfile.
+COPY package.json package-lock.json .nvmrc ./
+COPY packages/core/package.json packages/core/
+COPY apps/desktop/package.json apps/desktop/
+COPY apps/mobile/package.json apps/mobile/
+COPY apps/website/package.json apps/website/
+RUN npm ci
+
+COPY packages/core packages/core
+COPY apps/desktop apps/desktop
+
+# Same order as the desktop-standalone CI job (.github/workflows/ci.yml):
+# plugin dependencies, then `npm run build` (plugins:build-core,
+# plugins:build-authoring, next build), the offline provider runtime gate on
+# the fresh trace, then build-server.mjs (static files, Core plugins, payload
+# leak guards). npm ci on linux installs the linux-x64-gnu binaries of
+# @resvg/resvg-js and @napi-rs/canvas (pdf rendering); next.config.ts traces
+# them and Photon's WASM into the payload; the last RUN checks they are there.
+RUN npm run plugins:setup -w orbitutor
+RUN npm run build -w orbitutor
+WORKDIR /repo/apps/desktop
+RUN node scripts/smoke-provider-runtime.mjs && node scripts/build-server.mjs
+RUN test -d .next/standalone/node_modules/@resvg/resvg-js-linux-x64-gnu \
+ && test -d .next/standalone/node_modules/@napi-rs/canvas-linux-x64-gnu \
+ && test -d .next/standalone/node_modules/@silvia-odwyer/photon-node
+
+# ---------------------------------------------------------------------------
+# Runtime: the payload, Chromium and nothing else from the build.
+FROM ${NODE_IMAGE} AS runtime
+
+# chromium: puppeteer-core's browser for the demo builder checks (WS9).
+# fonts-liberation: a basic font set for Chromium and the renderers.
+# tini: PID 1 that forwards SIGTERM to Node (drain, WS3) and reaps
+# Chromium's child processes when the image runs outside Fly.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends chromium fonts-liberation tini ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+
+# - Next's standalone server binds HOSTNAME:PORT. Docker sets HOSTNAME to the
+#   container name, so set it here; fly.toml sets it again for Fly.
+# - ORBITUTOR_SCRATCH_DIR and LH_DATA_DIR are disposable per-machine caches.
+#   User data lives in Postgres and R2, never on the machine disk (PLAN.md,
+#   Durability).
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    ORBITUTOR_HOSTED=1 \
+    HOSTNAME=0.0.0.0 \
+    PORT=3000 \
+    PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium \
+    ORBITUTOR_SCRATCH_DIR=/var/lib/orbitutor/scratch \
+    LH_DATA_DIR=/var/lib/orbitutor/data
+
+# The payload is owned by root and read-only for the server. Only the caches
+# and Next's .next/cache are writable by the unprivileged "node" user of the
+# official Node image.
+COPY --from=build /repo/apps/desktop/.next/standalone /app
+RUN mkdir -p /var/lib/orbitutor/scratch /var/lib/orbitutor/data /app/apps/desktop/.next/cache \
+ && chown -R node:node /var/lib/orbitutor /app/apps/desktop/.next/cache
+
+USER node
+# The app folder of the monorepo payload. `node server.js` starts the app
+# server; `npm run hosted:migrate` (fly.toml release_command) resolves the
+# script from the payload's apps/desktop/package.json.
+WORKDIR /app/apps/desktop
+EXPOSE 3000
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["node", "server.js"]

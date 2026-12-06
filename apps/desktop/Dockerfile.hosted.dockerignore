@@ -1,0 +1,41 @@
+# Build context filter for apps/desktop/Dockerfile.hosted (context: the
+# monorepo root). BuildKit reads <Dockerfile>.dockerignore next to the
+# Dockerfile. Allow-list: only what the image build reads.
+*
+!package.json
+!package-lock.json
+!.nvmrc
+!packages/core/
+!apps/desktop/
+!apps/mobile/package.json
+!apps/website/package.json
+
+# Never send installs, build output, local data or secrets.
+**/node_modules
+**/.next
+**/.turbo
+**/.git
+**/.DS_Store
+**/*.log
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+**/auth.json*
+**/chatgpt-credentials.json*
+**/github-copilot-credentials.json*
+**/xai-credentials.json*
+**/*.pem
+apps/desktop/data
+apps/desktop/.hosted-dev
+apps/desktop/.fresh-data
+apps/desktop/.memory
+apps/desktop/real-data-extraction
+apps/desktop/dist
+apps/desktop/dist-personal
+apps/desktop/core-plugins
+apps/desktop/.core-plugins-*
+apps/desktop/public/plugin-authoring
+apps/desktop/plugins/*/dist
+apps/desktop/plugins/*/.sdk
+apps/desktop/test-results
+apps/desktop/playwright-report
