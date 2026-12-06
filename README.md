@@ -11,6 +11,10 @@ An open-source tutor for your Mac and iPhone, based on [LearnHarness](https://gi
 
 ## Setup
 
+The quick way: run `npm run dev` (or `./scripts/dev.sh` when there is no Node at all). Without Nix or Node 26, it offers to install Nix for you (the Determinate installer, or your Linux distro's package via apt, dnf, pacman, zypper, apk or xbps), or Node 26 through Homebrew, mise, fnm or nvm. Homebrew has no Nix package, so on macOS Nix comes from the Determinate installer.
+
+By hand:
+
 1. Install [Nix](https://determinate.systems/nix-installer/) and, if you like, [direnv](https://direnv.net/) with nix-direnv.
 2. Enter the dev shell: `nix develop`, or `direnv allow` once. It gives Node 26, watchman, the JDK, CocoaPods, Maestro, Wrangler and git-filter-repo. Xcode and the Android SDK stay system installs.
 3. Install the JavaScript dependencies for every workspace: `npm ci`.
