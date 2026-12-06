@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import test from "node:test";
-import { setupPlugins } from "../scripts/setup-plugins.mjs";
+import { INSTALL, setupPlugins } from "../scripts/setup-plugins.mjs";
 
 async function fixture(run: (root: string, plugin: (id: string, sdk?: boolean, lock?: boolean) => void) => Promise<void>) {
 	const root = mkdtempSync(path.join(tmpdir(), "lh-plugin-setup-"));
@@ -26,11 +26,27 @@ test("plugin setup generates SDKs before locked installs, starting packages in s
 		const calls: { args: string[]; cwd: string }[] = [];
 		await setupPlugins(root, { run: async (args: string[], cwd: string) => { calls.push({ args, cwd }); } });
 		assert.deepEqual(calls, [
-			{ args: ["ci"], cwd: path.join(root, "plugins", "a-javascript") },
+			{ args: INSTALL, cwd: path.join(root, "plugins", "a-javascript") },
 			{ args: ["run", "sdk"], cwd: path.join(root, "plugins", "z-types") },
-			{ args: ["ci"], cwd: path.join(root, "plugins", "z-types") },
+			{ args: INSTALL, cwd: path.join(root, "plugins", "z-types") },
 		]);
+		assert.equal(INSTALL[0], "ci", "the locked install stays npm ci");
 		assert.ok(calls.every(call => !call.args.some(arg => ["build", "install", "test"].includes(arg))), "Setup never builds, copies, enables or runs plugins");
+	});
+});
+
+test("plugins with the same SDK script share one generation and get a copy before their installs", async () => {
+	await fixture(async (root, plugin) => {
+		plugin("a-types", true); plugin("b-types", true); plugin("c-types", true);
+		const calls: string[] = [];
+		await setupPlugins(root, {
+			run: async (args: string[], cwd: string) => { calls.push(`${args.join(" ")} ${path.basename(cwd)}`); },
+			copy: (from: string, to: string) => { calls.push(`copy ${path.basename(from)} ${path.basename(to)}`); },
+		});
+		assert.deepEqual(calls.filter(c => c.startsWith("run sdk")), ["run sdk a-types"]);
+		for (const id of ["b-types", "c-types"]) {
+			assert.ok(calls.indexOf(`copy a-types ${id}`) >= 0 && calls.indexOf(`copy a-types ${id}`) < calls.indexOf(`${INSTALL.join(" ")} ${id}`), `${id}: SDK copy before install`);
+		}
 	});
 });
 

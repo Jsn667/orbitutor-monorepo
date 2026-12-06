@@ -162,10 +162,27 @@ async function stopServer() {
 	clearTimeout(timer);
 }
 
-/** Two frames + a beat: the ResizeObserver re-measure commits before paint. */
+/** Fonts ready (once, as before: a held font request must not block this),
+ *  then two frames, then the plan diagrams hold still: every box size, line
+ *  and line position is the same four frames in a row, so the ResizeObserver
+ *  re-measure has committed. Stops waiting after 60 frames (~1s). */
 async function settle(page) {
-	await page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
-	await new Promise((r) => setTimeout(r, 150));
+	await page.evaluate(() => document.fonts.ready.then(() => new Promise((resolve) => {
+		const layout = () => [...document.querySelectorAll('svg[aria-label="Plan diagram"], svg[data-plan-probe]')]
+			.map((svg) => [...svg.querySelectorAll("rect, text")].map((el) => el.tagName === "rect"
+				? `${el.getAttribute("width")}x${el.getAttribute("height")}`
+				: `${el.getAttribute("x")},${el.getAttribute("y")}:${el.textContent}`).join("|"))
+			.join("#");
+		let last = null, same = 0, frames = 0;
+		const tick = () => {
+			const now = layout();
+			same = now === last ? same + 1 : 0;
+			last = now;
+			if (same >= 3 || ++frames >= 60) resolve();
+			else requestAnimationFrame(tick);
+		};
+		requestAnimationFrame(() => requestAnimationFrame(tick));
+	})));
 }
 
 /** Every label line of every plan diagram under `scope`: width + vertical ink vs its box. */

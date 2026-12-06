@@ -12,6 +12,9 @@ inputs:
   skip-electron:
     description: Skip Electron's binary download (jobs that never start Electron).
     default: "false"
+  cache-modules:
+    description: Restore and save node_modules; "false" always runs npm ci.
+    default: "true"
 runs:
   using: composite
   steps:
@@ -30,21 +33,23 @@ runs:
         cache-dependency-path: |
           package-lock.json
           apps/desktop/plugins/*/package-lock.json
-    - id: modules
+    - if: inputs.cache-modules == 'true'
+      id: modules
       uses: actions/cache/restore@v4
       with:
         path: |
           node_modules
           apps/*/node_modules
         key: modules-${{ runner.os }}-${{ runner.arch }}-node${{ steps.node.outputs.node-version || steps.node-plugins.outputs.node-version }}-electron-${{ inputs.skip-electron == 'true' && 'skipped' || 'installed' }}-${{ hashFiles('package-lock.json') }}
+    # No audit report or funding notice: setup needs neither (a network round trip each).
     - if: steps.modules.outputs.cache-hit != 'true'
-      run: npm ci
+      run: npm ci --no-audit --no-fund --prefer-offline
       shell: bash
       working-directory: ${{ github.workspace }}
       env:
         ELECTRON_SKIP_BINARY_DOWNLOAD: ${{ inputs.skip-electron == 'true' && '1' || '' }}
     # Saved right after the install, before any job step can write into node_modules.
-    - if: steps.modules.outputs.cache-hit != 'true'
+    - if: inputs.cache-modules == 'true' && steps.modules.outputs.cache-hit != 'true'
       uses: actions/cache/save@v4
       with:
         path: |
