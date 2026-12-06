@@ -2,7 +2,8 @@
 # its folder, the shared core (packages/core) or the root workspace files
 # change, and Turborepo runs tasks only for affected packages (--affected).
 # On main and manual runs, every job and task runs. Checks run through
-# Turborepo (turbo.json), with its local cache kept between runs.
+# Turborepo (turbo.json), with its local cache kept between runs. Every job
+# installs through .github/actions/setup-deps (node_modules cached by lockfile).
 name: CI
 
 on:
@@ -47,6 +48,7 @@ jobs:
               - "turbo.json"
               - ".nvmrc"
               - ".github/workflows/ci.yml"
+              - ".github/actions/**"
             core:
               - *shared
             desktop:
@@ -73,11 +75,9 @@ jobs:
         with:
           fetch-depth: 0
           filter: blob:none
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/setup-deps
         with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
+          skip-electron: "true"
       - uses: actions/cache@v4
         with:
           path: .turbo/cache
@@ -87,6 +87,8 @@ jobs:
 
   # Core is typechecked once, in its own job; the transit task in turbo.json
   # keeps core's sources in these tasks' cache keys without running it here.
+  # Typecheck and lint share a runner (turbo runs them at once); only the
+  # unit tests, much longer than a job's setup, split across runners.
   desktop:
     name: Desktop ${{ matrix.name }}
     needs: changes
@@ -95,19 +97,21 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: typecheck
-            task: typecheck
-          - name: lint
-            task: lint
-          # The unit tests split across runners (node --test-shard).
+          - name: typecheck, lint
+            id: checks
+            tasks: typecheck lint
+          # node --test-shard (apps/desktop/package.json reads TEST_SHARD).
           - name: test 1/3
-            task: test
+            id: test-1
+            tasks: test
             shard: 1/3
           - name: test 2/3
-            task: test
+            id: test-2
+            tasks: test
             shard: 2/3
           - name: test 3/3
-            task: test
+            id: test-3
+            tasks: test
             shard: 3/3
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -117,27 +121,21 @@ jobs:
         with:
           fetch-depth: 0
           filter: blob:none
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/setup-deps
         with:
-          node-version-file: .nvmrc
-          cache: npm
-          # Plugin installs (plugins:setup) share the npm cache; key it on their lockfiles too.
-          cache-dependency-path: |
-            package-lock.json
-            apps/desktop/plugins/*/package-lock.json
-      - run: npm ci
+          plugins: "true"
       - uses: actions/cache@v4
         with:
           path: .turbo/cache
-          key: turbo-${{ github.job }}-${{ matrix.task }}-${{ matrix.shard }}-${{ runner.os }}-${{ github.sha }}
-          restore-keys: turbo-${{ github.job }}-${{ matrix.task }}-${{ matrix.shard }}-${{ runner.os }}-
+          key: turbo-${{ github.job }}-${{ matrix.id }}-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ github.job }}-${{ matrix.id }}-${{ runner.os }}-
       - run: npm run plugins:setup
         working-directory: apps/desktop
-      - run: npx turbo run ${{ matrix.task }} --filter=orbitutor $TURBO_AFFECTED
+      - run: npx turbo run ${{ matrix.tasks }} --filter=orbitutor $TURBO_AFFECTED
         env:
           TEST_SHARD: ${{ matrix.shard }}
       # No old LearnHarness name outside apps/desktop/scripts/rebrand.allow.json.
-      - if: matrix.task == 'lint'
+      - if: matrix.id == 'checks'
         run: npm run rebrand:check
         working-directory: apps/desktop
 
@@ -155,15 +153,9 @@ jobs:
         working-directory: apps/desktop
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/setup-deps
         with:
-          node-version-file: .nvmrc
-          cache: npm
-          # Plugin installs (plugins:setup) share the npm cache; key it on their lockfiles too.
-          cache-dependency-path: |
-            package-lock.json
-            apps/desktop/plugins/*/package-lock.json
-      - run: npm ci
+          plugins: "true"
       - run: npm run plugins:setup
       - run: npm run test:phone-integration
 
@@ -190,15 +182,11 @@ jobs:
         working-directory: apps/desktop
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/setup-deps
         with:
-          node-version-file: .nvmrc
-          cache: npm
-          # Plugin installs (plugins:setup) share the npm cache; key it on their lockfiles too.
-          cache-dependency-path: |
-            package-lock.json
-            apps/desktop/plugins/*/package-lock.json
-      - run: npm ci
+          plugins: "true"
+          # Unpacking ~178k files on Windows is slower than npm ci there.
+          cache-modules: ${{ runner.os != 'Windows' }}
       - run: npm run plugins:setup
       - name: Native renderer tests on this OS
         run: npx electron --import tsx --test tests/pdf-native-render.test.ts tests/pdf-ops.test.ts tests/svg-native-render.test.ts tests/browser-service.test.ts
@@ -219,14 +207,11 @@ jobs:
       - run: node scripts/build-server.mjs
       - run: node scripts/smoke-server.mjs --electron
 
+  # One runner for all four tasks: each takes well under a job's setup time.
   mobile:
-    name: Mobile ${{ matrix.task }}
+    name: Mobile format, lint, typecheck, tests
     needs: changes
     if: needs.changes.outputs.mobile == 'true' || github.event_name != 'pull_request'
-    strategy:
-      fail-fast: false
-      matrix:
-        task: [format:check, lint, typecheck, test]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -235,20 +220,16 @@ jobs:
         with:
           fetch-depth: 0
           filter: blob:none
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/setup-deps
         with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-        env:
-          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+          skip-electron: "true"
       - uses: actions/cache@v4
         with:
           path: .turbo/cache
-          key: turbo-${{ github.job }}-${{ matrix.task }}-${{ runner.os }}-${{ github.sha }}
-          restore-keys: turbo-${{ github.job }}-${{ matrix.task }}-${{ runner.os }}-
+          key: turbo-${{ github.job }}-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ github.job }}-${{ runner.os }}-
       # Jest runs with --ci by itself when CI is set.
-      - run: npx turbo run ${{ matrix.task }} --filter=orbitutor-mobile $TURBO_AFFECTED
+      - run: npx turbo run format:check lint typecheck test --filter=orbitutor-mobile $TURBO_AFFECTED
 
   mobile-integration:
     name: Mobile against the real desktop server
@@ -258,17 +239,10 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/setup-deps
         with:
-          node-version-file: .nvmrc
-          cache: npm
-          # Plugin installs (plugins:setup) share the npm cache; key it on their lockfiles too.
-          cache-dependency-path: |
-            package-lock.json
-            apps/desktop/plugins/*/package-lock.json
-      - run: npm ci
-        env:
-          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+          plugins: "true"
+          skip-electron: "true"
       - run: npm run plugins:setup
         working-directory: apps/desktop
       - name: Phone code against the real server (fake model)
@@ -287,13 +261,9 @@ jobs:
         with:
           fetch-depth: 0
           filter: blob:none
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/setup-deps
         with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-        env:
-          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+          skip-electron: "true"
       - uses: actions/cache@v4
         with:
           path: .turbo/cache

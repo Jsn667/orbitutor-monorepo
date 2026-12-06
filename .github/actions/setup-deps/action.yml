@@ -1,0 +1,56 @@
+# Node from .nvmrc and the workspace's node_modules. node_modules is restored
+# from the Actions cache when the lockfile, OS, Node version and Electron
+# setting all match; only a miss runs `npm ci` (and saves the result).
+# The desktop plugins' node_modules are not cached: plugins:setup also
+# regenerates each plugin's SDK types from packages/core.
+name: Set up Node and dependencies
+description: Node from .nvmrc, then node_modules from the cache or npm ci.
+inputs:
+  plugins:
+    description: The job runs plugins:setup, so the npm download cache also keys on the plugin lockfiles.
+    default: "false"
+  skip-electron:
+    description: Skip Electron's binary download (jobs that never start Electron).
+    default: "false"
+  cache-modules:
+    description: Restore and save node_modules (off where unpacking ~178k files is slower than npm ci).
+    default: "true"
+runs:
+  using: composite
+  steps:
+    - if: inputs.plugins != 'true'
+      id: node
+      uses: actions/setup-node@v7
+      with:
+        node-version-file: .nvmrc
+        cache: npm
+    - if: inputs.plugins == 'true'
+      id: node-plugins
+      uses: actions/setup-node@v7
+      with:
+        node-version-file: .nvmrc
+        cache: npm
+        cache-dependency-path: |
+          package-lock.json
+          apps/desktop/plugins/*/package-lock.json
+    - if: inputs.cache-modules == 'true'
+      id: modules
+      uses: actions/cache/restore@v4
+      with:
+        path: |
+          node_modules
+          apps/*/node_modules
+        key: modules-${{ runner.os }}-${{ runner.arch }}-node${{ steps.node.outputs.node-version || steps.node-plugins.outputs.node-version }}-electron-${{ inputs.skip-electron == 'true' && 'skipped' || 'installed' }}-${{ hashFiles('package-lock.json') }}
+    - if: steps.modules.outputs.cache-hit != 'true'
+      run: npm ci
+      shell: bash
+      env:
+        ELECTRON_SKIP_BINARY_DOWNLOAD: ${{ inputs.skip-electron == 'true' && '1' || '' }}
+    # Saved right after the install, before any job step can write into node_modules.
+    - if: inputs.cache-modules == 'true' && steps.modules.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: |
+          node_modules
+          apps/*/node_modules
+        key: ${{ steps.modules.outputs.cache-primary-key }}
