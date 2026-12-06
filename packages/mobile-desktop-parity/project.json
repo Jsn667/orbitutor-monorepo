@@ -1,25 +1,22 @@
 {
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
-  "name": "orbitutor-mobile",
+  "name": "@orbitutor/mobile-desktop-parity",
   "targets": {
     "typecheck": {
       "inputs": [
         "default",
-        {
-          "projects": "@orbitutor/core",
-          "input": "production"
-        },
-        "{workspaceRoot}/apps/desktop/tests/helpers/**/*"
+        "^production",
+        "{workspaceRoot}/apps/desktop/tests/helpers/**/*",
+        "{workspaceRoot}/apps/mobile/tests/helpers/**/*"
       ]
     },
     "lint": {
       "inputs": [
         "default",
-        {
-          "projects": "@orbitutor/core",
-          "input": "production"
-        },
-        "{workspaceRoot}/apps/desktop/tests/helpers/**/*"
+        "^production",
+        "{workspaceRoot}/apps/desktop/tests/helpers/**/*",
+        "{workspaceRoot}/apps/mobile/tests/helpers/**/*",
+        "{workspaceRoot}/apps/mobile/eslint.config.js"
       ]
     },
     "test": {
@@ -27,7 +24,9 @@
         "default",
         "^production",
         "{workspaceRoot}/apps/desktop/tests/helpers/**/*",
-        "{workspaceRoot}/apps/desktop/tests/fixtures/**/*"
+        "{workspaceRoot}/apps/desktop/tests/fixtures/**/*",
+        "{workspaceRoot}/apps/mobile/tests/helpers/**/*",
+        "{workspaceRoot}/apps/mobile/tests/setup/**/*"
       ]
     },
     "test:integration": {

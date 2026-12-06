@@ -9,7 +9,7 @@ name: CI
 
 on:
   push:
-    branches: [main, bench/nx]
+    branches: [main, bench/nx-decoupled]
   pull_request:
   workflow_dispatch:
 
@@ -38,7 +38,7 @@ jobs:
       desktop-phone-integration: ${{ steps.affected.outputs.desktop-phone-integration }}
       desktop-standalone: ${{ steps.affected.outputs.desktop-standalone }}
       mobile: ${{ steps.affected.outputs.mobile }}
-      mobile-integration: ${{ steps.affected.outputs.mobile-integration }}
+      parity: ${{ steps.affected.outputs.parity }}
       website: ${{ steps.affected.outputs.website }}
     steps:
       # Full history (without file contents) so nx affected can diff against the base.
@@ -242,22 +242,36 @@ jobs:
       # Jest runs with --ci by itself when CI is set.
       - run: sh scripts/ci/nx-run.sh orbitutor-mobile format:check lint typecheck test
 
-  mobile-integration:
-    name: Mobile against the real desktop server
+  # The tests that tie the phone to the desktop (packages/mobile-desktop-parity):
+  # golden tests that run the desktop's code and the phone's code on the same
+  # data, then the phone code against the real desktop server (fake model).
+  parity:
+    name: Mobile/desktop parity and the real desktop server
     needs: changes
-    if: needs.changes.outputs.mobile-integration == 'true'
+    if: needs.changes.outputs.parity == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
+      # Full history (without file contents) so nx affected can diff against the base.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
       - uses: ./.github/actions/setup-deps
         with:
           skip-electron: "true"
+      - uses: actions/cache@v4
+        with:
+          path: .nx/cache
+          key: nx-${{ github.job }}-${{ runner.os }}-${{ github.sha }}
+          restore-keys: nx-${{ github.job }}-${{ runner.os }}-
       - run: npm run plugins:setup
         working-directory: apps/desktop
+      # Jest runs with --ci by itself when CI is set.
+      - run: sh scripts/ci/nx-run.sh @orbitutor/mobile-desktop-parity format:check lint typecheck test
       - name: Phone code against the real server (fake model)
         run: npm run test:integration
-        working-directory: apps/mobile
+        working-directory: packages/mobile-desktop-parity
 
   website:
     name: Website build, tests, Cloudflare dry run

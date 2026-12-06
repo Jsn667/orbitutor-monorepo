@@ -20,7 +20,13 @@ const JOBS = {
 		"orbitutor-mobile:typecheck",
 		"orbitutor-mobile:test",
 	],
-	"mobile-integration": ["orbitutor-mobile:test:integration"],
+	parity: [
+		"@orbitutor/mobile-desktop-parity:format:check",
+		"@orbitutor/mobile-desktop-parity:lint",
+		"@orbitutor/mobile-desktop-parity:typecheck",
+		"@orbitutor/mobile-desktop-parity:test",
+		"@orbitutor/mobile-desktop-parity:test:integration",
+	],
 	website: [
 		"@orbitutor/website:format:check",
 		"@orbitutor/website:typecheck",
@@ -33,7 +39,13 @@ const JOBS = {
 const [base, head] = process.argv.slice(2);
 let affected = null;
 if (base) {
-	const targets = [...new Set(Object.values(JOBS).flat().map((t) => t.split(":").slice(1).join(":")))];
+	const targets = [
+		...new Set(
+			Object.values(JOBS)
+				.flat()
+				.map((t) => t.split(":").slice(1).join(":")),
+		),
+	];
 	const out = execFileSync(
 		"node_modules/.bin/nx",
 		["affected", "-t", targets.join(","), `--base=${base}`, `--head=${head}`, "--explain=stdout"],
@@ -47,5 +59,6 @@ if (base) {
 const lines = Object.entries(JOBS).map(
 	([job, tasks]) => `${job}=${affected ? tasks.some((t) => affected.has(t)) : true}`,
 );
-if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `${lines.join("\n")}\n`);
+if (process.env.GITHUB_OUTPUT)
+	fs.appendFileSync(process.env.GITHUB_OUTPUT, `${lines.join("\n")}\n`);
 console.log(lines.join("\n"));
