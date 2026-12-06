@@ -22,7 +22,7 @@ test("Next-style IPC is not desktop transport; web ownership works without delay
 		globalThis.fetch = async () => { throw new Error("provider/network calls forbidden in catalog fixture"); };
 		Object.defineProperty(process, "send", { configurable: true, value: (_message: unknown, callback?: (error: Error) => void) => { sends++; callback?.(new Error("not a desktop parent")); return false; } });
 		Object.defineProperty(process, "connected", { configurable: true, value: true });
-		for (const [mode, capability] of [[undefined, undefined], ["1", undefined], [undefined, "d".repeat(64)], ["1", "short"]]) {
+		for (const [mode, capability] of [[undefined, undefined], ["1", undefined], [undefined, "d".repeat(64)], ["1", "short"], ["1", "d".repeat(64)]]) {
 			if (mode === undefined) delete process.env.LH_DESKTOP_SERVER; else process.env.LH_DESKTOP_SERVER = mode;
 			if (capability === undefined) delete process.env.LH_DESKTOP_API_SECRET; else process.env.LH_DESKTOP_API_SECRET = capability;
 			// A framework parent cannot establish ChatGPT state by sharing only IPC.

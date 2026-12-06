@@ -283,6 +283,8 @@ function startServer(port) {
 					// settings-page key change until restart; env wins over file).
 					LH_AUTH_FILE: AUTH_FILE(),
 					LH_DESKTOP_SERVER: "1",
+					// This process answers lh:chatgpt / lh:subscriptions over the IPC below.
+					LH_DESKTOP_IPC: "1",
 					LH_DESKTOP_API_SECRET: desktopAPISecret,
 				},
 				stdio: ["ignore", "pipe", "pipe", "ipc"],
