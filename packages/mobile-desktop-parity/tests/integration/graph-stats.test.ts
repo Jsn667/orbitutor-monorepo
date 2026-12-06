@@ -22,23 +22,32 @@ import path from "node:path";
 import type { AddressInfo } from "node:net";
 import { after, before, describe, it } from "node:test";
 
-import { loadKnowledge, chainList, canvasSearch, type Knowledge } from "../../src/lib/knowledge";
-import { createMacFetch } from "../../src/lib/mac-fetch";
-import { pair, parsePairingPayload, type PinnedFetch } from "../../src/lib/pairing";
-import { costNumber, costSheet, runPills } from "../../src/lib/pipeline-cost";
+import {
+	loadKnowledge,
+	chainList,
+	canvasSearch,
+	type Knowledge,
+} from "../../../../apps/mobile/src/lib/knowledge";
+import { createMacFetch } from "../../../../apps/mobile/src/lib/mac-fetch";
+import {
+	pair,
+	parsePairingPayload,
+	type PinnedFetch,
+} from "../../../../apps/mobile/src/lib/pairing";
+import { costNumber, costSheet, runPills } from "../../../../apps/mobile/src/lib/pipeline-cost";
 import {
 	readModelLimits,
 	readStrongModel,
 	sessionModelId,
 	sessionStats,
-} from "../../src/lib/session-stats";
-import { listSessions, readSession } from "../../src/lib/sessions";
-import { SessionModel, cliContextWindowOf } from "../../src/lib/shared";
+} from "../../../../apps/mobile/src/lib/session-stats";
+import { listSessions, readSession } from "../../../../apps/mobile/src/lib/sessions";
+import { SessionModel, cliContextWindowOf } from "../../../../apps/mobile/src/lib/shared";
 import { startForkServer, type DevServer } from "./fork-server";
 
 const FORK = process.env.LH_FORK_DIR
 	? path.resolve(process.env.LH_FORK_DIR)
-	: path.resolve(import.meta.dirname, "../../../desktop");
+	: path.resolve(import.meta.dirname, "../../../../apps/desktop");
 
 const require = createRequire(import.meta.url);
 const { createPhoneAccessStore, createPhoneGateway } = require(
@@ -54,7 +63,7 @@ const GOLDEN_PRACTICE = "chat_mv293wv5_10656952";
 const COST_NOW = Date.parse("2026-11-23T12:00:00.000Z");
 
 type Fork = {
-	pinned: typeof import("../../../desktop/tests/helpers/pinned-fetch.ts");
+	pinned: typeof import("../../../../apps/desktop/tests/helpers/pinned-fetch.ts");
 	chainRows: any;
 	costFormat: any;
 	viewModel: any;

@@ -1,0 +1,32 @@
+{
+  "name": "@orbitutor/mobile-desktop-parity",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "description": "The tests that tie the phone to the desktop: golden tests that run the desktop's code and the phone's code on the same data, and the phone code against the real desktop server. Kept out of apps/mobile so a desktop change does not rerun the phone's own checks.",
+  "scripts": {
+    "test": "jest --config jest.config.cjs",
+    "test:integration": "tsx --test --test-concurrency=1 tests/integration/*.test.ts",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "format:check": "prettier --check ."
+  },
+  "dependencies": {
+    "@orbitutor/core": "*",
+    "orbitutor": "*",
+    "orbitutor-mobile": "*"
+  },
+  "devDependencies": {
+    "@testing-library/react-native": "^14.1.0",
+    "@types/jest": "30.0.0",
+    "eslint": "^9.0.0",
+    "eslint-config-expo": "~58.0.4",
+    "eslint-config-prettier": "10.1.8",
+    "globals": "^14.0.0",
+    "jest": "~30.5.2",
+    "jest-expo": "~58.0.14",
+    "prettier": "3.10.1",
+    "tsx": "^4.19.0",
+    "typescript": "~6.0.3"
+  }
+}
