@@ -1,8 +1,22 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 import type { NextConfig } from "next";
 import { MAX_IMPORT_BODY_BYTES } from "./lib/notes-import-limits.ts";
 
 const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as { version: string; homepage: string };
+
+/** Where a package's folder is, relative to this app, the way Node finds it:
+ * the nearest node_modules up from here. In the OrbiTutor monorepo npm
+ * hoists most packages to the root node_modules ("../../node_modules/…");
+ * in a single-repo checkout they are in "node_modules/…". The tracing
+ * includes below are file globs, not imports, so they need the real path. */
+function modules(name: string): string {
+	for (let dir = import.meta.dirname; ; dir = path.dirname(dir)) {
+		const candidate = path.join(dir, "node_modules", name);
+		if (existsSync(candidate)) return path.relative(import.meta.dirname, candidate).split(path.sep).join("/");
+		if (dir === path.dirname(dir)) return `node_modules/${name}`;
+	}
+}
 
 const nextConfig: NextConfig = {
 	// Public build metadata only; no new runtime Electron version API.
@@ -74,15 +88,15 @@ const nextConfig: NextConfig = {
 		"*": [
 			// The standalone trace omitted this entire runtime-imported directory
 			// in 0.3.0, so importing puppeteer-core failed before browser startup.
-			"node_modules/@puppeteer/browsers/lib/browser-data/**/*.js",
-			"node_modules/pdfjs-dist/legacy/**/*",
-			"node_modules/pdfjs-dist/standard_fonts/**/*",
+			`${modules("@puppeteer/browsers")}/lib/browser-data/**/*.js`,
+			`${modules("pdfjs-dist")}/legacy/**/*`,
+			`${modules("pdfjs-dist")}/standard_fonts/**/*`,
 			// Wave E (2026-10-10): pdf_render paints via @napi-rs/canvas — its
 			// platform binary (@napi-rs/canvas-<platform>-<arch>) is a dynamic
 			// optional-dep require the tracer cannot see. Builds run per-OS and
 			// npm installs only the current platform's binary, so this glob
 			// resolves to exactly one Skia binary per build.
-			"node_modules/@napi-rs/canvas-*/**/*",
+			`${modules("@napi-rs")}/canvas-*/**/*`,
 			// Pi-compatible image resizing runs in an unbundled worker. Photon
 			// loads its colocated WASM through Node, also in packaged Electron.
 			// Side questions (2026-11-02): the side model's base prompt is read
@@ -90,25 +104,25 @@ const nextConfig: NextConfig = {
 			"src/agent/prompts/side-chat/*.md",
 			"src/agent/image-processing/*.mjs",
 			"src/agent/image-processing/LICENSE",
-			"node_modules/@silvia-odwyer/photon-node/**/*",
+			`${modules("@silvia-odwyer/photon-node")}/**/*`,
 			// Wave E stage 2: resvg rasterizes visual-maker SVGs natively; same
 			// per-platform-binary story as the canvas above (one per build).
-			"node_modules/@resvg/resvg-js-*/**/*",
-			"node_modules/@earendil-works/pi-ai/dist/providers/data/**/*",
+			`${modules("@resvg")}/resvg-js-*/**/*`,
+			`${modules("@earendil-works/pi-ai")}/dist/providers/data/**/*`,
 			// Public native OAuth factories load these flows through variable imports.
 			// Electron main uses the same standalone SDK; the offline runtime gate
 			// evaluates their real toAuth paths without login or provider requests.
-			"node_modules/@earendil-works/pi-ai/dist/auth/oauth/{load,github-copilot,xai,device-code,trusted-url}.js",
-			"node_modules/@earendil-works/pi-ai/dist/utils/sleep.js",
-			"node_modules/@earendil-works/pi-agent-core/dist/**/*.json",
+			`${modules("@earendil-works/pi-ai")}/dist/auth/oauth/{load,github-copilot,xai,device-code,trusted-url}.js`,
+			`${modules("@earendil-works/pi-ai")}/dist/utils/sleep.js`,
+			`${modules("@earendil-works/pi-agent-core")}/dist/**/*.json`,
 			// Next 16.3.2 native Turbopack applies unanchored excludes while
 			// traversing modules; **/data/**/* still prunes gcp-metadata and
 			// its private runtime chain. Includes are applied after traversal.
 			// This is the verified GoogleAuth closure, not a general dep copy;
 			// the offline native Pi gate must catch future SDK closure changes.
-			"node_modules/gcp-metadata/**/*",
-			"node_modules/json-bigint/**/*",
-			"node_modules/bignumber.js/**/*",
+			`${modules("gcp-metadata")}/**/*`,
+			`${modules("json-bigint")}/**/*`,
+			`${modules("bignumber.js")}/**/*`,
 		],
 	},
 	// Framework-free core lives in src/ (plain TS, imported by routes and CLI alike).

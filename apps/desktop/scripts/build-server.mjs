@@ -15,6 +15,7 @@ import * as path from "node:path";
 import { validateCorePackages } from "./build-core-plugins.mjs";
 import { buildPluginAuthoring } from "./build-plugin-authoring.mjs";
 import { findPayloadLeaks } from "./lib/payload-guard.mjs";
+import { payloadApp } from "./lib/payload-app.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const STANDALONE = path.join(ROOT, ".next", "standalone");
@@ -25,26 +26,33 @@ const copyTree = (from, to) => {
 
 const exists = (p) => fs.existsSync(p);
 
-if (!exists(path.join(STANDALONE, "server.js"))) {
+// Monorepo layout: when the app sits in a workspace (apps/desktop of the
+// OrbiTutor monorepo), Next traces from the workspace root and nests the app
+// in the payload (standalone/apps/desktop/server.js) next to the hoisted
+// standalone/node_modules. The app must stay there: Turbopack resolves its
+// baked file paths ("apps/desktop/src/…") from the payload root. APP is the
+// app's folder in the payload; step 5 adds a root server.js that starts it.
+const APP = payloadApp(STANDALONE, ROOT);
+
+if (!exists(path.join(APP, "server.js"))) {
 	console.error("[build-server] .next/standalone/server.js missing — run `next build` first (output: 'standalone').");
 	process.exit(1);
 }
 
 // 1) Static assets: public/ → standalone/public, .next/static → standalone/.next/static
 const staticFrom = path.join(ROOT, ".next", "static");
-const staticTo = path.join(STANDALONE, ".next", "static");
+const staticTo = path.join(APP, ".next", "static");
 if (!exists(staticFrom)) {
 	console.error("[build-server] .next/static missing — the build looks incomplete.");
 	process.exit(1);
 }
 copyTree(staticFrom, staticTo);
 if (exists(path.join(ROOT, "public"))) {
-	copyTree(path.join(ROOT, "public"), path.join(STANDALONE, "public"));
+	copyTree(path.join(ROOT, "public"), path.join(APP, "public"));
 }
 
 // 2) Safety: the repo's real data/ must NEVER ride along in the bundle.
-const leakedData = path.join(STANDALONE, "data");
-if (exists(leakedData)) {
+if ([STANDALONE, APP].some((dir) => exists(path.join(dir, "data")))) {
 	console.error("[build-server] REFUSING: standalone contains a data/ directory — repo session data would ship in the app.");
 	console.error("             Check outputFileTracingExcludes in next.config.ts.");
 	process.exit(1);
@@ -55,22 +63,24 @@ if (exists(leakedData)) {
 // (the DEV BYOK key store, 0600) byte-identical into the DMG (caught in
 // the 2026-10-08 payload audit; excluded in next.config.ts — this guard
 // makes a regression loud instead of silent).
-const subscriptionSecrets = fs.readdirSync(STANDALONE).filter((name) => /^(chatgpt|github-copilot|xai)-credentials\.json/.test(name));
+for (const dir of new Set([STANDALONE, APP])) {
+const subscriptionSecrets = fs.readdirSync(dir).filter((name) => /^(chatgpt|github-copilot|xai)-credentials\.json/.test(name));
 for (const secret of ["auth.json", ...subscriptionSecrets, ".env", ".env.local"]) {
-	if (exists(path.join(STANDALONE, secret))) {
+	if (exists(path.join(dir, secret))) {
 		console.error(`[build-server] REFUSING: standalone contains ${secret} — dev secrets would ship in the app.`);
 		console.error("             Check outputFileTracingExcludes in next.config.ts.");
 		process.exit(1);
 	}
+}
 }
 
 // Assemble plugin assets only after refusing unsafe traced data/credentials.
 // Runtime native plugin loader is deliberately outside Next's module graph.
 // Copy it explicitly: external plugin entries must be loaded by native Node,
 // not interpreted as build-time imports by webpack/Turbopack.
-copyTree(path.join(ROOT, "scripts", "plugin-loader.cjs"), path.join(STANDALONE, "scripts", "plugin-loader.cjs"));
+copyTree(path.join(ROOT, "scripts", "plugin-loader.cjs"), path.join(APP, "scripts", "plugin-loader.cjs"));
 try {
-	const core = path.join(ROOT, "core-plugins"), packagedCore = path.join(STANDALONE, "core-plugins");
+	const core = path.join(ROOT, "core-plugins"), packagedCore = path.join(APP, "core-plugins");
 	validateCorePackages(ROOT, core);
 	fs.rmSync(packagedCore, { recursive: true, force: true });
 	copyTree(core, packagedCore);
@@ -82,7 +92,7 @@ try {
 
 // Reassemble from current source, never reuse a potentially stale dev download.
 // Ship the complete portable skill plus its static ZIP; no application toolchain.
-buildPluginAuthoring({ root: ROOT, standalone: true });
+buildPluginAuthoring({ root: ROOT, standalone: APP === STANDALONE ? true : APP });
 
 // 2c) Payload curation (2026-10-11): the trace sweep can copy repo-root
 // plugins/ (authoring sources/tests), dist/ and dist-personal/ (previous builds), and the development Electron
@@ -95,11 +105,11 @@ buildPluginAuthoring({ root: ROOT, standalone: true });
 // tests/ (security follow-up 2, 0.9.0): the repo test suite and its fixtures,
 // including a test TLS key. Only the root folder goes: the authoring bundle
 // keeps the tests of its example plugins on purpose.
-for (const extra of ["plugins", "dist", "dist-personal", "tests", path.join("node_modules", "electron")]) {
-	const target = path.join(STANDALONE, extra);
+for (const [dir, extra] of [...["plugins", "dist", "dist-personal", "tests", path.join("node_modules", "electron")].map((e) => [APP, e]), [STANDALONE, path.join("node_modules", "electron")]]) {
+	const target = path.join(dir, extra);
 	if (exists(target)) {
 		fs.rmSync(target, { recursive: true, force: true });
-		console.log(`[build-server] removed build-only payload: ${extra}`);
+		console.log(`[build-server] removed build-only payload: ${path.relative(STANDALONE, target)}`);
 	}
 }
 
@@ -113,7 +123,7 @@ for (const asset of [
 	path.join("src", "agent", "prompts", "side-chat", "00-base.md"),
 	path.join("src", "agent", "prompts", "side-chat", "90-style.md"),
 ]) {
-	if (!exists(path.join(STANDALONE, asset))) {
+	if (!exists(path.join(APP, asset))) {
 		console.error(`[build-server] prompt asset missing from the trace: ${asset}`);
 		process.exit(1);
 	}
@@ -126,6 +136,17 @@ if (leaks.length) {
 	console.error(`[build-server] REFUSING: standalone contains files that must not ship: ${leaks.join(", ")}`);
 	console.error("             Remove them in step 2c or exclude them in next.config.ts.");
 	process.exit(1);
+}
+
+// 5) Monorepo layout: the Electron shell, electron-builder.yml and the smoke
+//    scripts start standalone/server.js. Give them one that starts the nested
+//    app server (which chdir()s into its own folder). The package.json keeps
+//    this file CommonJS whatever package.json is above the payload.
+if (APP !== STANDALONE) {
+	const entry = path.relative(STANDALONE, path.join(APP, "server.js")).split(path.sep).join("/");
+	fs.writeFileSync(path.join(STANDALONE, "server.js"), `// Written by scripts/build-server.mjs: the app server is nested in the monorepo payload.\nrequire("./${entry}");\n`);
+	fs.writeFileSync(path.join(STANDALONE, "package.json"), `${JSON.stringify({ private: true, type: "commonjs" })}\n`);
+	console.log(`[build-server] payload root server.js starts ${entry}`);
 }
 
 console.log("[build-server] server payload ready:", STANDALONE);

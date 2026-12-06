@@ -34,6 +34,7 @@ function withPayload(test: (fixture: {
 		seedAuthoringReferenceFixture(root);
 		write(path.join("scripts", "build-server.mjs"), source);
 		write(path.join("scripts", "lib", "payload-guard.mjs"), fs.readFileSync(new URL("../scripts/lib/payload-guard.mjs", import.meta.url), "utf8"));
+		write(path.join("scripts", "lib", "payload-app.mjs"), fs.readFileSync(new URL("../scripts/lib/payload-app.mjs", import.meta.url), "utf8"));
 		write("scripts/build-plugin-authoring.mjs", fs.readFileSync(new URL("../scripts/build-plugin-authoring.mjs", import.meta.url), "utf8"));
 		write("scripts/install-plugin-local.mjs", fs.readFileSync(new URL("../scripts/install-plugin-local.mjs", import.meta.url), "utf8"));
 		write("package.json", JSON.stringify({ version: "0.4.1" }));

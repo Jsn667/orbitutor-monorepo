@@ -100,7 +100,8 @@ function ownedOutput(root, destination) {
 }
 
 export function buildPluginAuthoring({ root = path.resolve(import.meta.dirname, ".."), standalone = false } = {}) {
-	const base = standalone ? path.join(root, ".next", "standalone") : root;
+	// standalone: true = the payload root; a path = the app folder inside the payload (monorepo layout, scripts/build-server.mjs).
+	const base = typeof standalone === "string" ? standalone : standalone ? path.join(root, ".next", "standalone") : root;
 	const directory = path.join(base, standalone ? "plugin-authoring" : "dist/plugin-authoring");
 	const publicDirectory = path.join(base, "public", "plugin-authoring");
 	ownedOutput(root, directory); ownedOutput(root, publicDirectory);
