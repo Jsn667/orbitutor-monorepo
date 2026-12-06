@@ -31,7 +31,7 @@ import {
 	type SourceDirectory,
 } from "@/lib/shared";
 
-const FORK = path.resolve(__dirname, "../../desktop");
+const FORK = path.resolve(__dirname, "../../../apps/desktop");
 
 interface DesktopGroup {
 	key: string;
