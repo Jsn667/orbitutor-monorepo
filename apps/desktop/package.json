@@ -16,7 +16,7 @@
 		"dev": "npm run plugins:build-core && npm run plugins:build-authoring && next dev -H localhost",
 		"build": "npm run plugins:build-core && npm run plugins:build-authoring && next build",
 		"start": "next start -H localhost",
-		"test": "NODE_ENV=test tsx --test tests/*.test.ts tests/*.test.tsx",
+		"test": "NODE_ENV=test tsx --test ${TEST_SHARD:+--test-shard=$TEST_SHARD} tests/*.test.ts tests/*.test.tsx",
 		"test:phone-integration": "tsx --test --test-concurrency=1 tests/integration/*.test.ts",
 		"lint": "eslint .",
 		"typecheck": "tsc --noEmit",

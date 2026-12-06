@@ -2,19 +2,25 @@
   "$schema": "https://turborepo.com/schema.json",
   "ui": "stream",
   "envMode": "loose",
-  "globalDependencies": [".nvmrc"],
+  "globalDependencies": [".nvmrc", ".github/workflows/ci.yml"],
   "globalEnv": ["NODE_ENV"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
       "outputs": [".next/**", "!.next/cache/**", ".open-next/**"]
     },
-    "typecheck": {
-      "dependsOn": ["^typecheck"]
+    "transit": {
+      "dependsOn": ["^transit"]
     },
-    "lint": {},
+    "typecheck": {
+      "dependsOn": ["^transit"]
+    },
+    "lint": {
+      "dependsOn": ["^transit"]
+    },
     "format:check": {},
     "test": {
+      "dependsOn": ["^transit"],
       "outputs": []
     },
     "@orbitutor/website#test": {
@@ -25,8 +31,9 @@
       "outputs": [".next/**", "!.next/cache/**", "core-plugins/**", "public/plugin-authoring/**"]
     },
     "orbitutor#test": {
+      "dependsOn": ["^transit"],
       "outputs": [],
-      "env": ["LH_DATA_DIR"]
+      "env": ["LH_DATA_DIR", "TEST_SHARD"]
     },
     "orbitutor#desktop:dev": {
       "cache": false,
