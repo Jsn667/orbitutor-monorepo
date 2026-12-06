@@ -13,7 +13,7 @@ import { useModelCatalog } from "../components/model-catalog.ts";
 import { notifySettingsSaved } from "../components/settings-signal.ts";
 import { useModelSetup, savedSlotsConfigured, selectedModelUnavailable, openModelPicker } from "../components/setup-cta.tsx";
 import { StatsBar } from "../components/stats-bar.tsx";
-import type { ModelCatalogEntry, ModelCatalogResponse, ModelsSettings } from "../src/core/index.ts";
+import type { ModelCatalogEntry, ModelCatalogResponse, ModelsSettings } from "@orbitutor/core";
 
 const dom = parseHTML("<html><body></body></html>");
 Object.assign(globalThis, {

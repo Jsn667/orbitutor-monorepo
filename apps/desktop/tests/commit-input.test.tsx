@@ -6,7 +6,7 @@ import { parseHTML } from "linkedom";
 import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
 import { HostDialog } from "../components/host-dialog.tsx";
 import { installModalDom } from "./modal-dom.ts";
-import { BUILTIN_THEMES, DEFAULT_THEME, type AgentSettings, type AppearanceSettings, type CompactionSettings, type GraphSettings, type PluginSettingsSchema, type UserSettings } from "../src/core/index.ts";
+import { BUILTIN_THEMES, DEFAULT_THEME, type AgentSettings, type AppearanceSettings, type CompactionSettings, type GraphSettings, type PluginSettingsSchema, type UserSettings } from "@orbitutor/core";
 
 let CommitInput: typeof import("../components/settings/controls.tsx").CommitInput;
 let AppearanceSection: typeof import("../components/settings/appearance-section.tsx").AppearanceSection;

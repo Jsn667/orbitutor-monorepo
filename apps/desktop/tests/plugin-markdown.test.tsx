@@ -7,7 +7,7 @@ import { createRoot } from "react-dom/client";
 import { createPluginUiStore, PluginUiHost } from "../components/plugin-ui-host.tsx";
 import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
 import { installModalDom } from "./modal-dom.ts";
-import type { PluginUi } from "../src/core/plugin-ui.ts";
+import type { PluginUi } from "@orbitutor/core/plugin-ui";
 import { mountModelSolution } from "../plugins/coding-questions/src/solution-view.ts";
 import { mountSavedQuestion } from "../plugins/coding-questions/src/question-view.ts";
 

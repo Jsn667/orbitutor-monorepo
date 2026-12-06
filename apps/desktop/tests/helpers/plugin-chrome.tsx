@@ -5,7 +5,7 @@ import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared
 import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime.js";
 import { PluginsProvider, createPluginWindowOwner } from "../../components/plugins.tsx";
 import { ServerEventsProvider, type NotifySource } from "../../components/server-events.tsx";
-import type { PluginFrontendModule, PluginInfo } from "../../src/core/plugins.ts";
+import type { PluginFrontendModule, PluginInfo } from "@orbitutor/core/plugins";
 import { InteractionLayersProvider } from "../../components/interaction-layers.tsx";
 import { installModalDom } from "../modal-dom.ts";
 

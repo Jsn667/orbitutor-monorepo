@@ -20,7 +20,7 @@ import {
 	themeIdFromName,
 	themeVars,
 	type Theme,
-} from "../src/core/index.ts";
+} from "@orbitutor/core";
 
 const mocha = BUILTIN_THEMES.find((t) => t.id === "catppuccin-mocha")!;
 const validFile = { name: "My Ayu", mode: "dark", colors: { ...mocha.colors } };

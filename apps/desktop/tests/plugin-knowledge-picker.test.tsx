@@ -9,8 +9,8 @@ import { createRoot } from "react-dom/client";
 import { createPortal } from "react-dom";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime.js";
 import { installModalDom } from "./modal-dom.ts";
-import type { GraphSnapshot, SourceDirectory } from "../src/core/index.ts";
-import type { PluginKnowledgePickerProps, PluginWidgetHandle } from "../src/core/plugin-ui.ts";
+import type { GraphSnapshot, SourceDirectory } from "@orbitutor/core";
+import type { PluginKnowledgePickerProps, PluginWidgetHandle } from "@orbitutor/core/plugin-ui";
 
 // Isolate configuration before importing application modules, even in standalone runs.
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "lh-plugin-knowledge-"));

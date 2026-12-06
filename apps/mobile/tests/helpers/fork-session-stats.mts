@@ -22,10 +22,18 @@ process.env.LH_DATA_DIR = tmp;
 try {
 	const { sessionCost } = await import(path.join(fork, "src/server/pricing.ts"));
 	const { modelCatalog } = await import(path.join(fork, "src/server/index.ts"));
-	const { measuredContextTokens } = await import(path.join(fork, "src/core/context-usage.ts"));
-	const { cliContextWindowOf } = await import(path.join(fork, "src/core/native-messages.ts"));
-	const { catalogLimits } = await import(path.join(fork, "src/core/usage-format.ts"));
-	const { sessionStatsSummary } = await import(path.join(fork, "src/core/session-stats.ts"));
+	const { measuredContextTokens } = await import(
+		path.join(fork, "../../packages/core/src/context-usage.ts")
+	);
+	const { cliContextWindowOf } = await import(
+		path.join(fork, "../../packages/core/src/native-messages.ts")
+	);
+	const { catalogLimits } = await import(
+		path.join(fork, "../../packages/core/src/usage-format.ts")
+	);
+	const { sessionStatsSummary } = await import(
+		path.join(fork, "../../packages/core/src/session-stats.ts")
+	);
 
 	const chat = JSON.parse(fs.readFileSync(path.join(tmp, "chats", `${chatId}.json`), "utf8"));
 	const settings = JSON.parse(fs.readFileSync(path.join(tmp, "settings.json"), "utf8"));

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fauxAssistantMessage, fauxToolCall, type ImageContent } from "@earendil-works/pi-ai";
-import { assertNativeSubmissionTarget, inputAppends, parseChatInput, parseUserSteerInput } from "../src/core/input-events.ts";
-import { type LhMessage, activeProblemOf, activeProblemOccurrenceOf, newAnswerResult, newUserMessage, newUserSteer, newThinkingMessage, toLlmMessages } from "../src/core/native-messages.ts";
-import { dismissedAnswer } from "../src/core/question-core.ts";
+import { assertNativeSubmissionTarget, inputAppends, parseChatInput, parseUserSteerInput } from "@orbitutor/core/input-events";
+import { type LhMessage, activeProblemOf, activeProblemOccurrenceOf, newAnswerResult, newUserMessage, newUserSteer, newThinkingMessage, toLlmMessages } from "@orbitutor/core/native-messages";
+import { dismissedAnswer } from "@orbitutor/core/question-core";
 
 const image: ImageContent = { type: "image", mimeType: "image/png", data: "iVBORw0KGgo=" };
 const occurrence = { messageId: "pose", contentIndex: 0, toolCallId: "call", toolName: "ask_user_question" };

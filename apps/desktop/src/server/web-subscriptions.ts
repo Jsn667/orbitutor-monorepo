@@ -9,9 +9,9 @@ import { createChatGPT, fileStore } from "../../electron/chatgpt.cjs";
 import { createSubscriptions } from "../../electron/subscriptions.cjs";
 import { chatGPTControl } from "../../electron/chatgpt-ipc.cjs";
 import { subscriptionControl } from "../../electron/subscription-ipc.cjs";
-import { emit } from "../core/events.ts";
-import type { ChatGPTStatus } from "../core/contracts/chatgpt.ts";
-import type { NativeSubscriptionSnapshot } from "../core/contracts/subscriptions.ts";
+import { emit } from "@orbitutor/core/events";
+import type { ChatGPTStatus } from "@orbitutor/core/contracts/chatgpt";
+import type { NativeSubscriptionSnapshot } from "@orbitutor/core/contracts/subscriptions";
 import { configureWebSubscriptionRuntime, publishWebSubscriptionPacket, webSubscriptionsEnabled, type SubscriptionRuntimeChannel as Channel, type SubscriptionRuntimePacket as Packet } from "../agent/subscription-runtime.ts";
 export { webSubscriptionsEnabled } from "../agent/subscription-runtime.ts";
 interface BrowserAction { target: string; origin: string; scope: string; expires: number; current(): Promise<boolean> }

@@ -1,0 +1,66 @@
+# Deploys the OrbiTutor website (apps/website, Next.js built with OpenNext)
+# to Cloudflare Workers on orbitutor.com. apps/website/README.md describes
+# the setup and the secrets.
+#
+# - A pull request runs the website job of CI: build, tests and a Wrangler
+#   dry run (no secrets).
+# - On main, the deploy job starts only after the CI workflow passes for the
+#   same commit, so a commit that fails the tests never reaches the site.
+# - The deploy job then WAITS for a manual approval. The GitHub environment
+#   "website" has a required reviewer and allows only main (repo settings,
+#   not this file). A merge alone never changes the live site.
+# - "Run workflow" on main deploys the current main again (also approved).
+name: Website
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  deploy:
+    name: Deploy to orbitutor.com
+    # After a CI run on a push to main that passed, or by hand on main.
+    if: >-
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: website
+      url: https://orbitutor.com/
+    concurrency:
+      group: website-deploy
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: apps/website
+    steps:
+      # Deploy the exact commit that CI tested.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      - name: Build with OpenNext and deploy the Worker
+        run: npm run deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"

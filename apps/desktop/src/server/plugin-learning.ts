@@ -1,6 +1,6 @@
-import type { PluginGraphFileData, PluginLearningData } from "../core/plugins.ts";
-import type { ChatStore, GraphStore } from "../core/ports.ts";
-import { graphSnapshot } from "../core/graph.ts";
+import type { PluginGraphFileData, PluginLearningData } from "@orbitutor/core/plugins";
+import type { ChatStore, GraphStore } from "@orbitutor/core/ports";
+import { graphSnapshot } from "@orbitutor/core/graph";
 
 export interface PluginLearningDeps {
 	directory: string;

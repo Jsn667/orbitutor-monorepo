@@ -10,7 +10,7 @@ import { JobsContext } from "../components/jobs-context.ts";
 import { ToolPartRenderer } from "../components/plugin-renderers.tsx";
 import { PluginWorkerResultSurface } from "../components/plugin-worker-result.tsx";
 import { ActivitySection, toBlobs, type FeedJob } from "../components/activity-dock.tsx";
-import { buildAbortSteer, buildSubagentSteer, projectView, type LhMarkerMessage, type LhViewPart, type PluginBackgroundResult } from "../src/core/index.ts";
+import { buildAbortSteer, buildSubagentSteer, projectView, type LhMarkerMessage, type LhViewPart, type PluginBackgroundResult } from "@orbitutor/core";
 
 const result: PluginBackgroundResult = {
 	pluginId: "uninstalled-proof", toolName: "check_sources", input: { topic: "original accepted input" },

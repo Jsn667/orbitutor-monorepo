@@ -4,9 +4,9 @@ import assert from "node:assert/strict";
 import { StatsBar, formatContextMeasurement } from "../components/stats-bar.tsx";
 import { sessionCost } from "../src/server/pricing.ts";
 import { catalogLimits } from "../components/model-picker.tsx";
-import type { ModelCatalogEntry, ModelCatalogResponse } from "../src/core/contracts.ts";
+import type { ModelCatalogEntry, ModelCatalogResponse } from "@orbitutor/core/contracts";
 import { prettyModel } from "../components/usage-format.ts";
-import type { ChatSettings, TurnUsage } from "../src/core/contracts.ts";
+import type { ChatSettings, TurnUsage } from "@orbitutor/core/contracts";
 
 // The stats bar: folds only (no cost math in the component), the "—"
 // doctrine for absent data, honest cost (never a fake $0), and the model +

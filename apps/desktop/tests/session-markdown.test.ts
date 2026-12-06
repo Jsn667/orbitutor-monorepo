@@ -9,11 +9,11 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { LhMessage } from "../src/core/native-messages.ts";
-import { messageMarkdown, sessionMarkdown } from "../src/core/session-markdown.ts";
-import { serializeCitation } from "../src/core/citations.ts";
-import { messageViewLines } from "../src/core/coverage.ts";
-import { coverageSlots } from "../src/core/coverage.ts";
+import type { LhMessage } from "@orbitutor/core/native-messages";
+import { messageMarkdown, sessionMarkdown } from "@orbitutor/core/session-markdown";
+import { serializeCitation } from "@orbitutor/core/citations";
+import { messageViewLines } from "@orbitutor/core/coverage";
+import { coverageSlots } from "@orbitutor/core/coverage";
 
 function user(id: string, text: string): LhMessage {
 	return { id, role: "user", content: text, timestamp: Date.now() } as never;

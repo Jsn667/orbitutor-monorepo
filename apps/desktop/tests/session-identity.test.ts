@@ -14,7 +14,7 @@ import { streamSideAnswer } from "../src/agent/side-chat.ts";
 import { CLAUDE_CODE_PROVIDER } from "../src/agent/claude-code/constants.ts";
 import { runSubagent } from "../src/agent/subagents/pi-run.ts";
 import { healToolRecord } from "../src/agent/tools/heal.ts";
-import type { ModelCatalogResponse } from "../src/core/contracts/models.ts";
+import type { ModelCatalogResponse } from "@orbitutor/core/contracts/models";
 import { createPluginInference } from "../src/server/plugin-inference.ts";
 import { createPluginTaskRecordStore } from "../src/store/plugin-task-records.ts";
 import metadata from "../package.json" with { type: "json" };

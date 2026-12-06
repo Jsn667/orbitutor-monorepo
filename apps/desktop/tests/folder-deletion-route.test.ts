@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, beforeEach, it } from "node:test";
-import { folderDeletionScope, type GraphNode } from "../src/core/index.ts";
+import { folderDeletionScope, type GraphNode } from "@orbitutor/core";
 
 // The sidebar's folder Delete (owner, 2026-11-18): the folder, its
 // subfolders and every session inside go; imported notes inside move to the

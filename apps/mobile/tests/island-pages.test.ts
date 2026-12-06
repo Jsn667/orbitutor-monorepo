@@ -7,7 +7,8 @@ import path from "node:path";
 
 import * as pages from "lh-island-pages";
 
-const FORK = path.resolve(__dirname, "../../orbitutor/node_modules");
+// The desktop's KaTeX and Mermaid, hoisted to the monorepo root node_modules.
+const FORK = path.resolve(__dirname, "../../../node_modules");
 const version = (name: string) =>
 	JSON.parse(fs.readFileSync(path.join(FORK, name, "package.json"), "utf8")).version;
 

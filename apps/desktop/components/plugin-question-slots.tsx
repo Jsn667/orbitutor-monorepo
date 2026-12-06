@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { freezePluginQuestionValue, clonePluginQuestionJson, type PluginQuestionMountContext, type PluginQuestionAnswer, type PluginQuestionSnapshot, type PluginQuestionGradingOutcome } from "@/src/core";
-import type { PluginCleanup } from "@/src/core";
+import { freezePluginQuestionValue, clonePluginQuestionJson, type PluginQuestionMountContext, type PluginQuestionAnswer, type PluginQuestionSnapshot, type PluginQuestionGradingOutcome } from "@orbitutor/core";
+import type { PluginCleanup } from "@orbitutor/core";
 import type { QuestionRendererRegistration } from "./plugin-manager";
 import { ToolContentResponse } from "./ai-elements/message";
 import { ThinkingBlock } from "./thinking-block";

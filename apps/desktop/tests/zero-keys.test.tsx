@@ -11,10 +11,10 @@ import { describe, it } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { hasProviderKey, strongKeyless, ZeroKeysPill } from "../components/setup-cta.tsx";
-import type { ModelCatalogResponse } from "../src/core/index.ts";
+import type { ModelCatalogResponse } from "@orbitutor/core";
 import { SetupKeysBody } from "../components/setup-dialog.tsx";
 import { DICTATION_KEYLESS, DEEPGRAM_KEY_ID } from "../components/dictation.tsx";
-import type { AuthKeyStatus } from "../src/core/auth-keys.ts";
+import type { AuthKeyStatus } from "@orbitutor/core/auth-keys";
 import type { ProviderKeyInfo } from "../components/settings/keys-section.tsx";
 
 const status = (id: string, present: boolean, source: AuthKeyStatus["source"] = present ? "file" : "none"): AuthKeyStatus => ({

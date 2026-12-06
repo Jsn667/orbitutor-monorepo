@@ -7,7 +7,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { StageCost } from "../src/core/cost-summary.ts";
+import type { StageCost } from "@orbitutor/core/cost-summary";
 import {
 	formatGraphTokens,
 	formatRunCost,
@@ -20,7 +20,7 @@ import {
 	stageCostLabel,
 	stageTokensLabel,
 	stageUnpricedCount,
-} from "../src/core/graph-cost-format.ts";
+} from "@orbitutor/core/graph-cost-format";
 
 const stage = (over: Partial<StageCost> = {}): StageCost => ({
 	dollars: 0.0135,

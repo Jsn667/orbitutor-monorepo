@@ -7,7 +7,7 @@ import { createRoot } from "react-dom/client";
 import { createPluginUiStore, PluginUiHost } from "../components/plugin-ui-host.tsx";
 import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
 import { installModalDom } from "./modal-dom.ts";
-import type { PluginBadgeProps, PluginWidgetHandle } from "../src/core/plugin-ui.ts";
+import type { PluginBadgeProps, PluginWidgetHandle } from "@orbitutor/core/plugin-ui";
 
 const colors = ["red", "#123456", "var(--plugin-accent)", "rgb(1 2 3 / .5)", "transparent", "currentColor", "color-mix(in srgb, red 50%, blue)"];
 async function withBadge(run: (f: {

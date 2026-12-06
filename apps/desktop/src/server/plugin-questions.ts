@@ -1,15 +1,15 @@
 import type { ToolResultMessage } from "@earendil-works/pi-ai";
-import { ChatInputError } from "../core/input-events.ts";
-import { newMessageId, nativeAnswerContent, pendingPluginQuestionOf, pluginQuestionCallsOf, type LhMessage } from "../core/native-messages.ts";
-import { validatePluginSubmissionImages, type PluginSubmissionImages } from "../core/plugin-submissions.ts";
+import { ChatInputError } from "@orbitutor/core/input-events";
+import { newMessageId, nativeAnswerContent, pendingPluginQuestionOf, pluginQuestionCallsOf, type LhMessage } from "@orbitutor/core/native-messages";
+import { validatePluginSubmissionImages, type PluginSubmissionImages } from "@orbitutor/core/plugin-submissions";
 import {
 	samePluginQuestionOccurrence, validatePluginQuestionAnswer, clonePluginQuestionJson, freezePluginQuestionValue,
 	type PluginQuestionAnswer, type PluginQuestionCancellation, type PluginQuestionOccurrence,
 	type PluginQuestionSnapshot, type PluginQuestionGradingOutcome,
-} from "../core/plugin-questions.ts";
+} from "@orbitutor/core/plugin-questions";
 import type { NativePluginQuestionDefinition } from "../agent/plugin-question-tools.ts";
-import type { ChatStore } from "../core/ports.ts";
-import { emit } from "../core/events.ts";
+import type { ChatStore } from "@orbitutor/core/ports";
+import { emit } from "@orbitutor/core/events";
 import { isTurnRunning } from "./turn-liveness.ts";
 import { getPluginHost } from "./plugins.ts";
 

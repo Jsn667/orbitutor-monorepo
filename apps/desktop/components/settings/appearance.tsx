@@ -41,7 +41,7 @@ import {
 	type RenderedMode,
 	type Theme,
 	type ThemeColors,
-} from "@/src/core";
+} from "@orbitutor/core";
 
 /** The resolved, fully-concrete appearance view (delta + factory merged). */
 export function resolveAppearance(delta: AppearanceSettings | undefined) {

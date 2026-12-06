@@ -30,10 +30,10 @@ import { createPracticeAgent } from "../src/agent/teacher-agent.ts";
 import { handleChatRequest } from "../src/server/chat-handler.ts";
 import { runningTurn } from "../src/server/turn-runs.ts";
 import { chatStore } from "../src/store/chats.ts";
-import { activeProblemOf, needsContinuation } from "../src/core/index.ts";
+import { activeProblemOf, needsContinuation } from "@orbitutor/core";
 import { PATHS } from "../config.ts";
-import { CONCLUDE_ACK_TEXT } from "../src/core/contracts/chat.ts";
-import type { LhMessage } from "../src/core/native-messages.ts";
+import { CONCLUDE_ACK_TEXT } from "@orbitutor/core/contracts/chat";
+import type { LhMessage } from "@orbitutor/core/native-messages";
 import type { ToolResultMessage } from "@earendil-works/pi-ai";
 
 // The BYOK key-presence gate reads env-first (chat-flow.test.ts's idiom).

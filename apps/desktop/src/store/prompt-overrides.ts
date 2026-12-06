@@ -31,8 +31,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { PROMPTS_OVERRIDE_DIR } from "../../config.ts";
-import { isValidSegmentPath } from "../core/prompt-segments.ts";
-import type { PromptOverrideStore } from "../core/ports.ts";
+import { isValidSegmentPath } from "@orbitutor/core/prompt-segments";
+import type { PromptOverrideStore } from "@orbitutor/core/ports";
 import { removeLeftoverTemps, writeFileAtomicSync } from "./atomic-write.ts";
 
 /** Absolute path for an override file (unchecked — validate first). */

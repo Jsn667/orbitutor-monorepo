@@ -33,11 +33,11 @@ const {
 } = await import("../src/server/compaction.ts");
 import type { CompactionDeps } from "../src/server/compaction.ts";
 import { createFauxCore, fauxAssistantMessage, type ToolCall } from "@earendil-works/pi-ai";
-const { subscribe } = await import("../src/core/events.ts");
-const { activeCompactionOf, newCompactionMarker, newUserMessage, measuredContextTokens, toLlmMessages, COMPACTED_HISTORY_HEADER, activeProblemOf, buildSubagentSteer, danglingQuestionOf, dismissedAnswer, endsInDismissal, newMessageId } = await import("../src/core/index.ts");
+const { subscribe } = await import("@orbitutor/core/events");
+const { activeCompactionOf, newCompactionMarker, newUserMessage, measuredContextTokens, toLlmMessages, COMPACTED_HISTORY_HEADER, activeProblemOf, buildSubagentSteer, danglingQuestionOf, dismissedAnswer, endsInDismissal, newMessageId } = await import("@orbitutor/core");
 const dismissRoute = await import("../app/api/chats/[id]/dismiss/route.ts");
 const artifactUiRoute = await import("../app/api/chats/[id]/artifact-ui/route.ts");
-import type { LhMessage } from "../src/core/index.ts";
+import type { LhMessage } from "@orbitutor/core";
 const { claimPreparingTurn } = await import("../src/server/turn-preparation.ts");
 const { beginTurn, endTurn } = await import("../src/server/turn-liveness.ts");
 

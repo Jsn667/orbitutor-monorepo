@@ -6,11 +6,11 @@ import * as path from "node:path";
 import { Worker } from "node:worker_threads";
 import { createCanvas } from "@napi-rs/canvas";
 import { Type } from "typebox";
-import type { PluginQuestionSnapshot } from "../src/core/plugin-questions.ts";
+import type { PluginQuestionSnapshot } from "@orbitutor/core/plugin-questions";
 import * as photon from "@silvia-odwyer/photon-node";
 import { createFauxCore, createProvider, fauxAssistantMessage, fauxToolCall, type ImageContent, type StreamFunction } from "@earendil-works/pi-ai";
 import type { Agent } from "@earendil-works/pi-agent-core";
-import type { LhMessage } from "../src/core/native-messages.ts";
+import type { LhMessage } from "@orbitutor/core/native-messages";
 
 // Completely isolated synthetic learner data and offline provider only.
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "lh-submission-native-"));
@@ -27,10 +27,10 @@ const { handleChatInput } = await import("../src/server/chat-handler.ts");
 const { createTeacherAgent, createPracticeAgent, createProberAgent } = await import("../src/agent/teacher-agent.ts");
 const { runningTurn } = await import("../src/server/turn-runs.ts");
 const { isTurnRunning } = await import("../src/server/turn-liveness.ts");
-const { dismissedAnswer } = await import("../src/core/question-core.ts");
-const { toLlmMessages } = await import("../src/core/native-messages.ts");
+const { dismissedAnswer } = await import("@orbitutor/core/question-core");
+const { toLlmMessages } = await import("@orbitutor/core/native-messages");
 const { preparePluginQuestionAnswer } = await import("../src/server/plugin-questions.ts");
-const { preparePluginQuestionType, clonePluginQuestionJson } = await import("../src/core/plugin-questions.ts");
+const { preparePluginQuestionType, clonePluginQuestionJson } = await import("@orbitutor/core/plugin-questions");
 const faux = createFauxCore({});
 const provider = "native-submission-fixture";
 const model = { ...faux.getModel(), provider, id: "vision", input: ["text", "image"] as ("text" | "image")[], inputLimits: { images: { resize: { maxWidth: 2, maxHeight: 2, maxBytes: 2048 } } } };

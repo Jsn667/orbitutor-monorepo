@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { capturePluginQuestionDismissal, confirmPluginQuestionDismissal } from "../components/plugin-question-dismissal.ts";
-import { SessionModel } from "../components/session-core.ts";
+import { SessionModel } from "@orbitutor/core/session-core";
 import { escAbortTarget } from "../components/chat.tsx";
-import type { LhMessage, PluginQuestionSnapshot } from "../src/core/index.ts";
+import type { LhMessage, PluginQuestionSnapshot } from "@orbitutor/core";
 
 const snapshot: PluginQuestionSnapshot = { protocolVersion: 2, requiresGrading: true, pluginId: "fixture", typeId: "code", label: "Code", variant: "probe", questionId: "q1", contractVersion: 1, occurrence: { messageId: "a", contentIndex: 0, toolCallId: "call", toolName: "plugin_code" }, input: { question: "Code?", payload: {} }, questionSchema: { type: "object" }, answerSchema: { type: "string" }, showThinking: true, requiresAnswerRefinement: false };
 const record = (saved = snapshot): LhMessage[] => [{ role: "assistant", id: saved.occurrence.messageId, content: [{ type: "toolCall", id: saved.occurrence.toolCallId, name: saved.occurrence.toolName, arguments: saved.input }], lhQuestions: { "0": saved }, stopReason: "toolUse", timestamp: 0 }] as unknown as LhMessage[];

@@ -3,8 +3,8 @@
 //
 //   node scripts/make-icons.mjs
 //
-// It uses @resvg/resvg-js and pngjs from the desktop fork's node_modules
-// (../orbitutor, as `npm run e2e:mac`), so the phone repo gets no new
+// It uses @resvg/resvg-js and pngjs from the desktop app's dependencies
+// (hoisted to the monorepo root node_modules), so the phone app gets no new
 // dependency. Outputs (all committed):
 //   - assets/orbitutor.icon: the Icon Composer document for iOS 26
 //     (one group: the mark over the glow). The file name changes in phase F.
@@ -19,7 +19,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const FORK = path.resolve(ROOT, "..", "orbitutor");
+const FORK = path.resolve(ROOT, "..", "desktop");
 const BRAND = path.join(ROOT, "assets", "brand");
 const IMAGES = path.join(ROOT, "assets", "images");
 const ICON_DOC = path.join(ROOT, "assets", "orbitutor.icon");
@@ -31,7 +31,7 @@ try {
 	({ PNG } = require("pngjs"));
 } catch {
 	console.error(
-		`Cannot load @resvg/resvg-js and pngjs from ${FORK}/node_modules. Run npm ci in the desktop fork first.`,
+		`Cannot load @resvg/resvg-js and pngjs from the monorepo node_modules. Run npm ci at the monorepo root first.`,
 	);
 	process.exit(1);
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { directoryReferencePath, filePathLabel, isDirectoryReference, parseFilePaths, quoteFilePath } from "../src/core/file-paths.ts";
+import { directoryReferencePath, filePathLabel, isDirectoryReference, parseFilePaths, quoteFilePath } from "@orbitutor/core/file-paths";
 
 function paths(text: string) {
 	return parseFilePaths(text).flatMap((part) => part.kind === "path" ? [part.path] : []);

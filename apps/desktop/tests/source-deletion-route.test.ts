@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, beforeEach, it } from "node:test";
-import type { GraphNode, SourceDirectory } from "../src/core/index.ts";
+import type { GraphNode, SourceDirectory } from "@orbitutor/core";
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "lh-source-deletion-"));
 process.env.LH_DATA_DIR = root; process.env.LH_AUTH_FILE = path.join(root, "auth.json");
 fs.writeFileSync(process.env.LH_AUTH_FILE, "{}\n");
@@ -13,7 +13,7 @@ const { sourceDirectory } = await import("../src/server/source-organization.ts")
 const { SOURCE_ORGANIZATION_FILE } = await import("../config.ts");
 const { beginTurn, endTurn } = await import("../src/server/turn-liveness.ts");
 const { sessionCoverage } = await import("../src/server/chats.ts");
-const { coverageSlots } = await import("../src/core/coverage.ts");
+const { coverageSlots } = await import("@orbitutor/core/coverage");
 beforeEach(() => { fs.rmSync(root, { recursive: true, force: true }); fs.mkdirSync(root); fs.writeFileSync(process.env.LH_AUTH_FILE!, "{}\n"); });
 after(() => fs.rmSync(root, { recursive: true, force: true }));
 const remove = (sourceIds: string[], folderIds: string[] = [], deleteSessions = false) => DELETE(new Request("http://localhost/api/graph/sources", { method: "DELETE", body: JSON.stringify({ sourceIds, folderIds, deleteSessions }) }));

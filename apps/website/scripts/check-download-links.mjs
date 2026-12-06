@@ -1,10 +1,10 @@
-// Check that every desktop download on the website exists (docs/WEBSITE.md,
+// Check that every desktop download on the website exists (README.md,
 // "Desktop downloads"). Run it after the release is published and before the
 // website PR merges:
 //
-//   node scripts/check-download-links.mjs
+//   node apps/website/scripts/check-download-links.mjs
 //
-// It reads website/public/index.html, sends one HEAD request to each download
+// It reads the home page source (app/page.tsx), sends one HEAD request to each download
 // button and to the release notes link, and follows GitHub's redirect. It
 // fails on any status other than 200. A draft release fails here, because
 // GitHub gives 404 for the files of a draft. It sends no data and needs no
@@ -14,7 +14,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-const html = fs.readFileSync(path.join(root, "website", "public", "index.html"), "utf8");
+const html = fs.readFileSync(path.join(root, "app", "page.tsx"), "utf8");
 
 const downloads = [...html.matchAll(/<a\s[^>]*data-download="([^"]+)"[^>]*href="([^"]+)"/g)].map(
 	(m) => ({ name: m[1], url: m[2] }),
@@ -26,7 +26,7 @@ const notes = [...html.matchAll(/href="([^"]+)"/g)]
 const links = [...downloads, ...(notes ? [{ name: "release notes", url: notes }] : [])];
 
 if (downloads.length === 0 || !notes) {
-	console.error("No download buttons or no release notes link in index.html.");
+	console.error("No download buttons or no release notes link in app/page.tsx.");
 	process.exit(1);
 }
 

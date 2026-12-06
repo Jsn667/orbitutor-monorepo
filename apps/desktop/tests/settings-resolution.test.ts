@@ -19,8 +19,8 @@ import {
 	resolveSettings,
 	resolveSideQuestionSpec,
 	resolveSlot,
-} from "../src/core/settings-resolution.ts";
-import { BACKGROUND_MODEL_ROLES, sanitizeUserSettings, type UserSettings } from "../src/core/settings.ts";
+} from "@orbitutor/core/settings-resolution";
+import { BACKGROUND_MODEL_ROLES, sanitizeUserSettings, type UserSettings } from "@orbitutor/core/settings";
 
 describe("resolveSettings", () => {
 	it("worker concurrency defaults to 8, honors overrides, and returns to 8 after invalid disk values drop", () => {

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
-import type { PluginModelPickerProps, PluginThinkingPickerProps } from "@/src/core";
+import type { PluginModelPickerProps, PluginThinkingPickerProps } from "@orbitutor/core";
 import { useModelCatalog } from "@/components/model-catalog";
 import { ModelPickerPill } from "@/components/model-picker-pill";
 import { ModelMenuList, ThinkingMenuList } from "@/components/settings/model-menu";

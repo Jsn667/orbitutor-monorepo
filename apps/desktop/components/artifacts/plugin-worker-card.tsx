@@ -1,6 +1,6 @@
 "use client";
 
-import type { LhViewPart, PluginBackgroundMeta, PluginBackgroundResult } from "@/src/core";
+import type { LhViewPart, PluginBackgroundMeta, PluginBackgroundResult } from "@orbitutor/core";
 import { PluginToolRenderer } from "@/components/plugin-renderers";
 import { PluginWorkerResultSurface } from "@/components/plugin-worker-result";
 import { MessageResponse } from "@/components/ai-elements/message";

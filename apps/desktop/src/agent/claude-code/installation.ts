@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { tmpdir } from "node:os";
-import { externalCliEnv } from "../../core/auth-env.ts";
-import { CLAUDE_CODE_MINIMUM_VERSION, type ClaudeCodeStatus } from "../../core/contracts/claude-code.ts";
+import { externalCliEnv } from "@orbitutor/core/auth-env";
+import { CLAUDE_CODE_MINIMUM_VERSION, type ClaudeCodeStatus } from "@orbitutor/core/contracts/claude-code";
 import { getClaudeBinary } from "./binary.ts";
 
 export type ReadClaudeVersion = (binary: string) => Promise<string>;

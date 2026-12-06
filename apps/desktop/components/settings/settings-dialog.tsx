@@ -42,12 +42,12 @@ import {
 	type CompactionSettings,
 	type GraphSettings,
 	type UserSettings,
-} from "@/src/core";
+} from "@orbitutor/core";
 import { useAppearance } from "./appearance.tsx";
 import { SettingsSection } from "./controls.tsx";
 import { UpdateSettings } from "./update-settings.tsx";
 import { AgentSection, composePromptSwitch } from "./agent-section.tsx";
-import type { ModelsSettings } from "@/src/core";
+import type { ModelsSettings } from "@orbitutor/core";
 import { MENU_CLOSE_EVENT, MENU_OPEN_EVENT } from "@/components/menu-shell";
 import { notifySettingsSaved } from "@/components/settings-signal";
 import { KeysSection } from "./keys-section.tsx";

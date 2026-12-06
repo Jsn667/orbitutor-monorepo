@@ -1,4 +1,4 @@
-import type { PluginQuestionEditorKey } from "../src/core/index.ts";
+import type { PluginQuestionEditorKey } from "@orbitutor/core";
 
 // Private host seam, deliberately not a public keyboard/field-scope SDK.
 const claimed = new WeakSet<object>();

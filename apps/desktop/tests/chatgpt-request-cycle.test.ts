@@ -16,7 +16,7 @@ process.env.LH_AUTH_FILE = path.join(scratch, "auth.json");
 fs.writeFileSync(process.env.LH_AUTH_FILE, "{}");
 const { runPiTurn } = await import("../src/server/pi/ui-stream.ts");
 const { projectedContextTokens } = await import("../src/server/compaction.ts");
-import { newUserMessage, newNextMessage, newThinkingMessage, newAnswerResult, reconstructRequestCause, concludedByDismissalPair, type LhMessage } from "../src/core/native-messages.ts";
+import { newUserMessage, newNextMessage, newThinkingMessage, newAnswerResult, reconstructRequestCause, concludedByDismissalPair, type LhMessage } from "@orbitutor/core/native-messages";
 
 const originalSend = Object.getOwnPropertyDescriptor(process, "send");
 const originalConnected = Object.getOwnPropertyDescriptor(process, "connected");
@@ -195,7 +195,7 @@ for (const admission of ["accepted", "denied"] as const) test(`handler publishes
  const { chatStore } = await import("../src/store/chats.ts");
  const { handleChatInput } = await import("../src/server/chat-handler.ts");
  const { runningTurn } = await import("../src/server/turn-runs.ts");
- const { sideConversationEntries } = await import("../src/core/side-chat.ts");
+ const { sideConversationEntries } = await import("@orbitutor/core/side-chat");
  const chat = chatStore.createChat(`Native side admission ${admission}`);
  chatStore.saveSettings(chat.id, { model: { provider: "chatgpt", id: model.id } });
  const previous = { role: "assistant", id: "previous_teacher", api: "openai-responses", provider: "chatgpt", model: model.id,

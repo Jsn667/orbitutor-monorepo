@@ -10,7 +10,7 @@ import path from "node:path";
 import nodeCrypto from "node:crypto";
 import * as shim from "@/shims/node-crypto";
 
-const FORK = path.resolve(__dirname, "../../orbitutor");
+const FORK = path.resolve(__dirname, "../../desktop");
 
 const nodeHex = (...parts: (string | Uint8Array)[]) => {
 	const h = nodeCrypto.createHash("sha256");
@@ -69,7 +69,7 @@ describe("the fork's coverage fingerprint", () => {
 	// exact strings they hash. The shim must give the same digest.
 	it("is identical with the shim for every golden message", () => {
 		const script = path.join(__dirname, "helpers/fork-fingerprints.mts");
-		const stdout = execFileSync(path.join(FORK, "node_modules/.bin/tsx"), [script, FORK], {
+		const stdout = execFileSync(path.join(FORK, "../../node_modules/.bin/tsx"), [script, FORK], {
 			cwd: FORK,
 			encoding: "utf8",
 			maxBuffer: 64 * 1024 * 1024,

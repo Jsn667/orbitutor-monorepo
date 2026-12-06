@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext } from "react";
-import type { JobRecord } from "@/src/core";
+import type { JobRecord } from "@orbitutor/core";
 
 /**
  * Background-job observability channel (contracts.ts "THE ASYNC PROTOCOL" §4).

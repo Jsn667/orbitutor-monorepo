@@ -1,13 +1,14 @@
-# OrbiTutor iPhone app. It reads the Conventional Commits on master and
+# OrbiTutor iPhone app (apps/mobile). It reads the Conventional Commits on main and
 # keeps one release PR open with the next version (package.json and
 # app.json) and the CHANGELOG. A merge of that PR makes the tag and a
-# GitHub release. It uploads nothing to App Store Connect. See
-# docs/RELEASES.md.
+# GitHub release, tagged mobile-v<version> (plain v<version> tags start the
+# desktop release). It uploads nothing to App Store Connect. See
+# apps/mobile/docs/RELEASES.md.
 name: Release PR
 
 on:
   push:
-    branches: [master]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -21,12 +22,12 @@ concurrency:
 
 jobs:
   release-please:
-    if: github.repository == 'cnovelles/orbitutor-mobile'
+    if: github.repository_owner == 'cnovelles'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         with:
-          target-branch: master
+          target-branch: main
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json

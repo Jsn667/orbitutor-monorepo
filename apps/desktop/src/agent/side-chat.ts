@@ -26,7 +26,7 @@ import { backgroundCaptureStream, createBackgroundCapture } from "./background-c
 import { CLAUDE_CODE_PROVIDER } from "./claude-code/constants.ts";
 import { providerEventObserver } from "./provider-events.ts";
 import { PATHS } from "../../config.ts";
-import type { SideModelTurn } from "../core/side-chat.ts";
+import type { SideModelTurn } from "@orbitutor/core/side-chat";
 import type { PiEngine } from "./models.ts";
 import { readPromptOverride } from "./prompt-segments.ts";
 

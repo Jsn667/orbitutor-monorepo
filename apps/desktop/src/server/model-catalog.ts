@@ -23,7 +23,7 @@ import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { piModels } from "../agent/models.ts";
 import { customProviderAvailable } from "./custom-provider.ts";
 import { chatGPTConnected, chatGPTModel, chatGPTModels, refreshChatGPTModels } from "../agent/chatgpt-bridge.ts";
-import { NATIVE_SUBSCRIPTIONS } from "../core/contracts/subscriptions.ts";
+import { NATIVE_SUBSCRIPTIONS } from "@orbitutor/core/contracts/subscriptions";
 import { nativeSubscriptionId, nativeSubscriptionConnected, nativeSubscriptionModel, nativeSubscriptionModels, refreshSubscriptionModels } from "../agent/subscription-bridge.ts";
 
 export async function refreshConnectionCatalog(provider?: string): Promise<void> {
@@ -41,7 +41,7 @@ function connectionProviderIds(): string[] { return [...piModels().getProviders(
 import { settingsStore } from "../store/settings.ts";
 import { effectiveSettings } from "./stores.ts";
 import { keyValue } from "./keys.ts";
-import type { ChatSettings } from "../core/contracts/chat.ts";
+import type { ChatSettings } from "@orbitutor/core/contracts/chat";
 import type {
 	CatalogDefaults,
 	CatalogProvider,
@@ -49,9 +49,9 @@ import type {
 	ModelCatalogResponse,
 	RolePins,
 	SlotPins,
-} from "../core/contracts/models.ts";
-import type { EffectiveModelSpec, EffectiveSlot } from "../core/settings-resolution.ts";
-import { AUTH_PROVIDER_KEYS, CUSTOM_PROVIDER } from "../core/auth-keys.ts";
+} from "@orbitutor/core/contracts/models";
+import type { EffectiveModelSpec, EffectiveSlot } from "@orbitutor/core/settings-resolution";
+import { AUTH_PROVIDER_KEYS, CUSTOM_PROVIDER } from "@orbitutor/core/auth-keys";
 import { claudeCodeAvailable } from "./claude-code-config.ts";
 import { CLAUDE_CODE_PROVIDER } from "../agent/claude-code/constants.ts";
 import {
@@ -61,7 +61,7 @@ import {
 	type BackgroundModelRole,
 	type ModelSlotName,
 	type ModelsSettings,
-} from "../core/settings.ts";
+} from "@orbitutor/core/settings";
 
 /** The picker's client-safe model entry (contract: core/contracts/models.ts). */
 export type ModelDto = ModelCatalogEntry;

@@ -1,6 +1,6 @@
 import { Home } from "@/components/home";
 import { readSettingsRecord } from "@/src/server";
-import { resolveSettings, slotsConfigured } from "@/src/core";
+import { resolveSettings, slotsConfigured } from "@orbitutor/core";
 
 // Dynamic: the configured state is server-rendered into the page (the
 // setup CTA's truth on the first frame), and every navigation re-reads

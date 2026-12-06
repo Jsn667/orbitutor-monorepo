@@ -8,7 +8,7 @@ import type { AssistantMessage, JsonObject, TranscriptContext } from "@earendil-
 import { AssistantMessageEventStream } from "@earendil-works/pi-ai/utils/event-stream";
 import { createPluginAgentService, type PluginAgentServiceDeps } from "../src/agent/plugin-agents.ts";
 import { createPluginAgentRecordStore } from "../src/store/plugin-agent-records.ts";
-import type { PluginAgentDefinition, PluginAgentRecord, PluginAgentService, PluginAgentSnapshot, PluginCallPurpose } from "../src/core/plugin-agents.ts";
+import type { PluginAgentDefinition, PluginAgentRecord, PluginAgentService, PluginAgentSnapshot, PluginCallPurpose } from "@orbitutor/core/plugin-agents";
 import type { PiEngine } from "../src/agent/models.ts";
 
 const usage = { input: 2, output: 1, cacheRead: 0, cacheWrite: 0, totalTokens: 3, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } };

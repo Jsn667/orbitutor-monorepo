@@ -29,7 +29,7 @@ function fauxEngine(): PiEngine {
 	const faux = createFauxCore({});
 	return { model: faux.getModel(), streamFn: faux.streamSimple };
 }
-import type { AgentSettings } from "../src/core/settings.ts";
+import type { AgentSettings } from "@orbitutor/core/settings";
 
 describe("AgentBuildOptions.toolToggles (the P2 bridge)", () => {
 	const toolNames = (agent: { state: { tools: Array<{ name: string }> } }) =>

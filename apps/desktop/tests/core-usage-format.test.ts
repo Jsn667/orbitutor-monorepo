@@ -16,7 +16,7 @@ import {
 	planCostLabel,
 	prettyModel,
 	splitQualified,
-} from "../src/core/usage-format.ts";
+} from "@orbitutor/core/usage-format";
 import * as componentFormat from "../components/usage-format.ts";
 
 describe("core usage format: money", () => {

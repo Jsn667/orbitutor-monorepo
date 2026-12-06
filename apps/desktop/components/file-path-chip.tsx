@@ -10,7 +10,7 @@ import {
 	FileVideo,
 	Folder,
 } from "lucide-react";
-import { filePathLabel, isDirectoryReference, parseComposerTokens } from "@/src/core";
+import { filePathLabel, isDirectoryReference, parseComposerTokens } from "@orbitutor/core";
 import { CitationChip } from "./citation-chip";
 
 function fileIcon(label: string) {

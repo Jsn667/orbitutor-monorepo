@@ -14,9 +14,9 @@ import { MessageResponse } from "../components/ai-elements/message.tsx";
 import { PluginWorkerCard } from "../components/artifacts/plugin-worker-card.tsx";
 import { SubagentSteerCard } from "../components/artifacts/steer-card.tsx";
 import { ActivitySection, type ActivityFeed } from "../components/activity-dock.tsx";
-import type { PluginBackgroundResult } from "../src/core/index.ts";
-import { SessionModel } from "../components/session-core.ts";
-import { buildSubagentSteer, projectView, type LhMessage, type LhViewPart, type PluginCleanup, type PluginCodeBlockProps, type PluginFrontendContext, type PluginFrontendModule, type PluginInfo, type PluginToolRenderProps } from "../src/core/index.ts";
+import type { PluginBackgroundResult } from "@orbitutor/core";
+import { SessionModel } from "@orbitutor/core/session-core";
+import { buildSubagentSteer, projectView, type LhMessage, type LhViewPart, type PluginCleanup, type PluginCodeBlockProps, type PluginFrontendContext, type PluginFrontendModule, type PluginInfo, type PluginToolRenderProps } from "@orbitutor/core";
 
 const tick = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
 function deferred<T>() {

@@ -5,7 +5,7 @@ import { parseHTML } from "linkedom";
 import { SettingsDialogProvider, useSettingsDialog } from "../components/settings/settings-dialog.tsx";
 import { promptSegmentName } from "../components/settings/prompt-segment-row.tsx";
 import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
-import type { AgentSettings } from "../src/core/index.ts";
+import type { AgentSettings } from "@orbitutor/core";
 import { installModalDom } from "./modal-dom.ts";
 
 it("derives prompt titles from segment paths without a mapping", () => {

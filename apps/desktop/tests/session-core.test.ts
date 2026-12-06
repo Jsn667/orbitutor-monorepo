@@ -21,14 +21,14 @@
  */
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { absorbed, pendingCallTool, SessionModel } from "../components/session-core.ts";
-import type { ChatInput } from "../src/core/input-events.ts";
-import type { LhMessage } from "../src/core/native-messages.ts";
-import { newUserMessage, newAnswerResult, newThinkingMessage, needsContinuation, endsInDismissal, pendingQuestionOf } from "../src/core/native-messages.ts";
-import { endsInFailedTurn, newCompactionMarker, newPlanBlockMessage, projectView } from "../src/core/index.ts";
-import { buildProbeHandoffSteer, buildSubagentSteer } from "../src/core/contracts/jobs.ts";
-import { dismissedAnswer } from "../src/core/question-core.ts";
-import { buildAnswer, type QuestionData } from "../src/core/question-core.ts";
+import { absorbed, pendingCallTool, SessionModel } from "@orbitutor/core/session-core";
+import type { ChatInput } from "@orbitutor/core/input-events";
+import type { LhMessage } from "@orbitutor/core/native-messages";
+import { newUserMessage, newAnswerResult, newThinkingMessage, needsContinuation, endsInDismissal, pendingQuestionOf } from "@orbitutor/core/native-messages";
+import { endsInFailedTurn, newCompactionMarker, newPlanBlockMessage, projectView } from "@orbitutor/core";
+import { buildProbeHandoffSteer, buildSubagentSteer } from "@orbitutor/core/contracts/jobs";
+import { dismissedAnswer } from "@orbitutor/core/question-core";
+import { buildAnswer, type QuestionData } from "@orbitutor/core/question-core";
 
 it("usage-only reads neither adopt a transcript nor supersede a canonical read", async () => {
 	const transcript = Promise.withResolvers<Response>();

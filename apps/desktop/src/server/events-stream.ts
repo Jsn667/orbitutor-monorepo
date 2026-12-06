@@ -24,7 +24,7 @@
  * The closure shape (teardown assigned in start, called in cancel) is the
  * ui-stream subscribe() pattern.
  */
-import { subscribe, type ServerEvent } from "../core/events.ts";
+import { subscribe, type ServerEvent } from "@orbitutor/core/events";
 
 /** One window's subscription as an SSE Response. */
 export function eventsResponse(): Response {

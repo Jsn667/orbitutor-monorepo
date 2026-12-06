@@ -8,7 +8,7 @@ import { after, test } from "node:test";
 import { Type } from "typebox";
 import { createFauxCore, fauxAssistantMessage, fauxToolCall, normalizeContext, type FauxResponseStep } from "@earendil-works/pi-ai";
 import type { PiEngine } from "../src/agent/models.ts";
-import type { GraphStore } from "../src/core/ports.ts";
+import type { GraphStore } from "@orbitutor/core/ports";
 import type { HeadlessApi } from "../src/agent/subagents/headless.ts";
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "lh-worker-admission-integration-"));
@@ -29,7 +29,7 @@ const { runVisualMaker } = await import("../src/agent/subagents/visual-maker.ts"
 const { runPdfReaderAgent } = await import("../src/agent/subagents/pdf-reader.ts");
 const { createTeacherAgent, createProberAgent, createPracticeAgent } = await import("../src/agent/teacher-agent.ts");
 const { kickCompaction, awaitCompaction } = await import("../src/server/compaction.ts");
-const { activeCompactionOf, newUserMessage } = await import("../src/core/index.ts");
+const { activeCompactionOf, newUserMessage } = await import("@orbitutor/core");
 const { chatStore } = await import("../src/store/chats.ts");
 const { createPluginWorkerService } = await import("../src/agent/plugin-workers.ts");
 const { createPluginTaskRecordStore } = await import("../src/store/plugin-task-records.ts");

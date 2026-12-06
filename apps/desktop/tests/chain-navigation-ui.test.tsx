@@ -6,7 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { ChainTableBody } from "../components/chain-table.tsx";
 import { chainRow, useChainNavigation } from "../components/chain-navigation.ts";
-import type { SourceDirectory } from "../src/core/index.ts";
+import type { SourceDirectory } from "@orbitutor/core";
 const dom = parseHTML("<html><body></body></html>");
 Object.assign(globalThis, { window: dom.window, document: dom.document, Element: dom.window.Element, IS_REACT_ACT_ENVIRONMENT: true });
 let focused: Element | undefined, scrolled = 0, selectedText = 0;

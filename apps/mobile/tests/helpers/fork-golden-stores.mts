@@ -21,8 +21,8 @@ try {
 	const { graphStore } = await import(path.join(fork, "src/store/graph.ts"));
 	const { jobStore } = await import(path.join(fork, "src/store/jobs.ts"));
 	const { settingsStore } = await import(path.join(fork, "src/store/settings.ts"));
-	const { projectView } = await import(path.join(fork, "src/core/view.ts"));
-	const { getGraph } = await import(path.join(fork, "src/core/graph.ts"));
+	const { projectView } = await import(path.join(fork, "../../packages/core/src/view.ts"));
+	const { getGraph } = await import(path.join(fork, "../../packages/core/src/graph.ts"));
 
 	const list = chatStore.listChats();
 	const records: Record<string, unknown> = {};

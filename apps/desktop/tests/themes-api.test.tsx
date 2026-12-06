@@ -24,11 +24,11 @@ const { PUT: putSection } = await import("../app/api/settings/[section]/route.ts
 const { GET: getThemes, POST: postTheme } = await import("../app/api/themes/route.ts");
 const { DELETE: deleteTheme } = await import("../app/api/themes/[id]/route.ts");
 const { readSettingsRecord, writeSettingsRecord, readThemeBoot, themeStore } = await import("../src/server/index.ts");
-const { BUILTIN_THEMES, exportThemeFile, themeVars, effectiveColors } = await import("../src/core/index.ts");
+const { BUILTIN_THEMES, exportThemeFile, themeVars, effectiveColors } = await import("@orbitutor/core");
 const { AppearanceProvider, appearanceVars, resolveAppearance } = await import("../components/settings/appearance.tsx");
 const { AppearanceSection } = await import("../components/settings/appearance-section.tsx");
-type Theme = import("../src/core/index.ts").Theme;
-type AppearanceSettings = import("../src/core/index.ts").AppearanceSettings;
+type Theme = import("@orbitutor/core").Theme;
+type AppearanceSettings = import("@orbitutor/core").AppearanceSettings;
 
 after(() => fs.rmSync(TMP_DATA, { recursive: true, force: true }));
 beforeEach(() => {

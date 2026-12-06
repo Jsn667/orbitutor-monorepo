@@ -13,8 +13,8 @@
 
 import path from "node:path";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
-import { isHexColor, type ChatSettings } from "../core";
-import { COLOR_OVERRIDE_KEYS, isThemeId, type AppearanceColorOverrides, type ColorOverrideKey } from "../core/themes.ts";
+import { isHexColor, type ChatSettings } from "@orbitutor/core";
+import { COLOR_OVERRIDE_KEYS, isThemeId, type AppearanceColorOverrides, type ColorOverrideKey } from "@orbitutor/core/themes";
 import type {
 	AgentSettings,
 	AppearanceSettings,
@@ -27,12 +27,12 @@ import type {
 	ModelsSettings,
 	ModelSlot,
 	RoleModelOverride,
-} from "../core/settings.ts";
-import { BACKGROUND_MODEL_ROLES, CACHE_RETENTIONS, COMPACTION_THRESHOLD_FLOOR, CUSTOM_MODEL_PIN_FLOOR, EXTRACTION_CHUNK_TOKENS_FLOOR, isTranscriptMaxWidth, MODEL_SLOTS, TRANSCRIPT_WIDTH_MAX_REM, TRANSCRIPT_WIDTH_MIN_REM } from "../core/settings.ts";
-import { WRITABLE_TOOL_KEYS } from "../core/pending.ts";
-import { isSearchEngineId, SEARCH_ENGINES } from "../core/search.ts";
-import { isDictationLanguage } from "../core/dictation.ts";
-import { parseFileAccessSettings } from "../core/file-access.ts";
+} from "@orbitutor/core/settings";
+import { BACKGROUND_MODEL_ROLES, CACHE_RETENTIONS, COMPACTION_THRESHOLD_FLOOR, CUSTOM_MODEL_PIN_FLOOR, EXTRACTION_CHUNK_TOKENS_FLOOR, isTranscriptMaxWidth, MODEL_SLOTS, TRANSCRIPT_WIDTH_MAX_REM, TRANSCRIPT_WIDTH_MIN_REM } from "@orbitutor/core/settings";
+import { WRITABLE_TOOL_KEYS } from "@orbitutor/core/pending";
+import { isSearchEngineId, SEARCH_ENGINES } from "@orbitutor/core/search";
+import { isDictationLanguage } from "@orbitutor/core/dictation";
+import { parseFileAccessSettings } from "@orbitutor/core/file-access";
 
 /** Parsed-or-rejected — `ok: false` carries the 400's error message. */
 export type SettingsBodyResult<T> =

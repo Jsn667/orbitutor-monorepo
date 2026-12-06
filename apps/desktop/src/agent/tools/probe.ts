@@ -1,9 +1,9 @@
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { serverExecute } from "../tool-execute.ts";
-import { probeDoneInputSchema, PROBE_DONE_ACK_TEXT } from "../../core/contracts.ts";
-import { hasUnresolvedQuestion, hasProbeDone, type LhMessage } from "../../core/native-messages.ts";
-import type { ChatStore } from "../../core/ports.ts";
-import { buildProbeHandoffSteer, type SteerMessage } from "../../core/contracts.ts";
+import { probeDoneInputSchema, PROBE_DONE_ACK_TEXT } from "@orbitutor/core/contracts";
+import { hasUnresolvedQuestion, hasProbeDone, type LhMessage } from "@orbitutor/core/native-messages";
+import type { ChatStore } from "@orbitutor/core/ports";
+import { buildProbeHandoffSteer, type SteerMessage } from "@orbitutor/core/contracts";
 
 /** What the probe_done tool closes over. */
 export interface ProbeDoneContext {

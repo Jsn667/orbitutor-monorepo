@@ -1,9 +1,9 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { randomUUID } from "node:crypto";
-import type { PluginTaskRecordStore } from "../core/ports.ts";
-import type { PluginTaskRecord } from "../core/plugin-workers.ts";
-import { validatePluginInferenceOptions } from "../core/plugin-validation.ts";
+import type { PluginTaskRecordStore } from "@orbitutor/core/ports";
+import type { PluginTaskRecord } from "@orbitutor/core/plugin-workers";
+import { validatePluginInferenceOptions } from "@orbitutor/core/plugin-validation";
 import { safePluginDataDirectory, type CorePluginDataLocation } from "./plugin-data-paths.ts";
 
 const safeId = (value: unknown): value is string => typeof value === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(value);

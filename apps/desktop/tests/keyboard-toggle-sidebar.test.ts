@@ -7,7 +7,7 @@ import {
 	IS_MAC,
 	kbdEventForAction,
 	KEYBOARD_ACTIONS,
-} from "../src/core/keyboard.ts";
+} from "@orbitutor/core/keyboard";
 import { kbdEventForAction as kbdEventForActionFromUi } from "../components/keyboard-shortcuts.tsx";
 
 /**

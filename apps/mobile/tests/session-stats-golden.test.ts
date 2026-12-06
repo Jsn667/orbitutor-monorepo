@@ -21,7 +21,7 @@ import {
 } from "@/lib/session-stats";
 import { SessionModel, cliContextWindowOf, type LhMessage } from "@/lib/shared";
 
-const FORK = path.resolve(__dirname, "../../orbitutor");
+const FORK = path.resolve(__dirname, "../../desktop");
 const CHAT = "chat_mv27rrra_feff23b6";
 
 interface DesktopStats {
@@ -49,7 +49,7 @@ let golden: Golden;
 
 beforeAll(() => {
 	const stdout = execFileSync(
-		path.join(FORK, "node_modules/.bin/tsx"),
+		path.join(FORK, "../../node_modules/.bin/tsx"),
 		[path.join(__dirname, "helpers/fork-session-stats.mts"), FORK, CHAT],
 		{ cwd: FORK, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
 	);

@@ -9,7 +9,7 @@ import {
 	applyOrganizationAction,
 	parseOrganizationAction,
 	type SourceOrganization,
-} from "@lh/src/core/source-organization";
+} from "@orbitutor/core/source-organization";
 
 export const PIN = `sha256/${"A".repeat(42)}Q=`;
 export const MAC = "https://192.168.1.20:47821";

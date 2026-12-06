@@ -22,9 +22,9 @@ import {
 	sourceNameMatches,
 	type ChainRowsInput,
 	type ChainSort,
-} from "../src/core/chain-rows.ts";
-import type { GraphChain, GraphNode } from "../src/core/contracts/graph.ts";
-import type { SourceDirectory } from "../src/core/source-organization.ts";
+} from "@orbitutor/core/chain-rows";
+import type { GraphChain, GraphNode } from "@orbitutor/core/contracts/graph";
+import type { SourceDirectory } from "@orbitutor/core/source-organization";
 
 function node(id: string, name: string, chatId: string | null, createdAt = "2026-09-20T10:00:00.000Z", extra: Partial<GraphNode> = {}): GraphNode {
 	return {

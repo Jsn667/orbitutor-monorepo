@@ -10,10 +10,10 @@ import type { PreparePluginQuestionSubmission } from "../components/plugin-submi
 import { ReadingThinkingField } from "../components/reading-thinking.tsx";
 import { DictationBar, useDictation, type Dictation } from "../components/dictation.tsx";
 import { capturePluginQuestionKey, pluginQuestionKeySuppressed } from "../components/plugin-question-keys.ts";
-import type { PluginQuestionDraft } from "../components/session-core.ts";
+import type { PluginQuestionDraft } from "@orbitutor/core/session-core";
 import type { QuestionRendererRegistration } from "../components/plugin-manager.ts";
-import type { ChatInput } from "../src/core/index.ts";
-import type { PluginQuestionEditorProps, PluginQuestionEditorHandle, PluginQuestionSnapshot, PluginQuestionRenderer } from "../src/core/plugin-questions.ts";
+import type { ChatInput } from "@orbitutor/core";
+import type { PluginQuestionEditorProps, PluginQuestionEditorHandle, PluginQuestionSnapshot, PluginQuestionRenderer } from "@orbitutor/core/plugin-questions";
 
 const saved: PluginQuestionSnapshot = { protocolVersion: 1, pluginId: "fixture", typeId: "code", label: "Code", variant: "probe", questionId: "q1", contractVersion: 1, occurrence: { messageId: "a", contentIndex: 0, toolCallId: "call", toolName: "code" }, input: { question: "Public question", payload: { reference: "PRIVATE_REFERENCE" } }, questionSchema: { type: "object" }, answerSchema: { type: "string" }, showThinking: false, requiresAnswerRefinement: false };
 const deferred = <T,>() => { let resolve!: (value: T) => void; const promise = new Promise<T>(yes => { resolve = yes; }); return { promise, resolve }; };

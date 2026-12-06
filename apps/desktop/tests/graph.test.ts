@@ -19,16 +19,16 @@
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import { after, describe, it } from "node:test";
-import type { AuditVerdicts, GraphChain, GraphNode, SessionFindings } from "../src/core/contracts.ts";
-import type { QuestionAnswerData } from "../src/core/question-core.ts";
-import type { LhMessage } from "../src/core/native-messages.ts";
-import { projectView as projectNative } from "../src/core/view.ts";
-import { deriveView, getGraph, graphSnapshot, mergeFindings, type GraphDeps } from "../src/core/graph.ts";
-import { coverageSlots } from "../src/core/coverage.ts";
+import type { AuditVerdicts, GraphChain, GraphNode, SessionFindings } from "@orbitutor/core/contracts";
+import type { QuestionAnswerData } from "@orbitutor/core/question-core";
+import type { LhMessage } from "@orbitutor/core/native-messages";
+import { projectView as projectNative } from "@orbitutor/core/view";
+import { deriveView, getGraph, graphSnapshot, mergeFindings, type GraphDeps } from "@orbitutor/core/graph";
+import { coverageSlots } from "@orbitutor/core/coverage";
 import { graphStore } from "../src/store/graph.ts";
 import { chatStore } from "../src/store/chats.ts";
 import { GRAPH_FORMAT_FILE, LEDGER_FILES, PATHS, SOURCES_FILE } from "../config.ts";
-import { CURRENT_GRAPH_FORMAT_VERSION } from "../src/core/contracts/graph.ts";
+import { CURRENT_GRAPH_FORMAT_VERSION } from "@orbitutor/core/contracts/graph";
 
 /** The wired fs adapters, exactly what src/server/stores.ts passes in production. */
 const graphDeps = { chatStore, graphStore } as const satisfies GraphDeps;
@@ -754,7 +754,7 @@ describe("graph ledger store", () => {
 
 // ─── session deletion (wave 6 — the first destructive ledger operation) ─────
 
-import { deleteChatTraces, type ChatDeletionStats } from "../src/core/graph-deletion.ts";
+import { deleteChatTraces, type ChatDeletionStats } from "@orbitutor/core/graph-deletion";
 import { deleteChatSession, sessionCoverage } from "../src/server/chats.ts";
 import { rememberTurnFailure, settledTurnResponse } from "../src/server/turn-runs.ts";
 import { beginTurn, endTurn } from "../src/server/turn-liveness.ts";
@@ -762,7 +762,7 @@ import { jobStore } from "../src/store/jobs.ts";
 import {
 	deleteNodeTraces,
 	type NodeDeletionStats,
-} from "../src/core/graph-deletion.ts";
+} from "@orbitutor/core/graph-deletion";
 import { deleteGraphNode, graphRevision } from "../src/server/graph.ts";
 
 describe("session deletion (deleteChatTraces + deleteChatSession, wave 6)", () => {

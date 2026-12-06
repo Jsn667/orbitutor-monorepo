@@ -4,9 +4,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { renderWithInteractionLayers as renderToStaticMarkup } from "./interaction-layer-render.tsx";
 import { GraphCostControl } from "../components/graph-view.tsx";
-import { graphCostSummary } from "../src/core/cost-summary.ts";
+import { graphCostSummary } from "@orbitutor/core/cost-summary";
 import { callCost } from "../src/server/pricing.ts";
-import type { CallUsage, ExtractionRunUsage } from "../src/core/contracts.ts";
+import type { CallUsage, ExtractionRunUsage } from "@orbitutor/core/contracts";
 
 const usage = (over: Partial<CallUsage> = {}): CallUsage => ({ inputTokens: 1000, outputTokens: 100, cacheReadTokens: 0, cacheWriteTokens: 20_000, reasoningTokens: 0, ...over });
 const run = (steps: CallUsage[], model = "anthropic:claude-haiku-4-5", at = 1): ExtractionRunUsage => ({ startedAt: at, at: "fixture", durationMs: 1, stages: { extractor: { model, steps }, auditor: { model, steps } } });

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { PluginFrontendManager } from "../components/plugin-manager.ts";
-import type { PluginFrontendContext, PluginInfo, PluginActionContext, PluginSettingsRegistration } from "../src/core/plugins.ts";
-import type { PluginUi } from "../src/core/plugin-ui.ts";
+import type { PluginFrontendContext, PluginInfo, PluginActionContext, PluginSettingsRegistration } from "@orbitutor/core/plugins";
+import type { PluginUi } from "@orbitutor/core/plugin-ui";
 
 const tick = async () => { for (let i = 0; i < 16; i++) await Promise.resolve(); };
 const sidebar: PluginActionContext = { placement: "sidebar", surface: "sidebar" };
@@ -122,7 +122,7 @@ describe("plugin UI and settings lifecycle contracts", () => {
 		await manager.dispose();
 	});
 	it("schema handles publish accepted values, validate updates, and become inert after disposal", async () => {
-		let handle!: import("../src/core/plugin-ui.ts").PluginWidgetHandle<import("../src/core/plugin-ui.ts").PluginSettingsSchema>;
+		let handle!: import("@orbitutor/core/plugin-ui").PluginWidgetHandle<import("@orbitutor/core/plugin-ui").PluginSettingsSchema>;
 		let ctx!: PluginFrontendContext;
 		const row = { key: "enabled", label: "Enabled", type: "toggle" as const, value: false, onChange() {} };
 		const manager = fixture(context => { ctx = context; handle = context.registerSettings({ rows: [row] }); });

@@ -1,0 +1,230 @@
+# CI for the OrbiTutor monorepo. Each app's jobs run when its folder, the
+# shared core (packages/core) or the root workspace files change. Checks run
+# through Turborepo (turbo.json), with its local cache kept between runs.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  changes:
+    name: Changed workspaces
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      desktop: ${{ steps.filter.outputs.desktop }}
+      mobile: ${{ steps.filter.outputs.mobile }}
+      website: ${{ steps.filter.outputs.website }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            shared: &shared
+              - "packages/core/**"
+              - "package.json"
+              - "package-lock.json"
+              - "turbo.json"
+              - ".nvmrc"
+              - ".github/workflows/ci.yml"
+            desktop:
+              - *shared
+              - "apps/desktop/**"
+            mobile:
+              - *shared
+              # The phone tests read the desktop's fixtures and run its server.
+              - "apps/desktop/**"
+              - "apps/mobile/**"
+            website:
+              - *shared
+              - "apps/website/**"
+
+  core:
+    name: Core typecheck
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: .turbo/cache
+          key: turbo-${{ github.job }}-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ github.job }}-${{ runner.os }}-
+      - run: npx turbo run typecheck --filter=@orbitutor/core
+
+  desktop:
+    name: Desktop typecheck, tests, lint
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: .turbo/cache
+          key: turbo-${{ github.job }}-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ github.job }}-${{ runner.os }}-
+      - run: npm run plugins:setup
+        working-directory: apps/desktop
+      - run: npx turbo run typecheck test lint --filter=learnharness
+
+  # The phone gateway in front of the real server (next dev), with a
+  # scripted fake model. No provider keys: the test removes keys and secrets
+  # from the server's environment and uses a temporary data folder.
+  desktop-phone-integration:
+    name: Desktop phone gateway integration
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run plugins:setup
+      - run: npm run test:phone-integration
+
+  desktop-standalone:
+    name: Desktop standalone (${{ matrix.platform }})
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true' || github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Standard macos-15 runners are Apple Silicon (not macos-15-intel).
+          - os: macos-15
+            platform: mac-arm64
+          - os: windows-2025
+            platform: windows-x64
+          - os: ubuntu-24.04
+            platform: linux-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run plugins:setup
+      - name: Native renderer tests on this OS
+        run: npx electron --import tsx --test tests/pdf-native-render.test.ts tests/pdf-ops.test.ts tests/svg-native-render.test.ts tests/browser-service.test.ts
+        env:
+          NODE_ENV: test
+          ELECTRON_RUN_AS_NODE: "1"
+      - run: npm run build
+      # Check the fresh trace before any static copying/curation.
+      - run: node scripts/smoke-provider-runtime.mjs
+      # Plan map labels fit their boxes in real Chrome, in any font (#671).
+      - run: node scripts/smoke-plan-labels.mjs
+      - run: node scripts/build-server.mjs
+      - run: node scripts/smoke-server.mjs --electron
+
+  mobile:
+    name: Mobile format, lint, typecheck, tests
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      - uses: actions/cache@v4
+        with:
+          path: .turbo/cache
+          key: turbo-${{ github.job }}-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ github.job }}-${{ runner.os }}-
+      # Jest runs with --ci by itself when CI is set.
+      - run: npx turbo run format:check lint typecheck test --filter=orbitutor-mobile
+
+  mobile-integration:
+    name: Mobile against the real desktop server
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      - run: npm run plugins:setup
+        working-directory: apps/desktop
+      - name: Phone code against the real server (fake model)
+        run: npm run test:integration
+        working-directory: apps/mobile
+
+  website:
+    name: Website build, tests, Cloudflare dry run
+    needs: changes
+    if: needs.changes.outputs.website == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      - uses: actions/cache@v4
+        with:
+          path: .turbo/cache
+          key: turbo-${{ github.job }}-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ github.job }}-${{ runner.os }}-
+      # test depends on build (turbo.json): next build, then the tests against next start.
+      - run: npx turbo run format:check typecheck test --filter=@orbitutor/website
+      - name: OpenNext build and Wrangler dry run (no upload, no token)
+        run: npm run deploy:dry-run
+        working-directory: apps/website
+        env:
+          WRANGLER_SEND_METRICS: "false"

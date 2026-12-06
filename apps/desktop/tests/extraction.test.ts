@@ -27,9 +27,9 @@ import * as fs from "node:fs";
 import { after, describe, it } from "node:test";
 import { createFauxCore, fauxAssistantMessage, fauxToolCall, type FauxResponseStep, type ToolCall, type Usage } from "@earendil-works/pi-ai";
 import type { PiEngine } from "../src/agent/models.ts";
-import type { LhMessage } from "../src/core/native-messages.ts";
-import { newPlanBlockMessage } from "../src/core/native-messages.ts";
-import { projectView as projectNative } from "../src/core/view.ts";
+import type { LhMessage } from "@orbitutor/core/native-messages";
+import { newPlanBlockMessage } from "@orbitutor/core/native-messages";
+import { projectView as projectNative } from "@orbitutor/core/view";
 import type {
 	AuditVerdicts,
 	CoverageEntry,
@@ -40,8 +40,8 @@ import type {
 	NotesSource,
 	SessionCheckpoint,
 	SessionFindings,
-} from "../src/core/contracts.ts";
-import type { GraphStore } from "../src/core/ports.ts";
+} from "@orbitutor/core/contracts";
+import type { GraphStore } from "@orbitutor/core/ports";
 import {
 	abortExtraction,
 	createExtractionPipeline,
@@ -56,11 +56,11 @@ import {
 	EXTRACTOR_INSTRUCTIONS,
 	NOTES_EXTRACTOR_INSTRUCTIONS,
 } from "../src/agent/subagents/extraction.ts";
-import { getGraph, simplifyChains } from "../src/core/graph.ts";
-import { ModelsNotConfiguredError, ProviderKeyMissingError, providerKeyMissing, type ModelSlotName } from "../src/core/settings.ts";
-import { coverageOf, coverageSlots, messageViewLines } from "../src/core/coverage.ts";
+import { getGraph, simplifyChains } from "@orbitutor/core/graph";
+import { ModelsNotConfiguredError, ProviderKeyMissingError, providerKeyMissing, type ModelSlotName } from "@orbitutor/core/settings";
+import { coverageOf, coverageSlots, messageViewLines } from "@orbitutor/core/coverage";
 import { chatStore } from "../src/store/chats.ts";
-import { subscribe } from "../src/core/events.ts";
+import { subscribe } from "@orbitutor/core/events";
 import { PATHS } from "../config.ts";
 
 // ─── fixtures ────────────────────────────────────────────────────────────────

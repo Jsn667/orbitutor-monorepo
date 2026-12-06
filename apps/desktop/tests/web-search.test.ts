@@ -10,9 +10,9 @@ import { safeFetchOverride } from "../src/agent/tools/safe-fetch.ts";
 import { jobTools } from "../src/agent/tools/jobs.ts";
 import { runResearcherAgent } from "../src/agent/subagents/researcher.ts";
 import { createFauxCore, fauxAssistantMessage, fauxText, fauxToolCall, type FauxResponseStep } from "@earendil-works/pi-ai";
-import type { JobStore } from "../src/core/ports.ts";
-import type { JobRecord } from "../src/core/contracts.ts";
-import type { SearchHit, SearchProvider } from "../src/core/search.ts";
+import type { JobStore } from "@orbitutor/core/ports";
+import type { JobRecord } from "@orbitutor/core/contracts";
+import type { SearchHit, SearchProvider } from "@orbitutor/core/search";
 
 function stubProvider(hits: SearchHit[] = [{ title: "t", url: "https://e.com/", snippet: "s" }]): SearchProvider {
 	return {
@@ -258,7 +258,7 @@ describe("keyless research dispatch (jobTools)", () => {
 // the existing per-role/user-toggle policy.
 
 import { createProberTools, createTeacherTools } from "../src/agent/tools.ts";
-import type { ChatStore } from "../src/core/ports.ts";
+import type { ChatStore } from "@orbitutor/core/ports";
 
 /** A chat-store stub — the registry factories only CLOSE OVER it at build
  *  time (quiz/plan superRefines read it at execute time, never here). */

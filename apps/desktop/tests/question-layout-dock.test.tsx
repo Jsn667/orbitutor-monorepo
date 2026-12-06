@@ -17,7 +17,7 @@ import {
 	questionContentReady,
 	type QuestionLayout,
 } from "../components/question-layout.ts";
-import type { AskToolInput, QuizToolInput } from "../src/core/question-core.ts";
+import type { AskToolInput, QuizToolInput } from "@orbitutor/core/question-core";
 
 // Synthetic geometry seam (linkedom has no layout): every box is 100px tall
 // and as wide as its inline width. Proves the card's arrangement and WHEN it

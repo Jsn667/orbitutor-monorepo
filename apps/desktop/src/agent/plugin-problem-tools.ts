@@ -1,9 +1,9 @@
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { randomUUID } from "node:crypto";
 import { createPluginProblemParameters, validatePluginProblemInput, readPluginProblemSnapshot,
-  type NativePluginProblemDefinition, type PluginProblemSnapshot } from "../core/plugin-problems.ts";
-import { freezePluginQuestionValue } from "../core/plugin-questions.ts";
-import { resolveTargetId } from "../core/chains.ts";
+  type NativePluginProblemDefinition, type PluginProblemSnapshot } from "@orbitutor/core/plugin-problems";
+import { freezePluginQuestionValue } from "@orbitutor/core/plugin-questions";
+import { resolveTargetId } from "@orbitutor/core/chains";
 import { admitPracticeProblem, type PracticeGate, type PracticeToolContext } from "./tools/practice.ts";
 import { healEncodedArguments } from "./tools/heal.ts";
 import { invalidInputResult, problemResult } from "./tool-execute.ts";

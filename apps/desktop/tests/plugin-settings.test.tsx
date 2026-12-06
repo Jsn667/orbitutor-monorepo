@@ -8,7 +8,7 @@ import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared
 import { createPluginWindowOwner, PluginsProvider } from "../components/plugins.tsx";
 import { ServerEventsProvider } from "../components/server-events.tsx";
 import { SettingsDialogBody, SettingsDialogProvider } from "../components/settings/settings-dialog.tsx";
-import type { PluginFrontendModule, PluginInfo } from "../src/core/index.ts";
+import type { PluginFrontendModule, PluginInfo } from "@orbitutor/core";
 import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
 import { installModalDom } from "./modal-dom.ts";
 

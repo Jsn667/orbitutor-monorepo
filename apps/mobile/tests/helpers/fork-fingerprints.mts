@@ -11,7 +11,7 @@ import path from "node:path";
 
 const fork = process.argv[2]!;
 const { messageFingerprint, messageViewLines } = await import(
-	path.join(fork, "src/core/coverage.ts")
+	path.join(fork, "../../packages/core/src/coverage.ts")
 );
 const dir = path.join(fork, "tests/fixtures/golden-data/chats");
 const out: { input: string; digest: string }[] = [];

@@ -8,10 +8,11 @@ import importPlugin from "eslint-plugin-import";
  * architecture, docs/architecture.md). Everything else stays out of the
  * way — this is not a style linter.
  *
- *   components/**  →  "@/src/core"  (the pure core barrel) — ONLY
- *   app/**         →  "@/src/core" + "@/src/server" (the server barrel) — ONLY
- *   src/core/**    →  never imports src/agent, src/server, src/store (pure
- *                    core: adapters implement core/ports.ts, never the reverse)
+ *   components/**  →  "@orbitutor/core"  (the pure core barrel) — ONLY
+ *   app/**         →  "@orbitutor/core" + "@/src/server" (the server barrel) — ONLY
+ *   packages/core  →  a separate workspace package with no dependency on
+ *                    this app, so it cannot import src/agent, src/server,
+ *                    src/store (adapters implement core/ports.ts)
  *   src/agent/**   →  never imports src/server, src/store (dependencies —
  *                    the storage ports, the composition — arrive via
  *                    factories/closures from the chat-handler)
@@ -40,31 +41,35 @@ export default defineConfig([
 				{
 					zones: [
 						{
-							target: "./components",
-							from: "./src",
-							// NOTE: the plugin resolves `except` relative to the zone's `from` path.
-							except: ["./core/index.ts"],
-							message:
-								"Browser shell imports ONLY the pure core barrel: `from \"@/src/core\"` (architecture: docs/architecture.md).",
-						},
-						{
 							target: "./app",
 							from: "./src",
-							except: ["./core/index.ts", "./server/index.ts"],
+							except: ["./server/index.ts"],
 							message:
-								"app/ (transport + server components) imports ONLY the barrels: `@/src/core` and `@/src/server` (architecture: docs/architecture.md).",
-						},
-						{
-							target: "./src/core",
-							from: ["./src/agent", "./src/server", "./src/store"],
-							message:
-								"Pure core never imports IO layers (agent/server/store): adapters implement core/ports.ts, and the composition root (src/server/stores.ts) passes them in (architecture: docs/architecture.md).",
+								"app/ (transport + server components) imports ONLY the barrels: `@orbitutor/core` and `@/src/server` (architecture: docs/architecture.md).",
 						},
 						{
 							target: "./src/agent",
 							from: ["./src/server", "./src/store"],
 							message:
 								"The agent layer receives its dependencies (storage ports via factories/closures) — it never imports the server layer or store adapters (architecture: docs/architecture.md).",
+						},
+					],
+				},
+			],
+		},
+	},
+	{
+		// The shell sees only the core barrel. session-core and svg-image-source
+		// were shell files before core became @orbitutor/core, so they stay open.
+		files: ["components/**/*.{js,mjs,ts,tsx}", "app/**/*.{js,mjs,ts,tsx}"],
+		rules: {
+			"no-restricted-imports": [
+				"error",
+				{
+					patterns: [
+						{
+							group: ["@orbitutor/core/*", "!@orbitutor/core/session-core", "!@orbitutor/core/svg-image-source"],
+							message: "The shell imports ONLY the pure core barrel: `from \"@orbitutor/core\"` (architecture: docs/architecture.md).",
 						},
 					],
 				},

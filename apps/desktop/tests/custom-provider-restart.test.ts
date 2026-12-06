@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { after, test } from "node:test";
-import { CUSTOM_AUTH_BINDING } from "../src/core/custom-provider-auth.ts";
+import { CUSTOM_AUTH_BINDING } from "@orbitutor/core/custom-provider-auth";
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "lh-custom-restart-"));
 after(() => fs.rmSync(root, { recursive: true, force: true }));
 const base = "http://first.invalid/v1";

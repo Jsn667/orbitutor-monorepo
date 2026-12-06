@@ -4,7 +4,7 @@
  */
 import * as fs from "node:fs";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { NATIVE_SUBSCRIPTIONS } from "../core/contracts/subscriptions.ts";
+import { NATIVE_SUBSCRIPTIONS } from "@orbitutor/core/contracts/subscriptions";
 import path from "node:path";
 import { PATHS, type ModelRole } from "../../config.ts";
 import type { Api, AssistantMessage, Model, SimpleStreamOptions, StreamFunction, ToolResultMessage } from "@earendil-works/pi-ai";

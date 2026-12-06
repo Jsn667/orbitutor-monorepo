@@ -4,8 +4,8 @@ import {
 	type PluginQuestionTypeDefinition, type PluginQuestionVariant, type PluginQuestionAttempt,
 	type PluginQuestionSnapshot, type PluginQuestionInput, type PluginQuestionValidationContext, type PluginQuestionAnswerValidationContext,
 	type PluginQuestionGradingContext, type JsonValue,
-} from "../core/plugin-questions.ts";
-import { newMessageId } from "../core/native-messages.ts";
+} from "@orbitutor/core/plugin-questions";
+import { newMessageId } from "@orbitutor/core/native-messages";
 import { invalidInputResult, questionResult } from "./tool-execute.ts";
 
 /** Heterogeneous host registry: schemas are validated dynamically before these callbacks run.

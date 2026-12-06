@@ -7,7 +7,7 @@ import { createRoot } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { compile } from "tailwindcss";
 import { Button, buttonVariants } from "../components/ui/button.tsx";
-import type { PluginButtonColors } from "../src/core/plugin-ui.ts";
+import type { PluginButtonColors } from "@orbitutor/core/plugin-ui";
 
 type Props = React.ComponentProps<typeof Button>;
 function render(props: Props = {}) {

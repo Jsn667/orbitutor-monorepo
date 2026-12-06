@@ -8,8 +8,8 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import * as geometry from "../src/core/graph-canvas-geometry.ts";
-import * as viewModel from "../src/core/graph-view-model.ts";
+import * as geometry from "@orbitutor/core/graph-canvas-geometry";
+import * as viewModel from "@orbitutor/core/graph-view-model";
 import * as canvas from "../components/graph-canvas.ts";
 import * as view from "../components/graph-view.tsx";
 

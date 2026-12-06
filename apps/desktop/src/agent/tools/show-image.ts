@@ -2,8 +2,8 @@ import { Type } from "typebox";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { serverExecute, type ImageFileResult } from "../tool-execute.ts";
 import { loadLearnerImage } from "./learner-image.ts";
-import type { ShowImageDetails } from "../../core/contracts.ts";
-import type { ChatStore } from "../../core/ports.ts";
+import type { ShowImageDetails } from "@orbitutor/core/contracts";
+import type { ChatStore } from "@orbitutor/core/ports";
 
 /**
  * show_image (issue #363): put one of the learner's image files into the

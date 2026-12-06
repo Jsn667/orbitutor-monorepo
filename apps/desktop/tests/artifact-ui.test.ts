@@ -26,7 +26,7 @@ let POST: Post;
 let createChat: (title: string, kind?: "practice") => { id: string; title: string };
 let saveMessages: (id: string, messages: unknown[]) => void;
 let getChat: (id: string) => { messages: unknown[] } | undefined;
-let buildSubagentSteerFn: typeof import("../src/core/contracts.ts").buildSubagentSteer;
+let buildSubagentSteerFn: typeof import("@orbitutor/core/contracts").buildSubagentSteer;
 
 before(async () => {
 	const route = await import("../app/api/chats/[id]/artifact-ui/route.ts");
@@ -36,7 +36,7 @@ before(async () => {
 	getChat = server.getChat as typeof getChat;
 	const { chatStore } = await import("../src/store/chats.ts");
 	saveMessages = (id, messages) => chatStore.saveMessages(id, messages as never);
-	const contracts = await import("../src/core/contracts.ts");
+	const contracts = await import("@orbitutor/core/contracts");
 	buildSubagentSteerFn = contracts.buildSubagentSteer;
 });
 

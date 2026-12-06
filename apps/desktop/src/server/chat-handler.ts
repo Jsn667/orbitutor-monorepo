@@ -11,7 +11,7 @@ import { connectionBackgroundAllowed as subscriptionBackgroundAllowed, connectio
 import { nativeSubscriptionError } from "../agent/subscription-stream.ts";
 import { chatGPTStreamError } from "../agent/chatgpt-stream.ts";
 import { SubscriptionRequestCycle, type SubscriptionDispatchLifecycle } from "../agent/subscription-request-cycle.ts";
-import { reconstructRequestCause } from "../core/native-messages.ts";
+import { reconstructRequestCause } from "@orbitutor/core/native-messages";
 import { createJobRunner } from "../agent/subagents/runner.ts";
 import { createExtractionPipeline } from "../agent/subagents/extraction.ts";
 import type { ModelRole } from "../../config.ts";
@@ -39,32 +39,32 @@ import { searchAvailable, searchProvider } from "./search.ts";
 import { prepareSubmissionImages, prepareSubmissionImageChannels, prepareProblemSubmissionImageChannels, submissionImagePolicyKey } from "./submission-images.ts";
 import { preparePluginProblemSubmission, requirePluginProblemTarget, type ProblemTypeResolver } from "./plugin-problems.ts";
 import { providerKeyPresent } from "./keys.ts";
-import { CLAUDE_CODE_PROVIDER } from "../core/contracts/claude-code.ts";
+import { CLAUDE_CODE_PROVIDER } from "@orbitutor/core/contracts/claude-code";
 import {
 	extractionEnabled,
 	graphToolsEnabled,
 	resolveConversationSpec,
 	resolveRoleSpec,
-} from "../core/settings-resolution.ts";
-import { modelsNotConfigured, providerKeyMissing as providerKeyMissingEnvelope, ROLE_SLOT, type ModelSlotName, type ProviderKeyMissing } from "../core/settings.ts";
+} from "@orbitutor/core/settings-resolution";
+import { modelsNotConfigured, providerKeyMissing as providerKeyMissingEnvelope, ROLE_SLOT, type ModelSlotName, type ProviderKeyMissing } from "@orbitutor/core/settings";
 import { beginTurn, endTurn, isTurnRunning } from "./turn-liveness.ts";
 import { claimPreparingTurn, type TurnPreparation } from "./turn-preparation.ts";
 import { applyParkedDismissal } from "./dismissal-park.ts";
-import { sideConversationEntries } from "../core/side-chat.ts";
+import { sideConversationEntries } from "@orbitutor/core/side-chat";
 import { sideChats, type SideChatService } from "./side-chat.ts";
 import { SIDE_CONTEXT_BUDGET_ERROR, sideBudgetRetryDrops, sideContextWindow } from "./side-context-budget.ts";
 import { registerTurn, rememberTurnFailure, unregisterTurn } from "./turn-runs.ts";
 import { persistTurn, triggerExtraction, TurnPersistenceError } from "./turn-service.ts";
-import { hasProbeDone, hasUnresolvedQuestion, pendingPluginQuestionOf, pluginQuestionCallsOf, questionCallsOf } from "../core/native-messages.ts";
-import { samePluginQuestionOccurrence } from "../core/plugin-questions.ts";
+import { hasProbeDone, hasUnresolvedQuestion, pendingPluginQuestionOf, pluginQuestionCallsOf, questionCallsOf } from "@orbitutor/core/native-messages";
+import { samePluginQuestionOccurrence } from "@orbitutor/core/plugin-questions";
 import { composeInstructions } from "../agent/teacher-agent.ts";
 import { ensureCompacted, kickCompaction, effectiveThresholdTokens, projectedContextTokens, compactionInFlight } from "./compaction.ts";
-import { COMPACTION_RESERVE_TOKENS } from "../core/compaction.ts";
+import { COMPACTION_RESERVE_TOKENS } from "@orbitutor/core/compaction";
 import { catalogContextLimits, refreshConnectionCatalog } from "./model-catalog.ts";
-import { emit } from "../core/events.ts";
+import { emit } from "@orbitutor/core/events";
 import { settledTurnResponse } from "./turn-runs.ts";
-import { asAgentMessages, type LhMessage } from "../core/native-messages.ts";
-import { QUESTION_TOOLS } from "../core/pending.ts";
+import { asAgentMessages, type LhMessage } from "@orbitutor/core/native-messages";
+import { QUESTION_TOOLS } from "@orbitutor/core/pending";
 import {
 	ChatInputError,
 	assertPluginQuestionInputAllowed,
@@ -74,9 +74,9 @@ import {
 	questionRecoveryAppends,
 	retryDrops,
 	type TurnInput,
-} from "../core/input-events.ts";
-import { steerDelivered } from "../core/contracts.ts";
-import type {CallUsage} from "../core/contracts.ts";
+} from "@orbitutor/core/input-events";
+import { steerDelivered } from "@orbitutor/core/contracts";
+import type {CallUsage} from "@orbitutor/core/contracts";
 
 /**
  * One chat turn over the server-owned native record. Framework-free (plain

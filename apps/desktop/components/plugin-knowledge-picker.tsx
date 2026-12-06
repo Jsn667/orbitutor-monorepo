@@ -2,7 +2,7 @@
 
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { GraphSnapshot, PluginKnowledgePickerProps } from "@/src/core";
+import type { GraphSnapshot, PluginKnowledgePickerProps } from "@orbitutor/core";
 import { ChainTableOverlay } from "@/components/chain-table";
 import { NodePickerControl } from "@/components/composer-actions";
 import { HostDialog } from "@/components/host-dialog";

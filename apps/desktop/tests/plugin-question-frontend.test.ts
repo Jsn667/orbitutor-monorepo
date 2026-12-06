@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createQuestionEditorLease, controlledPluginAnswer } from "../components/plugin-question-editor.ts";
 import { capturePluginQuestionKey, ownPluginQuestionKeys, pluginQuestionKeySuppressed } from "../components/plugin-question-keys.ts";
-import { SessionModel } from "../components/session-core.ts";
+import { SessionModel } from "@orbitutor/core/session-core";
 import { PluginFrontendManager } from "../components/plugin-manager.ts";
-import type { LhMessage, PluginInfo } from "../src/core/index.ts";
-import type { PluginQuestionSnapshot, PluginQuestionEditorHandle, PluginQuestionEditorProps } from "../src/core/plugin-questions.ts";
+import type { LhMessage, PluginInfo } from "@orbitutor/core";
+import type { PluginQuestionSnapshot, PluginQuestionEditorHandle, PluginQuestionEditorProps } from "@orbitutor/core/plugin-questions";
 
 const snapshot: PluginQuestionSnapshot = {
 	protocolVersion: 1, pluginId: "fixture", typeId: "code", label: "Code", variant: "probe", questionId: "q1", contractVersion: 1,

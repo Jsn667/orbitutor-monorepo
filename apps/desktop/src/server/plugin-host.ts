@@ -3,17 +3,17 @@ import * as path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
-import { PLUGIN_ID_PATTERN, parsePluginManifest } from "../core/plugins.ts";
-import { validatePluginSchema } from "../core/plugin-validation.ts";
-import { createPluginQuestionParameters, preparePluginQuestionType } from "../core/plugin-questions.ts";
-import type { PluginQuestionVariant } from "../core/plugin-questions.ts";
+import { PLUGIN_ID_PATTERN, parsePluginManifest } from "@orbitutor/core/plugins";
+import { validatePluginSchema } from "@orbitutor/core/plugin-validation";
+import { createPluginQuestionParameters, preparePluginQuestionType } from "@orbitutor/core/plugin-questions";
+import type { PluginQuestionVariant } from "@orbitutor/core/plugin-questions";
 import type { NativePluginQuestionDefinition } from "../agent/plugin-question-tools.ts";
-import { preparePluginProblemType, createPluginProblemParameters, type NativePluginProblemDefinition } from "../core/plugin-problems.ts";
+import { preparePluginProblemType, createPluginProblemParameters, type NativePluginProblemDefinition } from "@orbitutor/core/plugin-problems";
 import type { NativePluginProblemContribution } from "../agent/plugin-problem-tools.ts";
-import type { PluginAgentKind, PluginBackendContext, PluginBackendModule, PluginCleanup, PluginFrontendContext, PluginInfo, PluginInference, PluginInstructions, PluginLearningData, PluginManifest, PluginNotification, PluginToolContext, PluginTools } from "../core/plugins.ts";
-import type { PluginAgentService } from "../core/plugin-agents.ts";
-import type { PluginWorkerService } from "../core/plugin-workers.ts";
-import type { ServerEvent } from "../core/events.ts";
+import type { PluginAgentKind, PluginBackendContext, PluginBackendModule, PluginCleanup, PluginFrontendContext, PluginInfo, PluginInference, PluginInstructions, PluginLearningData, PluginManifest, PluginNotification, PluginToolContext, PluginTools } from "@orbitutor/core/plugins";
+import type { PluginAgentService } from "@orbitutor/core/plugin-agents";
+import type { PluginWorkerService } from "@orbitutor/core/plugin-workers";
+import type { ServerEvent } from "@orbitutor/core/events";
 import { safePluginDataDirectory } from "../store/plugin-data-paths.ts";
 
 /** Expected host/transport failure. Exceptions thrown by plugin handlers stay ordinary 500 errors. */

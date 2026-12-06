@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { after, it } from "node:test";
 import { POST } from "../app/api/graph/import/route.ts";
 import { extraction, sourceDirectory } from "../src/server/index.ts";
-import { ModelsNotConfiguredError, ProviderKeyMissingError } from "../src/core/settings.ts";
+import { ModelsNotConfiguredError, ProviderKeyMissingError } from "@orbitutor/core/settings";
 import { createExtractionPipeline, NotesImportError } from "../src/agent/subagents/extraction.ts";
 import { createFauxCore, fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
 import { stores } from "../src/server/stores.ts";
-import type { GraphStore } from "../src/core/ports.ts";
-import type { GraphNode, GraphChain, NotesSource, SessionCheckpoint } from "../src/core/contracts.ts";
+import type { GraphStore } from "@orbitutor/core/ports";
+import type { GraphNode, GraphChain, NotesSource, SessionCheckpoint } from "@orbitutor/core/contracts";
 import { tinyPdf } from "./helpers/tiny-pdf.ts";
 import { MAX_IMPORT_BODY_BYTES, MAX_IMPORT_BYTES } from "../lib/notes-import-limits.ts";
 

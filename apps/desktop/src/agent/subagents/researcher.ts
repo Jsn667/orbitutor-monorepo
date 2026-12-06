@@ -2,7 +2,7 @@ import type { AgentTool } from "@earendil-works/pi-agent-core";
 import type { Usage } from "@earendil-works/pi-ai";
 import { createWebTools } from "../tools/web.ts";
 import { createPdfReadTools } from "../tools/pdf-read.ts";
-import type { SearchProvider } from "../../core/search.ts";
+import type { SearchProvider } from "@orbitutor/core/search";
 import type { PiEngine } from "../models.ts";
 import { runSubagent } from "./pi-run.ts";
 

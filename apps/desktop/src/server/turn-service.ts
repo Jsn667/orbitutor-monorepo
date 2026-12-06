@@ -17,14 +17,14 @@
 
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { ToolResultMessage } from "@earendil-works/pi-ai";
-import type { LhMessage } from "../core/native-messages.ts";
-import { newMessageId } from "../core/native-messages.ts";
-import { QUESTION_TOOLS } from "../core/pending.ts";
-import { planBlocksFor } from "../core/plan-blocks.ts";
-import { coverageOf } from "../core/coverage.ts";
-import type { ChatStore, GraphStore } from "../core/ports.ts";
+import type { LhMessage } from "@orbitutor/core/native-messages";
+import { newMessageId } from "@orbitutor/core/native-messages";
+import { QUESTION_TOOLS } from "@orbitutor/core/pending";
+import { planBlocksFor } from "@orbitutor/core/plan-blocks";
+import { coverageOf } from "@orbitutor/core/coverage";
+import type { ChatStore, GraphStore } from "@orbitutor/core/ports";
 import type { ExtractionPipeline } from "../agent/subagents/extraction.ts";
-import { ModelsNotConfiguredError, ProviderKeyMissingError } from "../core/settings.ts";
+import { ModelsNotConfiguredError, ProviderKeyMissingError } from "@orbitutor/core/settings";
 
 /** Distinguish a failed canonical save from later bookkeeping failures. */
 export class TurnPersistenceError extends Error {

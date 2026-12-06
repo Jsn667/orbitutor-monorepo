@@ -1,9 +1,9 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { parseModelsRefusal, parseProviderKeyRefusal, retryFailedResponse } from "../components/chat.tsx";
-import { SessionModel } from "../components/session-core.ts";
+import { SessionModel } from "@orbitutor/core/session-core";
 import { fauxAssistantMessage } from "@earendil-works/pi-ai";
-import { newUserMessage, type LhMessage } from "../src/core/native-messages.ts";
+import { newUserMessage, type LhMessage } from "@orbitutor/core/native-messages";
 import { prefillFromSlots, prefillLevelFromPin, setupStage } from "../components/setup-dialog.tsx";
 import {
 	isModelsRefusal,
@@ -11,8 +11,8 @@ import {
 	modelsNotConfigured,
 	providerKeyMissing,
 	PROVIDER_KEY_MISSING_CODE,
-} from "../src/core/settings.ts";
-import type { ModelCatalogEntry, ModelSlotName } from "../src/core/index.ts";
+} from "@orbitutor/core/settings";
+import type { ModelCatalogEntry, ModelSlotName } from "@orbitutor/core";
 
 /**
  * The BYOK universal gate rendered honestly (owner, 2026-09-22): the server

@@ -38,7 +38,7 @@ import {
 	type QuizToolInput,
 	type SelectMode,
 	type Phase3,
-} from "@/src/core";
+} from "@orbitutor/core";
 import type { PrepareBuiltinSubmission } from "./plugin-submission-adapters";
 import { CONFIDENCE_COLORS, confidenceRailStyle } from "@/components/confidence-rail";
 import {

@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Type } from "typebox";
-import { preparePluginProblemType, createPluginProblemParameters, validatePluginProblemInput, validatePluginProblemSubmission, readPluginProblemSnapshot } from "../src/core/plugin-problems.ts";
-import { validatePluginSchema } from "../src/core/plugin-validation.ts";
+import { preparePluginProblemType, createPluginProblemParameters, validatePluginProblemInput, validatePluginProblemSubmission, readPluginProblemSnapshot } from "@orbitutor/core/plugin-problems";
+import { validatePluginSchema } from "@orbitutor/core/plugin-validation";
 
 const definition = () => preparePluginProblemType({ id: "code", label: "Coding problem", contractVersion: 1,
   tool: { toolName: "coding_problem", description: "Pose a coding practice problem." },

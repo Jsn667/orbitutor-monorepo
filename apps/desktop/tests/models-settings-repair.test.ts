@@ -3,8 +3,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, beforeEach, test } from "node:test";
-import type { ModelsSettings, ModelSlotName } from "../src/core/settings.ts";
-import type { NativeSubscriptionSnapshot } from "../src/core/contracts/subscriptions.ts";
+import type { ModelsSettings, ModelSlotName } from "@orbitutor/core/settings";
+import type { NativeSubscriptionSnapshot } from "@orbitutor/core/contracts/subscriptions";
 
 // Every app import follows isolation. No installed credentials, ambient keys,
 // OAuth, or provider requests: subscription state comes from synthetic IPC.

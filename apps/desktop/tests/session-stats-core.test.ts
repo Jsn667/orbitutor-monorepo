@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { sessionStatsSummary, type SessionStatsInput } from "../src/core/session-stats.ts";
-import type { TurnUsage } from "../src/core/contracts.ts";
+import { sessionStatsSummary, type SessionStatsInput } from "@orbitutor/core/session-stats";
+import type { TurnUsage } from "@orbitutor/core/contracts";
 
 // The stats bar strings in core (the desktop stats bar and the phone app
 // share them): honest cost, the context measurement, the CLI and plan rows.

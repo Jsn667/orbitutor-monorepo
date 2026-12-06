@@ -4,12 +4,12 @@ import { Type } from "typebox";
 import { createCanvas } from "@napi-rs/canvas";
 import { createFauxCore } from "@earendil-works/pi-ai";
 import { prepareProblemSubmissionImageChannels } from "../src/server/submission-images.ts";
-import { preparePluginProblemType, readPluginProblemSubmission, type PluginProblemTypeDefinition } from "../src/core/plugin-problems.ts";
+import { preparePluginProblemType, readPluginProblemSubmission, type PluginProblemTypeDefinition } from "@orbitutor/core/plugin-problems";
 import { preparePluginProblemSubmission, pluginProblemAvailabilityOf } from "../src/server/plugin-problems.ts";
-import { activeProblemOf, toLlmMessages, type LhMessage } from "../src/core/native-messages.ts";
-import { inputAppends, parseChatInput } from "../src/core/input-events.ts";
-import { preparePluginSubmission, type PluginSubmissionTarget } from "../src/core/plugin-submissions.ts";
-import { SessionModel } from "../components/session-core.ts";
+import { activeProblemOf, toLlmMessages, type LhMessage } from "@orbitutor/core/native-messages";
+import { inputAppends, parseChatInput } from "@orbitutor/core/input-events";
+import { preparePluginSubmission, type PluginSubmissionTarget } from "@orbitutor/core/plugin-submissions";
+import { SessionModel } from "@orbitutor/core/session-core";
 
 const image = { type: "image" as const, mimeType: "image/png", data: "YQ==" };
 const input = { statement: "Code", mode: "composition", modelSolution: "solution", payload: {} };

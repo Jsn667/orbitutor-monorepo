@@ -3,9 +3,9 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, describe, it } from "node:test";
-import { DICTATION_LANGUAGES, deepgramListenUrl, isDictationLanguage } from "../src/core/dictation.ts";
-import { sanitizeUserSettings } from "../src/core/settings.ts";
-import { resolveSettings } from "../src/core/settings-resolution.ts";
+import { DICTATION_LANGUAGES, deepgramListenUrl, isDictationLanguage } from "@orbitutor/core/dictation";
+import { sanitizeUserSettings } from "@orbitutor/core/settings";
+import { resolveSettings } from "@orbitutor/core/settings-resolution";
 import { parseDictationSettingsBody } from "../src/server/settings-body.ts";
 
 describe("Nova-3 dictation language contract", () => {

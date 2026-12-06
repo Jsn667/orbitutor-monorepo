@@ -5,8 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import { createProvider, createFauxCore, fauxAssistantMessage, fauxText, fauxToolCall, normalizeContext, type CacheRetention, type SimpleStreamOptions, type StreamFunction } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
-import { CACHE_RETENTIONS, sanitizeUserSettings, ROLE_SLOT, type UserSettings } from "../src/core/settings.ts";
-import { resolveSettings, resolveConversationSpec, resolveRoleSpec } from "../src/core/settings-resolution.ts";
+import { CACHE_RETENTIONS, sanitizeUserSettings, ROLE_SLOT, type UserSettings } from "@orbitutor/core/settings";
+import { resolveSettings, resolveConversationSpec, resolveRoleSpec } from "@orbitutor/core/settings-resolution";
 import { parseModelsSettingsBody, parseAgentSettingsBody, parseSettingsBody } from "../src/server/settings-body.ts";
 
 // All runtime/store imports follow isolation. No ambient auth, profiles, models,

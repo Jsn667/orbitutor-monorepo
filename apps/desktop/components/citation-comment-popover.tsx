@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { serializeCitation, withCitationComment } from "@/src/core";
+import { serializeCitation, withCitationComment } from "@orbitutor/core";
 import { MenuShell } from "./menu-shell";
 import { useInteractionLayers, type CloseOutcome } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";

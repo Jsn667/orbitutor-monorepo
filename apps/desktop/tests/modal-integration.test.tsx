@@ -13,7 +13,7 @@ import { SetupDialog } from "../components/setup-dialog.tsx";
 import { createPluginUiStore, PluginUiHost } from "../components/plugin-ui-host.tsx";
 import { ChatGPTConnection, ChatGPTUIProvider } from "../components/settings/chatgpt-connection.tsx";
 import { NativeSubscriptionConnection, NativeSubscriptionUIProvider, emptySubscriptionStatus } from "../components/settings/subscription-connections.tsx";
-import type { ChatGPTStatus } from "../src/core/index.ts";
+import type { ChatGPTStatus } from "@orbitutor/core";
 import { installModalDom } from "./modal-dom.ts";
 
 let root: Root | undefined, restore: (() => void) | undefined;

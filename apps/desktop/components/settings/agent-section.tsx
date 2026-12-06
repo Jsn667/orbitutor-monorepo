@@ -56,7 +56,7 @@ import { useSettingsSaved } from "@/components/settings-signal";
 import { defaultOrderLevel, populateLevel } from "@/components/thinking-default";
 import { RefreshCw } from "lucide-react";
 import { refreshRemoteModelCatalog, useModelCatalog } from "@/components/model-catalog";
-import type { ModelCatalogRefreshOutcome } from "@/src/core";
+import type { ModelCatalogRefreshOutcome } from "@orbitutor/core";
 import { Hint } from "@/components/ui/hint";
 import { Button } from "@/components/ui/button";
 import { PromptSegmentDialog, type PromptDeleteOutcome, type PromptSaveOutcome } from "./prompt-segment-dialog";
@@ -74,7 +74,7 @@ import {
 	type ModelSlotName,
 	type ModelsSettings,
 	type SearchEngineId,
-} from "@/src/core";
+} from "@orbitutor/core";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { prettyModel } from "@/components/usage-format";
 import { cn } from "@/lib/utils";

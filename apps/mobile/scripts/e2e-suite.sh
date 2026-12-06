@@ -47,7 +47,7 @@ fi
 export JAVA_HOME="${JAVA_HOME:-$(/usr/libexec/java_home -v 17)}"
 export PATH="$HOME/.maestro/bin:$PATH"
 export MAESTRO_CLI_NO_ANALYTICS=1
-tsx=../orbitutor/node_modules/.bin/tsx
+tsx=../../node_modules/.bin/tsx
 mkdir -p "$out"
 summary="$out/summary.txt"
 FLOW_LIMIT="${FLOW_LIMIT:-600}"

@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { clonePluginQuestionJson, freezePluginQuestionValue, pluginQuestionOccurrenceKey,
-  type ChatInput, type PluginProblemSnapshot, type PluginProblemMountContext, type PluginSubmissionOccurrence } from "@/src/core";
+  type ChatInput, type PluginProblemSnapshot, type PluginProblemMountContext, type PluginSubmissionOccurrence } from "@orbitutor/core";
 import { PracticeDock } from "./practice-dock";
-import type { PluginProblemDraft } from "./session-core";
+import type { PluginProblemDraft } from "@orbitutor/core/session-core";
 import type { ProblemRendererRegistration } from "./plugin-manager";
 import { createProblemEditorLease, type ProblemEditorLease } from "./plugin-question-editor";
 import { ownPluginQuestionKeys } from "./plugin-question-keys";

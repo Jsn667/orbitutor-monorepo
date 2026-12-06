@@ -11,7 +11,7 @@
 
 import { createMermaidPlugin } from "@streamdown/mermaid";
 import type { MermaidConfig } from "mermaid";
-import type { RenderedMode } from "@/src/core";
+import type { RenderedMode } from "@orbitutor/core";
 
 /** The chart's base font size (px) — mermaid sizes ALL text relative to
  *  this, so it's the number the display-width cap (md-blocks) divides by:

@@ -4,8 +4,8 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { after, test, type TestContext } from "node:test";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
-import type { LhMessage } from "../src/core/native-messages.ts";
-import type { PluginQuestionSnapshot } from "../src/core/plugin-questions.ts";
+import type { LhMessage } from "@orbitutor/core/native-messages";
+import type { PluginQuestionSnapshot } from "@orbitutor/core/plugin-questions";
 import type { NativePluginQuestionDefinition } from "../src/agent/plugin-question-tools.ts";
 import type { QuestionTypeResolver } from "../src/server/plugin-questions.ts";
 
@@ -33,9 +33,9 @@ const { isTurnRunning } = await import("../src/server/turn-liveness.ts");
 const { runningTurn, abortTurn } = await import("../src/server/turn-runs.ts");
 const { applyParkedDismissal, takeParkedDismissal, parkDismissal } = await import("../src/server/dismissal-park.ts");
 const { preparePluginQuestionAnswer, preparePluginQuestionDismissal } = await import("../src/server/plugin-questions.ts");
-const { pendingPluginQuestionOf, newUserMessage, danglingQuestionOf, activeProblemOf } = await import("../src/core/native-messages.ts");
-const { dismissedAnswer } = await import("../src/core/index.ts");
-const { subscribe } = await import("../src/core/events.ts");
+const { pendingPluginQuestionOf, newUserMessage, danglingQuestionOf, activeProblemOf } = await import("@orbitutor/core/native-messages");
+const { dismissedAnswer } = await import("@orbitutor/core");
+const { subscribe } = await import("@orbitutor/core/events");
 const { handleChatInput } = await import("../src/server/chat-handler.ts");
 
 function deferred<T>() {

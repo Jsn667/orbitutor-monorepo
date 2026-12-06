@@ -46,8 +46,8 @@ import type {
 	ProvenancePoint,
 	CoverageEntry,
 	SessionCheckpoint,
-} from "../core/contracts.ts";
-import type { GraphStore } from "../core/ports.ts";
+} from "@orbitutor/core/contracts";
+import type { GraphStore } from "@orbitutor/core/ports";
 
 // ─── JSONL primitives ────────────────────────────────────────────────────────
 

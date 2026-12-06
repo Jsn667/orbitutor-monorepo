@@ -21,7 +21,7 @@ import { ProbeDoneCard } from "../components/artifacts/probe-done-card.tsx";
 import { DispatchCard } from "../components/artifacts/dispatch-card.tsx";
 import { JobsContext } from "../components/jobs-context.ts";
 import { ChatActionsContext } from "../components/chat.tsx";
-import type { JobRecord } from "../src/core/contracts.ts";
+import type { JobRecord } from "@orbitutor/core/contracts";
 import { AnsweredCard } from "../components/answered-card.tsx";
 import {
 	buildAnswer,
@@ -29,7 +29,7 @@ import {
 	resolveCorrect,
 	questionNeedsReveal,
 	type QuestionData,
-} from "../src/core/question-core.ts";
+} from "@orbitutor/core/question-core";
 
 const quizInput = {
 	question: "Which planet is closest to the sun?",

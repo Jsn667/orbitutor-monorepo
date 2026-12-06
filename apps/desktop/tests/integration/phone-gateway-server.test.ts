@@ -19,7 +19,7 @@ import { after, before, describe, it } from "node:test";
 import { startFakeProvider, type FakeProvider, type FakeRequest } from "../helpers/fake-openai-provider.ts";
 import { startDevServer, type DevServer } from "../helpers/next-dev-server.ts";
 import { PinMismatchError, pinnedFetch, type PinnedFetch } from "../helpers/pinned-fetch.ts";
-import { buildAnswer, questionDataForCall } from "../../src/core/question-core.ts";
+import { buildAnswer, questionDataForCall } from "@orbitutor/core/question-core";
 
 const require = createRequire(import.meta.url);
 const { createPhoneAccessStore, createPhoneGateway } = require("../../electron/phone-access.cjs");

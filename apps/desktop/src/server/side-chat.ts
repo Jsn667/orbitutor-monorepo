@@ -2,18 +2,18 @@
  * behind #451's floating companion. One thread per explanation/check segment.
  * Every main request captures new raw activity across all threads. Delivery
  * is append-only; a live helper never delays the teacher. */
-import { emit } from "../core/events.ts";
-import type { ChatRecord, SideChatMessage, SideChatThread } from "../core/contracts.ts";
-import type { ChatStore } from "../core/ports.ts";
-import { failedOutputCallIds, newMessageId, userFacingTextOf } from "../core/native-messages.ts";
+import { emit } from "@orbitutor/core/events";
+import type { ChatRecord, SideChatMessage, SideChatThread } from "@orbitutor/core/contracts";
+import type { ChatStore } from "@orbitutor/core/ports";
+import { failedOutputCallIds, newMessageId, userFacingTextOf } from "@orbitutor/core/native-messages";
 import {
 	newSideQuestion, newSideThread, sideSegmentId, sideChatLessonDocument,
 	sideChatModelTurns, sideThreadAwaitsAnswer, type SideAskInput,
-} from "../core/side-chat.ts";
-import { collectCitations } from "../core/citations.ts";
-import { COMPACTION_RESERVE_TOKENS } from "../core/compaction.ts";
-import { resolveSideQuestionSpec } from "../core/settings-resolution.ts";
-import { modelsNotConfigured, providerKeyMissing as providerKeyMissingEnvelope } from "../core/settings.ts";
+} from "@orbitutor/core/side-chat";
+import { collectCitations } from "@orbitutor/core/citations";
+import { COMPACTION_RESERVE_TOKENS } from "@orbitutor/core/compaction";
+import { resolveSideQuestionSpec } from "@orbitutor/core/settings-resolution";
+import { modelsNotConfigured, providerKeyMissing as providerKeyMissingEnvelope } from "@orbitutor/core/settings";
 import { piEngineForSpec, type PiEngine } from "../agent/models.ts";
 import { isSubscriptionProvider } from "../agent/subscription-connections.ts";
 import { usageWasAdmitted } from "../agent/subscription-request-cycle.ts";

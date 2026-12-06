@@ -8,7 +8,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { DEFAULT_THINKING_ORDER } from "../src/core/settings.ts";
+import { DEFAULT_THINKING_ORDER } from "@orbitutor/core/settings";
 import { defaultOrderLevel, populateLevel } from "../components/thinking-default.ts";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 

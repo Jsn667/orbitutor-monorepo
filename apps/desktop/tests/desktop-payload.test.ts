@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 import { createPluginHost } from "../src/server/plugin-host.ts";
 import { createPluginSmokeFixture } from "../scripts/smoke-plugin-runtime.mjs";
@@ -38,7 +39,9 @@ function withPayload(test: (fixture: {
 		write("LICENSE", "AGPL-3.0-only fixture");
 		write("core-plugins.json", fs.readFileSync(new URL("../core-plugins.json", import.meta.url), "utf8"));
 		write("scripts/build-core-plugins.mjs", fs.readFileSync(new URL("../scripts/build-core-plugins.mjs", import.meta.url), "utf8"));
-		write("src/core/plugins.ts", fs.readFileSync(new URL("../src/core/plugins.ts", import.meta.url), "utf8"));
+		// build-core-plugins.mjs imports @orbitutor/core: link the workspace package into the fixture.
+		fs.mkdirSync(path.join(root, "node_modules", "@orbitutor"), { recursive: true });
+		fs.symlinkSync(fileURLToPath(new URL("../../../packages/core", import.meta.url)), path.join(root, "node_modules", "@orbitutor", "core"), "dir");
 		for (const id of JSON.parse(fs.readFileSync(new URL("../core-plugins.json", import.meta.url), "utf8")) as string[]) {
 			write(`core-plugins/${id}/manifest.json`, JSON.stringify({ apiVersion: 1, id, name: id, version: "1.0.0", minAppVersion: "0.4.1", main: "main.js" }));
 			write(`core-plugins/${id}/main.js`, "export function activate() {};");

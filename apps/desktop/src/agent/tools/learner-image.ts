@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { resolveSourcePath } from "./fs-shared.ts";
 import { detectSupportedImageMimeType, detectSupportedImageMimeTypeFromFile, type ResizedImage } from "../image-processing/index.ts";
 import { checkImageDimensions, MAX_LEARNER_IMAGE_BYTES } from "./learner-image-dimensions.ts";
-import type { ImageSnapshot } from "../../core/contracts.ts";
+import type { ImageSnapshot } from "@orbitutor/core/contracts";
 
 /** One bounded, upright, metadata-free snapshot; path is provenance, not identity. */
 export interface LearnerImage extends ImageSnapshot {

@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { parseHTML } from "linkedom";
 import { createCiteAction } from "../components/citation-actions.ts";
 import { INSERT_CITATION_EVENT } from "../components/path-input.tsx";
-import { parseCitationHref } from "../src/core/citations.ts";
+import { parseCitationHref } from "@orbitutor/core/citations";
 import type { CapturedSelection } from "../components/selection-text.ts";
 
 const capture = (text: string): CapturedSelection => ({ messageId: "m9", range: {} as Range, selector: { text, start: 0, end: text.length, prefix: "", suffix: "" } });

@@ -5,12 +5,12 @@ import { Value } from "typebox/value";
 import type {
 	PluginAgentDefinition, PluginAgentInputOptions, PluginAgentRecord, PluginAgentService,
 	PluginAgentSnapshot, PluginCallPurpose, PluginModelSpec,
-} from "../core/plugin-agents.ts";
+} from "@orbitutor/core/plugin-agents";
 import type { PiEngine } from "./models.ts";
 import { usageWasAdmitted } from "./subscription-request-cycle.ts";
 
-import type { PluginAgentRecordStore } from "../core/ports.ts";
-export type { PluginAgentRecordStore } from "../core/ports.ts";
+import type { PluginAgentRecordStore } from "@orbitutor/core/ports";
+export type { PluginAgentRecordStore } from "@orbitutor/core/ports";
 export interface PluginAgentServiceDeps {
 	store: PluginAgentRecordStore;
 	engineFor(model: PluginModelSpec, purpose: PluginCallPurpose): Promise<PiEngine> | PiEngine;

@@ -2,7 +2,7 @@ import React, { act } from "react";
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { parseHTML } from "linkedom";
-import { BUILTIN_THEMES, DEFAULT_THEME, type AppearanceSettings, type GraphSnapshot } from "../src/core/index.ts";
+import { BUILTIN_THEMES, DEFAULT_THEME, type AppearanceSettings, type GraphSnapshot } from "@orbitutor/core";
 import { AppearanceProvider, useAppearance } from "../components/settings/appearance.tsx";
 import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
 import { ServerEventsProvider } from "../components/server-events.tsx";

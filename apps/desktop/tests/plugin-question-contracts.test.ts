@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { Type, type TSchema } from "typebox";
 import { Format } from "typebox/format";
-import { validatePluginSchema } from "../src/core/plugin-validation.ts";
+import { validatePluginSchema } from "@orbitutor/core/plugin-validation";
 import {
 	clonePluginQuestionJson, createPluginQuestionParameters, isPluginQuestionJson,
 	pluginQuestionOccurrenceKey, preparePluginQuestionSchema, preparePluginQuestionType,
@@ -10,7 +10,7 @@ import {
 	readPluginQuestionMessageAnnotation, readPluginQuestionSnapshot, samePluginQuestionOccurrence,
 	validatePluginQuestionAnswer, validatePluginQuestionInput,
 	type PluginQuestionAnswer, type PluginQuestionSnapshot, type PluginQuestionTypeDefinition,
-} from "../src/core/plugin-questions.ts";
+} from "@orbitutor/core/plugin-questions";
 
 const occurrence = { messageId: "assistant-1", contentIndex: 1, toolCallId: "call-1", toolName: "ask_example" };
 function at(value: unknown, ...path: (string | number)[]): unknown {

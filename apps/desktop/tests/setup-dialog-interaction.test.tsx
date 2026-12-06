@@ -8,7 +8,7 @@ import { parseHTML } from "linkedom";
 import { SetupDialog } from "../components/setup-dialog.tsx";
 import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
 import { installModalDom } from "./modal-dom.ts";
-import type { ModelCatalogEntry } from "../src/core/contracts/models.ts";
+import type { ModelCatalogEntry } from "@orbitutor/core/contracts/models";
 
 // As in render-update-banner: mount real React handlers against an isolated
 // DOM. Fetch is wholly stubbed; no key, settings, or session writes can escape.

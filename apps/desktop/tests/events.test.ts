@@ -7,7 +7,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { emit, subscribe, type ServerEvent } from "../src/core/events.ts";
+import { emit, subscribe, type ServerEvent } from "@orbitutor/core/events";
 import { eventsResponse } from "../src/server/events-stream.ts";
 
 // ─── the bus ────────────────────────────────────────────────────────────────

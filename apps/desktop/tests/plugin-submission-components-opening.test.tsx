@@ -8,8 +8,8 @@ import { usePageSurfaceBoundary, SurfaceRegion } from "../components/plugin-surf
 import { findSurfaceBoundary } from "../components/plugin-surface-targets.ts";
 import { scheduleOpeningSubmission } from "../components/plugin-submission-opening.ts";
 import { PluginSubmissionRunner } from "../components/plugin-submission-runner.ts";
-import { SessionModel } from "../components/session-core.ts";
-import type { PluginSubmission, PluginSubmissionTarget } from "../src/core/index.ts";
+import { SessionModel } from "@orbitutor/core/session-core";
+import type { PluginSubmission, PluginSubmissionTarget } from "@orbitutor/core";
 import { installModalDom } from "./modal-dom.ts";
 
 const deferred = <T,>() => { let resolve!: (value: T) => void; const promise = new Promise<T>(yes => { resolve = yes; }); return { promise, resolve }; };

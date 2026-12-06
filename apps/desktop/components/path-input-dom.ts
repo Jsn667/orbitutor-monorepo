@@ -1,4 +1,4 @@
-import { parseComposerTokens, quoteFilePath, type ComposerToken } from "@/src/core";
+import { parseComposerTokens, quoteFilePath, type ComposerToken } from "@orbitutor/core";
 
 /** Tokens store their complete source, not their abbreviated visual label.
  *  Both token kinds (file paths, tutor citations) use this one attribute. */

@@ -16,10 +16,10 @@ process.env.LH_DATA_DIR = TMP_DATA;
 const { chatStore } = await import("../src/store/chats.ts");
 const { createSideChatService } = await import("../src/server/side-chat.ts");
 const { composeSideChatInstructions } = await import("../src/agent/side-chat.ts");
-const { subscribe } = await import("../src/core/events.ts");
-const core = await import("../src/core/index.ts");
+const { subscribe } = await import("@orbitutor/core/events");
+const core = await import("@orbitutor/core");
 import { createFauxCore, fauxAssistantMessage, type AssistantMessage, type ToolCall, type TranscriptContext } from "@earendil-works/pi-ai";
-import type { LhMessage, SideChatAnchor, SideChatThread, QuestionAnswerData } from "../src/core/index.ts";
+import type { LhMessage, SideChatAnchor, SideChatThread, QuestionAnswerData } from "@orbitutor/core";
 import type { PiEngine } from "../src/agent/models.ts";
 
 const {

@@ -3,8 +3,8 @@
 import { ChevronRight } from "lucide-react";
 import { BrailleSpinner } from "@/components/braille-spinner";
 import { Shimmer } from "@/components/ai-elements/shimmer";
-import { toolActivityLabel } from "@/src/core";
-import type { ArtifactPartProps } from "@/src/core";
+import { toolActivityLabel } from "@orbitutor/core";
+import type { ArtifactPartProps } from "@orbitutor/core";
 
 /**
  * The LIVE tool-input card (owner, streaming round 2026-10-01): what a

@@ -3,14 +3,14 @@ import { test } from "node:test";
 import { Format } from "typebox/format";
 import { Settings } from "typebox/system";
 import { Type } from "typebox";
-import { SessionModel } from "../components/session-core.ts";
-import { copyImmutableData, ImmutableReadCache } from "../src/core/immutable-data.ts";
-import { pluginQuestionCallsOf, pendingPluginQuestionOf, type LhMessage } from "../src/core/native-messages.ts";
-import { projectView } from "../src/core/view.ts";
-import { posedPluginQuestionOfPart, parseQuizInput } from "../src/core/tool-parts.ts";
-import { preparePluginQuestionSchema, readPluginQuestionSnapshot, readPluginQuestionMessageAnnotation, readPluginQuestionAnswer, validatePluginQuestionAnswer, type PluginQuestionSnapshot } from "../src/core/plugin-questions.ts";
-import { createPluginProblemParameters, preparePluginProblemType, readPluginProblemSnapshot, validatePluginProblemSubmission, type PluginProblemSnapshot } from "../src/core/plugin-problems.ts";
-import { validatePluginSchema } from "../src/core/plugin-validation.ts";
+import { SessionModel } from "@orbitutor/core/session-core";
+import { copyImmutableData, ImmutableReadCache } from "@orbitutor/core/immutable-data";
+import { pluginQuestionCallsOf, pendingPluginQuestionOf, type LhMessage } from "@orbitutor/core/native-messages";
+import { projectView } from "@orbitutor/core/view";
+import { posedPluginQuestionOfPart, parseQuizInput } from "@orbitutor/core/tool-parts";
+import { preparePluginQuestionSchema, readPluginQuestionSnapshot, readPluginQuestionMessageAnnotation, readPluginQuestionAnswer, validatePluginQuestionAnswer, type PluginQuestionSnapshot } from "@orbitutor/core/plugin-questions";
+import { createPluginProblemParameters, preparePluginProblemType, readPluginProblemSnapshot, validatePluginProblemSubmission, type PluginProblemSnapshot } from "@orbitutor/core/plugin-problems";
+import { validatePluginSchema } from "@orbitutor/core/plugin-validation";
 
 const occurrence = { messageId: "pose", contentIndex: 0, toolCallId: "call", toolName: "code_question" };
 function question(): PluginQuestionSnapshot {

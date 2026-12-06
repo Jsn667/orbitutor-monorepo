@@ -11,9 +11,9 @@ import { createPluginInference, type PluginInferenceDeps } from "../src/server/p
 import { createPluginAgentService } from "../src/agent/plugin-agents.ts";
 import { createPluginAgentRecordStore } from "../src/store/plugin-agent-records.ts";
 import { runSubagent } from "../src/agent/subagents/pi-run.ts";
-import type { ModelCatalogResponse } from "../src/core/contracts/models.ts";
-import type { PluginModelSpec } from "../src/core/plugin-agents.ts";
-import type { PluginInferenceOptions, PluginInferenceRequest } from "../src/core/plugins.ts";
+import type { ModelCatalogResponse } from "@orbitutor/core/contracts/models";
+import type { PluginModelSpec } from "@orbitutor/core/plugin-agents";
+import type { PluginInferenceOptions, PluginInferenceRequest } from "@orbitutor/core/plugins";
 import { usageWasAdmitted, type SubscriptionDispatchLifecycle } from "../src/agent/subscription-request-cycle.ts";
 import { CLAUDE_CODE_PROVIDER } from "../src/agent/claude-code/constants.ts";
 

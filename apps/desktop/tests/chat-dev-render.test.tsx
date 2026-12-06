@@ -11,7 +11,7 @@ import { ServerEventsProvider } from "../components/server-events.tsx";
 import { AppearanceProvider } from "../components/settings/appearance.tsx";
 import { SettingsDialogProvider } from "../components/settings/settings-dialog.tsx";
 import { SidebarProvider } from "../components/sidebar.tsx";
-import { DEFAULT_THEME } from "../src/core/themes.ts";
+import { DEFAULT_THEME } from "@orbitutor/core/themes";
 
 // `next dev` server-renders every chat page with React's development build,
 // which seals each useRef object (Object.seal). A property assigned to a ref

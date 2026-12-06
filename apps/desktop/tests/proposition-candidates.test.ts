@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { GraphNode } from "../src/core/contracts/graph.ts";
+import type { GraphNode } from "@orbitutor/core/contracts/graph";
 import {
 	CANDIDATE_PAGE_SIZE,
 	createPropositionCandidateSearch,
 	propositionCandidateBatch,
 	type CandidateProposition,
-} from "../src/core/proposition-candidates.ts";
+} from "@orbitutor/core/proposition-candidates";
 
 function node(id: string, name: string, statement: string, aliases: string[] = []): GraphNode {
 	return { id, name, statement, aliases, createdAt: "2026-01-01T00:00:00Z", provenance: [{ chatId: "source", messageId: "" }] };

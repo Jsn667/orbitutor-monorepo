@@ -24,10 +24,10 @@ import { after, describe, it } from "node:test";
 const TMP_DATA = fs.mkdtempSync(path.join(os.tmpdir(), "lh-graph-context-"));
 process.env.LH_DATA_DIR = TMP_DATA;
 
-const { newGraphContextMessage } = await import("../src/core/native-messages.ts");
-const { toLlmMessages } = await import("../src/core/native-messages.ts");
-import type { LhMessage } from "../src/core/native-messages.ts";
-const { projectView } = await import("../src/core/view.ts");
+const { newGraphContextMessage } = await import("@orbitutor/core/native-messages");
+const { toLlmMessages } = await import("@orbitutor/core/native-messages");
+import type { LhMessage } from "@orbitutor/core/native-messages";
+const { projectView } = await import("@orbitutor/core/view");
 const { POST } = await import("../app/api/chats/route.ts");
 const { initialPromptOwed } = await import("../components/chat.tsx");
 const { chatStore } = await import("../src/store/chats.ts");

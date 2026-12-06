@@ -1,8 +1,8 @@
-import { ChatInputError, type PluginProblemSubmissionInput } from "../core/input-events.ts";
-import { activeProblemOf, activeProblemOccurrenceOf, newMessageId, type LhMessage } from "../core/native-messages.ts";
-import { clonePluginQuestionJson, freezePluginQuestionValue, samePluginQuestionOccurrence } from "../core/plugin-questions.ts";
-import { preparePluginProblemSubmissionImages } from "../core/plugin-submissions.ts";
-import { validatePluginProblemSubmission, readPluginProblemSubmission, type PluginProblemSnapshot, type PluginProblemProcessingOutcome, type PluginProblemSubmission } from "../core/plugin-problems.ts";
+import { ChatInputError, type PluginProblemSubmissionInput } from "@orbitutor/core/input-events";
+import { activeProblemOf, activeProblemOccurrenceOf, newMessageId, type LhMessage } from "@orbitutor/core/native-messages";
+import { clonePluginQuestionJson, freezePluginQuestionValue, samePluginQuestionOccurrence } from "@orbitutor/core/plugin-questions";
+import { preparePluginProblemSubmissionImages } from "@orbitutor/core/plugin-submissions";
+import { validatePluginProblemSubmission, readPluginProblemSubmission, type PluginProblemSnapshot, type PluginProblemProcessingOutcome, type PluginProblemSubmission } from "@orbitutor/core/plugin-problems";
 import type { PluginProblemResolution } from "./plugin-host.ts";
 
 export type ProblemTypeResolver = (pluginId: string, typeId: string, contractVersion: number) => PluginProblemResolution;

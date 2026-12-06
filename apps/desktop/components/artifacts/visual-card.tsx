@@ -9,7 +9,7 @@ import { useSessionMermaid } from "@/components/session-overlay";
 import { downloadFile } from "@/components/artifacts/download";
 import { DispatchCard } from "@/components/artifacts/dispatch-card";
 import { SvgImage } from "@/components/artifacts/svg-image";
-import { embedLearnerImage, type ArtifactPartProps, type VisualResult } from "@/src/core";
+import { embedLearnerImage, type ArtifactPartProps, type VisualResult } from "@orbitutor/core";
 import { useImageSnapshot } from "./use-image-snapshot";
 
 /**

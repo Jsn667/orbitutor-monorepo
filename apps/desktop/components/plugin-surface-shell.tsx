@@ -3,7 +3,7 @@
 import { useCallback, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { InteractionLayerOwner, useInteractionLayer, type CloseOutcome } from "./interaction-layers";
 import type { SurfaceBoundary } from "./plugin-surface-targets";
-import type { PluginSurfaceProps } from "@/src/core";
+import type { PluginSurfaceProps } from "@orbitutor/core";
 
 interface SurfaceRuntime {
 	signal: AbortSignal;

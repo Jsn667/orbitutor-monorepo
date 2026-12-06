@@ -20,9 +20,9 @@ const TMP_DATA = fs.mkdtempSync(path.join(os.tmpdir(), "lh-chat-kind-"));
 process.env.LH_DATA_DIR = TMP_DATA;
 
 const { chatStore } = await import("../src/store/chats.ts");
-const { PRACTICE_PROBLEM_TOOL, PRACTICE_CONCLUDE_TOOL, newProblemDismissedMarker, newThinkingMessage, newUserMessage } = await import("../src/core/native-messages.ts");
+const { PRACTICE_PROBLEM_TOOL, PRACTICE_CONCLUDE_TOOL, newProblemDismissedMarker, newThinkingMessage, newUserMessage } = await import("@orbitutor/core/native-messages");
 
-type LhMessage = import("../src/core/native-messages.ts").LhMessage;
+type LhMessage = import("@orbitutor/core/native-messages").LhMessage;
 
 function practicePair(name: typeof PRACTICE_PROBLEM_TOOL | typeof PRACTICE_CONCLUDE_TOOL, callId: string, isError = false): LhMessage[] {
 	return [
@@ -76,7 +76,7 @@ describe("session kind (practice sessions, 2026-10-04)", () => {
 	});
 
 	it("the summary projection marks a practice session with a posed problem as pendingProblem", async () => {
-		const { PRACTICE_PROBLEM_TOOL } = await import("../src/core/native-messages.ts");
+		const { PRACTICE_PROBLEM_TOOL } = await import("@orbitutor/core/native-messages");
 		const waiting = chatStore.createChat("problem waiting", "practice");
 		chatStore.saveMessages(waiting.id, [
 			{

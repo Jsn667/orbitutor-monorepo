@@ -1,4 +1,4 @@
-import type { PluginSurfaceTarget } from "@/src/core";
+import type { PluginSurfaceTarget } from "@orbitutor/core";
 import type { InteractionLayersController } from "./interaction-layers";
 
 /** Private, live view-instance registry. Tokens carry no serializable routing data. */

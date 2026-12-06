@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { callCost, sessionCost, turnCost, jobCost } from "../src/server/pricing.ts";
-import { graphCostSummary as foldGraphCostSummary, type CostSummaryInput } from "../src/core/cost-summary.ts";
+import { graphCostSummary as foldGraphCostSummary, type CostSummaryInput } from "@orbitutor/core/cost-summary";
 const graphCostSummary = (input: CostSummaryInput) => foldGraphCostSummary(input, callCost);
-import type { TurnUsage } from "../src/core/contracts.ts";
+import type { TurnUsage } from "@orbitutor/core/contracts";
 import { planCostLabel } from "../components/usage-format.ts";
 const step = { inputTokens: 1000, outputTokens: 100, cacheReadTokens: undefined, cacheWriteTokens: undefined, reasoningTokens: undefined };
 const turn = (model: string, steps = [step]): TurnUsage => ({ id: "scratch-turn", messageId: "scratch-message", at: "2026-10-19T00:00:00Z", model, steps });

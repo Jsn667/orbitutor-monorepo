@@ -12,7 +12,7 @@
  * Thin wrapper over the server barrel (the import law); tests drive
  * createSideChatService directly.
  */
-import { parseSideAskInput, SideChatInputError } from "@/src/core";
+import { parseSideAskInput, SideChatInputError } from "@orbitutor/core";
 import { sideChats } from "@/src/server";
 
 export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> {

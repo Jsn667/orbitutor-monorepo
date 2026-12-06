@@ -19,7 +19,7 @@ import { OPENING_PROMPT_FAILURE } from "@/components/opening-prompt";
 import { PathInput } from "@/components/path-input";
 import { AttachFilesButton } from "@/components/attach-files-button";
 import { SessionStarter } from "@/components/start-session";
-import type { TurnUsage } from "@/src/core";
+import type { TurnUsage } from "@orbitutor/core";
 
 /**
  * Home — the knowledge graph is the main view, full-bleed edge to edge

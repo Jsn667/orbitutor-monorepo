@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, beforeEach, it } from "node:test";
-import { SEARCH_ENGINES, type SearchEngineId } from "../src/core/search.ts";
+import { SEARCH_ENGINES, type SearchEngineId } from "@orbitutor/core/search";
 
 // Real settings/auth composition with fake keys and an injected transport only.
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lh-search-expansion-"));

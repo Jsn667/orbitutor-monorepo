@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { StatsBar } from "../components/stats-bar.tsx";
 import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
-import type { ModelCatalogResponse, TurnUsage } from "../src/core/index.ts";
+import type { ModelCatalogResponse, TurnUsage } from "@orbitutor/core";
 
 (globalThis as Record<string, unknown>).React = React;
 const dom = parseHTML("<html><body></body></html>");

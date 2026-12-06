@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import type { ArtifactPartProps } from "@/src/core";
+import type { ArtifactPartProps } from "@orbitutor/core";
 import { DemoCard } from "@/components/artifacts/demo-card";
 import { JobCard, PdfJobCard } from "@/components/artifacts/job-card";
 import { VisualCard } from "@/components/artifacts/visual-card";

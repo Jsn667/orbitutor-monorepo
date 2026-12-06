@@ -7,7 +7,7 @@ import { after, describe, it } from "node:test";
 import { createCanvas } from "@napi-rs/canvas";
 import { createFauxCore } from "@earendil-works/pi-ai";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
-import type { ChatStore, JobStore } from "../src/core/ports.ts";
+import type { ChatStore, JobStore } from "@orbitutor/core/ports";
 
 // Set this test process's locations BEFORE importing config/agent modules.
 // Never read or modify the developer's actual home, keys or learning data.

@@ -6,7 +6,7 @@ import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ResearchBriefCard } from "../components/artifacts/job-card.tsx";
 import { parseSources } from "../src/agent/subagents/runner.ts";
-import { isWebSourceUrl } from "../src/core/contracts/jobs.ts";
+import { isWebSourceUrl } from "@orbitutor/core/contracts/jobs";
 
 describe("research sources", () => {
 	it("isWebSourceUrl accepts only http and https", () => {

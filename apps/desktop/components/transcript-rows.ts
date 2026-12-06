@@ -1,4 +1,4 @@
-import type { LhViewMessage } from "@/src/core";
+import type { LhViewMessage } from "@orbitutor/core";
 
 export function isSubagentSteer(message: LhViewMessage): boolean {
 	return (message.metadata as { subagentResult?: unknown } | undefined)?.subagentResult != null;

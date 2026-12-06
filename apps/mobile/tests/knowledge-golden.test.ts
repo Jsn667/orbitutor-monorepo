@@ -31,7 +31,7 @@ import {
 	type SourceDirectory,
 } from "@/lib/shared";
 
-const FORK = path.resolve(__dirname, "../../orbitutor");
+const FORK = path.resolve(__dirname, "../../desktop");
 
 interface DesktopGroup {
 	key: string;
@@ -73,7 +73,7 @@ let knowledge: Knowledge;
 
 beforeAll(async () => {
 	const stdout = execFileSync(
-		path.join(FORK, "node_modules/.bin/tsx"),
+		path.join(FORK, "../../node_modules/.bin/tsx"),
 		[path.join(__dirname, "helpers/fork-knowledge.mts"), FORK],
 		{ cwd: FORK, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
 	);

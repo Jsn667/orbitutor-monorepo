@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Pencil, Quote } from "lucide-react";
 import { MenuShell } from "./menu-shell";
-import { citationLabel, type TutorCitation } from "@/src/core";
+import { citationLabel, type TutorCitation } from "@orbitutor/core";
 import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
 

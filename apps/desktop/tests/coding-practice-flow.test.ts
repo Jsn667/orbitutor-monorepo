@@ -6,7 +6,7 @@ import { after, test } from "node:test";
 import { createFauxCore, fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
 import { activate } from "../plugins/coding-questions/src/backend.ts";
 import { readTestResult } from "../plugins/coding-questions/src/test-result.ts";
-import type { LhMessage } from "../src/core/native-messages.ts";
+import type { LhMessage } from "@orbitutor/core/native-messages";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "lh-coding-practice-flow-"));
 process.env.LH_DATA_DIR = path.join(root, "data");
@@ -27,8 +27,8 @@ const { createPracticeAgent } = await import("../src/agent/teacher-agent.ts");
 const { pluginProblemTools } = await import("../src/agent/plugin-problem-tools.ts");
 const { chatStore } = await import("../src/store/chats.ts");
 const { runningTurn } = await import("../src/server/turn-runs.ts");
-const { activeProblemOf, modelSolutionForConclude, newUserMessage } = await import("../src/core/native-messages.ts");
-const { readPluginProblemSnapshot, readPluginProblemSubmission } = await import("../src/core/plugin-problems.ts");
+const { activeProblemOf, modelSolutionForConclude, newUserMessage } = await import("@orbitutor/core/native-messages");
+const { readPluginProblemSnapshot, readPluginProblemSubmission } = await import("@orbitutor/core/plugin-problems");
 const host = await getPluginHost();
 await host.setEnabled(pluginId, true);
 // This test crosses the real dynamic plugin boundary. Use the consumer's SDK

@@ -9,7 +9,7 @@ import { ThinkingCard } from "../components/practice-cards.tsx";
 import { AnsweredCard } from "../components/answered-card.tsx";
 import { ChatSessionComposer, enterAction } from "../components/composer.tsx";
 import { QuestionDock } from "../components/question-dock.tsx";
-import { buildAnswer, validatePluginBuiltinSubmissionAnswer, type QuestionData, type AnswerRequest } from "../src/core/index.ts";
+import { buildAnswer, validatePluginBuiltinSubmissionAnswer, type QuestionData, type AnswerRequest } from "@orbitutor/core";
 
 Object.assign(globalThis, { React });
 const image = { type: "image" as const, data: "iVBORw0KGgo=", mimeType: "image/png" };

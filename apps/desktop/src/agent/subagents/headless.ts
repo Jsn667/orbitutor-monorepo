@@ -4,7 +4,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { PDFPageProxy } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { standardFontsDir } from "./pdf-ops";
-import { svgImageSource } from "../../../lib/svg-image-source";
+import { svgImageSource } from "@orbitutor/core/svg-image-source";
 
 /**
  * Verification engines for sub-agents: demos use the app's own Electron

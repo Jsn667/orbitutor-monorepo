@@ -10,7 +10,7 @@ import { createPluginWorkerService, type PluginWorkerServiceDeps } from "../src/
 import { createPluginTaskRecordStore } from "../src/store/plugin-task-records.ts";
 import { runSubagent } from "../src/agent/subagents/pi-run.ts";
 import { markUnadmittedUsage } from "../src/agent/subscription-request-cycle.ts";
-import type { PluginTaskSnapshot, PluginWorkerDefinition, PluginWorkerStartOptions } from "../src/core/plugin-workers.ts";
+import type { PluginTaskSnapshot, PluginWorkerDefinition, PluginWorkerStartOptions } from "@orbitutor/core/plugin-workers";
 
 const pin = { provider: "worker-fixture", id: "offline", thinkingLevel: "medium" } as const;
 const usage = () => ({ input: 2, output: 3, cacheRead: 1, cacheWrite: 0, totalTokens: 6, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } });

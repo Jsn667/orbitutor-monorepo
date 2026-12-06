@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ImageContent } from "@earendil-works/pi-ai";
-import { nativeAnswerContent, nativeInlineImageContent, newAnswerResult, newUserMessage, newThinkingMessage, toLlmMessages } from "../src/core/native-messages.ts";
-import { projectView } from "../src/core/view.ts";
-import { answerForPresentation } from "../src/core/answer-presentation.ts";
-import { compactAnswerForModel, dismissedAnswer } from "../src/core/question-core.ts";
-import { readPluginQuestionAnswer, type PluginQuestionSnapshot } from "../src/core/plugin-questions.ts";
+import { nativeAnswerContent, nativeInlineImageContent, newAnswerResult, newUserMessage, newThinkingMessage, toLlmMessages } from "@orbitutor/core/native-messages";
+import { projectView } from "@orbitutor/core/view";
+import { answerForPresentation } from "@orbitutor/core/answer-presentation";
+import { compactAnswerForModel, dismissedAnswer } from "@orbitutor/core/question-core";
+import { readPluginQuestionAnswer, type PluginQuestionSnapshot } from "@orbitutor/core/plugin-questions";
 
 const image = (data: string): ImageContent => ({ type: "image", mimeType: "image/png", data });
 const answerImage = image("YWJj"), thinkingImage = image("ZGVm"), readingImage = image("Z2hp");

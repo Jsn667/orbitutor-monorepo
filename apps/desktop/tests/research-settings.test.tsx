@@ -5,8 +5,8 @@ import { it } from "node:test";
 import { parseHTML } from "linkedom";
 import { AgentSection } from "../components/settings/agent-section.tsx";
 import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
-import type { AgentSettings } from "../src/core/index.ts";
-import { SEARCH_ENGINES } from "../src/core/search.ts";
+import type { AgentSettings } from "@orbitutor/core";
+import { SEARCH_ENGINES } from "@orbitutor/core/search";
 import { installModalDom } from "./modal-dom.ts";
 
 it("keyless settings keep Research interactive while search-engine setup retains its own disabled state", async () => {

@@ -2,10 +2,10 @@
 import { createHash } from "node:crypto";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import type { Static, TSchema } from "typebox";
-import { buildJobFailureSteer, buildSubagentSteer, type JobRecord, type SteerMessage } from "../core/contracts/jobs.ts";
-import type { JobStore } from "../core/ports.ts";
-import type { PluginToolContext } from "../core/plugins.ts";
-import type { PluginBackgroundResult, PluginBackgroundTool, PluginTaskOutcome, PluginTaskRecord, PluginWorkerService } from "../core/plugin-workers.ts";
+import { buildJobFailureSteer, buildSubagentSteer, type JobRecord, type SteerMessage } from "@orbitutor/core/contracts/jobs";
+import type { JobStore } from "@orbitutor/core/ports";
+import type { PluginToolContext } from "@orbitutor/core/plugins";
+import type { PluginBackgroundResult, PluginBackgroundTool, PluginTaskOutcome, PluginTaskRecord, PluginWorkerService } from "@orbitutor/core/plugin-workers";
 
 interface JobDeliveryDeps {
 	jobStore: JobStore;

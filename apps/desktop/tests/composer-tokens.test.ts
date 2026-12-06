@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { parseComposerTokens } from "../src/core/composer-tokens.ts";
-import { quoteFilePath, serializeCitation } from "../src/core/index.ts";
+import { parseComposerTokens } from "@orbitutor/core/composer-tokens";
+import { quoteFilePath, serializeCitation } from "@orbitutor/core";
 
 const cite = (text: string) => serializeCitation({ version: 1, chatId: "c", messageId: "m", text, start: 0, end: text.length, prefix: "", suffix: "" });
 

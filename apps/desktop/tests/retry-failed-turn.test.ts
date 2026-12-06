@@ -15,9 +15,9 @@ import { transformMessages } from "@earendil-works/pi-ai/api/transform-messages"
 import { Type } from "typebox";
 import type { AgentBuildOptions, TeachingAgent } from "../src/agent/teacher-agent.ts";
 import type { PiEngine } from "../src/agent/models.ts";
-import type { LhMessage } from "../src/core/native-messages.ts";
-import type { QuestionData } from "../src/core/question-core.ts";
-import type { SteerMessage } from "../src/core/contracts.ts";
+import type { LhMessage } from "@orbitutor/core/native-messages";
+import type { QuestionData } from "@orbitutor/core/question-core";
+import type { SteerMessage } from "@orbitutor/core/contracts";
 
 // Set the storage/auth seams BEFORE any app/config-loading imports.
 assert.equal(process.env.NODE_ENV, "test", "Run with NODE_ENV=test; these tests must not invoke real providers.");
@@ -27,19 +27,19 @@ process.env.LH_AUTH_FILE = path.join(scratch, "auth.json");
 process.env.OPENROUTER_API_KEY = "test-key-presence-gate";
 fs.writeFileSync(process.env.LH_AUTH_FILE, "{}");
 
-const { SessionModel } = await import("../components/session-core.ts");
+const { SessionModel } = await import("@orbitutor/core/session-core");
 const { createPracticeAgent, createProberAgent, createTeacherAgent } = await import("../src/agent/teacher-agent.ts");
 const { handleChatRequest } = await import("../src/server/chat-handler.ts");
 const { clearTurnFailure, rememberTurnFailure, runningTurn, turnFailure } = await import("../src/server/turn-runs.ts");
 const { isTurnRunning } = await import("../src/server/turn-liveness.ts");
 const { chatStore } = await import("../src/store/chats.ts");
 const { jobStore } = await import("../src/store/jobs.ts");
-const { subscribe } = await import("../src/core/events.ts");
-const { buildAnswer, normalizeOptions, resolveCorrect } = await import("../src/core/question-core.ts");
-const { ChatInputError, endsInFailedTurn, failedResponseAtEnd, inputAppends, parseChatInput, retryDrops } = await import("../src/core/input-events.ts");
-const { INTERRUPTED_TEXT, asAgentMessages, hasProbeDone, newHandoffMessage, newPlanBlockMessage, newUserMessage, reconstructRequestCause, toLlmMessages } = await import("../src/core/native-messages.ts");
-const { phaseAt3Lh } = await import("../src/core/phases.ts");
-const { newCompactionMarker } = await import("../src/core/compaction.ts");
+const { subscribe } = await import("@orbitutor/core/events");
+const { buildAnswer, normalizeOptions, resolveCorrect } = await import("@orbitutor/core/question-core");
+const { ChatInputError, endsInFailedTurn, failedResponseAtEnd, inputAppends, parseChatInput, retryDrops } = await import("@orbitutor/core/input-events");
+const { INTERRUPTED_TEXT, asAgentMessages, hasProbeDone, newHandoffMessage, newPlanBlockMessage, newUserMessage, reconstructRequestCause, toLlmMessages } = await import("@orbitutor/core/native-messages");
+const { phaseAt3Lh } = await import("@orbitutor/core/phases");
+const { newCompactionMarker } = await import("@orbitutor/core/compaction");
 
 after(() => {
 	fs.rmSync(scratch, { recursive: true, force: true });

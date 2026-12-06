@@ -10,13 +10,13 @@ const originalFetch = globalThis.fetch;
 process.env = { ...(originalEnv.NODE_TEST_CONTEXT ? { NODE_TEST_CONTEXT: originalEnv.NODE_TEST_CONTEXT } : {}), ...(originalEnv.NODE_OPTIONS ? { NODE_OPTIONS: originalEnv.NODE_OPTIONS } : {}), NODE_ENV: "test", HOME: scratch, LH_DATA_DIR: scratch, LH_AUTH_FILE: path.join(scratch, "auth.json"), LH_IGNORE_ENV_KEYS: "1" };
 const route = await import("../app/api/custom-provider/route.ts");
 const keys = await import("../src/server/keys.ts");
-const { authEnvRecord } = await import("../src/core/auth-env.ts");
-const { CUSTOM_PROVIDER } = await import("../src/core/auth-keys.ts");
+const { authEnvRecord } = await import("@orbitutor/core/auth-env");
+const { CUSTOM_PROVIDER } = await import("@orbitutor/core/auth-keys");
 const { authorizeFixture } = await import("./helpers/custom-provider-auth.ts");
 const { readCustomAuth } = await import("../src/store/auth.ts");
 const { persistCustomAuth } = await import("../src/server/custom-provider-auth.ts");
 const settingsFile = path.join(scratch, "settings.json");
-const seed = (cp: import("../src/core/settings.ts").CustomProviderSettings = { baseUrl: "http://old/v1", authMode: "keyless", models: [{ id: "m" }] }, key?: string) => fs.writeFileSync(settingsFile, JSON.stringify({ version: 1, customProvider: authorizeFixture(cp, key) }));
+const seed = (cp: import("@orbitutor/core/settings").CustomProviderSettings = { baseUrl: "http://old/v1", authMode: "keyless", models: [{ id: "m" }] }, key?: string) => fs.writeFileSync(settingsFile, JSON.stringify({ version: 1, customProvider: authorizeFixture(cp, key) }));
 const setFileKey = (key: string) => { const auth = readCustomAuth(); persistCustomAuth({ ...auth.binding!, fileKeyBaseUrl: auth.binding!.baseUrl }, key); };
 const current = () => JSON.parse(fs.readFileSync(settingsFile, "utf8"));
 const get = (inspect = false) => route.GET(new Request(`http://localhost/api/custom-provider${inspect ? "?authMode=apiKey" : ""}`));
@@ -54,7 +54,7 @@ test("new keys have no arbitrary minimum; the exact probed key is stored", async
 });
 test("actual GET /api/keys fully redacts every custom key length and preserves other providers", async () => {
 	const inventory = await import("../app/api/keys/route.ts");
-	const rows = async () => (await (await inventory.GET()).json()).keys as import("../src/core/auth-keys.ts").AuthKeyStatus[];
+	const rows = async () => (await (await inventory.GET()).json()).keys as import("@orbitutor/core/auth-keys").AuthKeyStatus[];
 	assert.equal(keys.saveKey("OPENAI_API_KEY", "ordinary-provider-key-abcd").ok, true);
 	const ordinary = (await rows()).find(row => row.id === "OPENAI_API_KEY")!;
 	assert.equal(ordinary.masked, "…abcd (26 chars)");
@@ -87,7 +87,7 @@ test("changing destination cannot silently reuse an existing credential", async 
 });
 test("same-URL unbound development key needs existing explicit reuse consent", async () => {
 	seed({ baseUrl: "http://old/v1", authMode: "apiKey", models: [{ id: "m" }] }, "legacy-key");
-	const { CUSTOM_AUTH_BINDING } = await import("../src/core/custom-provider-auth.ts");
+	const { CUSTOM_AUTH_BINDING } = await import("@orbitutor/core/custom-provider-auth");
 	const file = path.join(scratch, "auth.json"); const map = JSON.parse(fs.readFileSync(file, "utf8")); delete map[CUSTOM_AUTH_BINDING]; fs.writeFileSync(file, JSON.stringify(map));
 	assert.equal((await get().json()).keyReuseRequired, true);
 	assert.equal((await mutate({ baseUrl: "http://old/v1", authMode: "apiKey" })).status, 400); assert.equal(requests.length, 0);
@@ -96,7 +96,7 @@ test("same-URL unbound development key needs existing explicit reuse consent", a
 });
 test("generic custom/reserved key writes cannot bypass the atomic binding seam", async () => {
 	const ordinary = await import("../app/api/keys/[id]/route.ts");
-	const { CUSTOM_AUTH_BINDING } = await import("../src/core/custom-provider-auth.ts");
+	const { CUSTOM_AUTH_BINDING } = await import("@orbitutor/core/custom-provider-auth");
 	const { authStore } = await import("../src/store/auth.ts");
 	const before = fs.readFileSync(path.join(scratch, "auth.json"), "utf8");
 	for (const id of [CUSTOM_PROVIDER.envVar, CUSTOM_AUTH_BINDING]) {

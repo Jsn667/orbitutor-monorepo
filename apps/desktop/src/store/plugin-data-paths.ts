@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { PLUGIN_ID_PATTERN } from "../core/plugins.ts";
+import { PLUGIN_ID_PATTERN } from "@orbitutor/core/plugins";
 
 export interface CorePluginDataLocation { directory: string; ids: readonly string[] }
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isPluginShortcutBinding, preparePluginShortcut, pluginShortcutId, pluginShortcutScopesOverlap, pluginShortcutMatches, resolvePluginShortcuts, type PluginShortcutCandidate } from "../src/core/plugin-shortcuts.ts";
+import { isPluginShortcutBinding, preparePluginShortcut, pluginShortcutId, pluginShortcutScopesOverlap, pluginShortcutMatches, resolvePluginShortcuts, type PluginShortcutCandidate } from "@orbitutor/core/plugin-shortcuts";
 
 const candidate = (pluginId: string, actionId = "draw", scope: unknown = { sessions: ["teaching", "practice"] }, binding = "mod+shift+d"): PluginShortcutCandidate => ({
 	id: pluginShortcutId(pluginId, actionId), pluginId, actionId, name: actionId, pluginName: pluginId,

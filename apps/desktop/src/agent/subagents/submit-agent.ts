@@ -15,7 +15,7 @@ import type { ModelRole } from "../../../config.ts";
 import type { PiEngine } from "../models.ts";
 import { runSubagent } from "./pi-run.ts";
 import { healToolRecord } from "../tools/heal.ts";
-import { healEncodedArguments } from "../../core/argument-heal.ts";
+import { healEncodedArguments } from "@orbitutor/core/argument-heal";
 
 // ── the weak-model string-heal (owner, 2026-09-28; moved here from
 // extraction.ts with the digest-aware redesign, 2026-09-30 — the heal

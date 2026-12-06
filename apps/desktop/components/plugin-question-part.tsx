@@ -1,7 +1,7 @@
 "use client";
 
-import type { LhViewPart } from "@/src/core";
-import { readPluginQuestionAnswer, readPluginQuestionCancellation } from "@/src/core";
+import type { LhViewPart } from "@orbitutor/core";
+import { readPluginQuestionAnswer, readPluginQuestionCancellation } from "@orbitutor/core";
 import { usePlugins } from "./plugins";
 import { SubmittedImages } from "./submitted-images";
 import { PluginQuestionAnswered } from "./plugin-question-slots";

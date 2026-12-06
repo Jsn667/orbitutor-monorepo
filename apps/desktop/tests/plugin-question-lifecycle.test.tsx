@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { createRoot } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { useChatSession } from "../components/session.ts";
-import { pendingPluginQuestionOf, type LhMessage, type PluginQuestionSnapshot } from "../src/core/index.ts";
+import { pendingPluginQuestionOf, type LhMessage, type PluginQuestionSnapshot } from "@orbitutor/core";
 
 const deferred = <T,>() => {
 	let resolve!: (value: T) => void;

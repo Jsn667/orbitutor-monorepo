@@ -11,20 +11,20 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { GraphChain, GraphNode, NotesSource, ChatSummary } from "../src/core/contracts.ts";
-import type { ChatStore, GraphStore } from "../src/core/ports.ts";
+import type { GraphChain, GraphNode, NotesSource, ChatSummary } from "@orbitutor/core/contracts";
+import type { ChatStore, GraphStore } from "@orbitutor/core/ports";
 import {
 	graphSessionIndex,
 	graphSessionPropositions,
 	graphSnapshot,
 	type GraphDeps,
-} from "../src/core/graph.ts";
+} from "@orbitutor/core/graph";
 import {
 	attachImpToCommunities,
 	birthSessionOf,
 	birthSessionPartition,
 	impClusterKey,
-} from "../src/core/session-clusters.ts";
+} from "@orbitutor/core/session-clusters";
 
 // ─── fixtures ────────────────────────────────────────────────────────────────
 

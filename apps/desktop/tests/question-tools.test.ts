@@ -26,9 +26,9 @@ import {
 	teachQuizToolFor,
 	type TeacherToolContext,
 } from "../src/agent/tools.ts";
-import { TOGGLEABLE_TOOLS } from "../src/core/pending.ts";
+import { TOGGLEABLE_TOOLS } from "@orbitutor/core/pending";
 import { jobStore } from "../src/store/jobs.ts";
-import { probeQuizInputSchema, quizInputObject, quizInputProblems } from "../src/core/question-core.ts";
+import { probeQuizInputSchema, quizInputObject, quizInputProblems } from "@orbitutor/core/question-core";
 import { chatStore } from "../src/store/chats.ts";
 import { PATHS } from "../config.ts";
 

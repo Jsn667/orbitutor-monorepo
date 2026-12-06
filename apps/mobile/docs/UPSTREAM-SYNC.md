@@ -1,5 +1,22 @@
 # Upstream sync and GitHub fork (handoff)
 
+## Monorepo (2026-12-05)
+
+The desktop fork and the phone app are now one repo (`apps/desktop`, `apps/mobile`, `apps/website`, `packages/core`), with both histories kept. The desktop's pure core (`src/core/`, `components/session-core.ts`, `lib/svg-image-source.ts`) moved to `packages/core/src/` as the `@orbitutor/core` package, and every desktop import of those files now names `@orbitutor/core`. The sections below this one describe the two-repo setup before the monorepo; keep them as history.
+
+An upstream commit cannot merge as it is, because its files are at the old paths. Sync with the script at the monorepo root:
+
+```bash
+nix develop            # gives git-filter-repo
+npm run sync-upstream  # or: npm run sync-upstream -- <upstream branch>
+```
+
+`scripts/sync-upstream.sh` clones upstream LearnHarness, rewrites its history with the same `git filter-repo` rules as the monorepo merge (core files to `packages/core/src/`, the rest to `apps/desktop/`), merges it into a new branch `sync/upstream-<date>`, and runs `scripts/codemod-core-imports.ts` so that new upstream imports of `../src/core` name `@orbitutor/core`. The rewrite gives the same commit IDs for the same upstream commits, so each sync merges on top of the last one. A trial on 2026-12-05 found the merge base and 57 new upstream commits, with 4 conflicts from the fork's own changes (`source-folder-tree.tsx`, `docs/plugin-api/README.md`, `package.json`, `automatic-updates.test.ts`).
+
+On a conflict, the script stops. Resolve it, commit, run `node scripts/codemod-core-imports.ts` and commit the result. Expect extra conflicts on import lines in files that upstream changed near their imports: take upstream's change and keep the `@orbitutor/core` path. Then run, from the root: `npm ci`, `npm run typecheck`, `npm test`, `npm run lint`, and `npm run test:phone-integration -w apps/desktop`.
+
+The monorepo has no upstream tags. Desktop releases keep plain `v<version>` tags (they start the "Desktop release" workflow); the phone app's release-please tags are `mobile-v<version>`.
+
 Last update: 2026-11-29 (branch protection). Before: 2026-11-14. Read with `docs/PRD.md` (Status) and `docs/ISSUES.md`.
 
 ## GitHub fork

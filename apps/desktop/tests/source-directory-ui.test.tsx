@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { parseHTML } from "linkedom";
 import { ServerEventsProvider, type NotifySource } from "../components/server-events.tsx";
 import { useSourceDirectory } from "../components/source-directory.ts";
-import type { SourceDirectory } from "../src/core/index.ts";
+import type { SourceDirectory } from "@orbitutor/core";
 
 function deferred<T>() {
 	let resolve!: (value: T) => void;

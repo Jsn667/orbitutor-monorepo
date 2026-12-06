@@ -8,7 +8,7 @@ import { useSettingsSaved } from "@/components/settings-signal";
 import { formatTokens } from "@/components/usage-format";
 import { Hint } from "@/components/ui/hint";
 import { timeAgo } from "@/components/sidebar";
-import { resolveSettings } from "@/src/core";
+import { resolveSettings } from "@orbitutor/core";
 
 /**
  * The extraction-coverage surfaces (extraction-UX redesign, owner-locked

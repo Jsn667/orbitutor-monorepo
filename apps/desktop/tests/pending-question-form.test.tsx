@@ -5,10 +5,10 @@ import { test } from "node:test";
 import { createRoot } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { QuestionDock } from "../components/question-dock.tsx";
-import { SessionModel } from "../components/session-core.ts";
-import { findPendingToolCall } from "../src/core/pending.ts";
-import { pendingQuestionOf, type LhMessage } from "../src/core/native-messages.ts";
-import type { QuizToolInput } from "../src/core/question-core.ts";
+import { SessionModel } from "@orbitutor/core/session-core";
+import { findPendingToolCall } from "@orbitutor/core/pending";
+import { pendingQuestionOf, type LhMessage } from "@orbitutor/core/native-messages";
+import type { QuizToolInput } from "@orbitutor/core/question-core";
 
 const dom = parseHTML("<html><body></body></html>");
 Object.assign(globalThis, {

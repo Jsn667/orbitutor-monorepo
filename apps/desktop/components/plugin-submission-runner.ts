@@ -1,5 +1,5 @@
-import type { LhMessage, PluginSubmission, PluginSubmissionContext, PluginSubmissionInterceptor, PluginSubmissionTarget } from "../src/core/index.ts";
-import { copyPluginSubmissionHistory, copyPluginSubmissionTarget, preparePluginSubmission } from "../src/core/index.ts";
+import type { LhMessage, PluginSubmission, PluginSubmissionContext, PluginSubmissionInterceptor, PluginSubmissionTarget } from "@orbitutor/core";
+import { copyPluginSubmissionHistory, copyPluginSubmissionTarget, preparePluginSubmission } from "@orbitutor/core";
 
 /** Captured registration identity, not just an interceptor ID. */
 export interface SubmissionInterceptorRegistration {

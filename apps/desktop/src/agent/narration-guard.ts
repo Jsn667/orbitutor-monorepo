@@ -1,7 +1,7 @@
 import type { ToolCallHooks } from "@earendil-works/pi-agent-core";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
-import { QUESTION_TOOLS } from "../core/pending.ts";
-import { SEND_TO_USER_TOOL, sendToUserText } from "../core/native-messages.ts";
+import { QUESTION_TOOLS } from "@orbitutor/core/pending";
+import { SEND_TO_USER_TOOL, sendToUserText } from "@orbitutor/core/native-messages";
 import { sendToUserApplies } from "./tools/send-to-user.ts";
 
 export const NARRATION_GUARD_MAX_BLOCKS = 2;

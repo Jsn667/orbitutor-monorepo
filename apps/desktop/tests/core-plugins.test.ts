@@ -4,7 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { test, type TestContext } from "node:test";
 import { createPluginHost, type PluginHostDependencies } from "../src/server/plugin-host.ts";
-import type { PluginBackendContext } from "../src/core/plugins.ts";
+import type { PluginBackendContext } from "@orbitutor/core/plugins";
 
 function fixture(t: TestContext) {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "lh-core-host-"));

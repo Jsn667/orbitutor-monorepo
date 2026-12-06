@@ -38,7 +38,7 @@ import { startForkServer, type DevServer } from "./fork-server";
 
 const FORK = process.env.LH_FORK_DIR
 	? path.resolve(process.env.LH_FORK_DIR)
-	: path.resolve(import.meta.dirname, "../../../orbitutor");
+	: path.resolve(import.meta.dirname, "../../../desktop");
 
 const require = createRequire(import.meta.url);
 const { createPhoneAccessStore, createPhoneGateway } = require(
@@ -54,7 +54,7 @@ const GOLDEN_PRACTICE = "chat_mv293wv5_10656952";
 const COST_NOW = Date.parse("2026-11-23T12:00:00.000Z");
 
 type Fork = {
-	pinned: typeof import("../../../orbitutor/tests/helpers/pinned-fetch.ts");
+	pinned: typeof import("../../../desktop/tests/helpers/pinned-fetch.ts");
 	chainRows: any;
 	costFormat: any;
 	viewModel: any;
@@ -95,13 +95,13 @@ before(async () => {
 	const load = (file: string) => import(path.join(FORK, file));
 	fork = {
 		pinned: await load("tests/helpers/pinned-fetch.ts"),
-		chainRows: await load("src/core/chain-rows.ts"),
-		costFormat: await load("src/core/graph-cost-format.ts"),
-		viewModel: await load("src/core/graph-view-model.ts"),
-		stats: await load("src/core/session-stats.ts"),
-		usage: await load("src/core/usage-format.ts"),
-		context: await load("src/core/context-usage.ts"),
-		native: await load("src/core/native-messages.ts"),
+		chainRows: await load("../../packages/core/src/chain-rows.ts"),
+		costFormat: await load("../../packages/core/src/graph-cost-format.ts"),
+		viewModel: await load("../../packages/core/src/graph-view-model.ts"),
+		stats: await load("../../packages/core/src/session-stats.ts"),
+		usage: await load("../../packages/core/src/usage-format.ts"),
+		context: await load("../../packages/core/src/context-usage.ts"),
+		native: await load("../../packages/core/src/native-messages.ts"),
 	};
 	// A COPY of the golden data in a new temp folder, ready before the server
 	// starts (the server reads the settings once). Never the real data folder.

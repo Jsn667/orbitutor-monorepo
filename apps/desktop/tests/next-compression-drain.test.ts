@@ -6,7 +6,8 @@ import { fileURLToPath } from "node:url";
 import { verifyCompressionRuntime } from "../scripts/smoke-compression-runtime.mjs";
 
 test("Next compression keeps drain listeners bounded through backpressure, payload delivery and disconnect", { timeout: 35_000 }, () => {
-	const root = fileURLToPath(new URL("../", import.meta.url));
+	// The monorepo root: npm workspaces hoist next into its node_modules.
+	const root = fileURLToPath(new URL("../../../", import.meta.url));
 	const report = verifyCompressionRuntime(path.resolve(root));
 	assert.deepEqual(report.cases.map((item: { mode: string }) => item.mode), ["/node", "/web", "/identity", "/no-transform", "/abort"]);
 });

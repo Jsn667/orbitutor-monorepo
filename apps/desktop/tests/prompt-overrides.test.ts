@@ -38,7 +38,7 @@ process.env.LH_DATA_DIR = TMP_DATA;
 const { PROMPTS_OVERRIDE_DIR } = await import("../config.ts");
 const teacherAgent = await import("../src/agent/teacher-agent.ts");
 const { allSegmentPaths, effectivePromptSegments } = await import("../src/agent/prompt-segments.ts");
-const { isValidSegmentPath } = await import("../src/core/prompt-segments.ts");
+const { isValidSegmentPath } = await import("@orbitutor/core/prompt-segments");
 const { promptOverrides } = await import("../src/store/prompt-overrides.ts");
 // Route-level pins drive the actual app/api handlers (framework-free
 // Request/Response), isolated under the same temp LH_DATA_DIR.

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type RefObject } from "react";
-import type { PluginComposerProps, PluginDictationProps, PluginStandardComposerProps } from "@/src/core";
+import type { PluginComposerProps, PluginDictationProps, PluginStandardComposerProps } from "@orbitutor/core";
 import { Composer } from "@/components/composer";
 import type { Dictation } from "@/components/dictation";
 import { claimPluginInputFocus, PluginDictationControl, usePluginDictation } from "@/components/plugin-dictation";

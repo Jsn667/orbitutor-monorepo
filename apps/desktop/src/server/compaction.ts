@@ -44,9 +44,9 @@ import {
 	type ChatRecord,
 	type LhMessage,
 	type LhMarkerMessage,
-} from "../core/index.ts";
-import { emit } from "../core/events.ts";
-import type { ChatStore } from "../core/ports.ts";
+} from "@orbitutor/core";
+import { emit } from "@orbitutor/core/events";
+import type { ChatStore } from "@orbitutor/core/ports";
 import type { PiEngine } from "../agent/models.ts";
 import { runSubagent } from "../agent/subagents/pi-run.ts";
 import { isTurnRunning } from "./turn-liveness.ts";

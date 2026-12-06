@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import type { PluginTreeContent, PluginTreeProps, PluginTreeRow, PluginUiCallback, PluginUiContent } from "@/src/core";
+import type { PluginTreeContent, PluginTreeProps, PluginTreeRow, PluginUiCallback, PluginUiContent } from "@orbitutor/core";
 import { TreeCell, TreeCheckbox, TreeDisclosure, TreeGuide, TreeHeader, TreeRow, TreeSelectionSpacer, TreeSeparator, treeBranchLayout } from "./tree-presentation";
 import { navigateTreeRows } from "./tree-navigation";
 import { useOptionalInteractionLayers, isInteractionElementVisible } from "./interaction-layers";

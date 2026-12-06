@@ -1,4 +1,4 @@
-import { messageAnchorId, type TutorCitation } from "@/src/core";
+import { messageAnchorId, type TutorCitation } from "@orbitutor/core";
 import { scrollSessionTarget, type SessionScrollContext } from "./session-navigation";
 import { resolveCitationRange, sourceElements } from "./selection-text";
 

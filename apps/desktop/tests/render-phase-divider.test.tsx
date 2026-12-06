@@ -13,7 +13,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { PhaseChip, PhaseDivider, planNodeCount } from "../components/phase-divider.tsx";
-import { teachStepIndex } from "../src/core/phases.ts";
+import { teachStepIndex } from "@orbitutor/core/phases";
 
 describe("PhaseChip (header)", () => {
 	it("renders the learner-facing label — no colored dot (phase color retired)", () => {

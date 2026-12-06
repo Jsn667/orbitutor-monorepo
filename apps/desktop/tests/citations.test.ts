@@ -4,7 +4,7 @@ import {
 	CITATION_MAX_TEXT_LENGTH, citationLabel, citationsToReadableText, collectCitations, createTextSelector,
 	expandCitationsForModel, findCitationText, parseCitationHref, serializeCitation, withCitationComment,
 	type TutorCitation,
-} from "../src/core/citations.ts";
+} from "@orbitutor/core/citations";
 
 const base: TutorCitation = { version: 1, chatId: "chat_1", messageId: "msg_9", text: "the derivatives multiply", start: 4, end: 28, prefix: "and ", suffix: " here" };
 const hrefOf = (link: string) => link.slice(link.indexOf("(") + 1, -1);

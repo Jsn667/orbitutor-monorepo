@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { FolderIcon, FunnelIcon } from "lucide-react";
-import { graphFolderCheck, toggleGraphFolder, type SourceFolder, type SourceOrganization } from "@/src/core";
+import { graphFolderCheck, toggleGraphFolder, type SourceFolder, type SourceOrganization } from "@orbitutor/core";
 import { usePopoverDismiss } from "@/components/popover-dismiss";
 import { useInteractionLayers, type CloseReason } from "@/components/interaction-layers";
 import { INTERACTION_LAYER_Z_BASE } from "@/components/host-dialog";

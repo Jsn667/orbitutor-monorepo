@@ -23,7 +23,7 @@
  */
 
 import type { AgentTool } from "@earendil-works/pi-agent-core";
-import { healEncodedArguments } from "../../core/argument-heal.ts";
+import { healEncodedArguments } from "@orbitutor/core/argument-heal";
 
 export { healEncodedArguments };
 

@@ -6,8 +6,8 @@ import { spawnSync } from "node:child_process";
 import { Agent } from "@earendil-works/pi-agent-core";
 import { after, afterEach, test } from "node:test";
 import { createFauxCore, fauxAssistantMessage } from "@earendil-works/pi-ai";
-import { toLlmMessages, type LhMessage } from "../src/core/native-messages.ts";
-import { buildSubagentSteer, type JobKind, type SteerMessage } from "../src/core/contracts.ts";
+import { toLlmMessages, type LhMessage } from "@orbitutor/core/native-messages";
+import { buildSubagentSteer, type JobKind, type SteerMessage } from "@orbitutor/core/contracts";
 
 // Install isolation before importing any storage/configuration composition.
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), "lh-job-delivery-"));

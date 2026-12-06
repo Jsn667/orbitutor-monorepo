@@ -21,7 +21,7 @@
  * second writer. Handoff restores the teacher TTL with a fresh timestamp.
  */
 
-import { emit } from "../core/events.ts";
+import { emit } from "@orbitutor/core/events";
 import { clearTurnFailure } from "./turn-runs.ts";
 
 interface TurnOwner {

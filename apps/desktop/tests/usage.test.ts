@@ -5,8 +5,8 @@ import { chatStore } from "../src/store/chats.ts";
 import { graphStore } from "../src/store/graph.ts";
 import { PATHS, SOURCES_FILE } from "../config.ts";
 import { callCost, jobCost, sessionCost, turnCost } from "../src/server/pricing.ts";
-import { sumSteps } from "../src/core/prices.ts";
-import type { CallUsage, ExtractionRunUsage, JobRecord, TurnUsage } from "../src/core/contracts.ts";
+import { sumSteps } from "@orbitutor/core/prices";
+import type { CallUsage, ExtractionRunUsage, JobRecord, TurnUsage } from "@orbitutor/core/contracts";
 
 const call = (over: Partial<CallUsage> = {}): CallUsage => ({
 	inputTokens: 0, outputTokens: 0, cacheReadTokens: undefined,

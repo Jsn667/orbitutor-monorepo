@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import type { ChatStore, GraphStore } from "../src/core/ports.ts";
+import type { ChatStore, GraphStore } from "@orbitutor/core/ports";
 import { createPluginLearningData } from "../src/server/plugin-learning.ts";
 
 it("plugin learning reader preserves native data and provides reads only", () => {

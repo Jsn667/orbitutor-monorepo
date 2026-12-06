@@ -1,0 +1,55 @@
+# OrbiTutor
+
+An open-source tutor for your Mac and iPhone, based on [LearnHarness](https://github.com/amosblomqvist/learnharness) by Amos Blomqvist. This monorepo holds every part of it:
+
+| Path            | What                                                                  | Stack                                    |
+| --------------- | --------------------------------------------------------------------- | ---------------------------------------- |
+| `apps/desktop`  | The desktop app (the LearnHarness fork with Phone Access)             | Next.js 16 + Electron                    |
+| `apps/mobile`   | The iPhone app, a remote for the desktop app                          | Expo 58 / React Native                   |
+| `apps/website`  | orbitutor.com                                                         | Next.js on Cloudflare Workers (OpenNext) |
+| `packages/core` | `@orbitutor/core`: the pure core that the desktop and the phone share | TypeScript source, no build step         |
+
+## Setup
+
+1. Install [Nix](https://determinate.systems/nix-installer/) and, if you like, [direnv](https://direnv.net/) with nix-direnv.
+2. Enter the dev shell: `nix develop`, or `direnv allow` once. It gives Node 26, watchman, the JDK, CocoaPods, Maestro, Wrangler and git-filter-repo. Xcode and the Android SDK stay system installs.
+3. Install the JavaScript dependencies for every workspace: `npm ci`.
+4. Prepare the desktop's source plugins: `npm run plugins:setup -w apps/desktop`.
+
+## Dev loop
+
+```bash
+npm run dev                      # install what changed, then start all three apps
+npm run dev -- mobile            # one app in the foreground (Expo's keys work)
+npm run dev -- desktop website   # any subset
+npm run dev -- --no-electron     # the desktop's Next server without the Electron window
+npm run dev -- --install-only    # installs only
+```
+
+`scripts/dev.sh` enters the Nix dev shell when Nix is installed, runs `npm ci` only when a `package.json` or the lockfile changed, and runs the desktop's `plugins:setup` only when a plugin lockfile changed. It then starts the desktop (Next on http://localhost:3000 plus Electron), the website (http://localhost:3001) and the Expo dev server (Metro on :8081) together, with one prefixed log. Ctrl+C stops all of them. The iPhone needs a development build once: `npm run ios -w apps/mobile`.
+
+## Everyday commands
+
+[Turborepo](https://turborepo.com) runs the tasks of every workspace (`turbo.json`), in dependency order and with a local cache in `.turbo/`.
+
+```bash
+npm run dev:desktop     # the desktop app (next dev + Electron)
+npm run dev:mobile      # the Expo dev server
+npm run dev:website     # orbitutor.com on next dev
+npm run typecheck       # every workspace
+npm run lint
+npm test                # the website's tests build it first (turbo.json)
+npx turbo run test --filter=orbitutor-mobile   # one workspace
+```
+
+Run any other script of one workspace with `-w`, for example `npm run e2e:test -w apps/mobile`. Add a dependency to the workspace that uses it (`npm install <pkg> -w apps/desktop`; for the phone, `npx expo install <pkg>` inside `apps/mobile`). npm hoists the packages into the root `node_modules`, and the one root `package-lock.json` pins all of them.
+
+Each app keeps its own rules in its `AGENTS.md` and its docs: `apps/desktop/docs/`, `apps/mobile/docs/` and `apps/website/README.md`.
+
+## Upstream LearnHarness
+
+The desktop app follows LearnHarness releases. Merge one with `npm run sync-upstream` (in the Nix shell). The script moves upstream's core files to `packages/core` and points their imports at `@orbitutor/core`; `apps/mobile/docs/UPSTREAM-SYNC.md` has the steps.
+
+## License
+
+AGPL-3.0-only. See `apps/desktop/LICENSE` and `apps/mobile/LICENSE`.

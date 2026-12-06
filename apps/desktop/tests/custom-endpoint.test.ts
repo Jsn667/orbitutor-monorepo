@@ -18,10 +18,10 @@ import {
 	parseModelIds,
 	sanitizeCustomModelOverrides,
 	sanitizeUserSettings,
-} from "../src/core/settings.ts";
-import { resolveSettings } from "../src/core/settings-resolution.ts";
+} from "@orbitutor/core/settings";
+import { resolveSettings } from "@orbitutor/core/settings-resolution";
 import { parseCustomModelOverridesBody } from "../src/server/settings-body.ts";
-import { CUSTOM_PROVIDER } from "../src/core/auth-keys.ts";
+import { CUSTOM_PROVIDER } from "@orbitutor/core/auth-keys";
 import {
 	buildOpenAiCompatibleProvider,
 	discoverModels,

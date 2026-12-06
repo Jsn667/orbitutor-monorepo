@@ -5,7 +5,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { it, mock } from "node:test";
 import { installPluginLocal } from "../scripts/install-plugin-local.mjs";
-import { parsePluginManifest } from "../src/core/plugins.ts";
+import { parsePluginManifest } from "@orbitutor/core/plugins";
 
 const helper = path.resolve(import.meta.dirname, "../scripts/install-plugin-local.mjs");
 function fixture(run: (f: { root: string; project: string; directory: string; installed: string; write: (name: string, data: string) => void; manifest: Record<string, unknown> }) => void) {

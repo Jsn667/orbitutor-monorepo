@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from "react";
-import type { PluginSurfaceTarget } from "@/src/core";
+import type { PluginSurfaceTarget } from "@orbitutor/core";
 import { useInteractionLayers } from "./interaction-layers";
 import { findSurfaceBoundary, registerSurfaceBoundary } from "./plugin-surface-targets";
 

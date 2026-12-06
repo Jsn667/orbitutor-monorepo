@@ -10,13 +10,13 @@ import { createPluginInference, type PluginInferenceDeps } from "../src/server/p
 import { createPluginAgentService } from "../src/agent/plugin-agents.ts";
 import { createPluginAgentRecordStore } from "../src/store/plugin-agent-records.ts";
 import { createPluginLearningData } from "../src/server/plugin-learning.ts";
-import type { PluginAgentRecord, PluginAgentSnapshot } from "../src/core/plugin-agents.ts";
-import type { PluginNotification } from "../src/core/plugins.ts";
-import type { PluginWorkerService } from "../src/core/plugin-workers.ts";
-import type { ModelCatalogResponse } from "../src/core/contracts/models.ts";
-import type { ChatRecord, ChatSummary } from "../src/core/contracts/chat.ts";
-import type { ChatStore, GraphStore } from "../src/core/ports.ts";
-import type { ServerEvent } from "../src/core/events.ts";
+import type { PluginAgentRecord, PluginAgentSnapshot } from "@orbitutor/core/plugin-agents";
+import type { PluginNotification } from "@orbitutor/core/plugins";
+import type { PluginWorkerService } from "@orbitutor/core/plugin-workers";
+import type { ModelCatalogResponse } from "@orbitutor/core/contracts/models";
+import type { ChatRecord, ChatSummary } from "@orbitutor/core/contracts/chat";
+import type { ChatStore, GraphStore } from "@orbitutor/core/ports";
+import type { ServerEvent } from "@orbitutor/core/events";
 
 /** Hypothetical integration package, NOT a product feature. The backend uses
  * only its public context and Node builtins; it cannot import test/host internals.

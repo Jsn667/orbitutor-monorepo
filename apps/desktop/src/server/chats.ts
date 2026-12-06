@@ -1,8 +1,8 @@
 import { abortExtraction, extractionStatuses } from "../agent/subagents/extraction.ts";
 import { isJobLive } from "../agent/subagents/aborts.ts";
-import { coverageOf } from "../core/coverage.ts";
-import { deleteChatTraces, type ChatDeleteMode, type ChatDeletionStats } from "../core/graph-deletion.ts";
-import { titleFromPrompt } from "../core/contracts.ts";
+import { coverageOf } from "@orbitutor/core/coverage";
+import { deleteChatTraces, type ChatDeleteMode, type ChatDeletionStats } from "@orbitutor/core/graph-deletion";
+import { titleFromPrompt } from "@orbitutor/core/contracts";
 import { graphRevision } from "./graph.ts";
 import { stores } from "./stores.ts";
 import { isTurnRunning } from "./turn-liveness.ts";
@@ -24,7 +24,7 @@ import { sideChats } from "./side-chat.ts";
 
 export const { createChat, getChat, listChats } = stores.chatStore;
 export { titleFromPrompt };
-export type { ChatDeleteMode, ChatDeletionStats } from "../core/graph-deletion.ts";
+export type { ChatDeleteMode, ChatDeletionStats } from "@orbitutor/core/graph-deletion";
 
 /** How long the wind-down wait may take before the caller gets a retryable
  *  503 (an aborted extraction ends at its next model-call boundary —

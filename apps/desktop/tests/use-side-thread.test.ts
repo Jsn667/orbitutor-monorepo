@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { sideThreadReducer as reduce, type SideThreadState } from "../components/use-side-thread.ts";
-import type { SideChatThread } from "../src/core/contracts/chat.ts";
+import type { SideChatThread } from "@orbitutor/core/contracts/chat";
 
 const anchor = { kind: "composer" as const };
 const thread: SideChatThread = { id: "side_lesson", anchor: { messageId: "lesson", partId: "lesson-t0", blockIndex: 0, blockText: "Explanation" },

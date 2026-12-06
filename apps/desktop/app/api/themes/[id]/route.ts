@@ -5,7 +5,7 @@
  * every color override stays exactly as it was.
  */
 
-import { isBuiltinThemeId } from "@/src/core";
+import { isBuiltinThemeId } from "@orbitutor/core";
 import { readSettingsRecord, themeStore, writeSettingsRecord } from "@/src/server";
 
 export const dynamic = "force-dynamic";

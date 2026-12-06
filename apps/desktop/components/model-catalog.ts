@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { ModelCatalogRefreshResponse, ModelCatalogResponse } from "@/src/core";
+import type { ModelCatalogRefreshResponse, ModelCatalogResponse } from "@orbitutor/core";
 import { onSettingsSaved } from "@/components/settings-signal";
 
 // Shared stale-while-revalidate catalog. Metadata refreshes retain the last

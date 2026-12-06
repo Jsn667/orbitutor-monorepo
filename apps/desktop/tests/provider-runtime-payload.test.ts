@@ -8,7 +8,8 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const script = fileURLToPath(new URL("../scripts/smoke-provider-runtime.mjs", import.meta.url));
-const checkout = fileURLToPath(new URL("..", import.meta.url));
+// The monorepo root: npm workspaces hoist the Pi SDKs into its node_modules.
+const checkout = fileURLToPath(new URL("../../..", import.meta.url));
 const run = (payload: string) => spawnSync(process.execPath, [script, "--standalone", payload], { encoding: "utf8", timeout: 40_000 });
 
 describe("offline native Pi Google initialization gate", () => {

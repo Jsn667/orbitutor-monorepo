@@ -21,16 +21,20 @@ process.env.LH_DATA_DIR = tmp;
 try {
 	const { graphView, graphCosts } = await import(path.join(fork, "src/server/graph.ts"));
 	const { sourceDirectory } = await import(path.join(fork, "src/server/source-organization.ts"));
-	const { buildChainRows } = await import(path.join(fork, "src/core/chain-rows.ts"));
+	const { buildChainRows } = await import(path.join(fork, "../../packages/core/src/chain-rows.ts"));
 	const { isNodeVisible, seedMissingNodePositions } = await import(
-		path.join(fork, "src/core/graph-view-model.ts")
+		path.join(fork, "../../packages/core/src/graph-view-model.ts")
 	);
 	const { propositionSessionHref } = await import(
-		path.join(fork, "src/core/session-navigation.ts")
+		path.join(fork, "../../packages/core/src/session-navigation.ts")
 	);
-	const { DEFAULT_RENDER_SETTINGS } = await import(path.join(fork, "src/core/render-settings.ts"));
-	const costFormat = await import(path.join(fork, "src/core/graph-cost-format.ts"));
-	const { displayCostTotals } = await import(path.join(fork, "src/core/graph-view-model.ts"));
+	const { DEFAULT_RENDER_SETTINGS } = await import(
+		path.join(fork, "../../packages/core/src/render-settings.ts")
+	);
+	const costFormat = await import(path.join(fork, "../../packages/core/src/graph-cost-format.ts"));
+	const { displayCostTotals } = await import(
+		path.join(fork, "../../packages/core/src/graph-view-model.ts")
+	);
 
 	const snapshot = graphView();
 	const directory = sourceDirectory.read();

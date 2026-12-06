@@ -11,8 +11,8 @@ import {
 	graphCostSummary as foldGraphCostSummary,
 	type CostSummaryInput,
 	type GraphCostSummary,
-} from "../src/core/cost-summary.ts";
-import type { CallUsage, ExtractionRunUsage } from "../src/core/contracts.ts";
+} from "@orbitutor/core/cost-summary";
+import type { CallUsage, ExtractionRunUsage } from "@orbitutor/core/contracts";
 import { callCost } from "../src/server/pricing.ts";
 const graphCostSummary = (input: CostSummaryInput) => foldGraphCostSummary(input, callCost);
 

@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";
-import { CONFIDENCE_STOPS } from "@/src/core";
+import { CONFIDENCE_STOPS } from "@orbitutor/core";
 
 /**
  * The confidence RAIL — the slider's paint, shared by two surfaces so they

@@ -18,9 +18,9 @@
  * middle" report) until a drag annealed them back. arg_ ids are stable
  * (minted from the chain ledger), so persisting them is sound.
  */
-import type { Position } from "../core/contracts.ts";
-import { deriveView, getGraph } from "../core/graph.ts";
-import { settleGraphLayout } from "../core/layout-settle.ts";
+import type { Position } from "@orbitutor/core/contracts";
+import { deriveView, getGraph } from "@orbitutor/core/graph";
+import { settleGraphLayout } from "@orbitutor/core/layout-settle";
 import { stores } from "./stores.ts";
 
 /** Max |x| or |y| accepted — NaN/Infinity clamp here, absurd too. */

@@ -17,7 +17,7 @@ import {
 	repairMathForDisplay, healOverescapedCommands, restoreMathEscapes,
 	parseQuizInput, parseAskInput, parseExplainInput, activeProblemOf, projectView,
 	toLlmMessages, type LhMessage, type ArtifactPartProps,
-} from "../src/core/index.ts";
+} from "@orbitutor/core";
 
 const tex = String.raw`\nabla f(x) \in \mathbb{R}^{m \times n}`;
 const clean = `$${tex}$`;

@@ -1,5 +1,5 @@
 import { DOMParser } from "linkedom";
-import { embedLearnerImage, LEARNER_IMAGE_HREF } from "../../core/learner-image-svg.ts";
+import { embedLearnerImage, LEARNER_IMAGE_HREF } from "@orbitutor/core/learner-image-svg";
 
 /** Structural annotation protocol, not a claim to prove visibility or mark accuracy.
  * Annotation rendering keeps strict native input, without ordinary figure repairs.

@@ -6,7 +6,7 @@ import { parseHTML } from "linkedom";
 import { HostDialog } from "../components/host-dialog.tsx";
 import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
 import { KeyboardSection } from "../components/settings/keyboard-section.tsx";
-import { loadOverrides } from "../src/core/keyboard.ts";
+import { loadOverrides } from "@orbitutor/core/keyboard";
 import { installModalDom } from "./modal-dom.ts";
 
 let root: Root | undefined, cleanup: (() => void) | undefined;

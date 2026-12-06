@@ -1,8 +1,8 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { randomUUID } from "node:crypto";
-import type { PluginAgentRecord } from "../core/plugin-agents.ts";
-import type { PluginAgentRecordStore } from "../core/ports.ts";
+import type { PluginAgentRecord } from "@orbitutor/core/plugin-agents";
+import type { PluginAgentRecordStore } from "@orbitutor/core/ports";
 
 function safeId(id: string): void {
 	if (typeof id !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) throw new Error("Invalid plugin agent identifier");

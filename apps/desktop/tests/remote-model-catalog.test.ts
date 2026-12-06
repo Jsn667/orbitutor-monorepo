@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 import { normalizeContext } from "@earendil-works/pi-ai";
-import { AUTH_PROVIDER_ENV_VARS } from "../src/core/auth-keys.ts";
+import { AUTH_PROVIDER_ENV_VARS } from "@orbitutor/core/auth-keys";
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "lh-manual-catalog-"));
 const snapshot = path.join(scratch, "model-catalog.json");

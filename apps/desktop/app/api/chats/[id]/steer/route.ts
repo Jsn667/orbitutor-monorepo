@@ -10,7 +10,7 @@
 // back to a plain text send (the settle race). Stranding safety: the
 // registry copy survives a question termination or abort and rides the
 // chat's next run.
-import { ChatInputError, parseUserSteerInput } from "@/src/core";
+import { ChatInputError, parseUserSteerInput } from "@orbitutor/core";
 import { getChat, prepareAndSteerChat } from "@/src/server";
 
 export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> {

@@ -1,7 +1,7 @@
 /**
- * The shared OrbiTutor code that the phone uses, from the desktop fork
- * (../orbitutor, see metro.config.js). Import shared code from here only,
- * so one file shows what the phone takes from the fork.
+ * The shared OrbiTutor code that the phone uses, from the @orbitutor/core
+ * workspace package (packages/core). Import shared code from here only, so
+ * one file shows what the phone takes from the core.
  */
 export {
 	SessionModel,
@@ -10,7 +10,7 @@ export {
 	type SessionState,
 	type SessionStatus,
 	type SteerQueueItem,
-} from "@lh/components/session-core";
+} from "@orbitutor/core/session-core";
 export {
 	AUTH_PROVIDER_KEYS,
 	CLAUDE_CODE_PROVIDER,
@@ -56,10 +56,10 @@ export {
 	type QuestionDraft,
 	type QuestionAnswerData,
 	type QuestionData,
-} from "@lh/src/core";
+} from "@orbitutor/core";
 // The desktop's display repair for an SVG figure (issue 19): it adds the
 // SVG namespace and writes &nbsp; as a number. Pure, no imports.
-export { svgImageSource } from "@lh/lib/svg-image-source";
+export { svgImageSource } from "@orbitutor/core/svg-image-source";
 // The plan graph layout (issue 05 slice 0): dagre placement and edge paths,
 // with no DOM. Since upstream v0.7.0 the desktop has its own layout with a
 // font measure; the fork keeps this copy for the phone (src/core/plan-layout-phone.ts).
@@ -80,7 +80,7 @@ export {
 	edgePathD,
 	wrapTitle,
 	type LayoutNode,
-} from "@lh/src/core/plan-layout-phone";
+} from "@orbitutor/core/plan-layout-phone";
 // The desktop folder order (issue 20): the Chains folders and their order.
 // Import the files directly: the src/core barrel is not needed here.
 export {
@@ -88,15 +88,15 @@ export {
 	type FolderLevelItem,
 	type FolderTree,
 	type FolderTreeSource,
-} from "@lh/src/core/folder-order";
+} from "@orbitutor/core/folder-order";
 export type {
 	OrganizationAction,
 	SourceDirectory,
 	SourceFolder,
 	SourceOrganization,
-} from "@lh/src/core/source-organization";
+} from "@orbitutor/core/source-organization";
 // The desktop rule for "this folder is empty" (no subfolder, no placed source).
-export { folderIsEmpty } from "@lh/src/core/source-organization";
+export { folderIsEmpty } from "@orbitutor/core/source-organization";
 export type {
 	Cluster,
 	GraphChain,
@@ -105,7 +105,7 @@ export type {
 	GraphSnapshot,
 	Position,
 	ProvenancePoint,
-} from "@lh/src/core/contracts/graph";
+} from "@orbitutor/core/contracts/graph";
 // Session stats (issue 08 slice E): the desktop stats bar strings and the
 // session usage folds. Import the files directly.
 export {
@@ -116,21 +116,21 @@ export {
 	formatUsd,
 	planCostLabel,
 	prettyModel,
-} from "@lh/src/core/usage-format";
+} from "@orbitutor/core/usage-format";
 export {
 	sessionCacheHitRate,
 	subscriptionLabel,
 	subscriptionLabels,
 	type SessionPricing,
-} from "@lh/src/core/prices";
-export type { ChatSettings, TurnUsage } from "@lh/src/core/contracts/chat";
+} from "@orbitutor/core/prices";
+export type { ChatSettings, TurnUsage } from "@orbitutor/core/contracts/chat";
 // The stats bar strings: the desktop stats bar uses the same function.
 export {
 	sessionStatsSummary,
 	type SessionStatsInput,
 	type SessionStatsSummary,
 	type SessionStatsTurn,
-} from "@lh/src/core/session-stats";
+} from "@orbitutor/core/session-stats";
 // The Graph tab (issue 08): the desktop chain rows, the graph view helpers,
 // the canvas math and the session links. Import the files directly: the
 // src/core barrel brings node:crypto.
@@ -145,13 +145,13 @@ export {
 	type ChainSort,
 	type ChainSortCol,
 	type ChainSourceGroup,
-} from "@lh/src/core/chain-rows";
-export { formatChainLine, type ReasoningChain } from "@lh/src/core/chains";
+} from "@orbitutor/core/chain-rows";
+export { formatChainLine, type ReasoningChain } from "@orbitutor/core/chains";
 export {
 	displayCostTotals,
 	isNodeVisible,
 	seedMissingNodePositions,
-} from "@lh/src/core/graph-view-model";
+} from "@orbitutor/core/graph-view-model";
 export {
 	CLICK_SLOP,
 	CLUSTER_LIGHTNESS,
@@ -185,13 +185,13 @@ export {
 	type EdgeGlyphs,
 	type RegionAnchor,
 	type RegionSplat,
-} from "@lh/src/core/graph-canvas-geometry";
+} from "@orbitutor/core/graph-canvas-geometry";
 export {
 	firstSourceTextParts,
 	messageIdFromHash,
 	propositionSessionHref,
-} from "@lh/src/core/session-navigation";
-export type { GraphCostSummary, RecentRun, StageCost } from "@lh/src/core/cost-summary";
+} from "@orbitutor/core/session-navigation";
+export type { GraphCostSummary, RecentRun, StageCost } from "@orbitutor/core/cost-summary";
 // The graph pipeline cost labels (issue 08 slice F): the cost number, the
 // cost sheet and the run pills, the same code as the desktop panel.
 export {
@@ -203,7 +203,7 @@ export {
 	stageCostLabel,
 	stageTokensLabel,
 	stageUnpricedCount,
-} from "@lh/src/core/graph-cost-format";
+} from "@orbitutor/core/graph-cost-format";
 // The local store (issue 09): the storage ports, the record shapes and the
 // folds that the desktop's fs adapters run on each write. Import the files
 // directly.
@@ -214,7 +214,7 @@ export type {
 	JobPatch,
 	JobStore,
 	SettingsStore,
-} from "@lh/src/core/ports";
+} from "@orbitutor/core/ports";
 export {
 	CURRENT_CHAT_VERSION,
 	type ChatRecord,
@@ -222,13 +222,13 @@ export {
 	type ExtractionRunUsage,
 	type ImageSnapshot,
 	type SideChatThread,
-} from "@lh/src/core/contracts/chat";
+} from "@orbitutor/core/contracts/chat";
 export {
 	CURRENT_GRAPH_FORMAT_VERSION,
 	type CoverageEntry,
 	type NotesSource,
 	type SessionCheckpoint,
-} from "@lh/src/core/contracts/graph";
-export type { JobRecord } from "@lh/src/core/contracts/jobs";
-export { danglingQuestionOf, problemCountOf } from "@lh/src/core/native-messages";
-export { sanitizeUserSettings, type UserSettings } from "@lh/src/core/settings";
+} from "@orbitutor/core/contracts/graph";
+export type { JobRecord } from "@orbitutor/core/contracts/jobs";
+export { danglingQuestionOf, problemCountOf } from "@orbitutor/core/native-messages";
+export { sanitizeUserSettings, type UserSettings } from "@orbitutor/core/settings";

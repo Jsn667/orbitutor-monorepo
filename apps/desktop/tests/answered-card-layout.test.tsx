@@ -7,8 +7,8 @@ import { parseHTML } from "linkedom";
 import { AnsweredCard } from "../components/answered-card.tsx";
 import { questionCardStandIn } from "../components/question-dock.tsx";
 import { AppearanceProvider } from "../components/settings/appearance.tsx";
-import { DEFAULT_THEME } from "../src/core/themes.ts";
-import { buildAnswer, normalizeOptions, resolveCorrect, type QuestionData } from "../src/core/question-core.ts";
+import { DEFAULT_THEME } from "@orbitutor/core/themes";
+import { buildAnswer, normalizeOptions, resolveCorrect, type QuestionData } from "@orbitutor/core/question-core";
 
 // Synthetic geometry seam (linkedom has no layout): every box is 100px tall
 // and as wide as its inline width; the card is 1200px inside. Proves the

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { capturePluginSessionView, createPluginSessionActionContext, type PluginSessionViewInput } from "../src/core/plugin-view-context.ts";
-import type { PluginSurfaceTarget } from "../src/core/plugin-ui.ts";
+import { capturePluginSessionView, createPluginSessionActionContext, type PluginSessionViewInput } from "@orbitutor/core/plugin-view-context";
+import type { PluginSurfaceTarget } from "@orbitutor/core/plugin-ui";
 const surfaceTarget = {} as PluginSurfaceTarget;
 function source(): Parameters<typeof capturePluginSessionView>[0] {
   return { sessionId: "one", kind: "teaching", title: "Whole conversation", messages: [{ id: "first", role: "custom", customType: "subagent-steer", content: "Earlier learner message", details: {}, display: true, timestamp: 0 }], transcript: [{ id: "first", role: "user", parts: [{ type: "text", text: "Earlier learner message" }] }],

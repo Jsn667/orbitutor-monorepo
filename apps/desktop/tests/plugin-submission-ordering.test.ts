@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PluginFrontendManager } from "../components/plugin-manager.ts";
 import { PluginSubmissionRunner } from "../components/plugin-submission-runner.ts";
-import type { PluginFrontendContext, PluginInfo, PluginSubmissionTarget, PluginSurfaceTarget } from "../src/core/index.ts";
+import type { PluginFrontendContext, PluginInfo, PluginSubmissionTarget, PluginSurfaceTarget } from "@orbitutor/core";
 
 const target: PluginSubmissionTarget = { type: "text", sessionId: "chat", sessionKind: "teaching", channels: ["content"], surfaceTarget: {} as PluginSurfaceTarget };
 const tick = async () => { for (let i = 0; i < 15; i++) await Promise.resolve(); };

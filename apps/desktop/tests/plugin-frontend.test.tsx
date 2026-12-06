@@ -13,7 +13,7 @@ import { createPluginWindowOwner, importPluginModule, PluginsProvider, PluginWid
 import { ServerEventsProvider, type NotifySource } from "../components/server-events.tsx";
 import { PluginsSection } from "../components/settings/plugins-section.tsx";
 import { SettingsDialogBody } from "../components/settings/settings-dialog.tsx";
-import type { PluginCleanup, PluginFrontendContext, PluginFrontendModule, PluginInfo, ServerEvent } from "../src/core/index.ts";
+import type { PluginCleanup, PluginFrontendContext, PluginFrontendModule, PluginInfo, ServerEvent } from "@orbitutor/core";
 
 function deferred<T>() {
 	let resolve!: (value: T) => void;

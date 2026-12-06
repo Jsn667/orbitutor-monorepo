@@ -7,7 +7,7 @@ import { createRoot } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { QuestionDock } from "../components/question-dock.tsx";
 import { AnsweredCard } from "../components/answered-card.tsx";
-import { newAnswerResult, type QuestionAnswerData } from "../src/core/index.ts";
+import { newAnswerResult, type QuestionAnswerData } from "@orbitutor/core";
 
 const dom = parseHTML("<html><body></body></html>");
 Object.assign(globalThis, { window: dom.window, document: dom.document, Element: dom.window.Element,

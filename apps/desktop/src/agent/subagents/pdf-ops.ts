@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -52,7 +53,11 @@ async function loadPdfjs() {
  *  pdfjs checks endsWith("/") even on Windows: use a literal trailing slash,
  *  NOT path.sep ("\\" on Windows). Node fs accepts this path on every OS. */
 export function standardFontsDir(): string {
-	return path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "node_modules", "pdfjs-dist", "standard_fonts") + "/";
+	const here = path.dirname(fileURLToPath(import.meta.url));
+	// The app's own node_modules, else the monorepo root's (npm workspaces hoist pdfjs-dist there).
+	const local = path.join(here, "..", "..", "..", "node_modules", "pdfjs-dist", "standard_fonts");
+	const dir = existsSync(local) ? local : path.join(here, "..", "..", "..", "..", "..", "node_modules", "pdfjs-dist", "standard_fonts");
+	return dir + "/";
 }
 
 async function openDocument(filePath: string) {

@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronRight } from "lucide-react";
-import type { ArtifactPartProps } from "@/src/core";
+import type { ArtifactPartProps } from "@orbitutor/core";
 
 /**
  * The generic tool-call card (sources v1, 2026-09-19): a quiet, collapsed

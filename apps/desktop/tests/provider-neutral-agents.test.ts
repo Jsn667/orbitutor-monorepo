@@ -18,7 +18,7 @@ import { APP_IDENTITY, piEngineForSpec, type PiEngine } from "../src/agent/model
 import { runVisualMaker } from "../src/agent/subagents/visual-maker.ts";
 import { runPdfReaderAgent } from "../src/agent/subagents/pdf-reader.ts";
 import type { HeadlessApi } from "../src/agent/subagents/headless.ts";
-import { AUTH_PROVIDER_KEYS } from "../src/core/auth-keys.ts";
+import { AUTH_PROVIDER_KEYS } from "@orbitutor/core/auth-keys";
 import { providerEventsDir } from "../src/agent/provider-events.ts";
 
 const OR_KEY = "dummy-openrouter-MUST-NOT-REACH-other-endpoints";

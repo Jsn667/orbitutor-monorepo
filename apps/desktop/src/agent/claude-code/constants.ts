@@ -1,4 +1,4 @@
-export { CLAUDE_CODE_PROVIDER } from "../../core/contracts/claude-code.ts";
+export { CLAUDE_CODE_PROVIDER } from "@orbitutor/core/contracts/claude-code";
 
 export const CLAUDE_CODE_API = "claude-code-cli";
 

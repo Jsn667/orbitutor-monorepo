@@ -29,7 +29,7 @@ import {
 	PROVIDER_KEY_MISSING_CODE,
 	ProviderKeyMissingError,
 	type EmissionStats,
-} from "@/src/core";
+} from "@orbitutor/core";
 
 export const dynamic = "force-dynamic";
 

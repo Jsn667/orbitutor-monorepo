@@ -17,10 +17,10 @@ import { graphStore } from "../src/store/graph.ts";
 const depthArg = process.argv.find((a) => a.startsWith("--depth="));
 const depthMode: "off" | "vertical" | "radial" =
 	depthArg === "--depth=vertical" ? "vertical" : depthArg === "--depth=radial" ? "radial" : "off";
-import { incrementalLayout } from "../src/core/layout.ts";
-import { birthSessionPartition } from "../src/core/session-clusters.ts";
-import { deriveView, getGraph } from "../src/core/graph.ts";
-import type { GraphNode, Position } from "../src/core/contracts.ts";
+import { incrementalLayout } from "@orbitutor/core/layout";
+import { birthSessionPartition } from "@orbitutor/core/session-clusters";
+import { deriveView, getGraph } from "@orbitutor/core/graph";
+import type { GraphNode, Position } from "@orbitutor/core/contracts";
 
 function main() {
 	const t0 = Date.now();

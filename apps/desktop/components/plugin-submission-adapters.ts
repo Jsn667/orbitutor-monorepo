@@ -1,4 +1,4 @@
-import type { AnswerRequest, ChatInput, PluginSubmission, PluginSubmissionImages, QuestionData } from "../src/core/index.ts";
+import type { AnswerRequest, ChatInput, PluginSubmission, PluginSubmissionImages, QuestionData } from "@orbitutor/core";
 export interface BuiltinSubmissionCapture {
 	question: QuestionData;
 	capture(): AnswerRequest;

@@ -13,7 +13,7 @@ import {
 } from "@earendil-works/pi-ai";
 import type { PiEngine } from "../src/agent/models.ts";
 import type { AgentBuildOptions } from "../src/agent/teacher-agent.ts";
-import type { LhMessage } from "../src/core/native-messages.ts";
+import type { LhMessage } from "@orbitutor/core/native-messages";
 
 // Set the data/auth seams BEFORE importing app modules. Do not read local
 // keys, recordings, or learner sessions, even if a dev server is running.
@@ -39,15 +39,15 @@ const { sendToUserTool } = await import("../src/agent/tools/send-to-user.ts");
 const { practiceTools } = await import("../src/agent/tools/practice.ts");
 const { NARRATION_BLOCK_REASON, NARRATION_GUARD_MAX_BLOCKS, SEND_TO_USER_DELIVERY_RULE } = await import("../src/agent/narration-guard.ts");
 const { bareQuestionTools, createProberAgent, createTeacherAgent, createPracticeAgent, composeInstructions } = await import("../src/agent/teacher-agent.ts");
-const { SEND_TO_USER_TOOL, activeProblemOf, asAgentMessages, danglingQuestionOf, newUserMessage, sendToUserText, toLlmMessages, userFacingTextOf } = await import("../src/core/native-messages.ts");
-const { coverageOf, messageFingerprint, messageViewLines, teacherProseBlocks } = await import("../src/core/coverage.ts");
-const { projectView } = await import("../src/core/view.ts");
-const { sessionMarkdown } = await import("../src/core/session-markdown.ts");
+const { SEND_TO_USER_TOOL, activeProblemOf, asAgentMessages, danglingQuestionOf, newUserMessage, sendToUserText, toLlmMessages, userFacingTextOf } = await import("@orbitutor/core/native-messages");
+const { coverageOf, messageFingerprint, messageViewLines, teacherProseBlocks } = await import("@orbitutor/core/coverage");
+const { projectView } = await import("@orbitutor/core/view");
+const { sessionMarkdown } = await import("@orbitutor/core/session-markdown");
 const { transcriptView } = await import("../src/agent/subagents/extraction.ts");
 const { runSubagent } = await import("../src/agent/subagents/pi-run.ts");
 const { persistTurn } = await import("../src/server/turn-service.ts");
 const { runPiTurn } = await import("../src/server/pi/ui-stream.ts");
-const { SessionModel } = await import("../components/session-core.ts");
+const { SessionModel } = await import("@orbitutor/core/session-core");
 const { chatStore } = await import("../src/store/chats.ts");
 const { jobStore } = await import("../src/store/jobs.ts");
 

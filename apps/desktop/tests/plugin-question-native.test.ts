@@ -5,7 +5,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { createFauxCore, fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
-import type { LhMessage } from "../src/core/native-messages.ts";
+import type { LhMessage } from "@orbitutor/core/native-messages";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "lh-native-question-"));
 process.env.LH_DATA_DIR = path.join(root, "data");
@@ -13,13 +13,13 @@ process.env.LH_AUTH_FILE = path.join(root, "auth.json");
 const originalFetch = globalThis.fetch;
 globalThis.fetch = async () => { throw new Error("Unexpected network in isolated native-question tests"); };
 after(() => { globalThis.fetch = originalFetch; fs.rmSync(root, { recursive: true, force: true }); });
-const { preparePluginQuestionType, readPluginQuestionSnapshot } = await import("../src/core/plugin-questions.ts");
+const { preparePluginQuestionType, readPluginQuestionSnapshot } = await import("@orbitutor/core/plugin-questions");
 const { createProberAgent } = await import("../src/agent/teacher-agent.ts");
 const { runPiTurn } = await import("../src/server/pi/ui-stream.ts");
-const { newUserMessage, pendingPluginQuestionOf, toLlmMessages } = await import("../src/core/native-messages.ts");
+const { newUserMessage, pendingPluginQuestionOf, toLlmMessages } = await import("@orbitutor/core/native-messages");
 const { preparePluginQuestionAnswer, preparePluginQuestionDismissal, pluginQuestionCompatibilityAppends, pluginQuestionAvailabilityOf } = await import("../src/server/plugin-questions.ts");
-const { assertPluginQuestionInputAllowed } = await import("../src/core/input-events.ts");
-const { projectView } = await import("../src/core/view.ts");
+const { assertPluginQuestionInputAllowed } = await import("@orbitutor/core/input-events");
+const { projectView } = await import("@orbitutor/core/view");
 const { SubscriptionRequestCycle } = await import("../src/agent/subscription-request-cycle.ts");
 const { persistTurn } = await import("../src/server/turn-service.ts");
 

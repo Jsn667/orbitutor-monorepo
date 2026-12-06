@@ -4,7 +4,7 @@ import { DownloadIcon, MaximizeIcon } from "lucide-react";
 import { useSessionMermaid } from "@/components/session-overlay";
 import { downloadFile } from "@/components/artifacts/download";
 import { ToolCallCard } from "@/components/artifacts/tool-call-card";
-import type { ArtifactPartProps, ImageSnapshot, ShowImageDetails } from "@/src/core";
+import type { ArtifactPartProps, ImageSnapshot, ShowImageDetails } from "@orbitutor/core";
 import { useImageSnapshot } from "./use-image-snapshot";
 
 /**

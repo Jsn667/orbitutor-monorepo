@@ -8,7 +8,7 @@
 import { chatStore } from "../src/store/chats.ts";
 import { graphStore } from "../src/store/graph.ts";
 import { createExtractionPipeline } from "../src/agent/subagents/extraction.ts";
-import { getGraph } from "../src/core/graph.ts";
+import { getGraph } from "@orbitutor/core/graph";
 import { effectiveSettings } from "../src/server/stores.ts";
 
 async function main() {

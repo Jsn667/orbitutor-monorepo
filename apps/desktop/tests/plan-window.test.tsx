@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { PlanMarginalia, planExists } from "../components/plan-window.tsx";
 import type { PopupMessage } from "../components/plan-block.tsx";
 import { blockLayout, chartMeasure, edgePathD, type LayoutNode } from "../components/plan-layout.ts";
-import type { PlanTree } from "../src/core/contracts.ts";
+import type { PlanTree } from "@orbitutor/core/contracts";
 
 // The plan marginalia: the bare diagram in the dock band's right flank —
 // full plan (padded viewBox, meet-fit), statuses + glow live by derivation,

@@ -6,12 +6,12 @@ import { AssistantMessageEventStream } from "@earendil-works/pi-ai/utils/event-s
 import type { PiEngine } from "../agent/models.ts";
 import { CLAUDE_CODE_PROVIDER } from "../agent/claude-code/constants.ts";
 import { markUnadmittedUsage, usageWasAdmitted, type SubscriptionDispatchLifecycle } from "../agent/subscription-request-cycle.ts";
-import type { PluginCallPurpose, PluginModelSpec } from "../core/plugin-agents.ts";
-import type { PluginInference, PluginInferenceOptions, PluginInferenceRequest } from "../core/plugins.ts";
-import type { ModelCatalogResponse } from "../core/contracts/models.ts";
-import { NATIVE_SUBSCRIPTIONS } from "../core/contracts/subscriptions.ts";
-import { providerKeyMissing } from "../core/settings.ts";
-import { validatePluginInferenceOptions as optionsFor } from "../core/plugin-validation.ts";
+import type { PluginCallPurpose, PluginModelSpec } from "@orbitutor/core/plugin-agents";
+import type { PluginInference, PluginInferenceOptions, PluginInferenceRequest } from "@orbitutor/core/plugins";
+import type { ModelCatalogResponse } from "@orbitutor/core/contracts/models";
+import { NATIVE_SUBSCRIPTIONS } from "@orbitutor/core/contracts/subscriptions";
+import { providerKeyMissing } from "@orbitutor/core/settings";
+import { validatePluginInferenceOptions as optionsFor } from "@orbitutor/core/plugin-validation";
 
 /** Complete dependency seam for off-network tests; production defaults are lazy
  * so supplying it never initializes host stores, accounts, or model collections. */

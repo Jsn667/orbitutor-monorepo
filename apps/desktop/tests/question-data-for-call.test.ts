@@ -2,7 +2,7 @@
 // dock builds the same QuestionData (same shuffle, same grading inputs).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildAnswer, questionDataForCall } from "../src/core/question-core.ts";
+import { buildAnswer, questionDataForCall } from "@orbitutor/core/question-core";
 
 const probeInput = {
 	question: "Which one is a photon?",

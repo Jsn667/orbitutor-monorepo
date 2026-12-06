@@ -51,17 +51,17 @@ import {
 	isProviderEnvVar,
 	maskKey,
 	validateKeyShape,
-} from "../core/auth-keys.ts";
+} from "@orbitutor/core/auth-keys";
 import { authStore } from "../store/auth.ts";
 import { isSubscriptionProvider, subscriptionConnected } from "../agent/subscription-connections.ts";
 import { customProviderAvailable, installCustomProviderSource } from "./custom-provider.ts";
 import { claudeCodeAvailable } from "./claude-code-config.ts";
 import { CLAUDE_CODE_PROVIDER } from "../agent/claude-code/constants.ts";
-import { CUSTOM_AUTH_BINDING } from "../core/custom-provider-auth.ts";
+import { CUSTOM_AUTH_BINDING } from "@orbitutor/core/custom-provider-auth";
 
 // Shared HMR-stable provenance lets external CLIs exclude file-only injections
 // without importing this store-backed module into the agent layer.
-import { authEnvRecord as boot } from "../core/auth-env.ts";
+import { authEnvRecord as boot } from "@orbitutor/core/auth-env";
 
 /** Ordinary writable key names. Custom auth writes must use the atomic
  * endpoint-binding seam, never the generic single-key API. */

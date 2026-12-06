@@ -4,8 +4,8 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
-import type { LhMessage } from "../src/core/native-messages.ts";
-import type { JsonValue, PluginQuestionSnapshot, PluginQuestionGradingOutcome } from "../src/core/plugin-questions.ts";
+import type { LhMessage } from "@orbitutor/core/native-messages";
+import type { JsonValue, PluginQuestionSnapshot, PluginQuestionGradingOutcome } from "@orbitutor/core/plugin-questions";
 import type { QuestionTypeResolver } from "../src/server/plugin-questions.ts";
 import type { NativePluginQuestionDefinition } from "../src/agent/plugin-question-tools.ts";
 
@@ -15,7 +15,7 @@ process.env.LH_AUTH_FILE = path.join(root, "auth.json");
 const originalFetch = globalThis.fetch;
 globalThis.fetch = async () => { throw new Error("Unexpected network in isolated grading tests"); };
 after(() => { globalThis.fetch = originalFetch; fs.rmSync(root, { recursive: true, force: true }); });
-const { pendingPluginQuestionOf, toLlmMessages } = await import("../src/core/native-messages.ts");
+const { pendingPluginQuestionOf, toLlmMessages } = await import("@orbitutor/core/native-messages");
 const { preparePluginQuestionSubmission, preparePluginQuestionAnswer, pluginQuestionAvailabilityOf } = await import("../src/server/plugin-questions.ts");
 
 function fixture(grader: (context: any) => unknown = () => false, protocolVersion: 1 | 2 = 2) {

@@ -10,8 +10,8 @@ import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completio
 import { configureProviderSource, piModels } from "../agent/models.ts";
 import { readSettings } from "../store/settings.ts";
 import { CustomBodyLimitError, readBoundedJson } from "./custom-provider-body.ts";
-import { CUSTOM_PROVIDER } from "../core/auth-keys.ts";
-import { customBindingMatches } from "../core/custom-provider-auth.ts";
+import { CUSTOM_PROVIDER } from "@orbitutor/core/auth-keys";
+import { customBindingMatches } from "@orbitutor/core/custom-provider-auth";
 import { customAuthState, customKeyAuthorized } from "./custom-provider-auth.ts";
 import {
 	CUSTOM_MODEL_DEFAULT_CONTEXT_WINDOW,
@@ -20,7 +20,7 @@ import {
 	normalizeBaseUrl,
 	type CustomModel,
 	type CustomModelOverride,
-} from "../core/settings.ts";
+} from "@orbitutor/core/settings";
 
 
 /** Placeholder bearer for keyless endpoints (the OpenAI client needs *a* key). */

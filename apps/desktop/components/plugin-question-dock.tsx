@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, type RefObject } from "react";
-import type { ChatInput } from "@/src/core";
-import { pluginQuestionOccurrenceKey, type PluginQuestionSnapshot } from "@/src/core";
-import type { PluginQuestionDraft } from "./session-core";
+import type { ChatInput } from "@orbitutor/core";
+import { pluginQuestionOccurrenceKey, type PluginQuestionSnapshot } from "@orbitutor/core";
+import type { PluginQuestionDraft } from "@orbitutor/core/session-core";
 import type { QuestionRendererRegistration } from "./plugin-manager";
 import { usePlugins } from "./plugins";
 import { QuestionDockBar } from "./question-dock";

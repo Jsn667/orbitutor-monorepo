@@ -18,7 +18,7 @@ import { code } from "@streamdown/code";
 
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import type { ComponentProps, HTMLAttributes, ReactElement } from "react";
-import type { LhViewMessage } from "@/src/core";
+import type { LhViewMessage } from "@orbitutor/core";
 import {
   createContext,
   memo,
@@ -36,7 +36,7 @@ import {
   type StreamdownProps,
 } from "streamdown";
 import { mdComponents } from "@/components/md-blocks";
-import { repairMathForDisplay, transformMathDelimiters } from "@/src/core";
+import { repairMathForDisplay, transformMathDelimiters } from "@orbitutor/core";
 import { rehypeGluePunctuation } from "@/components/md-nobreak";
 
 export type MessageProps = HTMLAttributes<HTMLDivElement> & {

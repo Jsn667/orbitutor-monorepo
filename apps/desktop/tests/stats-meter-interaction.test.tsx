@@ -7,7 +7,7 @@ import { StatsBar as StatsBarBase } from "../components/stats-bar.tsx";
 import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
 function StatsBar(props: React.ComponentProps<typeof StatsBarBase>) { return <InteractionLayersProvider><StatsBarBase {...props} /></InteractionLayersProvider>; }
 import { notifySettingsSaved } from "../components/settings-signal.ts";
-import type { ModelCatalogResponse, TurnUsage } from "../src/core/index.ts";
+import type { ModelCatalogResponse, TurnUsage } from "@orbitutor/core";
 
 (globalThis as Record<string, unknown>).React = React;
 const dom = parseHTML("<html><body></body></html>");

@@ -4,8 +4,8 @@ import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { parseHTML } from "linkedom";
 import { FilePathChip, PathText } from "../components/file-path-chip.tsx";
-import { quoteFilePath } from "../src/core/file-paths.ts";
-import { serializeCitation } from "../src/core/citations.ts";
+import { quoteFilePath } from "@orbitutor/core/file-paths";
+import { serializeCitation } from "@orbitutor/core/citations";
 
 function documentFor(node: React.ReactNode) {
 	return parseHTML(`<html><body>${renderToStaticMarkup(node)}</body></html>`).document;

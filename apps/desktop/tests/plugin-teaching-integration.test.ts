@@ -4,12 +4,12 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { after, test } from "node:test";
 import { createFauxCore, fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
-import type { ModelCatalogResponse } from "../src/core/contracts/models.ts";
-import type { PluginAgentService } from "../src/core/plugin-agents.ts";
-import type { PluginBackgroundResult, PluginWorkerService } from "../src/core/plugin-workers.ts";
-import type { PluginLearningData } from "../src/core/plugins.ts";
-import type { LhMessage } from "../src/core/native-messages.ts";
-import type { SteerMessage } from "../src/core/contracts/jobs.ts";
+import type { ModelCatalogResponse } from "@orbitutor/core/contracts/models";
+import type { PluginAgentService } from "@orbitutor/core/plugin-agents";
+import type { PluginBackgroundResult, PluginWorkerService } from "@orbitutor/core/plugin-workers";
+import type { PluginLearningData } from "@orbitutor/core/plugins";
+import type { LhMessage } from "@orbitutor/core/native-messages";
+import type { SteerMessage } from "@orbitutor/core/contracts/jobs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "lh-teaching-plugin-"));
 const data = path.join(root, "data");
@@ -29,7 +29,7 @@ const { createTeacherAgent } = await import("../src/agent/teacher-agent.ts");
 const { chatStore } = await import("../src/store/chats.ts");
 const { jobStore } = await import("../src/store/jobs.ts");
 const { registerJobAbort, unregisterJobAbort, isJobLive } = await import("../src/agent/subagents/aborts.ts");
-const { projectView } = await import("../src/core/view.ts");
+const { projectView } = await import("@orbitutor/core/view");
 
 test("external teaching example composes native tools, validated workers, separate delivery and automatic native-record storage", { timeout: 10000 }, async t => {
 	const directory = path.join(data, "plugins");

@@ -20,13 +20,13 @@ const {
 	validateChatSettings,
 	validateModelsSettings,
 } = await import("../src/server/model-catalog.ts");
-import type { EffectiveSlot } from "../src/core/settings-resolution.ts";
+import type { EffectiveSlot } from "@orbitutor/core/settings-resolution";
 import type { SettingsValidation } from "../src/server/model-catalog.ts";
 import { clampThinkingLevel, getSupportedThinkingLevels } from "@earendil-works/pi-ai";
-import { DEFAULT_THINKING_ORDER } from "../src/core/settings.ts";
+import { DEFAULT_THINKING_ORDER } from "@orbitutor/core/settings";
 const { piEngineForSpec, piModels } = await import("../src/agent/models.ts");
-import { BACKGROUND_MODEL_ROLES } from "../src/core/settings.ts";
-import { resolveSettings } from "../src/core/settings-resolution.ts";
+import { BACKGROUND_MODEL_ROLES } from "@orbitutor/core/settings";
+import { resolveSettings } from "@orbitutor/core/settings-resolution";
 const { readSettings, writeSettings } = await import("../src/store/settings.ts");
 const { SETTINGS_FILE } = await import("../config.ts");
 const { effectiveSettings } = await import("../src/server/stores.ts");

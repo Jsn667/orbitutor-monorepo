@@ -1,8 +1,8 @@
 import { Type, type Static } from "typebox";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { serverExecute } from "../tool-execute.ts";
-import type { JobRecord } from "../../core/contracts.ts";
-import type { JobStore } from "../../core/ports.ts";
+import type { JobRecord } from "@orbitutor/core/contracts";
+import type { JobStore } from "@orbitutor/core/ports";
 import { checkLearnerImage } from "./learner-image.ts";
 import { checkPdfPage } from "./pdf-figure.ts";
 import { resolveSourcePath } from "./fs-shared.ts";

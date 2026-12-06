@@ -11,13 +11,13 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { createHash } from "node:crypto";
 import { PATHS } from "../../config.ts";
-import { emit } from "../core/events.ts";
-import type { ChatStore } from "../core/ports.ts";
-import type { ChatRecord, ChatSettings, ChatSummary, ExtractionRunUsage, ImageSnapshot, PlanTree, SideChatThread, TurnUsage } from "../core/contracts.ts";
-import { CURRENT_CHAT_VERSION } from "../core/contracts.ts";
-import type { LhMessage } from "../core/native-messages.ts";
-import { activeProblemOf, danglingQuestionOf, problemCountOf } from "../core/native-messages.ts";
-import { phaseAt3Lh } from "../core/phases.ts";
+import { emit } from "@orbitutor/core/events";
+import type { ChatStore } from "@orbitutor/core/ports";
+import type { ChatRecord, ChatSettings, ChatSummary, ExtractionRunUsage, ImageSnapshot, PlanTree, SideChatThread, TurnUsage } from "@orbitutor/core/contracts";
+import { CURRENT_CHAT_VERSION } from "@orbitutor/core/contracts";
+import type { LhMessage } from "@orbitutor/core/native-messages";
+import { activeProblemOf, danglingQuestionOf, problemCountOf } from "@orbitutor/core/native-messages";
+import { phaseAt3Lh } from "@orbitutor/core/phases";
 import { removeLeftoverTemps, writeFileAtomicSync } from "./atomic-write.ts";
 
 function chatFile(id: string): string {

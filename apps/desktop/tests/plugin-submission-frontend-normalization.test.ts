@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createCanvas } from "@napi-rs/canvas";
 import type { ImageContent } from "@earendil-works/pi-ai";
-import { SessionModel } from "../components/session-core.ts";
-import { newThinkingMessage, newUserMessage, type ChatInput, type LhMessage } from "../src/core/index.ts";
+import { SessionModel } from "@orbitutor/core/session-core";
+import { newThinkingMessage, newUserMessage, type ChatInput, type LhMessage } from "@orbitutor/core";
 
 const deferred = <T>() => { let resolve!: (value: T) => void; const promise = new Promise<T>(yes => { resolve = yes; }); return { promise, resolve }; };
 function image(width: number, height: number): ImageContent {

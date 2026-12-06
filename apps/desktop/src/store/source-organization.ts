@@ -1,9 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { SOURCE_ORGANIZATION_FILE } from "../../config.ts";
-import { emptySourceOrganization, parseSourceOrganization } from "../core/source-organization.ts";
-import type { SourceOrganizationStore } from "../core/ports.ts";
-import { emit } from "../core/events.ts";
+import { emptySourceOrganization, parseSourceOrganization } from "@orbitutor/core/source-organization";
+import type { SourceOrganizationStore } from "@orbitutor/core/ports";
+import { emit } from "@orbitutor/core/events";
 import { assertGraphFormat, ensureGraphFormat } from "./graph-format.ts";
 import { removeLeftoverTemps, writeFileAtomicSync } from "./atomic-write.ts";
 

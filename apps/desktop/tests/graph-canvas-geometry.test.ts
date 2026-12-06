@@ -22,7 +22,7 @@ import {
 	regionSplat,
 	wrapLabel,
 	wrapRegionLabel,
-} from "../src/core/graph-canvas-geometry.ts";
+} from "@orbitutor/core/graph-canvas-geometry";
 
 const measure = (s: string) => s.length * 5;
 const visibleAll = () => true;

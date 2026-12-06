@@ -23,16 +23,16 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { validateToolArguments } from "@earendil-works/pi-ai";
-import { healEncodedArguments } from "../src/core/argument-heal.ts";
-import { stripModelValueDebris } from "../src/core/value-debris.ts";
+import { healEncodedArguments } from "@orbitutor/core/argument-heal";
+import { stripModelValueDebris } from "@orbitutor/core/value-debris";
 import {
 	coerceCorrectAnswer,
 	normalizeQuizType,
 	quizInputObject,
 	quizInputProblems,
-} from "../src/core/question-core.ts";
-import { parseQuizInput } from "../src/core/tool-parts.ts";
-import { resolveTargetId } from "../src/core/chains.ts";
+} from "@orbitutor/core/question-core";
+import { parseQuizInput } from "@orbitutor/core/tool-parts";
+import { resolveTargetId } from "@orbitutor/core/chains";
 import { bareQuestionTools } from "../src/agent/teacher-agent.ts";
 import { probeQuizTool } from "../src/agent/tools.ts";
 

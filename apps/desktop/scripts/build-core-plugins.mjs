@@ -4,7 +4,7 @@ import * as path from "node:path";
 import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { parsePluginManifest, PLUGIN_ID_PATTERN } from "../src/core/plugins.ts";
+import { parsePluginManifest, PLUGIN_ID_PATTERN } from "@orbitutor/core/plugins";
 
 const exists = filename => { try { fs.lstatSync(filename); return true; } catch (error) { if (error.code === "ENOENT") return false; throw error; } };
 function directory(filename) {

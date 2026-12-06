@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useMemo } from "react";
-import { derivedNodeStatus, derivePlanStatuses } from "@/src/core";
+import { derivedNodeStatus, derivePlanStatuses } from "@orbitutor/core";
 import {
 	PlanDiagram,
 	PlanLayoutProbe,

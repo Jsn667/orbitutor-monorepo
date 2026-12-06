@@ -12,14 +12,14 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
-import { getGraph } from "@lh/src/core/graph";
+import { getGraph } from "@orbitutor/core/graph";
 import { projectView, type ChatRecord, type JobRecord } from "@/lib/shared";
 
 import { makeTestStore } from "../helpers/local-store";
 
 jest.setTimeout(60_000);
 
-const FORK = path.resolve(__dirname, "../../../orbitutor");
+const FORK = path.resolve(__dirname, "../../../desktop");
 const GOLDEN = path.join(FORK, "tests/fixtures/golden-data");
 
 interface Desktop {
@@ -53,7 +53,7 @@ let store: ReturnType<typeof makeTestStore>;
 beforeAll(() => {
 	desktop = JSON.parse(
 		execFileSync(
-			path.join(FORK, "node_modules/.bin/tsx"),
+			path.join(FORK, "../../node_modules/.bin/tsx"),
 			[path.join(__dirname, "../helpers/fork-golden-stores.mts"), FORK],
 			{ cwd: FORK, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
 		),

@@ -1,5 +1,5 @@
 import { Quote } from "lucide-react";
-import { CITATION_MAX_TEXT_LENGTH, serializeCitation, type TutorCitation } from "@/src/core";
+import { CITATION_MAX_TEXT_LENGTH, serializeCitation, type TutorCitation } from "@orbitutor/core";
 import { INSERT_CITATION_EVENT, type CitationInsertedRange, type InsertCitationDetail } from "./path-input";
 import type { SelectionAction } from "./selection-toolbar";
 

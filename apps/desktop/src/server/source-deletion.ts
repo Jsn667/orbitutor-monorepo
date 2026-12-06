@@ -1,6 +1,6 @@
-import { deleteSourcesTraces, type ChatDeleteMode } from "../core/graph-deletion.ts";
-import { folderIsEmpty, type SourceDirectory } from "../core/source-organization.ts";
-import { folderDeletionScope, type FolderDeletionScope } from "../core/session-folders.ts";
+import { deleteSourcesTraces, type ChatDeleteMode } from "@orbitutor/core/graph-deletion";
+import { folderIsEmpty, type SourceDirectory } from "@orbitutor/core/source-organization";
+import { folderDeletionScope, type FolderDeletionScope } from "@orbitutor/core/session-folders";
 import { extractionStatuses } from "../agent/subagents/extraction.ts";
 import { stores } from "./stores.ts";
 import { sourceDirectory } from "./source-organization.ts";

@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { appearanceVars, resolveAppearance, staleVarNames } from "../components/settings/appearance.tsx";
 import { clearColorOverrides, colorOverride, composeColorOverride } from "../components/settings/appearance-section.tsx";
-import { BUILTIN_THEMES, DEFAULT_THEME } from "../src/core";
+import { BUILTIN_THEMES, DEFAULT_THEME } from "@orbitutor/core";
 import {
 	composePromptSwitch,
 	composeSearchEngine,
@@ -21,8 +21,8 @@ import {
 } from "../components/settings/agent-section.tsx";
 import { nextOverrides } from "../components/settings/keyboard-section.tsx";
 import { classifyKeys, keyStatusLine, type ProviderKeyInfo } from "../components/settings/keys-section.tsx";
-import type { AgentSettings, AuthKeyStatus, ModelsSettings } from "../src/core";
-import { resolveSettings, slotsConfigured } from "../src/core";
+import type { AgentSettings, AuthKeyStatus, ModelsSettings } from "@orbitutor/core";
+import { resolveSettings, slotsConfigured } from "@orbitutor/core";
 import { setupStage } from "../components/setup-dialog.tsx";
 
 const mocha = BUILTIN_THEMES.find((t) => t.id === "catppuccin-mocha")!;

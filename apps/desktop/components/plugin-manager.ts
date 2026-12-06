@@ -2,9 +2,9 @@ import type {
 	PluginAction, PluginCleanup, PluginFrontendContext, PluginFrontendModule, PluginInfo,
 	PluginNotification, PluginView, ServerEvent, PluginCodeBlockRenderer, PluginToolRenderer,
 	PluginActionContext, PluginActionPlacement, PluginSettingsRegistration, PluginPageActionContext, PluginActionShortcut,
-} from "@/src/core";
+} from "@orbitutor/core";
 
-import { preparePluginShortcut, copyPluginSubmissionTarget, preparePluginSubmissionInterceptor, type PluginSubmissionInterceptor, type PluginSubmissionTarget } from "../src/core/index.ts";
+import { preparePluginShortcut, copyPluginSubmissionTarget, preparePluginSubmissionInterceptor, type PluginSubmissionInterceptor, type PluginSubmissionTarget } from "@orbitutor/core";
 import { orderSubmissionInterceptors, type SubmissionInterceptorRegistration } from "./plugin-submission-runner.ts";
 
 export type PluginMount = (container: HTMLElement, signal: AbortSignal) => ReturnType<PluginView["mount"]>;
@@ -14,8 +14,8 @@ export interface PluginRendererRegistration<T> {
 }
 export type CodeBlockRegistration = PluginRendererRegistration<PluginCodeBlockRenderer>;
 export type ToolRendererRegistration = PluginRendererRegistration<PluginToolRenderer>;
-export type QuestionRendererRegistration = PluginRendererRegistration<import("@/src/core").PluginQuestionRenderer>;
-export type ProblemRendererRegistration = PluginRendererRegistration<import("@/src/core").PluginProblemRenderer>;
+export type QuestionRendererRegistration = PluginRendererRegistration<import("@orbitutor/core").PluginQuestionRenderer>;
+export type ProblemRendererRegistration = PluginRendererRegistration<import("@orbitutor/core").PluginProblemRenderer>;
 export interface FrontendPlugin {
 	info: PluginInfo;
 	phase: "disabled" | "loading" | "active" | "error";
@@ -75,7 +75,7 @@ export interface PluginHost {
 	pathname(): string;
 	navigate(path: string): void;
 	openSettings?(pluginId: string): void;
-	createUi?(options: { signal: AbortSignal; pluginId?: string; onError: (error: unknown) => void }): import("@/src/core/plugin-ui").PluginUi;
+	createUi?(options: { signal: AbortSignal; pluginId?: string; onError: (error: unknown) => void }): import("@orbitutor/core/plugin-ui").PluginUi;
 	style?(url: string, onError: () => void): PluginCleanup;
 }
 
@@ -87,7 +87,7 @@ export function pluginAssetUrl(info: PluginInfo, path: string): string {
 }
 const message = (error: unknown) => error instanceof Error ? error.message : String(error);
 
-function validateSettingsSchema(value: unknown): asserts value is import("@/src/core/plugin-ui").PluginSettingsSchema {
+function validateSettingsSchema(value: unknown): asserts value is import("@orbitutor/core/plugin-ui").PluginSettingsSchema {
 	const invalid = (detail: string): never => { throw new Error(`Plugin settings mount must be a function or a valid row schema: ${detail}`); };
 	if (!value || typeof value !== "object" || Array.isArray(value) || !Array.isArray((value as { rows?: unknown }).rows)) invalid("rows must be an array");
 	const keys = new Set<string>();
@@ -345,7 +345,7 @@ export class PluginFrontendManager {
 			};
 			if (typeof settings === "function") return dispose;
 			return {
-				update: (next: Partial<import("@/src/core/plugin-ui").PluginSettingsSchema>) => {
+				update: (next: Partial<import("@orbitutor/core/plugin-ui").PluginSettingsSchema>) => {
 					if (!registered || !this.current(life) || life.settings !== owned) return;
 					const schema = { ...owned, ...next };
 					validateSettingsSchema(schema);
@@ -355,7 +355,7 @@ export class PluginFrontendManager {
 			};
 		}) as PluginFrontendContext["registerSettings"];
 		const thisManager = this;
-		let ui: import("@/src/core/plugin-ui").PluginUi | undefined;
+		let ui: import("@orbitutor/core/plugin-ui").PluginUi | undefined;
 		const context: PluginFrontendContext = {
 			manifest, signal: life.controller.signal,
 			cleanup: cleanup => { this.addCleanup(life, cleanup); },

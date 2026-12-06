@@ -1,6 +1,6 @@
 import { NewSession } from "@/components/new-session";
 import { readSettingsRecord } from "@/src/server";
-import { slotsConfigured } from "@/src/core";
+import { slotsConfigured } from "@orbitutor/core";
 
 export const dynamic = "force-dynamic";
 

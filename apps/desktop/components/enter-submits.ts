@@ -38,7 +38,7 @@ import { useEffect, useRef, type RefObject } from "react";
 import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
 import { pluginQuestionKeySuppressed, composingQuestionKey } from "./plugin-question-keys";
-import { isTypingSurface } from "@/src/core";
+import { isTypingSurface } from "@orbitutor/core";
 
 /** Overlay roots whose buttons keep native Enter (hand-rolled menus mark
  *  themselves data-lh-menu; Radix poppers/dialogs carry their own attrs). */

@@ -11,8 +11,8 @@ import fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
-import { folderTree, type FolderTreeInput, type FolderTreeSource } from "../src/core/folder-order.ts";
-import type { SourceOrganization } from "../src/core/source-organization.ts";
+import { folderTree, type FolderTreeInput, type FolderTreeSource } from "@orbitutor/core/folder-order";
+import type { SourceOrganization } from "@orbitutor/core/source-organization";
 
 const organization: SourceOrganization = {
 	version: 1,
@@ -119,7 +119,7 @@ describe("folder order", () => {
 	});
 
 	it("the module has no node:, React or DOM import (the phone imports it)", () => {
-		const file = path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/core/folder-order.ts");
+		const file = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../packages/core/src/folder-order.ts");
 		const imports = fs.readFileSync(file, "utf8").split("\n").filter((l) => l.startsWith("import"));
 		assert.ok(imports.length > 0);
 		for (const line of imports) assert.match(line, /from "\.\/[a-z-]+\.ts";$/);

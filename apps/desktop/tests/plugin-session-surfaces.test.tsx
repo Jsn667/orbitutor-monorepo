@@ -12,7 +12,7 @@ import { isInteractionScopeEligible } from "../components/plugin-input-focus.ts"
 import { HostDialog } from "../components/host-dialog.tsx";
 import { SideThreadPopover } from "../components/side-thread.tsx";
 import { installModalDom } from "./modal-dom.ts";
-import type { PluginSurfaceProps, PluginSurfaceTarget, PluginUi, PluginUiContent, PluginWidgetHandle } from "../src/core/plugin-ui.ts";
+import type { PluginSurfaceProps, PluginSurfaceTarget, PluginUi, PluginUiContent, PluginWidgetHandle } from "@orbitutor/core/plugin-ui";
 
 // Popper/Presence choose their browser layout effect at import time.
 const bootstrap = parseHTML("<!doctype html><html><body></body></html>");

@@ -5,10 +5,10 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createFauxCore, fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
-import type { JobRecord, SteerMessage } from "../src/core/contracts/jobs.ts";
-import type { JobStore } from "../src/core/ports.ts";
+import type { JobRecord, SteerMessage } from "@orbitutor/core/contracts/jobs";
+import type { JobStore } from "@orbitutor/core/ports";
 import type { TurnRunner } from "../src/server/jobs.ts";
-import type { PluginBackgroundResult, PluginBackgroundTool, PluginTaskOutcome, PluginTaskRecord, PluginWorkerService } from "../src/core/plugin-workers.ts";
+import type { PluginBackgroundResult, PluginBackgroundTool, PluginTaskOutcome, PluginTaskRecord, PluginWorkerService } from "@orbitutor/core/plugin-workers";
 
 // Recovery scans every chat/job in its store. Isolate before configuration
 // imports so this file's fake runner cannot deliver another test's markers.
@@ -19,7 +19,7 @@ after(() => { rmSync(testDataDirectory, { recursive: true, force: true }); });
 const { createPluginWorkerService } = await import("../src/agent/plugin-workers.ts");
 const { createPluginTaskRecordStore } = await import("../src/store/plugin-task-records.ts");
 const { createPluginBackgroundTool, recoverPluginBackgroundJob } = await import("../src/server/plugin-background-tools.ts");
-const { buildAbortSteer, buildSubagentSteer, isSubagentFailure } = await import("../src/core/contracts/jobs.ts");
+const { buildAbortSteer, buildSubagentSteer, isSubagentFailure } = await import("@orbitutor/core/contracts/jobs");
 const { createJobRunner } = await import("../src/agent/subagents/runner.ts");
 const { abortJob, deliverJobResult, recoverStaleJobs, registerLiveAgent, setJobRespawn, setPluginJobRecovery, setTurnRunner: setRawTurnRunner, settleSteers, unregisterLiveAgent, noteSteersDurable } = await import("../src/server/jobs.ts");
 const { registerJobAbort, unregisterJobAbort, isJobLive } = await import("../src/agent/subagents/aborts.ts");

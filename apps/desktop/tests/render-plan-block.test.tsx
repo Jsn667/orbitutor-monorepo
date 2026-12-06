@@ -6,7 +6,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { PlanBlock, PlanPopup, type PopupMessage } from "../components/plan-block.tsx";
 import { AppearanceProvider } from "../components/settings/appearance.tsx";
-import { DEFAULT_THEME } from "../src/core/themes.ts";
+import { DEFAULT_THEME } from "@orbitutor/core/themes";
 import {
 	blockLayout,
 	chartMeasure,
@@ -17,7 +17,7 @@ import {
 	PAD_X,
 	type LabelMeasure,
 } from "../components/plan-layout.ts";
-import type { PlanBlockData, PlanTree } from "../src/core/contracts.ts";
+import type { PlanBlockData, PlanTree } from "@orbitutor/core/contracts";
 
 // Plan blocks: the pure layered layout, the frozen-snapshot rendering
 // (full = borderless + column-filling

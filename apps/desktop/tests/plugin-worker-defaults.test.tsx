@@ -10,7 +10,7 @@ import { PluginsProvider, createPluginWindowOwner } from "../components/plugins.
 import { ServerEventsProvider, type NotifySource } from "../components/server-events.tsx";
 import { ToolPartRenderer } from "../components/plugin-renderers.tsx";
 import { PluginWorkerCard } from "../components/artifacts/plugin-worker-card.tsx";
-import type { PluginBackgroundResult, PluginInfo, PluginToolRenderProps } from "../src/core/index.ts";
+import type { PluginBackgroundResult, PluginInfo, PluginToolRenderProps } from "@orbitutor/core";
 
 it("registered renderers override native plugin dispatch/result bodies; disable restores host defaults", async () => {
 	const dom = parseHTML("<html><head></head><body><div id='test-root'></div></body></html>");

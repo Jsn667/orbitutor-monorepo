@@ -9,8 +9,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { THEMES_DIR } from "../../config.ts";
 import { removeLeftoverTemps, writeFileAtomicSync } from "./atomic-write.ts";
-import type { ThemeStore } from "../core/ports.ts";
-import { isBuiltinThemeId, isThemeId, sanitizeThemeFile, type Theme, type ThemeFile } from "../core/themes.ts";
+import type { ThemeStore } from "@orbitutor/core/ports";
+import { isBuiltinThemeId, isThemeId, sanitizeThemeFile, type Theme, type ThemeFile } from "@orbitutor/core/themes";
 
 function fileFor(id: string): string {
 	return path.join(/* turbopackIgnore: true */ THEMES_DIR, `${id}.json`);

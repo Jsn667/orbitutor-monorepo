@@ -1,12 +1,12 @@
 import { createHash, randomUUID } from "node:crypto";
 import { stores } from "./stores.ts";
-import type { ChatStore, GraphStore, SourceOrganizationStore } from "../core/ports.ts";
-import { getGraph } from "../core/graph.ts";
-import { sourceFileLabel } from "../core/source-label.ts";
+import type { ChatStore, GraphStore, SourceOrganizationStore } from "@orbitutor/core/ports";
+import { getGraph } from "@orbitutor/core/graph";
+import { sourceFileLabel } from "@orbitutor/core/source-label";
 import {
 	applyOrganizationAction, parseOrganizationAction, placeImportedSource, placementOf,
 	type SourceDirectory, type SourceEntry,
-} from "../core/source-organization.ts";
+} from "@orbitutor/core/source-organization";
 
 export class SourceOrganizationInputError extends Error {}
 

@@ -33,7 +33,7 @@ const renderToStaticMarkup = (node: React.ReactNode) => renderMarkup(<Interactio
 import { describe, it } from "node:test";
 import { ChainTableBody, ChainTableOverlay } from "../components/chain-table.tsx";
 import type { ChainSort } from "../components/chain-table.tsx";
-import type { GraphChain, GraphNode } from "../src/core/contracts.ts";
+import type { GraphChain, GraphNode } from "@orbitutor/core/contracts";
 import { ServerEventsProvider } from "../components/server-events.tsx";
 import { TreeCell, TreeCheckbox, TreeDisclosure, TreeGuide, TreeHeader, TreeRow, treeRowLayout } from "../components/tree-presentation.tsx";
 

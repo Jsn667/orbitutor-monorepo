@@ -1,10 +1,12 @@
 {
   "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
-  "include-component-in-tag": false,
+  "include-component-in-tag": true,
   "include-v-in-tag": true,
   "bump-minor-pre-major": true,
+  "bootstrap-sha": "247e2d5db20c9906708faf16182824a4eda08abd",
   "packages": {
-    ".": {
+    "apps/mobile": {
+      "component": "mobile",
       "release-type": "expo",
       "changelog-path": "CHANGELOG.md"
     }

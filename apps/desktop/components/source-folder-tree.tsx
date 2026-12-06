@@ -3,7 +3,7 @@
 import { createContext, useContext, useLayoutEffect, useRef, useState, type DragEvent, type HTMLAttributes, type ReactNode } from "react";
 import { FolderIcon, FolderOpenIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { canMoveFolder, folderIsEmpty, folderEntryCheck, folderTree, type ChainSort, type SourceEntrySelection, type OrganizationAction, type SourceDirectory } from "@/src/core";
+import { canMoveFolder, folderIsEmpty, folderEntryCheck, folderTree, type ChainSort, type SourceEntrySelection, type OrganizationAction, type SourceDirectory } from "@orbitutor/core";
 import { chainRow } from "./chain-navigation";
 import { TreeCell, TreeCheckbox, TreeDisclosure, TreeGuide, TreeSeparator, treeBranchLayout, treeRowLayout } from "./tree-presentation";
 
@@ -42,7 +42,7 @@ export function SourceDragRow({ kind, id, name, enabled, children, ...props }: H
 }
 
 /** The source-name search lives in core (src/core/chain-rows.ts). */
-export { sourceNameMatches } from "@/src/core";
+export { sourceNameMatches } from "@orbitutor/core";
 
 /** Same Enter/blur commit and Escape cancel interaction as session titles.
  * The in-flight guard prevents Enter followed by blur from double-writing. */

@@ -1,9 +1,9 @@
 "use client";
 
 import { CircleX } from "lucide-react";
-import type { PdfResult, ResearchResult, SubagentArtifactData } from "@/src/core";
-import type { LhViewMessage, PluginBackgroundResult, SubagentResultMeta } from "@/src/core";
-import { isSubagentFailure } from "@/src/core";
+import type { PdfResult, ResearchResult, SubagentArtifactData } from "@orbitutor/core";
+import type { LhViewMessage, PluginBackgroundResult, SubagentResultMeta } from "@orbitutor/core";
+import { isSubagentFailure } from "@orbitutor/core";
 import { DemoOutputCard } from "@/components/artifacts/demo-card";
 import { PdfBriefCard, ResearchBriefCard } from "@/components/artifacts/job-card";
 import { VisualOutputCard } from "@/components/artifacts/visual-card";

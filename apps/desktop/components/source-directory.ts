@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { OrganizationAction, SourceDirectory } from "@/src/core";
+import type { OrganizationAction, SourceDirectory } from "@orbitutor/core";
 import { useServerEvent, useServerResync } from "@/components/server-events";
 
 /**

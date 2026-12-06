@@ -66,8 +66,8 @@ import {
 	SearchIcon,
 	XIcon,
 } from "lucide-react";
-import { chainsForSelection, chainSourceDirectory, chainSourceLabel, chainsOutsideSources, folderEntryCheck, groupChainsBySource, isChainSearch, isSourceOpen, nextChainSort, practiceSourceIds, searchChains, sourceDisplayName, sourceNameMatches, sourceNodeMembership, toggleSourceEntries, formatChainLine, DEFAULT_CHAIN_SORT } from "@/src/core";
-import type { ChainSort, ChainSortCol, GraphChain, GraphNode, SourceDirectory, SourceEntry, SourceFolder, SourceEntrySelection } from "@/src/core";
+import { chainsForSelection, chainSourceDirectory, chainSourceLabel, chainsOutsideSources, folderEntryCheck, groupChainsBySource, isChainSearch, isSourceOpen, nextChainSort, practiceSourceIds, searchChains, sourceDisplayName, sourceNameMatches, sourceNodeMembership, toggleSourceEntries, formatChainLine, DEFAULT_CHAIN_SORT } from "@orbitutor/core";
+import type { ChainSort, ChainSortCol, GraphChain, GraphNode, SourceDirectory, SourceEntry, SourceFolder, SourceEntrySelection } from "@orbitutor/core";
 import { EditableSourceName, SourceDragRow, SourceFolderTree, type OrganizationChange } from "./source-folder-tree";
 import { chainRow, useChainNavigation } from "./chain-navigation";
 import { useServerEvent, useServerResync } from "./server-events";
@@ -80,7 +80,7 @@ import { TreeCell, TreeCheckbox, TreeDisclosure, TreeGuide, TreeHeader, TreeSele
 
 /** The sort types and the source groups live in core (src/core/chain-rows.ts;
  *  the phone shares them). */
-export type { ChainSort, ChainSortCol } from "@/src/core";
+export type { ChainSort, ChainSortCol } from "@orbitutor/core";
 
 /** The table's pure body — exported for SSR pins (the render-suite
  *  discipline). All state (query, sort, selection, expansion) arrives

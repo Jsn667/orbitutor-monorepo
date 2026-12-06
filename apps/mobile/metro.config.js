@@ -1,44 +1,35 @@
-// Metro config: the phone app imports shared code directly from the desktop
-// fork (../orbitutor): src/core and components/session-core.ts.
-const fs = require("node:fs");
+// Metro config: the phone app imports shared code from the @orbitutor/core
+// workspace package (packages/core). Expo's getDefaultConfig finds the
+// monorepo root and watches it, and resolves packages from the root
+// node_modules, where npm workspaces hoist them.
 const path = require("node:path");
 const { getDefaultConfig } = require("expo/metro-config");
 
 const projectRoot = __dirname;
-const forkRoot = process.env.LH_FORK_DIR
-	? path.resolve(process.env.LH_FORK_DIR)
-	: path.resolve(projectRoot, "../orbitutor");
+const monorepoRoot = path.resolve(projectRoot, "../..");
 
 const config = getDefaultConfig(projectRoot);
 
-config.watchFolders = [...(config.watchFolders ?? []), forkRoot];
-// Shared files find their own packages (typebox, katex, ...) in the fork's
-// node_modules. The shared code imports no React, so one React copy stays.
 // Shiki (code colors, issue 05 slice B) is the copy that the desktop's
 // @streamdown/code uses, with the same version.
 config.resolver.nodeModulesPaths = [
-	path.resolve(projectRoot, "node_modules"),
-	path.resolve(forkRoot, "node_modules"),
-	path.resolve(forkRoot, "node_modules/@streamdown/code/node_modules"),
+	...(config.resolver.nodeModulesPaths ?? []),
+	path.resolve(monorepoRoot, "node_modules/@streamdown/code/node_modules"),
 ];
 
-// The fork's shared core has two require cycles (native-messages and
-// compaction, plugin-questions and plugin-submissions). The phone cannot
-// change them. Without this pattern, each dev launch warns, and the warning
-// shows a toast that covers the bottom buttons on a small iPhone. The fork
-// folder can be a symlink to a folder with another name: match both names.
-const forkNames = [forkRoot, fs.realpathSync(forkRoot)]
-	.map((dir) => path.basename(dir).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-	.join("|");
+// The shared core has two require cycles (native-messages and compaction,
+// plugin-questions and plugin-submissions). The phone cannot change them.
+// Without this pattern, each dev launch warns, and the warning shows a toast
+// that covers the bottom buttons on a small iPhone.
 config.resolver.requireCycleIgnorePatterns = [
 	...(config.resolver.requireCycleIgnorePatterns ?? []),
-	new RegExp(`(^|[/\\\\])(?:${forkNames})[/\\\\]src[/\\\\]core[/\\\\]`),
+	/(^|[/\\])packages[/\\]core[/\\]src[/\\]/,
 ];
 
 // The math and Mermaid island pages (issue 05 slice C), built from the
-// fork's KaTeX and Mermaid files into .cache/ (not in git).
+// desktop's KaTeX and Mermaid files into .cache/ (not in git).
 const { buildIslandPages } = require("./scripts/island-pages/build.cjs");
-const islandPages = buildIslandPages(forkRoot);
+const islandPages = buildIslandPages();
 
 const shims = {
 	"lh-island-pages": islandPages,

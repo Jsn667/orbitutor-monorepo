@@ -7,6 +7,8 @@ import * as path from "node:path";
 import * as os from "node:os";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
+// The plugin API types live in the @orbitutor/core workspace package.
+const CORE_SRC = path.resolve(ROOT, "../../packages/core/src");
 const output = path.resolve(process.argv[2] ?? path.join(ROOT, "dist", "plugin-sdk"));
 if (output === ROOT || ROOT.startsWith(output + path.sep)) throw new Error("Refusing to emit API declarations over the source tree or its ancestors");
 const stage = fs.mkdtempSync(path.join(os.tmpdir(), "lh-plugin-types-"));
@@ -16,8 +18,8 @@ try {
 		"--declaration", "--emitDeclarationOnly", "--noEmit", "false", "--incremental", "false",
 		"--target", "ES2022", "--lib", "ES2023,DOM,DOM.Iterable", "--module", "ESNext", "--moduleResolution", "bundler",
 		"--strict", "--noUncheckedIndexedAccess", "--verbatimModuleSyntax", "--skipLibCheck", "--allowImportingTsExtensions",
-		"--esModuleInterop", "--resolveJsonModule", "--types", "node", "--rootDir", ROOT, "--outDir", stage,
-		path.join(ROOT, "src", "core", "plugins.ts"), path.join(ROOT, "src", "core", "plugin-agents.ts"), path.join(ROOT, "src", "core", "plugin-ui.ts"), path.join(ROOT, "src", "core", "plugin-questions.ts"), path.join(ROOT, "src", "core", "plugin-submissions.ts"), path.join(ROOT, "src", "core", "plugin-problems.ts"), path.join(ROOT, "src", "core", "plugin-view-context.ts"),
+		"--esModuleInterop", "--resolveJsonModule", "--types", "node", "--rootDir", CORE_SRC, "--outDir", path.join(stage, "src", "core"),
+		path.join(CORE_SRC, "plugins.ts"), path.join(CORE_SRC, "plugin-agents.ts"), path.join(CORE_SRC, "plugin-ui.ts"), path.join(CORE_SRC, "plugin-questions.ts"), path.join(CORE_SRC, "plugin-submissions.ts"), path.join(CORE_SRC, "plugin-problems.ts"), path.join(CORE_SRC, "plugin-view-context.ts"),
 	], { cwd: ROOT, stdio: "inherit" });
 	if (result.error) throw result.error;
 	if (result.status !== 0) throw new Error(`Plugin API declaration emission failed (${result.status})`);

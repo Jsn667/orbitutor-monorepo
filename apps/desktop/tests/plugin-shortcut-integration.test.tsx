@@ -7,7 +7,7 @@ import { KeyboardSection } from "../components/settings/keyboard-section.tsx";
 import { useInteractionLayers, type InteractionLayersController } from "../components/interaction-layers.tsx";
 import { registerSurfaceBoundary } from "../components/plugin-surface-targets.ts";
 import { usePluginShortcutPage } from "../components/plugin-shortcuts.tsx";
-import { createPluginSessionActionContext, loadOverrides, saveOverrides, type PluginActionContext, type PluginFrontendContext } from "../src/core/index.ts";
+import { createPluginSessionActionContext, loadOverrides, saveOverrides, type PluginActionContext, type PluginFrontendContext } from "@orbitutor/core";
 import { mountPluginChrome, pluginInfo } from "./helpers/plugin-chrome.tsx";
 (globalThis as Record<string, unknown>).React = React;
 const tick = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };

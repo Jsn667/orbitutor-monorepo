@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
 	firstSourceTextParts, messageAnchorId, messageIdFromHash, propositionSessionHref, textPartMessageId,
-} from "../src/core/session-navigation.ts";
-import { projectView } from "../src/core/view.ts";
-import type { LhMessage } from "../src/core/native-messages.ts";
+} from "@orbitutor/core/session-navigation";
+import { projectView } from "@orbitutor/core/view";
+import type { LhMessage } from "@orbitutor/core/native-messages";
 
 function teacher(id: string, content: unknown[]): LhMessage {
 	return { id, role: "assistant", content, stopReason: "stop", timestamp: 0, provider: "openrouter", model: "test" } as LhMessage;

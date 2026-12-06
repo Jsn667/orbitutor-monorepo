@@ -12,10 +12,10 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { PATHS } from "../../config.ts";
-import { emit } from "../core/events.ts";
-import type { JobStore } from "../core/ports.ts";
-import type { CreateJobInit, JobPatch } from "../core/ports.ts";
-import type { JobRecord } from "../core/contracts.ts";
+import { emit } from "@orbitutor/core/events";
+import type { JobStore } from "@orbitutor/core/ports";
+import type { CreateJobInit, JobPatch } from "@orbitutor/core/ports";
+import type { JobRecord } from "@orbitutor/core/contracts";
 import { removeLeftoverTemps, writeFileAtomicSync } from "./atomic-write.ts";
 
 /** Background jobs (data/jobs). Not in config.ts PATHS (orchestrator-owned). */

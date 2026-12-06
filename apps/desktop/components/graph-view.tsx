@@ -72,7 +72,7 @@ import { PluginGraphActions } from "@/components/plugin-chrome";
 import { SettingsSlider as SettingSlider } from "@/components/settings/controls";
 import Link from "next/link";
 import { FileTextIcon, ListTreeIcon, Loader2Icon, SearchIcon, SettingsIcon, WaypointsIcon } from "lucide-react";
-import { graphFolderIds, graphFolderVisibleIds, incrementalLayout, propositionSessionHref, type GraphCostSummary, type GraphNode, type GraphSnapshot } from "@/src/core";
+import { graphFolderIds, graphFolderVisibleIds, incrementalLayout, propositionSessionHref, type GraphCostSummary, type GraphNode, type GraphSnapshot } from "@orbitutor/core";
 import {
 	graphCostStageRows,
 	graphUsageLabel,
@@ -82,9 +82,9 @@ import {
 	stageCostLabel,
 	stageTokensLabel,
 	stageUnpricedCount,
-} from "@/src/core";
+} from "@orbitutor/core";
 import { CLUSTER_LIGHTNESS, GraphCanvasRenderer, type GraphRenderSettings } from "./graph-canvas.ts";
-import { displayCostTotals, isNodeVisible, seedMissingNodePositions } from "@/src/core";
+import { displayCostTotals, isNodeVisible, seedMissingNodePositions } from "@orbitutor/core";
 
 // The pure view helpers live in src/core (the phone shares them); the old
 // names stay importable from here.
@@ -131,7 +131,7 @@ import {
 	sanitizeRenderSettings,
 	toOffSliderPosition,
 	toSliderPosition,
-} from "@/src/core";
+} from "@orbitutor/core";
 
 /** The uniform node look (no state classes — canvas wants hex, not oklch):
  *  the accent color, until the state model lands. */

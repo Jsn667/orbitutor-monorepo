@@ -29,7 +29,7 @@ const { promptOverrides } = await import("../src/store/prompt-overrides.ts");
 const { authStore } = await import("../src/store/auth.ts");
 const { sourceOrganizationStore } = await import("../src/store/source-organization.ts");
 const { themeStore } = await import("../src/store/themes.ts");
-const { DEFAULT_THEME } = await import("../src/core/themes.ts");
+const { DEFAULT_THEME } = await import("@orbitutor/core/themes");
 
 after(() => fs.rmSync(TMP_DATA, { recursive: true, force: true }));
 

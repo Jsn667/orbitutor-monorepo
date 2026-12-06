@@ -16,7 +16,7 @@ import { InteractionLayersProvider } from "../components/interaction-layers.tsx"
 import { PluginsProvider, createPluginWindowOwner } from "../components/plugins.tsx";
 import { ServerEventsProvider, type NotifySource } from "../components/server-events.tsx";
 import { SessionMermaidContext } from "../components/session-overlay.tsx";
-import type { PluginFrontendModule, PluginInfo } from "../src/core/index.ts";
+import type { PluginFrontendModule, PluginInfo } from "@orbitutor/core";
 import { installModalDom } from "./modal-dom.ts";
 
 const source = "## Heading **ink**\n\nFirst line\nsecond line with `inline` and *emphasis*.\n\n> [!IMPORTANT]\n> Preserve this idea.\n\n| A | B |\n| --- | --- |\n| one | two |\n\n$x^2$ and \\(y^2\\).\n\n$$\n\\int_0^1 x^2\\,dx = \\tfrac13\n$$\n\n```js startLine=4\nconst answer = 42;\n```\n\n![Alt text](https://example.invalid/image.png \"Image title\")\n\n[Ordinary link](https://example.invalid/page)";

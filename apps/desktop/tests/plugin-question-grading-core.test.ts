@@ -7,7 +7,7 @@ import {
 	freezePluginQuestionValue, preparePluginQuestionType, readPluginQuestionAnnotation, readPluginQuestionAnswer,
 	readPluginQuestionSnapshot, validatePluginQuestionAnswer,
 	type PluginQuestionSnapshot, type PluginQuestionTypeDefinition,
-} from "../src/core/plugin-questions.ts";
+} from "@orbitutor/core/plugin-questions";
 
 const occurrence = { messageId: "assistant", contentIndex: 0, toolCallId: "call", toolName: "ask_example" };
 function definition(extra: Record<string, unknown> = {}): PluginQuestionTypeDefinition {

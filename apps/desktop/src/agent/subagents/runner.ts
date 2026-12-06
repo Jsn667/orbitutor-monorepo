@@ -1,5 +1,5 @@
 import type { PiEngine } from "../models.ts";
-import type { SearchProvider } from "../../core/search.ts";
+import type { SearchProvider } from "@orbitutor/core/search";
 import {
 	accumulateJobUsage,
 	buildSubagentSteer,
@@ -20,14 +20,14 @@ import {
 	type UsageStepLike,
 	type VisualResult,
 	type VisualToolInput,
-} from "../../core/contracts.ts";
+} from "@orbitutor/core/contracts";
 import { registerJobAbort, unregisterJobAbort } from "./aborts.ts";
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import type { ModelRole } from "../../../config.ts";
-import { ROLE_SLOT, modelsNotConfigured, type ModelSlotName, type ProviderKeyMissing } from "../../core/settings.ts";
-import type { ChatStore, JobStore } from "../../core/ports.ts";
+import { ROLE_SLOT, modelsNotConfigured, type ModelSlotName, type ProviderKeyMissing } from "@orbitutor/core/settings";
+import type { ChatStore, JobStore } from "@orbitutor/core/ports";
 import { runDemoBuilder } from "./demo-builder.ts";
 import { runPdfReaderAgent } from "./pdf-reader.ts";
 import { runResearcherAgent } from "./researcher.ts";

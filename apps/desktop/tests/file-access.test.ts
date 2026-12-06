@@ -8,7 +8,7 @@ import { renderWithInteractionLayers as renderToStaticMarkup } from "./interacti
 import { createCanvas } from "@napi-rs/canvas";
 import { createFauxCore } from "@earendil-works/pi-ai";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
-import type { ChatStore, JobStore } from "../src/core/ports.ts";
+import type { ChatStore, JobStore } from "@orbitutor/core/ports";
 import type { FileAccessPolicy } from "../src/agent/tools/file-access.ts";
 
 (globalThis as Record<string, unknown>).React = React;
@@ -57,7 +57,7 @@ const { loadLearnerImage } = await import("../src/agent/tools/learner-image.ts")
 const { createProberTools, createTeacherTools } = await import("../src/agent/tools.ts");
 const { practiceTools } = await import("../src/agent/tools/practice.ts");
 const { parseAgentSettingsBody } = await import("../src/server/settings-body.ts");
-const { sanitizeUserSettings } = await import("../src/core/settings.ts");
+const { sanitizeUserSettings } = await import("@orbitutor/core/settings");
 const { expandFolder } = await import("../src/server/file-access.ts");
 const { AgentSection, composeAddFolder, composeRemoveFolder, composeFileRestriction, isFolderEntry } = await import("../components/settings/agent-section.tsx");
 let policy: FileAccessPolicy = { restricted: false, folders: [] };

@@ -35,8 +35,8 @@ import { createVisualTools, LEARNER_IMAGE_HREF, runVisualMaker } from "../src/ag
 import { headlessOverride, realHeadless, renderOpenPdfPage, type HeadlessApi, type PdfCrop } from "../src/agent/subagents/headless.ts";
 import { fireJobAbort, isJobLive } from "../src/agent/subagents/aborts.ts";
 import { createJobRunner, visualModelOverride } from "../src/agent/subagents/runner.ts";
-import { isSubagentFailure, type JobRecord, type SteerMessage, type VisualResult } from "../src/core/contracts.ts";
-import type { JobStore } from "../src/core/ports.ts";
+import { isSubagentFailure, type JobRecord, type SteerMessage, type VisualResult } from "@orbitutor/core/contracts";
+import type { JobStore } from "@orbitutor/core/ports";
 import type { PiEngine } from "../src/agent/models.ts";
 import { chatStore } from "../src/store/chats.ts";
 import { jobStore } from "../src/store/jobs.ts";

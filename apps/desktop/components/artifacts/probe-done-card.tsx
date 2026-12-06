@@ -2,7 +2,7 @@
 
 import { ChevronRightIcon, ClipboardCheckIcon } from "lucide-react";
 import { ToolContentResponse } from "@/components/ai-elements/message";
-import { parseProbeDoneInput, type ProbeDoneResult } from "@/src/core";
+import { parseProbeDoneInput, type ProbeDoneResult } from "@orbitutor/core";
 
 /**
  * The probe conclusion card (docs/archive/probe-teach-split.md §2): renders the

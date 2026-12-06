@@ -9,8 +9,8 @@ import {
 	insertCitation, insertFilePaths, normalizePathEdit, normalizePathInputValue, pathInputOffset, pathInputPoint, pathInputStaticRange, readPathInput,
 	readPathSelection, renderPathInput, replacePathSelection, restorePathSelection,
 } from "../components/path-input-dom.ts";
-import { quoteFilePath } from "../src/core/file-paths.ts";
-import { serializeCitation } from "../src/core/citations.ts";
+import { quoteFilePath } from "@orbitutor/core/file-paths";
+import { serializeCitation } from "@orbitutor/core/citations";
 
 function editor() {
 	const { document } = parseHTML("<html><body><div id='editor'></div></body></html>");

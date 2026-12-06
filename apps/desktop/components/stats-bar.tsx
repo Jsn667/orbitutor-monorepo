@@ -1,13 +1,13 @@
 "use client";
 
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
-import { catalogLimits, sessionStatsSummary, type cliContextWindowOf, type SessionPricing, type TurnUsage } from "@/src/core";
+import { catalogLimits, sessionStatsSummary, type cliContextWindowOf, type SessionPricing, type TurnUsage } from "@orbitutor/core";
 import { ModelControl, useModelCatalog } from "@/components/model-picker";
 import { usePopoverDismiss } from "@/components/popover-dismiss";
 import { INTERACTION_LAYER_Z_BASE } from "@/components/host-dialog";
 
 /** The context format helpers live in core (the phone shares them). */
-export { contextLimitForModel, formatContextMeasurement } from "@/src/core";
+export { contextLimitForModel, formatContextMeasurement } from "@orbitutor/core";
 
 /**
  * The below-composer stats bar (wave 4 observability): the session's

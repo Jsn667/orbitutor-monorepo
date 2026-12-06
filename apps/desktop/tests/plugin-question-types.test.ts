@@ -15,7 +15,8 @@ it("packaged question SDK contracts support strict consumers without exposing ho
 		assert.equal(build.status, 0, String(build.stdout) + String(build.stderr));
 		assert.ok(fs.existsSync(path.join(output, "src/core/plugin-questions.d.ts")));
 		assert.equal(fs.existsSync(path.join(output, "src/server")), false);
-		fs.symlinkSync(path.join(root, "node_modules"), path.join(home, "node_modules"), "dir");
+		// The dependencies are hoisted to the monorepo root node_modules.
+		fs.symlinkSync(path.join(root, "..", "..", "node_modules"), path.join(home, "node_modules"), "dir");
 		const consumer = path.join(home, "consumer.mts");
 		fs.writeFileSync(consumer, `
 import { Type } from "typebox";

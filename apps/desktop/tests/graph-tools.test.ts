@@ -13,9 +13,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createProberTools } from "../src/agent/tools.ts";
 import { prepareAuditorReview, type AuditorCandidateBatch } from "../src/agent/tools/graph.ts";
-import type { ChatStore, GraphStore, JobStore } from "../src/core/ports.ts";
-import type { ChatSummary } from "../src/core/contracts/chat.ts";
-import type { GraphChain, GraphNode } from "../src/core/contracts/graph.ts";
+import type { ChatStore, GraphStore, JobStore } from "@orbitutor/core/ports";
+import type { ChatSummary } from "@orbitutor/core/contracts/chat";
+import type { GraphChain, GraphNode } from "@orbitutor/core/contracts/graph";
 
 // ─── fixtures ────────────────────────────────────────────────────────────────
 

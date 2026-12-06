@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip"
-import { bindingForAction, formatBinding, type KeyAction } from "@/src/core"
+import { bindingForAction, formatBinding, type KeyAction } from "@orbitutor/core"
 
 /**
  * The tooltip composition for icon and pill controls (tooltip wave, owner

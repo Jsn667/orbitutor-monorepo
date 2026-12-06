@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Type } from "typebox";
-import { activeProblemOf, activeProblemOccurrenceOf, modelSolutionForConclude, pendingProblemDismissalOf, needsContinuation, type LhMessage } from "../src/core/native-messages.ts";
-import { preparePluginProblemType, pluginProblemForCall } from "../src/core/plugin-problems.ts";
+import { activeProblemOf, activeProblemOccurrenceOf, modelSolutionForConclude, pendingProblemDismissalOf, needsContinuation, type LhMessage } from "@orbitutor/core/native-messages";
+import { preparePluginProblemType, pluginProblemForCall } from "@orbitutor/core/plugin-problems";
 
 const definition = preparePluginProblemType({ id: "code", label: "Coding problem", contractVersion: 1,
   tool: { toolName: "coding_problem", description: "Pose code" }, problemSchema: Type.Object({ starter: Type.String() }), submissionSchema: Type.String() });

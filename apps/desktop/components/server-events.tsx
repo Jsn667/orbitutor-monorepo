@@ -25,7 +25,7 @@
  * precedent, components/session.ts).
  */
 import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from "react";
-import { SERVER_EVENT_TYPES, type ServerEventType, type ServerEvents } from "@/src/core";
+import { SERVER_EVENT_TYPES, type ServerEventType, type ServerEvents } from "@orbitutor/core";
 
 /** The minimal source surface the provider consumes — EventSource behind
  *  this in production, fakes in tests. */

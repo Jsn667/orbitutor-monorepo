@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { clonePluginQuestionJson, freezePluginQuestionValue, readPluginProblemSubmission,
-  type PluginProblemSnapshot, type PluginProblemSubmission, type PluginCleanup } from "@/src/core";
+  type PluginProblemSnapshot, type PluginProblemSubmission, type PluginCleanup } from "@orbitutor/core";
 import type { ProblemRendererRegistration } from "./plugin-manager";
 import { usePlugins } from "./plugins";
 import { problemMountContext } from "./plugin-problem-dock";

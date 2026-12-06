@@ -7,7 +7,7 @@ import { FilePathDropZone } from "../components/file-path-drop-zone.tsx";
 import { useDictationTarget } from "../components/dictation.tsx";
 import { PathInput } from "../components/path-input.tsx";
 import { readPathInput, restorePathSelection } from "../components/path-input-dom.ts";
-import { quoteFilePath } from "../src/core/file-paths.ts";
+import { quoteFilePath } from "@orbitutor/core/file-paths";
 
 let cleanup: (() => Promise<void>) | undefined;
 afterEach(async () => { await cleanup?.(); cleanup = undefined; });

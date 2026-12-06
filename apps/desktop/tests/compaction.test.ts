@@ -18,9 +18,9 @@ import {
 	COMPACTED_HISTORY_HEADER,
 	type LhMessage,
 	type LhMarkerMessage,
-} from "../src/core/index.ts";
+} from "@orbitutor/core";
 import type { AssistantMessage, ToolResultMessage } from "@earendil-works/pi-ai";
-import { projectView } from "../src/core/view.ts";
+import { projectView } from "@orbitutor/core/view";
 
 /**
  * COMPACTION (owner round 14, 2026-10-05) — the pure core: the cut walk,

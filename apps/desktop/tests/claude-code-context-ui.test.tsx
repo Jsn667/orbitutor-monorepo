@@ -9,7 +9,7 @@ import { InteractionLayersProvider } from "../components/interaction-layers.tsx"
 function StatsBar(props: React.ComponentProps<typeof StatsBarBase>) { return <InteractionLayersProvider><StatsBarBase {...props} /></InteractionLayersProvider>; }
 import { CLAUDE_CODE_MODELS } from "../src/agent/claude-code/provider.ts";
 import { toModelDto } from "../src/server/model-catalog.ts";
-import type { ModelCatalogResponse, TurnUsage } from "../src/core/index.ts";
+import type { ModelCatalogResponse, TurnUsage } from "@orbitutor/core";
 
 const dom = parseHTML("<html><body></body></html>");
 Object.assign(globalThis, { window: dom.window, document: dom.document, Element: dom.window.Element, HTMLElement: dom.window.HTMLElement,

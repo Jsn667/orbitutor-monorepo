@@ -55,7 +55,7 @@ import { select } from "d3-selection";
 import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from "d3-zoom";
 import type { Simulation, SimulationLinkDatum } from "d3-force";
 import type { Pt } from "./cluster-geometry.ts";
-import type { RenderedMode } from "@/src/core";
+import type { RenderedMode } from "@orbitutor/core";
 import {
 	CHARGE_STRENGTH,
 	CLUSTER_PULL_STRENGTH,
@@ -72,7 +72,7 @@ import {
 	type GraphRenderSettings,
 	type LayoutNode,
 	type Position,
-} from "@/src/core";
+} from "@orbitutor/core";
 
 import {
 	CLICK_SLOP,
@@ -105,7 +105,7 @@ import {
 	zoomRatioOf,
 	type ArrowGeom,
 	type ClusterLightness,
-} from "@/src/core";
+} from "@orbitutor/core";
 
 export type { GraphRenderSettings };
 // The pure canvas math lives in src/core (the phone shares it); the old

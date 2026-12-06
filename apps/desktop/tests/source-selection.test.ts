@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { folderEntries, folderEntryCheck, toggleSourceEntries, type SourceDirectory, type SourceEntrySelection } from "../src/core/index.ts";
+import { folderEntries, folderEntryCheck, toggleSourceEntries, type SourceDirectory, type SourceEntrySelection } from "@orbitutor/core";
 const directory: SourceDirectory = {
 	organization: { version: 1, folders: [
 		{ id: "outer", name: "Outer", parentId: null, createdAt: "now" },

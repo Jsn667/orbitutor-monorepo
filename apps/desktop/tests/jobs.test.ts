@@ -43,7 +43,7 @@ import {
 	type SteerMessage,
 	type VisualResult,
 	buildProbeHandoffSteer,
-} from "../src/core/contracts.ts";
+} from "@orbitutor/core/contracts";
 import { composeInstructions, createTeacherAgent } from "../src/agent/teacher-agent.ts";
 import { createTeacherTools } from "../src/agent/tools.ts";
 import { webTools } from "../src/agent/tools/web.ts";
@@ -71,14 +71,14 @@ import { persistTurn } from "../src/server/turn-service.ts";
 import { chatStore } from "../src/store/chats.ts";
 import { jobStore } from "../src/store/jobs.ts";
 import { createJobRunner, pdfModelOverride, researchModelOverride } from "../src/agent/subagents/runner.ts";
-import { providerKeyMissing, type ModelSlotName } from "../src/core/settings.ts";
+import { providerKeyMissing, type ModelSlotName } from "@orbitutor/core/settings";
 import type { PiEngine } from "../src/agent/models.ts";
-import type { SearchProvider } from "../src/core/search.ts";
+import type { SearchProvider } from "@orbitutor/core/search";
 import { PATHS } from "../config.ts";
-import { projectView as projectNative } from "../src/core/view.ts";
-import { subscribe } from "../src/core/events.ts";
-import type { LhMessage } from "../src/core/native-messages.ts";
-import type { SteerInput, TurnInput } from "../src/core/input-events.ts";
+import { projectView as projectNative } from "@orbitutor/core/view";
+import { subscribe } from "@orbitutor/core/events";
+import type { LhMessage } from "@orbitutor/core/native-messages";
+import type { SteerInput, TurnInput } from "@orbitutor/core/input-events";
 
 const JOBS_DIR = path.join(PATHS.data, "jobs");
 

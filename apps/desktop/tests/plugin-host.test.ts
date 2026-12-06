@@ -6,10 +6,10 @@ import { test } from "node:test";
 import type { TestContext } from "node:test";
 import { createPluginHost, isPluginHostError, PluginHostError } from "../src/server/plugin-host.ts";
 import type { PluginHostDependencies } from "../src/server/plugin-host.ts";
-import type { PluginBackendContext, PluginLearningData, PluginInference } from "../src/core/plugins.ts";
-import type { PluginAgentService } from "../src/core/plugin-agents.ts";
-import type { PluginWorkerService } from "../src/core/plugin-workers.ts";
-import type { ServerEvent } from "../src/core/events.ts";
+import type { PluginBackendContext, PluginLearningData, PluginInference } from "@orbitutor/core/plugins";
+import type { PluginAgentService } from "@orbitutor/core/plugin-agents";
+import type { PluginWorkerService } from "@orbitutor/core/plugin-workers";
+import type { ServerEvent } from "@orbitutor/core/events";
 import { createPluginWorkerService } from "../src/agent/plugin-workers.ts";
 import { createPluginTaskRecordStore } from "../src/store/plugin-task-records.ts";
 

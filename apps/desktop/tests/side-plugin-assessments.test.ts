@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
-import { sideChatLessonDocument, sideEntryPoints, sideSegmentId } from "../src/core/side-chat.ts";
-import { newCompactionMarker } from "../src/core/compaction.ts";
-import { projectView } from "../src/core/view.ts";
-import type { LhMarkerMessage, LhMessage } from "../src/core/native-messages.ts";
-import type { PluginQuestionSnapshot } from "../src/core/plugin-questions.ts";
-import type { PluginProblemSnapshot } from "../src/core/plugin-problems.ts";
+import { sideChatLessonDocument, sideEntryPoints, sideSegmentId } from "@orbitutor/core/side-chat";
+import { newCompactionMarker } from "@orbitutor/core/compaction";
+import { projectView } from "@orbitutor/core/view";
+import type { LhMarkerMessage, LhMessage } from "@orbitutor/core/native-messages";
+import type { PluginQuestionSnapshot } from "@orbitutor/core/plugin-questions";
+import type { PluginProblemSnapshot } from "@orbitutor/core/plugin-problems";
 
 const at = "2026-11-08T00:00:00.000Z";
 const question: PluginQuestionSnapshot = {

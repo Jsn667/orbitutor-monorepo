@@ -1,5 +1,5 @@
 import { deleteFolderWithSessions, readOrganizationAction, SourceDeletionError, SourceOrganizationInputError } from "@/src/server";
-import { emit, type ChatDeleteMode } from "@/src/core";
+import { emit, type ChatDeleteMode } from "@orbitutor/core";
 
 export const dynamic = "force-dynamic";
 

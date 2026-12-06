@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseHTML } from "linkedom";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
-import { collectCitations, type LhMessage, type SideChatThread } from "../src/core/index.ts";
+import { collectCitations, type LhMessage, type SideChatThread } from "@orbitutor/core";
 import { ServerEventsProvider, type NotifySource } from "../components/server-events.tsx";
 import { useSideThread } from "../components/use-side-thread.ts";
 

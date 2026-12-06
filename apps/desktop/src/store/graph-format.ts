@@ -21,7 +21,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { GRAPH_FORMAT_FILE } from "../../config.ts";
-import { CURRENT_GRAPH_FORMAT_VERSION } from "../core/contracts/graph.ts";
+import { CURRENT_GRAPH_FORMAT_VERSION } from "@orbitutor/core/contracts/graph";
 import { writeFileAtomicSync } from "./atomic-write.ts";
 
 function stampedVersion(): number | null {

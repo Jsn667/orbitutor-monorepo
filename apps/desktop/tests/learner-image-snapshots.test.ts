@@ -8,12 +8,12 @@ import { loadLearnerImage } from "../src/agent/tools/learner-image.ts";
 import { checkImageDimensions, MAX_LEARNER_IMAGE_BYTES } from "../src/agent/tools/learner-image-dimensions.ts";
 import { createShowImageTool } from "../src/agent/tools/show-image.ts";
 import { annotationPlacementProblem } from "../src/agent/subagents/annotation-svg.ts";
-import { embedLearnerImage } from "../src/core/learner-image-svg.ts";
+import { embedLearnerImage } from "@orbitutor/core/learner-image-svg";
 import { chatStore } from "../src/store/chats.ts";
 import { jobTools } from "../src/agent/tools/jobs.ts";
 import { GET } from "../app/api/chats/[id]/images/[snapshotId]/route.ts";
-import type { JobRecord, ShowImageDetails } from "../src/core/contracts.ts";
-import type { JobStore } from "../src/core/ports.ts";
+import type { JobRecord, ShowImageDetails } from "@orbitutor/core/contracts";
+import type { JobStore } from "@orbitutor/core/ports";
 
 const scratch = await fs.mkdtemp(path.join(os.tmpdir(), "lh-image-snapshots-"));
 const chats: string[] = [];

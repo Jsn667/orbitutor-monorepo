@@ -1,4 +1,4 @@
-import { svgImageSource } from "../../lib/svg-image-source";
+import { svgImageSource } from "@orbitutor/core/svg-image-source";
 
 // Preserve the component module's existing public export.
 export { svgImageSource };

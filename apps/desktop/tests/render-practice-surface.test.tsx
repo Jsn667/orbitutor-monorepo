@@ -20,14 +20,14 @@ import { describe, it } from "node:test";
 import { PracticeDock } from "../components/practice-dock.tsx";
 import { ConcludeCard, ProblemCard, ThinkingCard } from "../components/practice-cards.tsx";
 import { GraphContextCard } from "../components/graph-context-card.tsx";
-import { newGraphContextMessage } from "../src/core/native-messages.ts";
-import { projectView } from "../src/core/view.ts";
-import type { ArtifactPartProps } from "../src/core";
+import { newGraphContextMessage } from "@orbitutor/core/native-messages";
+import { projectView } from "@orbitutor/core/view";
+import type { ArtifactPartProps } from "@orbitutor/core";
 import {
 	newThinkingMessage,
 	PRACTICE_PROBLEM_TOOL,
 	type LhMessage,
-} from "../src/core/native-messages.ts";
+} from "@orbitutor/core/native-messages";
 
 const part = (over: Partial<ArtifactPartProps["part"]>): ArtifactPartProps["part"] => ({
 	type: "tool-problem",

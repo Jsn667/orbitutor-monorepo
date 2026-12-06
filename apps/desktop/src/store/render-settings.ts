@@ -12,7 +12,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { RENDER_SETTINGS_FILE } from "../../config.ts";
-import { DEFAULT_RENDER_SETTINGS, sanitizeRenderSettings, type GraphRenderSettings } from "../core/render-settings.ts";
+import { DEFAULT_RENDER_SETTINGS, sanitizeRenderSettings, type GraphRenderSettings } from "@orbitutor/core/render-settings";
 import { assertGraphFormat, ensureGraphFormat } from "./graph-format.ts";
 import { writeFileAtomicSync } from "./atomic-write.ts";
 

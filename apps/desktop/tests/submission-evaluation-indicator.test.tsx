@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { PendingTurnIndicator } from "../components/chat.tsx";
-import { SessionModel, type SessionState } from "../components/session-core.ts";
-import type { ChatInput, LhMessage, PluginProblemSnapshot, PluginQuestionSnapshot } from "../src/core/index.ts";
+import { SessionModel, type SessionState } from "@orbitutor/core/session-core";
+import type { ChatInput, LhMessage, PluginProblemSnapshot, PluginQuestionSnapshot } from "@orbitutor/core";
 
 (globalThis as Record<string, unknown>).React = React;
 const deferred = <T,>() => {

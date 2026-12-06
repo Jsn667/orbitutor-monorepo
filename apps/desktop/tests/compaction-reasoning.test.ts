@@ -7,8 +7,8 @@ import {
 	estimateMessageTokens,
 	estimateTokens,
 	newCompactionMarker,
-} from "../src/core/compaction.ts";
-import { toLlmMessages, type LhMessage } from "../src/core/native-messages.ts";
+} from "@orbitutor/core/compaction";
+import { toLlmMessages, type LhMessage } from "@orbitutor/core/native-messages";
 
 const model = { provider: "chatgpt", api: "openai-responses", id: "reasoning-fixture" } as Model<Api>;
 const signed = (id: string, output = 8_000): LhMessage => ({

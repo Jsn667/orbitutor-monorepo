@@ -4,10 +4,10 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { test, type TestContext } from "node:test";
 import { Type } from "typebox";
-import type { PluginBackendContext, PluginInference, PluginLearningData } from "../src/core/plugins.ts";
-import type { PluginQuestionTypeDefinition } from "../src/core/plugin-questions.ts";
-import type { PluginAgentService } from "../src/core/plugin-agents.ts";
-import type { PluginWorkerService } from "../src/core/plugin-workers.ts";
+import type { PluginBackendContext, PluginInference, PluginLearningData } from "@orbitutor/core/plugins";
+import type { PluginQuestionTypeDefinition } from "@orbitutor/core/plugin-questions";
+import type { PluginAgentService } from "@orbitutor/core/plugin-agents";
+import type { PluginWorkerService } from "@orbitutor/core/plugin-workers";
 import { createPluginHost } from "../src/server/plugin-host.ts";
 
 function fixture(t: TestContext) {

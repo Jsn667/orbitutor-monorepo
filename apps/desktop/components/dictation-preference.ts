@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import {
 	FACTORY_SETTINGS, isDictationLanguage, sanitizeUserSettings,
 	type DictationLanguage, type UserSettings,
-} from "@/src/core";
+} from "@orbitutor/core";
 import { notifySettingsSaved, onSettingsSaved } from "@/components/settings-signal";
 
 const INITIAL = { language: undefined as DictationLanguage | undefined, saving: false, error: null as string | null };

@@ -2,7 +2,7 @@
 
 import { Children, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { EllipsisIcon, PuzzleIcon } from "lucide-react";
-import type { PluginAction, PluginActionContext } from "@/src/core";
+import type { PluginAction, PluginActionContext } from "@orbitutor/core";
 import type { FrontendPlugin } from "@/components/plugin-manager";
 import { usePlugins } from "@/components/plugins";
 import { useSidebar } from "@/components/sidebar";

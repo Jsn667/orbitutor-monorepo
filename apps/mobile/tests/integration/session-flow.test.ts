@@ -49,16 +49,16 @@ import { startForkServer } from "./fork-server";
 
 const FORK = process.env.LH_FORK_DIR
 	? path.resolve(process.env.LH_FORK_DIR)
-	: path.resolve(import.meta.dirname, "../../../orbitutor");
+	: path.resolve(import.meta.dirname, "../../../desktop");
 
 const require = createRequire(import.meta.url);
 const { createPhoneAccessStore, createPhoneGateway } = require(
 	path.join(FORK, "electron/phone-access.cjs"),
 );
 type ForkHelpers = {
-	fake: typeof import("../../../orbitutor/tests/helpers/fake-openai-provider.ts");
-	dev: typeof import("../../../orbitutor/tests/helpers/next-dev-server.ts");
-	pinned: typeof import("../../../orbitutor/tests/helpers/pinned-fetch.ts");
+	fake: typeof import("../../../desktop/tests/helpers/fake-openai-provider.ts");
+	dev: typeof import("../../../desktop/tests/helpers/next-dev-server.ts");
+	pinned: typeof import("../../../desktop/tests/helpers/pinned-fetch.ts");
 };
 
 const SECRET = "d".repeat(64);

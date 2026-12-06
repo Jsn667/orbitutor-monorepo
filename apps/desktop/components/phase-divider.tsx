@@ -1,4 +1,4 @@
-import type { Phase3 } from "@/src/core";
+import type { Phase3 } from "@orbitutor/core";
 
 /**
  * The in-session phase presentation (owner, minimal-color round —

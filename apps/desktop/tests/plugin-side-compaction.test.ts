@@ -7,8 +7,8 @@ import path from "node:path";
 import { after, test } from "node:test";
 import { Type } from "typebox";
 import { createFauxCore, createProvider, fauxAssistantMessage, fauxToolCall, type TranscriptContext } from "@earendil-works/pi-ai";
-import type { LhMessage } from "../src/core/native-messages.ts";
-import type { ChatInput } from "../src/core/input-events.ts";
+import type { LhMessage } from "@orbitutor/core/native-messages";
+import type { ChatInput } from "@orbitutor/core/input-events";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "lh-plugin-side-compaction-"));
 process.env.LH_DATA_DIR = path.join(root, "data");
@@ -26,10 +26,10 @@ const { handleChatInput } = await import("../src/server/chat-handler.ts");
 const { runningTurn } = await import("../src/server/turn-runs.ts");
 const { isTurnRunning } = await import("../src/server/turn-liveness.ts");
 const { compactionInFlight, projectedContextTokens } = await import("../src/server/compaction.ts");
-const { preparePluginQuestionType } = await import("../src/core/plugin-questions.ts");
-const { preparePluginProblemType } = await import("../src/core/plugin-problems.ts");
-const { newUserMessage, pendingPluginQuestionOf, activeProblemOf, activeProblemOccurrenceOf } = await import("../src/core/native-messages.ts");
-const { sideConversationEntries } = await import("../src/core/side-chat.ts");
+const { preparePluginQuestionType } = await import("@orbitutor/core/plugin-questions");
+const { preparePluginProblemType } = await import("@orbitutor/core/plugin-problems");
+const { newUserMessage, pendingPluginQuestionOf, activeProblemOf, activeProblemOccurrenceOf } = await import("@orbitutor/core/native-messages");
+const { sideConversationEntries } = await import("@orbitutor/core/side-chat");
 
 for (const practice of [false, true]) test(`${practice ? "plugin practice submission" : "plugin question answer"}: raw side cargo triggers preflight compaction before once-only processing`, { timeout: 15000 }, async () => {
 	const environmentVariables = process.env as Record<string, string | undefined>;

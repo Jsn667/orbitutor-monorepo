@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { parseHTML } from "linkedom";
 import { PluginQuestionAnswered, PluginQuestionPresentation } from "../components/plugin-question-slots.tsx";
-import type { PluginCleanup, PluginQuestionAnswer, PluginQuestionRenderer, PluginQuestionSnapshot } from "../src/core/index.ts";
+import type { PluginCleanup, PluginQuestionAnswer, PluginQuestionRenderer, PluginQuestionSnapshot } from "@orbitutor/core";
 import type { QuestionRendererRegistration } from "../components/plugin-manager.ts";
 
 (globalThis as Record<string, unknown>).React = React;

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { fauxAssistantMessage } from "@earendil-works/pi-ai";
-import type { LhMessage } from "../src/core/native-messages.ts";
-import { newCompactionMarker } from "../src/core/compaction.ts";
+import type { LhMessage } from "@orbitutor/core/native-messages";
+import { newCompactionMarker } from "@orbitutor/core/compaction";
 import { SIDE_CONTEXT_BUDGET_ERROR, sideContextWindow } from "../src/server/side-context-budget.ts";
 
 const selected = { provider: "claude-code", id: "opus" };

@@ -1,9 +1,9 @@
 /** Custom-only credential composition. File credentials and their authorization
  * are read from the same atomic record, never a stale fill-gapped env copy. */
-import { CUSTOM_PROVIDER } from "../core/auth-keys.ts";
-import { authEnvRecord } from "../core/auth-env.ts";
-import { customBindingMatches, type CustomAuthBinding } from "../core/custom-provider-auth.ts";
-import type { CustomProviderSettings } from "../core/settings.ts";
+import { CUSTOM_PROVIDER } from "@orbitutor/core/auth-keys";
+import { authEnvRecord } from "@orbitutor/core/auth-env";
+import { customBindingMatches, type CustomAuthBinding } from "@orbitutor/core/custom-provider-auth";
+import type { CustomProviderSettings } from "@orbitutor/core/settings";
 import { readCustomAuth, writeCustomAuth } from "../store/auth.ts";
 
 export interface CustomAuthState {

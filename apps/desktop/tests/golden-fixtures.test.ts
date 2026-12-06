@@ -40,11 +40,11 @@ const { graphStore } = await import("../src/store/graph.ts");
 const { jobStore } = await import("../src/store/jobs.ts");
 const { settingsStore } = await import("../src/store/settings.ts");
 const { readRenderSettings } = await import("../src/store/render-settings.ts");
-const { getGraph, deriveView } = await import("../src/core/graph.ts");
-const { sanitizeRenderSettings } = await import("../src/core/render-settings.ts");
-const { toLlmMessages } = await import("../src/core/native-messages.ts");
-const { phaseAt3Lh } = await import("../src/core/phases.ts");
-const { danglingQuestionOf, activeProblemOf } = await import("../src/core/native-messages.ts");
+const { getGraph, deriveView } = await import("@orbitutor/core/graph");
+const { sanitizeRenderSettings } = await import("@orbitutor/core/render-settings");
+const { toLlmMessages } = await import("@orbitutor/core/native-messages");
+const { phaseAt3Lh } = await import("@orbitutor/core/phases");
+const { danglingQuestionOf, activeProblemOf } = await import("@orbitutor/core/native-messages");
 
 const TEACH = "chat_mv27rrra_feff23b6";
 const PRACTICE = "chat_mv293wv5_10656952";

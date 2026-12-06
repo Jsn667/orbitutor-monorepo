@@ -4,10 +4,10 @@
  */
 import { calculateCost, type Usage } from "@earendil-works/pi-ai";
 import { piModels } from "../agent/models.ts";
-import { CUSTOM_PROVIDER } from "../core/auth-keys.ts";
-import { CLAUDE_CODE_PROVIDER } from "../core/contracts/claude-code.ts";
-import type { CallUsage, ChatRecord, JobRecord, TurnUsage } from "../core/contracts.ts";
-import { isSubscriptionModel, sessionCost as foldSessionCost, turnCost as foldTurnCost, jobCost as foldJobCost } from "../core/prices.ts";
+import { CUSTOM_PROVIDER } from "@orbitutor/core/auth-keys";
+import { CLAUDE_CODE_PROVIDER } from "@orbitutor/core/contracts/claude-code";
+import type { CallUsage, ChatRecord, JobRecord, TurnUsage } from "@orbitutor/core/contracts";
+import { isSubscriptionModel, sessionCost as foldSessionCost, turnCost as foldTurnCost, jobCost as foldJobCost } from "@orbitutor/core/prices";
 
 function catalogModel(id: string) {
 	const colon = id.indexOf(":");

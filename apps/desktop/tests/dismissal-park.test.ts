@@ -27,14 +27,14 @@ const { applyParkedDismissal, parkDismissal, takeParkedDismissal } = await impor
 	"../src/server/dismissal-park.ts"
 );
 const { beginTurn, endTurn, isTurnRunning } = await import("../src/server/turn-liveness.ts");
-const { subscribe } = await import("../src/core/events.ts");
+const { subscribe } = await import("@orbitutor/core/events");
 const {
 	activeProblemOf,
 	answeredCallIds,
 	danglingQuestionOf,
 	dismissedAnswer,
-} = await import("../src/core/index.ts");
-const newMessageId = (await import("../src/core/native-messages.ts")).newMessageId;
+} = await import("@orbitutor/core");
+const newMessageId = (await import("@orbitutor/core/native-messages")).newMessageId;
 
 after(() => {
 	fs.rmSync(TMP_DATA, { recursive: true, force: true });

@@ -10,11 +10,11 @@
  */
 import assert from "node:assert";
 import test from "node:test";
-import type { PlanTree } from "../src/core/contracts.ts";
-import type { LhMessage } from "../src/core/native-messages.ts";
-import { planBlocksFor } from "../src/core/plan-blocks.ts";
-import { projectView as projectNative } from "../src/core/view.ts";
-import type { PlanBlockData } from "../src/core/contracts.ts";
+import type { PlanTree } from "@orbitutor/core/contracts";
+import type { LhMessage } from "@orbitutor/core/native-messages";
+import { planBlocksFor } from "@orbitutor/core/plan-blocks";
+import { projectView as projectNative } from "@orbitutor/core/view";
+import type { PlanBlockData } from "@orbitutor/core/contracts";
 
 // 5-node fixture: a → b → c, b → d, d → e.
 const TREE: PlanTree = {

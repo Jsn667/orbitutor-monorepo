@@ -25,10 +25,10 @@
  * dismissal per chat (last write wins — there is one dock, one discard).
  */
 
-import { ChatInputError, dismissAppends, emit } from "../core";
-import { assertPluginQuestionInputAllowed } from "../core/input-events.ts";
+import { ChatInputError, dismissAppends, emit } from "@orbitutor/core";
+import { assertPluginQuestionInputAllowed } from "@orbitutor/core/input-events";
 import { preparePluginQuestionDismissal, type PluginQuestionDismissInput } from "./plugin-questions.ts";
-import type { ChatStore } from "../core/ports.ts";
+import type { ChatStore } from "@orbitutor/core/ports";
 
 /** The parked dismissal body — exactly the parsed input the dismiss route
  *  accepted ({type:"dismiss", toolCallId, answer} or

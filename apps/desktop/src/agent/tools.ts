@@ -11,10 +11,10 @@ import {
 	probeQuizInputSchema,
 	quizInputObject,
 	quizInputProblems,
-} from "../core/question-core.ts";
-import { filterEnabledTools, type EnabledTools } from "../core/pending.ts";
-import type { JobRecord } from "../core/contracts.ts";
-import type { JobStore } from "../core/ports.ts";
+} from "@orbitutor/core/question-core";
+import { filterEnabledTools, type EnabledTools } from "@orbitutor/core/pending";
+import type { JobRecord } from "@orbitutor/core/contracts";
+import type { JobStore } from "@orbitutor/core/ports";
 import { jobTools, type DemoInput, type PdfInput, type ResearchInput, type VisualInput } from "./tools/jobs.ts";
 import { planTools, type PlanToolContext } from "./tools/plan.ts";
 import { probeDoneTool, type ProbeDoneContext } from "./tools/probe.ts";
@@ -25,7 +25,7 @@ import { findTool } from "./tools/find.ts";
 import { grepTool } from "./tools/grep.ts";
 import { createShowImageTool } from "./tools/show-image.ts";
 import { healToolRecord } from "./tools/heal.ts";
-import type { GraphStore } from "../core/ports.ts";
+import type { GraphStore } from "@orbitutor/core/ports";
 
 export { jobTools };
 export type { ProbeDoneContext } from "./tools/probe.ts";

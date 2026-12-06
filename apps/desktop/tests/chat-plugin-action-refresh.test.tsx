@@ -5,7 +5,7 @@ import test from "node:test";
 import { Chat } from "../components/chat.tsx";
 import { KeyboardShortcuts } from "../components/keyboard-shortcuts.tsx";
 import { useInteractionLayers, type InteractionLayersController } from "../components/interaction-layers.tsx";
-import type { LhMessage } from "../src/core/native-messages.ts";
+import type { LhMessage } from "@orbitutor/core/native-messages";
 import { mountPluginChrome } from "./helpers/plugin-chrome.tsx";
 
 // Exercise Chat -> DockOverlay -> QuestionDock, not a test-authored notification bridge.

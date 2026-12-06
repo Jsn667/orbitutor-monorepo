@@ -1,8 +1,7 @@
 /**
  * Jest global setup: the shared fork code imports packages that ship only
  * ES modules (typebox and others). This Jest setup runs CommonJS, so it
- * cannot load them. Bundle them once into one CommonJS file with the fork's
- * esbuild, and give each import path a small file that takes its part.
+ * cannot load them. Bundle them once into one CommonJS file with esbuild, and give each import path a small file that takes its part.
  * One bundle keeps one copy of each package, so shared state (for example
  * typebox format registrations) stays shared. package.json maps the import
  * paths here (jest.moduleNameMapper).
@@ -12,9 +11,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const OUT = path.resolve(__dirname, "../.cache/esm-cjs");
-const FORK = process.env.LH_FORK_DIR
-	? path.resolve(process.env.LH_FORK_DIR)
-	: path.resolve(__dirname, "../../../orbitutor");
+// The monorepo root: npm workspaces hoist the shared packages into its node_modules.
+const DEPS_ROOT = path.resolve(__dirname, "../../../..");
 
 /** Import path → file name. Keep in sync with jest.moduleNameMapper. */
 const PACKAGES = {
@@ -36,14 +34,14 @@ const PACKAGES = {
 };
 
 module.exports = function buildEsmToCjs() {
-	const esbuild = require(path.join(FORK, "node_modules/esbuild"));
+	const esbuild = require("esbuild");
 	fs.mkdirSync(OUT, { recursive: true });
 	const names = Object.entries(PACKAGES);
 	const entry = names
 		.map(([spec], i) => `export * as m${i} from ${JSON.stringify(spec)};`)
 		.join("\n");
 	esbuild.buildSync({
-		stdin: { contents: entry, resolveDir: FORK, loader: "js" },
+		stdin: { contents: entry, resolveDir: DEPS_ROOT, loader: "js" },
 		bundle: true,
 		format: "cjs",
 		platform: "neutral",
@@ -63,7 +61,7 @@ module.exports = function buildEsmToCjs() {
 	});
 	buildShiki(esbuild);
 	// The island pages of issue 05 slice C (jest.moduleNameMapper: lh-island-pages).
-	require("../../scripts/island-pages/build.cjs").buildIslandPages(FORK);
+	require("../../scripts/island-pages/build.cjs").buildIslandPages(DEPS_ROOT);
 };
 
 /**
@@ -92,10 +90,10 @@ function buildShiki(esbuild) {
 			contents: specs
 				.map((spec, i) => `export * as m${i} from ${JSON.stringify(spec)};`)
 				.join("\n"),
-			resolveDir: FORK,
+			resolveDir: DEPS_ROOT,
 			loader: "js",
 		},
-		nodePaths: [path.join(FORK, "node_modules/@streamdown/code/node_modules")],
+		nodePaths: [path.join(DEPS_ROOT, "node_modules/@streamdown/code/node_modules")],
 		bundle: true,
 		format: "cjs",
 		platform: "neutral",

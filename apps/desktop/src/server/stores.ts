@@ -12,7 +12,7 @@ import { sourceOrganizationStore } from "../store/source-organization.ts";
 import { jobStore } from "../store/jobs.ts";
 import { settingsStore } from "../store/settings.ts";
 import { themeStore } from "../store/themes.ts";
-import { resolveSettings, type EffectiveSettings } from "../core/settings-resolution.ts";
+import { resolveSettings, type EffectiveSettings } from "@orbitutor/core/settings-resolution";
 import { syncCustomProvider } from "./custom-provider.ts";
 import { configureWorkerRequestAdmission } from "../agent/worker-request-admission.ts";
 /** The wired adapters. Satisfies core/graph.ts's GraphDeps structurally. */

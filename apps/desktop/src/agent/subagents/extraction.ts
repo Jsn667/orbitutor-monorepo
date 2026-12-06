@@ -11,7 +11,7 @@ import {
 	ROLE_SLOT,
 	type ModelSlotName,
 	type ProviderKeyMissing,
-} from "../../core/settings.ts";
+} from "@orbitutor/core/settings";
 import type { PiEngine } from "../models.ts";
 import { runSubagent } from "./pi-run.ts";
 import type {
@@ -21,13 +21,13 @@ import type {
 	ExtractionRunUsage,
 	ExtractionStageUsage,
 	SessionFindings,
-} from "../../core/contracts.ts";
-import { getGraph, mergeFindings, type DerivedGraph, type EmissionStats, type GraphDeps } from "../../core/graph.ts";
-import type { GraphStore } from "../../core/ports.ts";
-import { emit } from "../../core/events.ts";
-import { settleGraphLayout } from "../../core/layout-settle.ts";
-import { batchRuns, coverageOf, messageViewLines } from "../../core/coverage.ts";
-import { failedOutputCallIds, type LhMessage } from "../../core/native-messages.ts";
+} from "@orbitutor/core/contracts";
+import { getGraph, mergeFindings, type DerivedGraph, type EmissionStats, type GraphDeps } from "@orbitutor/core/graph";
+import type { GraphStore } from "@orbitutor/core/ports";
+import { emit } from "@orbitutor/core/events";
+import { settleGraphLayout } from "@orbitutor/core/layout-settle";
+import { batchRuns, coverageOf, messageViewLines } from "@orbitutor/core/coverage";
+import { failedOutputCallIds, type LhMessage } from "@orbitutor/core/native-messages";
 import { prepareAuditorReview } from "../tools/graph.ts";
 import { runSubmitAgent, healStringifiedArrays } from "./submit-agent.ts";
 

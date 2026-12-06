@@ -8,10 +8,10 @@ import { Type } from "typebox";
 import { createFauxCore, fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
 import type { AgentTool, AgentToolResult } from "@earendil-works/pi-agent-core";
 import { createPluginHost } from "../src/server/plugin-host.ts";
-import type { PluginBackendContext, PluginInference, PluginLearningData, PluginToolContext } from "../src/core/plugins.ts";
-import type { PluginAgentService } from "../src/core/plugin-agents.ts";
-import type { PluginWorkerService } from "../src/core/plugin-workers.ts";
-import { validatePluginSchema, validatePluginInferenceOptions } from "../src/core/plugin-validation.ts";
+import type { PluginBackendContext, PluginInference, PluginLearningData, PluginToolContext } from "@orbitutor/core/plugins";
+import type { PluginAgentService } from "@orbitutor/core/plugin-agents";
+import type { PluginWorkerService } from "@orbitutor/core/plugin-workers";
+import { validatePluginSchema, validatePluginInferenceOptions } from "@orbitutor/core/plugin-validation";
 import type { AgentBuildOptions } from "../src/agent/teacher-agent.ts";
 import type { PiEngine } from "../src/agent/models.ts";
 

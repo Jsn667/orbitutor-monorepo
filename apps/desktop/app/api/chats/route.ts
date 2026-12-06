@@ -1,7 +1,7 @@
-import { chainsForSelection, formatChainLine } from "@/src/core";
-import { newGraphContextMessage, type GraphContextPick } from "@/src/core";
+import { chainsForSelection, formatChainLine } from "@orbitutor/core";
+import { newGraphContextMessage, type GraphContextPick } from "@orbitutor/core";
 import { compactionInFlight, createChat, isTurnRunning, listChats, readSettingsRecord, stores, titleFromPrompt } from "@/src/server";
-import type { ChatListItem } from "@/src/core";
+import type { ChatListItem } from "@orbitutor/core";
 
 /** The session picker's list: record-derived summaries (phase, pending
  *  question) + live liveness — a running turn marks the session busy

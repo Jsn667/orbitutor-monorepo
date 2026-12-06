@@ -4,8 +4,8 @@ import { afterEach, test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { parseHTML } from "linkedom";
 import { PluginTree, validatePluginTree } from "../components/plugin-tree.tsx";
-import type { PluginTreeProps, PluginTreeRow } from "../src/core/plugin-tree.ts";
-import type { PluginUiContent } from "../src/core/plugin-ui.ts";
+import type { PluginTreeProps, PluginTreeRow } from "@orbitutor/core/plugin-tree";
+import type { PluginUiContent } from "@orbitutor/core/plugin-ui";
 import { InteractionLayersProvider, useInteractionLayers, type InteractionLayersController } from "../components/interaction-layers.tsx";
 
 (globalThis as Record<string, unknown>).React = React;

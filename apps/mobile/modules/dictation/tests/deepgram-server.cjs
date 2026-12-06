@@ -3,8 +3,8 @@
 // CloseStream with one final result and a normal close. Path /drop closes
 // the socket in the middle of a run (the "connection lost" case).
 // Usage: LH_FORK=<fork> node deepgram-server.cjs <swift test binary>
-// The fork's `ws` (8.x): the phone's node_modules has an older one.
-const { WebSocketServer } = require(`${process.env.LH_FORK}/node_modules/ws`);
+// The desktop's `ws` (8.x, hoisted to the monorepo root): the phone's has an older one.
+const { WebSocketServer } = require(`${process.env.LH_FORK}/../../node_modules/ws`);
 const { spawn } = require("node:child_process");
 
 const wss = new WebSocketServer({

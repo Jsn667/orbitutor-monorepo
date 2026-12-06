@@ -7,7 +7,7 @@ import { parseHTML } from "linkedom";
 import { ChainTableBody } from "../components/chain-table.tsx";
 import { DeleteSourceBody } from "../components/delete-source-dialog.tsx";
 import { sourceNameMatches } from "../components/source-folder-tree.tsx";
-import type { GraphNode, SourceDirectory } from "../src/core/index.ts";
+import type { GraphNode, SourceDirectory } from "@orbitutor/core";
 const directory: SourceDirectory = {
 	organization: { version: 1, folders: [
 		{ id: "f1", name: "Course", parentId: null, createdAt: "2026-10-30" },

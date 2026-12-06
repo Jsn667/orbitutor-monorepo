@@ -18,9 +18,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { AUTH_FILE } from "../../config.ts";
-import type { AuthStore } from "../core/ports.ts";
-import { CUSTOM_PROVIDER } from "../core/auth-keys.ts";
-import { CUSTOM_AUTH_BINDING, parseCustomAuthBinding, type CustomAuthBinding } from "../core/custom-provider-auth.ts";
+import type { AuthStore } from "@orbitutor/core/ports";
+import { CUSTOM_PROVIDER } from "@orbitutor/core/auth-keys";
+import { CUSTOM_AUTH_BINDING, parseCustomAuthBinding, type CustomAuthBinding } from "@orbitutor/core/custom-provider-auth";
 import { writeFileAtomicSync } from "./atomic-write.ts";
 
 /** The flat string→string map, or {} for absent/corrupt/non-object. */

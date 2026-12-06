@@ -6,9 +6,9 @@ import { pathToFileURL } from "node:url";
 import { after, test } from "node:test";
 import { createFauxCore } from "@earendil-works/pi-ai";
 import type { AgentBuildOptions } from "../src/agent/teacher-agent.ts";
-import type { PluginAgentService } from "../src/core/plugin-agents.ts";
-import type { PluginWorkerService } from "../src/core/plugin-workers.ts";
-import type { PluginInference, PluginLearningData } from "../src/core/plugins.ts";
+import type { PluginAgentService } from "@orbitutor/core/plugin-agents";
+import type { PluginWorkerService } from "@orbitutor/core/plugin-workers";
+import type { PluginInference, PluginLearningData } from "@orbitutor/core/plugins";
 import { FAMILIES, INSTRUCTIONS, type Family } from "../plugins/rich-code-blocks/src/contract.ts";
 
 // Redirect storage before importing the host/agents. No provider or user data is used.

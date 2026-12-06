@@ -6,7 +6,7 @@ import { InteractionLayersProvider, createInteractionLayers } from "../../../com
 import { PluginFrontendManager } from "../../../components/plugin-manager.ts";
 import { dispatchPluginActionShortcut } from "../../../components/plugin-shortcuts.tsx";
 import { registerSurfaceBoundary } from "../../../components/plugin-surface-targets.ts";
-import { createPluginSessionActionContext, saveOverrides, loadOverrides, eventBinding } from "../../../src/core/index.ts";
+import { createPluginSessionActionContext, saveOverrides, loadOverrides, eventBinding } from "@orbitutor/core";
 import { activate } from "../src/main.ts";
 import { acceptedPoseKeys } from "../src/poses.ts";
 import { referenceFontCSS } from "../src/fonts.ts";

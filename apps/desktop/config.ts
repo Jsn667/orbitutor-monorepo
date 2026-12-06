@@ -44,19 +44,7 @@ export const PATHS = {
 
 export type ThinkingLevel = "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 
-/** Every agent role in the app. The conversation pair (prober/teacher)
- *  resolves chat.model → strong slot; background roles resolve their own
- *  override → tier slot (core/settings-resolution.ts ROLE_SLOT). */
-export type ModelRole =
-	| "prober"
-	| "teacher"
-	| "researcher"
-	| "demoBuilder"
-	| "visualMaker"
-	| "pdfReader"
-	| "extractor"
-	| "auditor"
-	| "sideQuestion";
+export type { ModelRole } from "@orbitutor/core/model-role";
 
 /**
  * The LIVE graph store (src/store/graph.ts) — owned by the app's extraction

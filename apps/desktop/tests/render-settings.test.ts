@@ -40,7 +40,7 @@ import {
 	toLadderPosition,
 	toOffSliderPosition,
 	toSliderPosition,
-} from "../src/core/render-settings.ts";
+} from "@orbitutor/core/render-settings";
 
 describe("sanitizeRenderSettings", () => {
 	test("garbage in → full defaults out", () => {

@@ -6,8 +6,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { displayCostTotals, graphVisibleIds, isNodeVisible } from "../components/graph-view.tsx";
-import { graphFolderVisibleIds, type GraphNode, type SourceOrganization } from "../src/core/index.ts";
-import { deriveView } from "../src/core/graph.ts";
+import { graphFolderVisibleIds, type GraphNode, type SourceOrganization } from "@orbitutor/core";
+import { deriveView } from "@orbitutor/core/graph";
 
 const node = {
 	name: "Money multiplier",

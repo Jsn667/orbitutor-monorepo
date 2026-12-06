@@ -1,5 +1,5 @@
 import { deleteSources, readOrganizationAction, sourceDirectory, SourceDeletionError, SourceOrganizationInputError } from "@/src/server";
-import { emit } from "@/src/core";
+import { emit } from "@orbitutor/core";
 
 export const dynamic = "force-dynamic";
 

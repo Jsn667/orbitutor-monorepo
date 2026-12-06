@@ -8,7 +8,7 @@ import { parseHTML } from "linkedom";
 import { ClaudeCodeInstallationStatus, claudeCodeStatusLabel } from "../components/settings/claude-code-status.tsx";
 import { ConnectionRow } from "../components/settings/connection-controls.tsx";
 import { useModelCatalog } from "../components/model-catalog.ts";
-import type { ClaudeCodeStatus } from "../src/core/contracts/claude-code.ts";
+import type { ClaudeCodeStatus } from "@orbitutor/core/contracts/claude-code";
 
 const dom = parseHTML("<html><body></body></html>");
 Object.assign(globalThis, { window: dom.window, document: dom.document, Element: dom.window.Element, HTMLElement: dom.window.HTMLElement,

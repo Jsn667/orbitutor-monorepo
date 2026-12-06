@@ -7,7 +7,7 @@ Decision: D-021 in `docs/DECISIONS.md`. The desktop fork has the same scheme in 
 - The iPhone app has its own [semver](https://semver.org) line. The Mac app (the desktop fork) has a different line. The two apps do not share a number.
 - The first version is `0.9.0` (the TestFlight beta). The app stays on `0.x` until the public launch. The launch release is `1.0.0`.
 - The pairing protocol number (`PROTOCOL` in `src/lib/pairing.ts`) decides which phone and Mac versions work together. Raise it for each change that an older Mac or an older phone cannot read. Each release note gives the protocol number and the Mac versions that work with it.
-- The tag is `v<version>`, for example `v0.9.0`.
+- The tag is `mobile-v<version>`, for example `mobile-v0.9.0`. (Before the monorepo, the tags of the phone repo were `v<version>`. In the monorepo, `v<version>` tags start the desktop release.)
 
 How the next version comes from the commits (Conventional Commits):
 

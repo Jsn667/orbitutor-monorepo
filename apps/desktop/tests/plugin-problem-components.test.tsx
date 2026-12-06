@@ -6,9 +6,9 @@ import { PluginProblemDockContent } from "../components/plugin-problem-dock.tsx"
 import { PluginProblemSubmittedContent } from "../components/plugin-problem-submitted.tsx";
 import { PluginSubmissionRunner } from "../components/plugin-submission-runner.ts";
 import { capturePluginQuestionKey } from "../components/plugin-question-keys.ts";
-import type { PluginProblemDraft } from "../components/session-core.ts";
+import type { PluginProblemDraft } from "@orbitutor/core/session-core";
 import type { ProblemRendererRegistration } from "../components/plugin-manager.ts";
-import type { PluginProblemSnapshot, PluginProblemEditorProps, PluginProblemRenderer, PluginProblemSubmission, PluginSubmissionTarget, PluginSurfaceTarget } from "../src/core/index.ts";
+import type { PluginProblemSnapshot, PluginProblemEditorProps, PluginProblemRenderer, PluginProblemSubmission, PluginSubmissionTarget, PluginSurfaceTarget } from "@orbitutor/core";
 import type { PreparePluginProblemSubmission } from "../components/plugin-submission-adapters.ts";
 
 const snapshot: PluginProblemSnapshot = { protocolVersion: 1, problemId: "problem-one", pluginId: "fixture", typeId: "code", label: "Coding problem", contractVersion: 1,

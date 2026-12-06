@@ -5,7 +5,7 @@ import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { parseHTML } from "linkedom";
 import { CitationChip } from "../components/citation-chip.tsx";
-import type { TutorCitation } from "../src/core/citations.ts";
+import type { TutorCitation } from "@orbitutor/core/citations";
 
 const citation: TutorCitation = { version: 1, chatId: "c", messageId: "m", text: "the derivatives multiply", start: 0, end: 24, prefix: "", suffix: "" };
 function documentFor(node: React.ReactNode) {

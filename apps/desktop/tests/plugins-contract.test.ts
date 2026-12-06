@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { parsePluginManifest } from "../src/core/plugins.ts";
+import { parsePluginManifest } from "@orbitutor/core/plugins";
 
 const manifest = { apiVersion: 1, id: "example-plugin", name: "Example", version: "1.0.0", minAppVersion: "0.3.7", main: "main.js", backend: "backend.cjs", styles: "styles.css" };
 describe("plugin package contract", () => {

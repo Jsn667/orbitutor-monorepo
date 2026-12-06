@@ -23,10 +23,10 @@ import { SETTINGS_FILE } from "../../config.ts";
 import {
 	sanitizeUserSettings,
 	type UserSettings,
-} from "../core/settings.ts";
-import type { SettingsStore } from "../core/ports.ts";
+} from "@orbitutor/core/settings";
+import type { SettingsStore } from "@orbitutor/core/ports";
 import { writeFileAtomicSync } from "./atomic-write.ts";
-import { parseFileAccessSettings, type FileAccessSettingsResult } from "../core/file-access.ts";
+import { parseFileAccessSettings, type FileAccessSettingsResult } from "@orbitutor/core/file-access";
 
 const FILE_ACCESS_ERROR = "File-access configuration cannot be read reliably. Learner-file access is blocked. Repair File access in Settings → Agent → Tools.";
 

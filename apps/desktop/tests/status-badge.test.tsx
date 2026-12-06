@@ -9,8 +9,8 @@ import { parseHTML } from "linkedom";
 import { AnsweredCard } from "../components/answered-card.tsx";
 import { ConcludeCard } from "../components/practice-cards.tsx";
 import { renderWithInteractionLayers } from "./interaction-layer-render.tsx";
-import { buildAnswer, type QuestionData } from "../src/core/question-core.ts";
-import type { ArtifactPartProps } from "../src/core";
+import { buildAnswer, type QuestionData } from "@orbitutor/core/question-core";
+import type { ArtifactPartProps } from "@orbitutor/core";
 
 const badgeSelector = '[data-slot="status-badge"]';
 const baseClasses = ["rounded", "px-1.5", "py-0.5", "font-ui", "text-xs", "font-medium", "uppercase", "tracking-wide"];

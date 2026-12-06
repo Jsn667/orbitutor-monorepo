@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import * as fs from "node:fs";
-import type { LhMessage } from "../src/core/native-messages.ts";
-import { newAnswerResult, newPlanBlockMessage, newUserMessage } from "../src/core/native-messages.ts";
+import type { LhMessage } from "@orbitutor/core/native-messages";
+import { newAnswerResult, newPlanBlockMessage, newUserMessage } from "@orbitutor/core/native-messages";
 import type { ToolResultMessage } from "@earendil-works/pi-ai";
 
 import {
@@ -13,8 +13,8 @@ import {
 	messageFingerprint,
 	messageViewLines,
 	teacherProseBlocks,
-} from "../src/core/coverage.ts";
-import type { CoverageEntry } from "../src/core/contracts/graph.ts";
+} from "@orbitutor/core/coverage";
+import type { CoverageEntry } from "@orbitutor/core/contracts/graph";
 
 /**
  * Extraction coverage — the pure core under the TEACHER-PROSE ruling

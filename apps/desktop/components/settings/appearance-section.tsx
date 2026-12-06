@@ -42,7 +42,7 @@ import {
 	type AppearanceSettings,
 	type GraphSettings,
 	type ThemeColorKey,
-} from "@/src/core";
+} from "@orbitutor/core";
 import { MenuShell } from "@/components/menu-shell";
 import { useInteractionLayers } from "@/components/interaction-layers";
 import { Hint } from "@/components/ui/hint";

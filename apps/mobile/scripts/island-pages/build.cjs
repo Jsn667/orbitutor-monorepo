@@ -1,6 +1,7 @@
 /**
- * Builds the two island pages of issue 05 slice C from the fork's own files,
- * so that the phone uses the desktop's KaTeX and Mermaid versions:
+ * Builds the two island pages of issue 05 slice C from the desktop's own
+ * KaTeX and Mermaid packages (hoisted to the monorepo root node_modules), so
+ * that the phone uses the desktop's versions:
  *
  * - The math page: an HTML shell with the KaTeX CSS and its woff2 fonts as
  *   `data:` URIs. The app makes the formula HTML with KaTeX in Hermes.
@@ -114,16 +115,13 @@ function asciiOnly(script) {
 	);
 }
 
-function forkRootDefault() {
-	return process.env.LH_FORK_DIR
-		? path.resolve(process.env.LH_FORK_DIR)
-		: path.resolve(ROOT, "../orbitutor");
-}
+/** The monorepo root: npm workspaces hoist katex and mermaid into its node_modules. */
+const DEPS_ROOT = path.resolve(ROOT, "../..");
 
 /** Builds the pages if an input is newer than the output. Returns the output path. */
-function buildIslandPages(forkRoot = forkRootDefault()) {
-	const katexDir = path.join(forkRoot, "node_modules/katex");
-	const mermaidDir = path.join(forkRoot, "node_modules/mermaid");
+function buildIslandPages(depsRoot = DEPS_ROOT) {
+	const katexDir = path.join(depsRoot, "node_modules/katex");
+	const mermaidDir = path.join(depsRoot, "node_modules/mermaid");
 	const inputs = [
 		__filename,
 		path.join(HERE, "common.js"),

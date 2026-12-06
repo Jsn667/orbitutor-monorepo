@@ -10,7 +10,7 @@
  * the same engine (problem/conclude results render as tool blocks,
  * markers are invisible by the engine's law).
  */
-import { sessionMarkdown } from "@/src/core";
+import { sessionMarkdown } from "@orbitutor/core";
 import { getChat } from "@/src/server";
 
 /** Filename-safe title (own module scope on purpose: tiny + pure). */

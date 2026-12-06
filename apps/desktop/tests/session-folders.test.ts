@@ -9,7 +9,7 @@ import {
 	toggleGraphFolder,
 	type SessionTreeNode,
 	type SourceOrganization,
-} from "../src/core/index.ts";
+} from "@orbitutor/core";
 
 type S = { id: string; title: string; updatedAt: string; kind?: "teach" | "practice" };
 const s = (id: string, title: string, day: number): S => ({ id, title, updatedAt: `2026-01-${String(day).padStart(2, "0")}T00:00:00.000Z` });

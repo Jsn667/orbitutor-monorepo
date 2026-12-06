@@ -31,7 +31,7 @@ import {
 	type KeyScope,
 	isPluginShortcutBinding,
 	resolvePluginShortcuts,
-} from "@/src/core";
+} from "@orbitutor/core";
 import { SettingsRow } from "./controls.tsx";
 import { coreShortcutBindings, pluginShortcutScopeLabel, useKeymapRevision, usePluginShortcutRows } from "../plugin-shortcuts";
 

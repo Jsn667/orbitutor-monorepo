@@ -11,7 +11,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { after, before, describe, it } from "node:test";
-import type { CustomProviderSettings } from "../src/core/settings.ts";
+import type { CustomProviderSettings } from "@orbitutor/core/settings";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lh-custom-route-"));
 process.env.LH_DATA_DIR = dir;

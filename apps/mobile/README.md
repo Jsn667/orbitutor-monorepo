@@ -57,6 +57,6 @@ Join our community of developers creating universal apps.
 
 ## License
 
-This app is a work based on [LearnHarness](https://github.com/amosblomqvist/learnharness) by Amos Blomqvist. It uses LearnHarness code (`src/lib/shared.ts` imports the fork through `@lh/`), and the fork has changes for phone access (`mobile/phone-access` in [cnovelles/orbitutor](https://github.com/cnovelles/orbitutor)).
+This app is a work based on [LearnHarness](https://github.com/amosblomqvist/learnharness) by Amos Blomqvist. It uses LearnHarness code (`src/lib/shared.ts` imports the shared core through `@orbitutor/core`, in `packages/core` of this monorepo), and the desktop app in `apps/desktop` has changes for phone access.
 
 The license is the GNU Affero General Public License, version 3 only ([AGPL-3.0](LICENSE)), the same as LearnHarness.

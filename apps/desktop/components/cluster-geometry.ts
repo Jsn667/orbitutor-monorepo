@@ -11,4 +11,4 @@
 export type Pt = { x: number; y: number };
 
 // The hue moved to src/core/graph-canvas-geometry.ts (the phone shares it).
-export { clusterHue } from "@/src/core";
+export { clusterHue } from "@orbitutor/core";

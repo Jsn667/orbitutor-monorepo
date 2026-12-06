@@ -15,7 +15,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { createExtractionPipeline } from "../src/agent/subagents/extraction.ts";
-import { getGraph } from "../src/core/graph.ts";
+import { getGraph } from "@orbitutor/core/graph";
 import { effectiveSettings, stores } from "../src/server/stores.ts";
 
 async function main() {

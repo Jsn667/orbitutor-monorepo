@@ -7,8 +7,8 @@ import path from "node:path";
 import { after, describe, it } from "node:test";
 import { Type } from "typebox";
 import { createAssistantMessageEventStream, fauxAssistantMessage, fauxToolCall, type TranscriptContext } from "@earendil-works/pi-ai";
-import type { LhMessage } from "../src/core/native-messages.ts";
-import type { SideChatThread } from "../src/core/contracts.ts";
+import type { LhMessage } from "@orbitutor/core/native-messages";
+import type { SideChatThread } from "@orbitutor/core/contracts";
 
 assert.equal(process.env.NODE_ENV, "test");
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "lh-cli-side-budget-"));
@@ -26,10 +26,10 @@ const { handleChatRequest } = await import("../src/server/chat-handler.ts");
 const { createTeacherAgent } = await import("../src/agent/teacher-agent.ts");
 const { runningTurn } = await import("../src/server/turn-runs.ts");
 const { catalogContextLimits } = await import("../src/server/model-catalog.ts");
-const { buildAnswer, normalizeOptions, resolveCorrect } = await import("../src/core/question-core.ts");
-const { newUserMessage } = await import("../src/core/native-messages.ts");
-const { sideConversationEntries } = await import("../src/core/side-chat.ts");
-const { estimateContextTokens, compactionCutIndex } = await import("../src/core/compaction.ts");
+const { buildAnswer, normalizeOptions, resolveCorrect } = await import("@orbitutor/core/question-core");
+const { newUserMessage } = await import("@orbitutor/core/native-messages");
+const { sideConversationEntries } = await import("@orbitutor/core/side-chat");
+const { estimateContextTokens, compactionCutIndex } = await import("@orbitutor/core/compaction");
 const { SIDE_CONTEXT_BUDGET_ERROR } = await import("../src/server/side-context-budget.ts");
 
 const model = { provider: "claude-code", api: "claude-code-cli", model: "opus" };

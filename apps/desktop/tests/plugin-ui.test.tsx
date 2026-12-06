@@ -14,8 +14,8 @@ import { ModelPickerPill } from "../components/model-picker-pill.tsx";
 import { SettingsSlider } from "../components/settings/controls.tsx";
 import { buttonVariants } from "../components/ui/button.tsx";
 import { compile } from "tailwindcss";
-import type { PluginWidgetHandle, PluginButtonProps, PluginSettingsSchema, PluginMenuProps, PluginDialogProps } from "../src/core/plugin-ui.ts";
-import type { PluginTreeProps, PluginTreeRow } from "../src/core/plugin-tree.ts";
+import type { PluginWidgetHandle, PluginButtonProps, PluginSettingsSchema, PluginMenuProps, PluginDialogProps } from "@orbitutor/core/plugin-ui";
+import type { PluginTreeProps, PluginTreeRow } from "@orbitutor/core/plugin-tree";
 
 async function withDom(run: (dom: ReturnType<typeof parseHTML>) => Promise<void>) {
 	const dom = parseHTML("<html><body><div id='root'></div><div id='target'></div></body></html>");

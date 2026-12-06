@@ -31,7 +31,7 @@ const { createBackgroundCapture, backgroundCaptureEnabled, backgroundCaptureDir,
 const { runSubagent } = await import("../src/agent/subagents/pi-run.ts");
 const { streamSimple } = await import("@earendil-works/pi-ai/api/openai-completions");
 const { createFauxCore, fauxAssistantMessage, fauxText, fauxToolCall } = await import("@earendil-works/pi-ai");
-const model = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "../node_modules/@earendil-works/pi-ai/dist/providers/data/nvidia.json"), "utf8"))["openai-completions"]["chat:deepseek-ai/deepseek-v4.1-flash"] as Model<"openai-completions">;
+const model = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "../../../node_modules/@earendil-works/pi-ai/dist/providers/data/nvidia.json"), "utf8"))["openai-completions"]["chat:deepseek-ai/deepseek-v4.1-flash"] as Model<"openai-completions">;
 const identity = { provider: model.provider, id: model.id, api: model.api };
 const { runPdfReaderAgent } = await import("../src/agent/subagents/pdf-reader.ts");
 const { runVisualMaker } = await import("../src/agent/subagents/visual-maker.ts");
@@ -170,7 +170,7 @@ test("real native adapter captures replayed thinking, tool results AND the final
 for (const id of ["chat:xiaomi/mimo-v2.6-pro", "chat:deepseek/deepseek-v4.1-flash"]) {
 	test(`OpenRouter ${id}: returned thinking and final submit survive capture`, async (t) => {
 		const dir = setup(t);
-		const catalog = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "../node_modules/@earendil-works/pi-ai/dist/providers/data/openrouter.json"), "utf8"));
+		const catalog = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "../../../node_modules/@earendil-works/pi-ai/dist/providers/data/openrouter.json"), "utf8"));
 		const fixtureModel = catalog["openai-completions"][id] as typeof model;
 		assert.ok(fixtureModel, "Use the actual installed model definition, never a live provider");
 		await runSubagent(tools, {

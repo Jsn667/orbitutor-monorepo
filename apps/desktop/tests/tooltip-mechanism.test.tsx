@@ -18,7 +18,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Hint, hintText } from "../components/ui/hint.tsx";
 import { TOOLTIP_DELAY_MS } from "../components/ui/tooltip.tsx";
 import { AUTO_UPDATE_HINT } from "../components/settings/update-settings.tsx";
-import { IS_MAC } from "../src/core/keyboard.ts";
+import { IS_MAC } from "@orbitutor/core/keyboard";
 
 describe("hintText — the parenthesized composition", () => {
 	it("a registry action appends the LIVE binding (override-aware source)", () => {

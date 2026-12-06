@@ -6,9 +6,9 @@ import { renderWithInteractionLayers as renderToStaticMarkup } from "./interacti
 import { placedPluginActions, pluginActionDisabled, fitPluginTopBarActions, PluginSidebarActions, PluginGraphActions, PluginTopBarActions } from "../components/plugin-chrome.tsx";
 import { TopBar } from "../components/top-bar.tsx";
 import type { FrontendPlugin } from "../components/plugin-manager.ts";
-import type { PluginActionContext, PluginFrontendContext } from "../src/core/plugins.ts";
-import type { PluginSurfaceTarget } from "../src/core/plugin-ui.ts";
-import { createPluginSessionActionContext } from "../src/core/plugin-view-context.ts";
+import type { PluginActionContext, PluginFrontendContext } from "@orbitutor/core/plugins";
+import type { PluginSurfaceTarget } from "@orbitutor/core/plugin-ui";
+import { createPluginSessionActionContext } from "@orbitutor/core/plugin-view-context";
 import { mountPluginChrome, pluginInfo } from "./helpers/plugin-chrome.tsx";
 
 const sidebar = { placement: "sidebar", surface: "sidebar" } as const;

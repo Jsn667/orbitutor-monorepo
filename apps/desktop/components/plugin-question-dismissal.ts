@@ -1,4 +1,4 @@
-import { pendingPluginQuestionOf, pluginQuestionCallsOf, samePluginQuestionOccurrence, type PluginQuestionOccurrence, type LhMessage } from "@/src/core";
+import { pendingPluginQuestionOf, pluginQuestionCallsOf, samePluginQuestionOccurrence, type PluginQuestionOccurrence, type LhMessage } from "@orbitutor/core";
 
 /** Private confirmation identity, captured when the existing dialog opens. */
 export interface PluginQuestionDismissalTarget {

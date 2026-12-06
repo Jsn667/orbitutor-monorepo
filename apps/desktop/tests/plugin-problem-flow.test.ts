@@ -5,10 +5,10 @@ import * as path from "node:path";
 import { after, test, type TestContext } from "node:test";
 import { Type } from "typebox";
 import { createFauxCore, fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
-import type { PluginBackendContext } from "../src/core/plugins.ts";
-import type { JsonValue } from "../src/core/plugin-questions.ts";
-import type { PluginProblemProcessingContext } from "../src/core/plugin-problems.ts";
-import type { LhMessage } from "../src/core/native-messages.ts";
+import type { PluginBackendContext } from "@orbitutor/core/plugins";
+import type { JsonValue } from "@orbitutor/core/plugin-questions";
+import type { PluginProblemProcessingContext } from "@orbitutor/core/plugin-problems";
+import type { LhMessage } from "@orbitutor/core/native-messages";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "lh-problem-flow-"));
 process.env.LH_DATA_DIR = path.join(root, "data"); process.env.LH_AUTH_FILE = path.join(root, "auth.json"); process.env.OPENROUTER_API_KEY = "isolated-presence-only";
@@ -19,7 +19,7 @@ fs.writeFileSync(path.join(dist, "backend.cjs"), "exports.activate = ctx => ctx.
 const { getPluginHost } = await import("../src/server/plugins.ts"), { handleChatRequest } = await import("../src/server/chat-handler.ts");
 const { createPracticeAgent } = await import("../src/agent/teacher-agent.ts"), { chatStore } = await import("../src/store/chats.ts");
 const { isTurnRunning } = await import("../src/server/turn-liveness.ts"), { runningTurn, abortTurn } = await import("../src/server/turn-runs.ts");
-const { activeProblemOf, modelSolutionForConclude, newUserMessage } = await import("../src/core/native-messages.ts");
+const { activeProblemOf, modelSolutionForConclude, newUserMessage } = await import("@orbitutor/core/native-messages");
 const host = await getPluginHost(); await host.setEnabled("problem-fixture", true);
 const ctx = await host.call("problem-fixture", "context") as PluginBackendContext;
 after(async () => { await host.dispose(); globalThis.fetch = realFetch; fs.rmSync(root, { recursive: true, force: true }); });

@@ -1,9 +1,9 @@
 import type { ImageContent } from "@earendil-works/pi-ai";
 import type { PiEngine } from "../agent/models.ts";
 import { detectSupportedImageMimeType, processImage } from "../agent/image-processing/index.ts";
-import { validatePluginSubmissionImageArray, validatePluginSubmissionImages, type PluginSubmissionImages } from "../core/plugin-submissions.ts";
-import { ChatInputError } from "../core/input-events.ts";
-import { preparePluginProblemSubmissionImages, type PluginProblemSubmissionImages } from "../core/plugin-submissions.ts";
+import { validatePluginSubmissionImageArray, validatePluginSubmissionImages, type PluginSubmissionImages } from "@orbitutor/core/plugin-submissions";
+import { ChatInputError } from "@orbitutor/core/input-events";
+import { preparePluginProblemSubmissionImages, type PluginProblemSubmissionImages } from "@orbitutor/core/plugin-submissions";
 
 type ImageEngine = Pick<PiEngine, "model">;
 

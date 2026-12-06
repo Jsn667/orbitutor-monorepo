@@ -3,7 +3,7 @@ import {
 	type PluginQuestionAnswerState, type PluginQuestionEditorHandle,
 	type PluginQuestionEditorKey, type PluginQuestionEditorProps,
 	type PluginProblemEditorHandle, type PluginProblemEditorProps,
-} from "../src/core/index.ts";
+} from "@orbitutor/core";
 
 export function controlledPluginAnswer(value: PluginQuestionAnswerState): PluginQuestionAnswerState {
 	if (!value || !["empty", "ready", "unready"].includes(value.status)) throw new Error("Invalid answer state");

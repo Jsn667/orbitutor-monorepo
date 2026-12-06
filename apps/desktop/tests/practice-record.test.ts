@@ -25,11 +25,11 @@ import {
 	PRACTICE_CONCLUDE_TOOL,
 	PRACTICE_PROBLEM_TOOL,
 	type LhMessage,
-} from "../src/core/native-messages.ts";
-import { CONCLUDE_ACK_TEXT } from "../src/core/contracts/chat.ts";
-import { dismissAppends, inputAppends, parseChatInput, parseDismissInput } from "../src/core/input-events.ts";
-import { modelSolutionForConclude } from "../src/core/native-messages.ts";
-import { projectView } from "../src/core/index.ts";
+} from "@orbitutor/core/native-messages";
+import { CONCLUDE_ACK_TEXT } from "@orbitutor/core/contracts/chat";
+import { dismissAppends, inputAppends, parseChatInput, parseDismissInput } from "@orbitutor/core/input-events";
+import { modelSolutionForConclude } from "@orbitutor/core/native-messages";
+import { projectView } from "@orbitutor/core";
 
 // ── builders (native-shaped test fixtures) ───────────────────────────────────
 

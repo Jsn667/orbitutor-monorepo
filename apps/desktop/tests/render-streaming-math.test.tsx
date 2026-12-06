@@ -7,7 +7,7 @@ import { createRoot } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { MessageResponse, ToolContentResponse } from "../components/ai-elements/message.tsx";
 import { Reasoning, ReasoningContent } from "../components/ai-elements/reasoning.tsx";
-import { transformMathDelimiters } from "../src/core/math-delims.ts";
+import { transformMathDelimiters } from "@orbitutor/core/math-delims";
 
 const surfaces = {
 	message: (source: string) => <MessageResponse>{source}</MessageResponse>,

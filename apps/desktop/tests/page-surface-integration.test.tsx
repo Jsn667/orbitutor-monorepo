@@ -10,7 +10,7 @@ import { PluginWidgets } from "../components/plugins.tsx";
 import { SettingsDialogProvider } from "../components/settings/settings-dialog.tsx";
 import { useInteractionLayers, type InteractionLayersController } from "../components/interaction-layers.tsx";
 import { findCurrentSurfaceBoundary, findSurfaceBoundary } from "../components/plugin-surface-targets.ts";
-import type { PluginUi, PluginWidgetHandle, PluginSurfaceProps } from "../src/core/plugin-ui.ts";
+import type { PluginUi, PluginWidgetHandle, PluginSurfaceProps } from "@orbitutor/core/plugin-ui";
 import { mountPluginChrome } from "./helpers/plugin-chrome.tsx";
 import { renderWithInteractionLayers } from "./interaction-layer-render.tsx";
 import { parseHTML } from "linkedom";

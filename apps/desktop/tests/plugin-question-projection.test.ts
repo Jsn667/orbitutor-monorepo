@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import type { ToolResultMessage } from "@earendil-works/pi-ai";
 import { test } from "node:test";
-import type { LhMessage } from "../src/core/native-messages.ts";
-import { pendingPluginQuestionOf, pluginQuestionCallsOf, pluginQuestionResultMatches, questionCallsOf, hasUnresolvedQuestion, toLlmMessages, needsContinuation, endsInDismissal, nativeInputCause, newUserMessage } from "../src/core/native-messages.ts";
-import { inputAppends, dismissAppends, parseChatInput, parseDismissInput, questionRecoveryAppends } from "../src/core/input-events.ts";
-import { projectView } from "../src/core/view.ts";
-import { phaseAt3, phaseAt3Lh, teachStepIndex } from "../src/core/phases.ts";
-import { derivePlanStatuses, derivePlanStatusesLh } from "../src/core/contracts/plan.ts";
-import { sessionMarkdown } from "../src/core/session-markdown.ts";
-import type { PluginQuestionSnapshot, PluginQuestionAnswer, PluginQuestionOccurrence, JsonValue } from "../src/core/plugin-questions.ts";
+import type { LhMessage } from "@orbitutor/core/native-messages";
+import { pendingPluginQuestionOf, pluginQuestionCallsOf, pluginQuestionResultMatches, questionCallsOf, hasUnresolvedQuestion, toLlmMessages, needsContinuation, endsInDismissal, nativeInputCause, newUserMessage } from "@orbitutor/core/native-messages";
+import { inputAppends, dismissAppends, parseChatInput, parseDismissInput, questionRecoveryAppends } from "@orbitutor/core/input-events";
+import { projectView } from "@orbitutor/core/view";
+import { phaseAt3, phaseAt3Lh, teachStepIndex } from "@orbitutor/core/phases";
+import { derivePlanStatuses, derivePlanStatusesLh } from "@orbitutor/core/contracts/plan";
+import { sessionMarkdown } from "@orbitutor/core/session-markdown";
+import type { PluginQuestionSnapshot, PluginQuestionAnswer, PluginQuestionOccurrence, JsonValue } from "@orbitutor/core/plugin-questions";
 
 function assistant(id = "pose", callId = "call_0", teach = false): LhMessage & { role: "assistant" } {
 	const snapshot: PluginQuestionSnapshot = {

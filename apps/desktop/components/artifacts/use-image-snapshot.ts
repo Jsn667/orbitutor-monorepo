@@ -2,7 +2,7 @@
 
 import { useContext, useEffect, useState } from "react";
 import { ChatActionsContext } from "@/components/chat";
-import type { ImageSnapshot } from "@/src/core";
+import type { ImageSnapshot } from "@orbitutor/core";
 
 export function useImageSnapshot(snapshotId?: string): { image?: ImageSnapshot; failed: boolean } {
 	const chatId = useContext(ChatActionsContext)?.chatId;

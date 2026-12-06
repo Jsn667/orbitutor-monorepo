@@ -1,6 +1,7 @@
 /** Exercise the real curator against synthetic payloads, never the repo payload. */
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync, rmSync, symlinkSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -14,8 +15,9 @@ for (const name of ["chatgpt-credentials.json", "github-copilot-credentials.json
 			copyFileSync(new URL("../scripts/build-server.mjs", import.meta.url), path.join(root, "scripts", "build-server.mjs"));
 			copyFileSync(new URL("../scripts/build-core-plugins.mjs", import.meta.url), path.join(root, "scripts", "build-core-plugins.mjs"));
 			copyFileSync(new URL("../scripts/build-plugin-authoring.mjs", import.meta.url), path.join(root, "scripts", "build-plugin-authoring.mjs"));
-			mkdirSync(path.join(root, "src", "core"), { recursive: true });
-			copyFileSync(new URL("../src/core/plugins.ts", import.meta.url), path.join(root, "src", "core", "plugins.ts"));
+			// build-core-plugins.mjs imports @orbitutor/core: link the workspace package into the fixture.
+			mkdirSync(path.join(root, "node_modules", "@orbitutor"), { recursive: true });
+			symlinkSync(fileURLToPath(new URL("../../../packages/core", import.meta.url)), path.join(root, "node_modules", "@orbitutor", "core"), "dir");
 			writeFileSync(path.join(root, ".next", "standalone", "server.js"), "// fixture");
 			writeFileSync(path.join(root, ".next", "standalone", secret), "fixture-not-real-credentials", { mode: 0o600 });
 			const result = spawnSync(process.execPath, [path.join(root, "scripts", "build-server.mjs")], { encoding: "utf8", env: process.env });

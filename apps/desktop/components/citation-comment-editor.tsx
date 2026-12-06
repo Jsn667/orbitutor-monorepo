@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CITATION_MAX_COMMENT_LENGTH } from "@/src/core";
+import { CITATION_MAX_COMMENT_LENGTH } from "@orbitutor/core";
 import { Button } from "./ui/button";
 import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";

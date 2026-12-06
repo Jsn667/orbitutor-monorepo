@@ -3,11 +3,11 @@
 #  1. PinCheck.swift gives the same pin as the fork's Node code.
 #  2. PinnedSession sends a request to a server with the right certificate,
 #     and sends NOTHING to a server with another certificate.
-# Needs the Xcode command line tools, Node, and the fork at ../orbitutor
+# Needs the Xcode command line tools, Node, and the desktop app at ../desktop
 # (or LH_FORK).
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
-fork=${LH_FORK:-$here/../../../../orbitutor}
+fork=${LH_FORK:-$here/../../../../desktop}
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 

@@ -6,21 +6,20 @@ Last check: 2026-11-15, on an Intel MacBook Pro (macOS 26) and an iPhone 13 Pro 
 
 ## What you need
 
-- The fork in `~/Development/orbitutor`, branch `mobile/phone-access`.
-- The phone app in `~/Development/orbitutor-mobile`.
+- The OrbiTutor monorepo in `~/Development/orbitutor`, with `npm ci` run at its root. The desktop app is in `apps/desktop`, the phone app in `apps/mobile`. The Nix dev shell (`nix develop`, or direnv) gives the right Node.
 - Xcode 26.4 or later, signed in with your Apple ID (Xcode > Settings > Accounts).
 - A Tailscale account. You create it yourself.
 
 ## 1. Build the desktop app
 
 1. Quit `npm run desktop:dev` if it runs.
-2. Run the build in the fork:
+2. Run the build of the desktop app:
 
    ```bash
-   cd ~/Development/orbitutor && npm run desktop:personal
+   cd ~/Development/orbitutor/apps/desktop && npm run desktop:personal
    ```
 
-3. The app is in `dist-personal/mac/OrbiTutor.app` (on Apple silicon: `dist-personal/mac-arm64/`).
+3. The app is in `apps/desktop/dist-personal/mac/OrbiTutor.app` (on Apple silicon: `dist-personal/mac-arm64/`).
 
 The build is not signed and not notarized. It does not update itself from the upstream project, because an upstream update removes Phone Access.
 
@@ -66,13 +65,13 @@ Install Tailscale before you pair. The phone gets the Mac's addresses only when 
 4. Build the Release build. `-allowProvisioningUpdates` lets Xcode make the provisioning profile (`npx expo run:ios` does not pass it, so its first build fails with "No profiles"):
 
    ```bash
-   cd ~/Development/orbitutor-mobile/ios && LANG=en_US.UTF-8 xcodebuild -workspace OrbiTutor.xcworkspace -scheme OrbiTutor -configuration Release -destination id=<UDID> -derivedDataPath ../build/release -allowProvisioningUpdates build
+   cd ~/Development/orbitutor/apps/mobile/ios && LANG=en_US.UTF-8 xcodebuild -workspace OrbiTutor.xcworkspace -scheme OrbiTutor -configuration Release -destination id=<UDID> -derivedDataPath ../build/release -allowProvisioningUpdates build
    ```
 
 5. Install the app:
 
    ```bash
-   xcrun devicectl device install app --device <UDID> ~/Development/orbitutor-mobile/build/release/Build/Products/Release-iphoneos/OrbiTutor.app
+   xcrun devicectl device install app --device <UDID> ~/Development/orbitutor/apps/mobile/build/release/Build/Products/Release-iphoneos/OrbiTutor.app
    ```
 
 6. If iOS refuses to open the app the first time, go to Settings > General > VPN and Device Management on the iPhone. Select the developer and tap "Trust".

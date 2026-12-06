@@ -1,4 +1,4 @@
-import { createTextSelector, findCitationText, type TextSelector } from "@/src/core";
+import { createTextSelector, findCitationText, type TextSelector } from "@orbitutor/core";
 
 /**
  * TUTOR TEXT SELECTION (2026-10-31; rules follow T3 Code's assistant text

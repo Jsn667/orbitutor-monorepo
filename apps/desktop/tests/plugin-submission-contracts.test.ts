@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buildAnswer, type QuestionData } from "../src/core/question-core.ts";
-import { comparePluginSubmissionInterceptors, copyPluginSubmissionHistory, copyPluginSubmissionTarget, preparePluginSubmission, preparePluginSubmissionImage, preparePluginSubmissionImages, preparePluginSubmissionInterceptor, validatePluginBuiltinSubmissionAnswer, validatePluginSubmissionImageArray, validatePluginSubmissionImages, type PluginSubmissionTarget } from "../src/core/plugin-submissions.ts";
-import type { PluginSurfaceTarget } from "../src/core/plugin-ui.ts";
-import type { LhMessage } from "../src/core/native-messages.ts";
+import { buildAnswer, type QuestionData } from "@orbitutor/core/question-core";
+import { comparePluginSubmissionInterceptors, copyPluginSubmissionHistory, copyPluginSubmissionTarget, preparePluginSubmission, preparePluginSubmissionImage, preparePluginSubmissionImages, preparePluginSubmissionInterceptor, validatePluginBuiltinSubmissionAnswer, validatePluginSubmissionImageArray, validatePluginSubmissionImages, type PluginSubmissionTarget } from "@orbitutor/core/plugin-submissions";
+import type { PluginSurfaceTarget } from "@orbitutor/core/plugin-ui";
+import type { LhMessage } from "@orbitutor/core/native-messages";
 
 const surfaceTarget = {} as PluginSurfaceTarget;
 const occurrence = { messageId: "a", contentIndex: 1, toolCallId: "q", toolName: "quiz" };

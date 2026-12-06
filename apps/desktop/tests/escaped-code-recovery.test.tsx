@@ -9,9 +9,9 @@ import { ToolContentResponse, MessageResponse } from "../components/ai-elements/
 import { QuestionDock } from "../components/question-dock.tsx";
 import { AnsweredCard } from "../components/answered-card.tsx";
 import { QuestionPreview } from "../components/question-preview.tsx";
-import { readContentSpans } from "../src/core/content-reader.ts";
+import { readContentSpans } from "@orbitutor/core/content-reader";
 import { repairMathForDisplay, parseQuizInput, parseAskInput, parseExplainInput, newAnswerResult,
-	type QuestionAnswerData } from "../src/core/index.ts";
+	type QuestionAnswerData } from "@orbitutor/core";
 
 const body = [
 	String.raw`print("\n")`,

@@ -15,17 +15,17 @@
  */
 
 import { Type, type Static } from "typebox";
-import { practiceProblemInputSchema } from "../../core/practice-problems.ts";
+import { practiceProblemInputSchema } from "@orbitutor/core/practice-problems";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
-import { resolveTargetId } from "../../core/chains.ts";
+import { resolveTargetId } from "@orbitutor/core/chains";
 import { readTool } from "./read.ts";
 import { lsTool } from "./ls.ts";
 import { findTool } from "./find.ts";
 import { grepTool } from "./grep.ts";
 import { jobTools, type JobToolContext } from "./jobs.ts";
 import { proberGraphTools, type GraphToolContext } from "./graph.ts";
-import { activeProblemOf } from "../../core/native-messages.ts";
-import type { LhMessage } from "../../core/native-messages.ts";
+import { activeProblemOf } from "@orbitutor/core/native-messages";
+import type { LhMessage } from "@orbitutor/core/native-messages";
 import { concludeResult, invalidInputResult, problemResult } from "../tool-execute.ts";
 import { healEncodedArguments, healToolRecord } from "./heal.ts";
 
@@ -38,7 +38,7 @@ export interface PracticeToolContext {
 	 *  mastery-trace contract): targets validate against every proposition,
 	 *  not just the session's picks, so pickless sessions and future
 	 *  graph-tools poses stay valid. Absent (tests) = no validation. */
-	graphNodes?: () => ReadonlyArray<Pick<import("../../core/contracts/graph.ts").GraphNode, "id" | "name">>;
+	graphNodes?: () => ReadonlyArray<Pick<import("@orbitutor/core/contracts/graph").GraphNode, "id" | "name">>;
 	/** THE RARELY-NEEDED SET (owner round 10, 2026-10-05): the map readers
 	 *  behind the SAME settings gate as the prober's (graphToolsEnabled at
 	 *  the composition root); the research + pdf jobs (both keyless).

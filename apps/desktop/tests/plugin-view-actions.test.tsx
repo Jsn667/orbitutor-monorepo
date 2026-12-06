@@ -5,12 +5,12 @@ import test from "node:test";
 import { PluginSessionTopBarActions, PluginTopBarActions } from "../components/plugin-chrome.tsx";
 import { QuestionDock } from "../components/question-dock.tsx";
 import type { NativeQuestionViewState, ViewReaderRef } from "../components/session-view-readers.ts";
-import { toClientQuestion } from "../src/core/question-core.ts";
+import { toClientQuestion } from "@orbitutor/core/question-core";
 import { usePlugins } from "../components/plugins.tsx";
 import { TopBar } from "../components/top-bar.tsx";
-import { createPluginSessionActionContext, type capturePluginSessionView, type PluginSessionViewContext } from "../src/core/plugin-view-context.ts";
-import type { PluginFrontendContext } from "../src/core/plugins.ts";
-import type { PluginSurfaceTarget } from "../src/core/plugin-ui.ts";
+import { createPluginSessionActionContext, type capturePluginSessionView, type PluginSessionViewContext } from "@orbitutor/core/plugin-view-context";
+import type { PluginFrontendContext } from "@orbitutor/core/plugins";
+import type { PluginSurfaceTarget } from "@orbitutor/core/plugin-ui";
 import { mountPluginChrome } from "./helpers/plugin-chrome.tsx";
 const surfaceTarget = {} as PluginSurfaceTarget;
 function source(): Parameters<typeof capturePluginSessionView>[0] {

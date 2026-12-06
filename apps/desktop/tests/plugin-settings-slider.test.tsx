@@ -3,7 +3,7 @@ import React, { act } from "react";
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { parseHTML } from "linkedom";
-import type { PluginSettingsSchema, PluginWidgetHandle } from "../src/core/index.ts";
+import type { PluginSettingsSchema, PluginWidgetHandle } from "@orbitutor/core";
 
 function deferred() {
 	let resolve!: () => void, reject!: (error: Error) => void;

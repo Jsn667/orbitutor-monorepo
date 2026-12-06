@@ -5,7 +5,7 @@ import { afterEach, test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { parseHTML } from "linkedom";
 import { PluginQuestionAnswered } from "../components/plugin-question-slots.tsx";
-import { readPluginQuestionAnswer, type PluginQuestionAnswer, type PluginQuestionSnapshot } from "../src/core/plugin-questions.ts";
+import { readPluginQuestionAnswer, type PluginQuestionAnswer, type PluginQuestionSnapshot } from "@orbitutor/core/plugin-questions";
 import type { QuestionRendererRegistration } from "../components/plugin-manager.ts";
 
 (globalThis as Record<string, unknown>).React = React;

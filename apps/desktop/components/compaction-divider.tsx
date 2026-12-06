@@ -1,6 +1,6 @@
 "use client";
 
-import type { CompactionDetails } from "@/src/core";
+import type { CompactionDetails } from "@orbitutor/core";
 
 /** What one divider carries: the marker's full model-facing content (the
  *  [SESSION HISTORY COMPACTED] header + the summary) and its details.

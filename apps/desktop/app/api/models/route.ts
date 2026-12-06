@@ -1,5 +1,5 @@
 import { modelCatalog, refreshConnectionCatalog, refreshModelCatalog } from "@/src/server";
-import type { ModelCatalogRefreshResponse } from "@/src/core";
+import type { ModelCatalogRefreshResponse } from "@orbitutor/core";
 
 const headers = { "Cache-Control": "no-store" };
 

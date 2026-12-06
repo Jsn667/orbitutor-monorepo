@@ -33,7 +33,7 @@ import {
 	type AuthKeyStatus,
 	type CustomModel,
 	type CustomModelOverride,
-} from "@/src/core";
+} from "@orbitutor/core";
 import { SettingsGroup } from "./controls.tsx";
 import { SubscriptionConnections } from "./subscription-connections.tsx";
 import { ClaudeCodeInstallationStatus } from "./claude-code-status.tsx";

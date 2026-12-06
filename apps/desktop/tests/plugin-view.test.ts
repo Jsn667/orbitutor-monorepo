@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { LhMessage } from "../src/core/native-messages.ts";
-import { projectView } from "../src/core/view.ts";
+import type { LhMessage } from "@orbitutor/core/native-messages";
+import { projectView } from "@orbitutor/core/view";
 
 const call: LhMessage = {
 	id: "assistant_plugin", role: "assistant", api: "openai-completions", provider: "fixture", model: "fixture",

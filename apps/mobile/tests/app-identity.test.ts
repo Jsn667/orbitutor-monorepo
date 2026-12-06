@@ -49,13 +49,16 @@ type PrivacyApi = { NSPrivacyAccessedAPIType: string; NSPrivacyAccessedAPITypeRe
 /** The reasons that each iOS library in node_modules declares for itself. */
 function libraryReasons(): string[] {
 	const found = new Set<string>();
-	const modules = path.join(ROOT, "node_modules");
-	for (const name of fs.readdirSync(modules)) {
-		const file = path.join(modules, name, "ios", "PrivacyInfo.xcprivacy");
-		if (!name.startsWith("expo") || !fs.existsSync(file)) continue;
-		const text = fs.readFileSync(file, "utf8");
-		for (const [, reason] of text.matchAll(/<string>([0-9A-Z]{4}\.\d)<\/string>/g))
-			found.add(reason);
+	// The app's own node_modules and the monorepo root's, where npm workspaces hoist most libraries.
+	const roots = [path.join(ROOT, "node_modules"), path.join(ROOT, "../../node_modules")];
+	for (const modules of roots.filter((dir) => fs.existsSync(dir))) {
+		for (const name of fs.readdirSync(modules)) {
+			const file = path.join(modules, name, "ios", "PrivacyInfo.xcprivacy");
+			if (!name.startsWith("expo") || !fs.existsSync(file)) continue;
+			const text = fs.readFileSync(file, "utf8");
+			for (const [, reason] of text.matchAll(/<string>([0-9A-Z]{4}\.\d)<\/string>/g))
+				found.add(reason);
+		}
 	}
 	return [...found].sort();
 }

@@ -12,10 +12,10 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { after, describe, it } from "node:test";
 import { probeDoneTool } from "../src/agent/tools/probe.ts";
-import type { SteerMessage } from "../src/core/contracts.ts";
-import { hasProbeDone, type LhMessage } from "../src/core/native-messages.ts";
-import { phaseAt3Lh } from "../src/core/phases.ts";
-import { HANDOFF_TEXT } from "../src/core/contracts.ts";
+import type { SteerMessage } from "@orbitutor/core/contracts";
+import { hasProbeDone, type LhMessage } from "@orbitutor/core/native-messages";
+import { phaseAt3Lh } from "@orbitutor/core/phases";
+import { HANDOFF_TEXT } from "@orbitutor/core/contracts";
 import { chatStore } from "../src/store/chats.ts";
 import { PATHS } from "../config.ts";
 

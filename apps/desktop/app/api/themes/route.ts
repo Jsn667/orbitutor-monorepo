@@ -9,7 +9,7 @@
  *          -2, -3, …), the file lands at <id>.json → 201 { theme }.
  */
 
-import { BUILTIN_THEMES, isBuiltinThemeId, isThemeId, parseThemeFile, themeIdFromName } from "@/src/core";
+import { BUILTIN_THEMES, isBuiltinThemeId, isThemeId, parseThemeFile, themeIdFromName } from "@orbitutor/core";
 import { themeStore } from "@/src/server";
 
 export const dynamic = "force-dynamic";
