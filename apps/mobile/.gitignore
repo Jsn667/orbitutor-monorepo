@@ -1,0 +1,61 @@
+# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
+
+# dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Metro
+.metro-health-check*
+
+# debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# macOS
+.DS_Store
+*.pem
+
+# local env files
+.env*.local
+
+# typescript
+*.tsbuildinfo
+
+example
+
+# generated native folders
+/ios
+/android
+
+# Jest: CommonJS copies of ES-only packages (tests/setup/esm-to-cjs.cjs)
+tests/.cache/
+
+# The test Mac's pairing text (scripts/e2e-mac.ts)
+e2e/.pairing.txt
+e2e/.control.txt
+
+# Generated island pages (issue 05 slice C)
+.cache/
+
+# Maestro screenshots of the rich lesson (npm run e2e:rich)
+e2e/screenshots/
+
+# Local Release builds (docs/SETUP.md)
+/build
+perf/chart.html
+perf/inbox/

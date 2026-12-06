@@ -1,0 +1,258 @@
+{
+  "v": 1,
+  "exportedAt": "2026-12-02T16:38:48.701Z",
+  "opens": [
+    {
+      "v": 1,
+      "chatId": "chat_mvzg6o0l_334d1c64",
+      "title": "So my goal is to learn about data structures and algorithms to the…",
+      "messages": 411,
+      "at": "2026-12-02T15:25:11.049Z",
+      "from": "mount",
+      "build": {
+        "type": "release",
+        "commit": "de8eacc",
+        "device": "iPhone 13 Pro Max",
+        "os": "ios 27.2.1"
+      },
+      "marks": { "fetched": 145, "parsed": 675, "drawn": 1964, "idle": 4555 },
+      "longestFrameMs": 3618,
+      "islands": 5,
+      "outcome": "left"
+    },
+    {
+      "v": 1,
+      "chatId": "chat_mvzg6o0l_334d1c64",
+      "title": "So my goal is to learn about data structures and algorithms to the…",
+      "messages": 411,
+      "at": "2026-12-02T15:38:23.109Z",
+      "from": "tap",
+      "build": {
+        "type": "release",
+        "commit": "de8eacc",
+        "device": "iPhone 13 Pro Max",
+        "os": "ios 27.2.1"
+      },
+      "marks": { "fetched": 268, "parsed": 747, "drawn": 1972, "idle": 4314, "atEnd": 4526 },
+      "longestFrameMs": 3464,
+      "islands": 6,
+      "outcome": "end"
+    },
+    {
+      "v": 1,
+      "chatId": "chat_mvzg6o0l_334d1c64",
+      "title": "So my goal is to learn about data structures and algorithms to the…",
+      "messages": 411,
+      "at": "2026-12-02T15:38:42.626Z",
+      "from": "tap",
+      "build": {
+        "type": "release",
+        "commit": "de8eacc",
+        "device": "iPhone 13 Pro Max",
+        "os": "ios 27.2.1"
+      },
+      "marks": { "fetched": 183, "parsed": 681, "drawn": 1362, "idle": 3431, "atEnd": 3431 },
+      "longestFrameMs": 2748,
+      "islands": 6,
+      "outcome": "end"
+    },
+    {
+      "v": 1,
+      "chatId": "chat_mvzg6o0l_334d1c64",
+      "title": "So my goal is to learn about data structures and algorithms to the…",
+      "messages": 411,
+      "at": "2026-12-02T15:39:01.336Z",
+      "from": "tap",
+      "build": {
+        "type": "release",
+        "commit": "de8eacc",
+        "device": "iPhone 13 Pro Max",
+        "os": "ios 27.2.1"
+      },
+      "marks": { "fetched": 166, "parsed": 770, "drawn": 1450, "idle": 3511, "atEnd": 3511 },
+      "longestFrameMs": 2508,
+      "islands": 6,
+      "outcome": "end"
+    },
+    {
+      "v": 1,
+      "chatId": "chat_mvzg6o0l_334d1c64",
+      "title": "So my goal is to learn about data structures and algorithms to the…",
+      "messages": 411,
+      "at": "2026-12-02T15:39:22.313Z",
+      "from": "tap",
+      "build": {
+        "type": "release",
+        "commit": "de8eacc",
+        "device": "iPhone 13 Pro Max",
+        "os": "ios 27.2.1"
+      },
+      "marks": { "fetched": 155, "parsed": 678, "drawn": 1359, "idle": 3404, "atEnd": 3404 },
+      "longestFrameMs": 2569,
+      "islands": 6,
+      "outcome": "end"
+    },
+    {
+      "v": 1,
+      "chatId": "chat_mvzg6o0l_334d1c64",
+      "title": "So my goal is to learn about data structures and algorithms to the…",
+      "messages": 411,
+      "at": "2026-12-02T15:44:28.120Z",
+      "from": "tap",
+      "build": {
+        "type": "release",
+        "commit": "de8eacc",
+        "device": "iPhone 13 Pro Max",
+        "os": "ios 27.2.1"
+      },
+      "marks": { "fetched": 174, "parsed": 807, "drawn": 2038, "idle": 4390, "atEnd": 4587 },
+      "longestFrameMs": 3539,
+      "islands": 6,
+      "outcome": "end"
+    },
+    {
+      "v": 1,
+      "chatId": "chat_mvzg6o0l_334d1c64",
+      "title": "So my goal is to learn about data structures and algorithms to the…",
+      "messages": 411,
+      "at": "2026-12-02T15:44:49.046Z",
+      "from": "tap",
+      "build": {
+        "type": "release",
+        "commit": "de8eacc",
+        "device": "iPhone 13 Pro Max",
+        "os": "ios 27.2.1"
+      },
+      "marks": { "fetched": 183, "parsed": 666, "drawn": 1348, "idle": 3514, "atEnd": 3514 },
+      "longestFrameMs": 2673,
+      "islands": 6,
+      "outcome": "end"
+    },
+    {
+      "v": 1,
+      "chatId": "chat_mvzg6o0l_334d1c64",
+      "title": "So my goal is to learn about data structures and algorithms to the…",
+      "messages": 411,
+      "at": "2026-12-02T15:45:12.648Z",
+      "from": "tap",
+      "build": {
+        "type": "release",
+        "commit": "de8eacc",
+        "device": "iPhone 13 Pro Max",
+        "os": "ios 27.2.1"
+      },
+      "marks": { "fetched": 207, "parsed": 726, "drawn": 1432, "idle": 3439, "atEnd": 3439 },
+      "longestFrameMs": 2506,
+      "islands": 6,
+      "outcome": "end"
+    },
+    {
+      "v": 1,
+      "chatId": "chat_mvzg6o0l_334d1c64",
+      "title": "So my goal is to learn about data structures and algorithms to the…",
+      "messages": 411,
+      "at": "2026-12-02T15:45:31.275Z",
+      "from": "tap",
+      "build": {
+        "type": "release",
+        "commit": "de8eacc",
+        "device": "iPhone 13 Pro Max",
+        "os": "ios 27.2.1"
+      },
+      "marks": { "fetched": 174, "parsed": 674, "drawn": 1357, "idle": 3190, "atEnd": 3190 },
+      "longestFrameMs": 2657,
+      "islands": 6,
+      "outcome": "end"
+    },
+    {
+      "v": 1,
+      "chatId": "chat_mvzg6o0l_334d1c64",
+      "title": "So my goal is to learn about data structures and algorithms to the…",
+      "messages": 411,
+      "at": "2026-12-02T15:54:43.717Z",
+      "from": "tap",
+      "build": {
+        "type": "release",
+        "commit": "de8eacc",
+        "device": "iPhone 13 Pro Max",
+        "os": "ios 27.2.1"
+      },
+      "marks": { "fetched": 365, "parsed": 948, "drawn": 1658, "idle": 3791, "atEnd": 3792 },
+      "longestFrameMs": 2603,
+      "islands": 6,
+      "outcome": "end"
+    },
+    {
+      "v": 1,
+      "chatId": "chat_mwds08ww_e892a3ee",
+      "title": "I'm a React/TypeScript developer preparing for a take-home where I…",
+      "messages": 240,
+      "at": "2026-12-02T16:37:54.654Z",
+      "from": "tap",
+      "build": {
+        "type": "release",
+        "commit": "de8eacc",
+        "device": "iPhone 13 Pro Max",
+        "os": "ios 27.2.1"
+      },
+      "marks": { "fetched": 546, "parsed": 1930, "drawn": 3663, "idle": 5619, "atEnd": 5814 },
+      "longestFrameMs": 3753,
+      "islands": 0,
+      "outcome": "end"
+    },
+    {
+      "v": 1,
+      "chatId": "chat_mwds08ww_e892a3ee",
+      "title": "I'm a React/TypeScript developer preparing for a take-home where I…",
+      "messages": 240,
+      "at": "2026-12-02T16:38:14.135Z",
+      "from": "tap",
+      "build": {
+        "type": "release",
+        "commit": "de8eacc",
+        "device": "iPhone 13 Pro Max",
+        "os": "ios 27.2.1"
+      },
+      "marks": { "fetched": 191, "parsed": 969, "drawn": 1597, "idle": 2882, "atEnd": 3131 },
+      "longestFrameMs": 2063,
+      "islands": 0,
+      "outcome": "end"
+    },
+    {
+      "v": 1,
+      "chatId": "chat_mwds08ww_e892a3ee",
+      "title": "I'm a React/TypeScript developer preparing for a take-home where I…",
+      "messages": 240,
+      "at": "2026-12-02T16:38:23.137Z",
+      "from": "tap",
+      "build": {
+        "type": "release",
+        "commit": "de8eacc",
+        "device": "iPhone 13 Pro Max",
+        "os": "ios 27.2.1"
+      },
+      "marks": { "fetched": 76, "parsed": 273, "drawn": 906, "idle": 2215, "atEnd": 2441 },
+      "longestFrameMs": 2029,
+      "islands": 0,
+      "outcome": "end"
+    },
+    {
+      "v": 1,
+      "chatId": "chat_mvzg6o0l_334d1c64",
+      "title": "So my goal is to learn about data structures and algorithms to the…",
+      "messages": 411,
+      "at": "2026-12-02T16:38:44.171Z",
+      "from": "tap",
+      "build": {
+        "type": "release",
+        "commit": "de8eacc",
+        "device": "iPhone 13 Pro Max",
+        "os": "ios 27.2.1"
+      },
+      "marks": { "fetched": 185, "parsed": 717, "drawn": 1941, "idle": 4299, "atEnd": 4529 },
+      "longestFrameMs": 3671,
+      "islands": 6,
+      "outcome": "end"
+    }
+  ]
+}
