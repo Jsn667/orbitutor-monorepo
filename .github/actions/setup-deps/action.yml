@@ -28,6 +28,9 @@ runs:
       uses: actions/setup-node@v7
       with:
         node-version-file: .nvmrc
+        # setup-node turns npm caching on by itself when package.json has a
+        # packageManager field (ours does); keep it off, see the note above.
+        package-manager-cache: false
     - if: inputs.cache-modules == 'true'
       id: modules
       uses: actions/cache/restore@v4
