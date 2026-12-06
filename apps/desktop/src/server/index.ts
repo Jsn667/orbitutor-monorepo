@@ -31,6 +31,7 @@ export const {
 } = delegatingStores;
 export const { readSettings: readSettingsRecord, writeSettings: writeSettingsRecord } = delegatingStores.settingsStore;
 export { readThemeBoot, type ThemeBoot } from "./theme-boot.ts";
+export { capabilityStates } from "./hosted/capabilities.ts";
 export { isValidSegmentPath } from "@orbitutor/core/prompt-segments";
 // The canonical segment discovery/resolution lives in the agent layer
 // (composition is an agent concern); the barrel re-exports it for the
