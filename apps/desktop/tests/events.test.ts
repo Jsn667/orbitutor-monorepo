@@ -77,7 +77,21 @@ function decode(chunk: Uint8Array): string {
 	return new TextDecoder().decode(chunk);
 }
 
+/** Read the `: open` comment every connection starts with. */
+async function opened(reader: ReadableStreamDefaultReader<Uint8Array>) {
+	const { value, done } = await reader.read();
+	assert.equal(done, false);
+	assert.equal(decode(value!), ": open\n\n", "a comment at connect, so the headers go out at once");
+}
+
 describe("eventsResponse (the SSE seam)", () => {
+	it("writes an SSE comment at connect: the client's fetch / EventSource opens before any event", async () => {
+		const reader = eventsResponse().body!.getReader();
+		// No emit and no 25s ping: the first bytes are already queued.
+		await opened(reader);
+		await reader.cancel();
+	});
+
 	it("holds an SSE response: event frames as they are emitted", async () => {
 		const res = eventsResponse();
 		assert.equal(res.status, 200);
@@ -85,6 +99,7 @@ describe("eventsResponse (the SSE seam)", () => {
 		assert.equal(res.headers.get("Cache-Control"), "no-cache, no-transform");
 		assert.equal(res.headers.get("X-Accel-Buffering"), "no");
 		const reader = res.body!.getReader();
+		await opened(reader);
 		// The listener attached synchronously in start() — emit NOW lands
 		// as a queued chunk (no race, single-threaded).
 		emit("turn-started", { chatId: "chat_x" });
@@ -104,6 +119,7 @@ describe("eventsResponse (the SSE seam)", () => {
 		const r1 = first.body!.getReader();
 		const r2 = second.body!.getReader();
 		await r1.cancel(); // window one goes away
+		await opened(r2);
 		emit("turn-settled", { chatId: "chat_y" });
 		// window two still receives…
 		const { value } = await r2.read();
@@ -120,6 +136,7 @@ describe("eventsResponse (the SSE seam)", () => {
 		// stream — it stays live for the next event.
 		const res = eventsResponse();
 		const reader = res.body!.getReader();
+		await opened(reader);
 		emit("turn-settled", { chatId: "chat_z" });
 		await reader.read();
 		emit("chats-changed", {});
