@@ -1,0 +1,26 @@
+# TEMPORARY: compares node_modules from the cache with npm ci on macOS and
+# Windows (setup-deps, two runs each). Delete after reading the timings.
+name: Bench install
+on:
+  push:
+    branches: [ci/speed-up]
+    paths: [.github/workflows/bench-install.yml]
+permissions:
+  contents: read
+jobs:
+  bench:
+    name: ${{ matrix.os }} ${{ matrix.mode }} ${{ matrix.rep }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2025]
+        mode: [cache, npm-ci]
+        rep: [1, 2]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-deps
+        with:
+          plugins: "true"
+          cache-modules: ${{ matrix.mode == 'cache' }}
