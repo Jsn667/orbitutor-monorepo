@@ -5,12 +5,15 @@
 # require("electron"). Jobs that use Electron install it here, before the
 # save, so the cache carries it and no test pays for the download.
 # The desktop plugins' node_modules are not cached: plugins:setup also
-# regenerates each plugin's SDK types from packages/core.
+# regenerates each plugin's SDK types from packages/core. Their installs get a
+# small npm download cache of their own instead. There is no npm download
+# cache for the root: with node_modules restored nothing reads it, and a
+# lockfile change (a node_modules miss) downloads from the registry once.
 name: Set up Node and dependencies
 description: Node from .nvmrc, then node_modules from the cache or npm ci.
 inputs:
   plugins:
-    description: The job runs plugins:setup, so the npm download cache also keys on the plugin lockfiles.
+    description: The job runs plugins:setup; restore the plugins' npm download cache and point npm at it.
     default: "false"
   skip-electron:
     description: Leave out Electron's binary (jobs that never start Electron).
@@ -21,21 +24,10 @@ inputs:
 runs:
   using: composite
   steps:
-    - if: inputs.plugins != 'true'
-      id: node
+    - id: node
       uses: actions/setup-node@v7
       with:
         node-version-file: .nvmrc
-        cache: npm
-    - if: inputs.plugins == 'true'
-      id: node-plugins
-      uses: actions/setup-node@v7
-      with:
-        node-version-file: .nvmrc
-        cache: npm
-        cache-dependency-path: |
-          package-lock.json
-          apps/desktop/plugins/*/package-lock.json
     - if: inputs.cache-modules == 'true'
       id: modules
       uses: actions/cache/restore@v4
@@ -43,7 +35,7 @@ runs:
         path: |
           node_modules
           apps/*/node_modules
-        key: modules-${{ runner.os }}-${{ runner.arch }}-node${{ steps.node.outputs.node-version || steps.node-plugins.outputs.node-version }}-electron-${{ inputs.skip-electron == 'true' && 'none' || 'binary' }}-${{ hashFiles('package-lock.json') }}
+        key: modules-${{ runner.os }}-${{ runner.arch }}-node${{ steps.node.outputs.node-version }}-electron-${{ inputs.skip-electron == 'true' && 'none' || 'binary' }}-${{ hashFiles('package-lock.json') }}
     # No audit report or funding notice: setup needs neither (a network round trip each).
     - if: steps.modules.outputs.cache-hit != 'true'
       run: npm ci --no-audit --no-fund --prefer-offline
@@ -76,3 +68,14 @@ runs:
             if (fs.realpathSync(link) !== fs.realpathSync(target)) throw new Error(link + " does not link to " + target);
           }
         '
+    # Only the plugin installs (plugins:setup, later in the job) use this
+    # npm cache. Saved at the end of the job when the key missed.
+    - if: inputs.plugins == 'true'
+      uses: actions/cache@v4
+      with:
+        path: ${{ runner.temp }}/npm-plugins
+        key: npm-plugins-${{ runner.os }}-${{ hashFiles('apps/desktop/plugins/*/package-lock.json') }}
+        restore-keys: npm-plugins-${{ runner.os }}-
+    - if: inputs.plugins == 'true'
+      shell: bash
+      run: echo "npm_config_cache=$RUNNER_TEMP/npm-plugins" >> "$GITHUB_ENV"
