@@ -229,6 +229,15 @@ describe("the home page", () => {
 	it("links to the author's page with the other projects", () => {
 		assert.ok(home().includes('href="https://www.christiangonzalezlopez.com"'));
 	});
+
+	it("links to the web app's sign-in page with plain links", () => {
+		const signIn = [
+			...home().matchAll(
+				/<a\s[^>]*href="https:\/\/app\.orbitutor\.com\/sign-in"[^>]*>([^<]*)<\/a>/g,
+			),
+		].map((m) => m[1]);
+		assert.deepEqual(signIn.sort(), ["Sign in", "Use on the web"]);
+	});
 });
 
 describe("the desktop downloads", () => {
