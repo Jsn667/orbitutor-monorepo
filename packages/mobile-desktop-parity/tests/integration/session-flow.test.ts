@@ -18,21 +18,26 @@ import path from "node:path";
 import type { AddressInfo } from "node:net";
 import { after, before, describe, it } from "node:test";
 
-import { openEventsChannel } from "../../src/lib/events-channel";
-import { createMacFetch } from "../../src/lib/mac-fetch";
+import { openEventsChannel } from "../../../../apps/mobile/src/lib/events-channel";
+import { createMacFetch } from "../../../../apps/mobile/src/lib/mac-fetch";
 import {
 	pair,
 	parsePairingPayload,
 	type Connection,
 	type PinnedFetch,
-} from "../../src/lib/pairing";
+} from "../../../../apps/mobile/src/lib/pairing";
 import {
 	answerFor,
 	chooseOption,
 	newQuestionForm,
 	setConfidence,
-} from "../../src/lib/question-form";
-import { OpeningPrompts, listSessions, readSession, startSession } from "../../src/lib/sessions";
+} from "../../../../apps/mobile/src/lib/question-form";
+import {
+	OpeningPrompts,
+	listSessions,
+	readSession,
+	startSession,
+} from "../../../../apps/mobile/src/lib/sessions";
 import {
 	CONFIDENCE_STOPS,
 	SessionModel,
@@ -41,24 +46,24 @@ import {
 	questionDataForCall,
 	type LhMessage,
 	type SessionState,
-} from "../../src/lib/shared";
-import { createEventHub } from "../../src/lib/server-events";
-import { attachSessionEvents } from "../../src/lib/session-events";
-import { transcriptRows } from "../../src/lib/transcript";
+} from "../../../../apps/mobile/src/lib/shared";
+import { createEventHub } from "../../../../apps/mobile/src/lib/server-events";
+import { attachSessionEvents } from "../../../../apps/mobile/src/lib/session-events";
+import { transcriptRows } from "../../../../apps/mobile/src/lib/transcript";
 import { startForkServer } from "./fork-server";
 
 const FORK = process.env.LH_FORK_DIR
 	? path.resolve(process.env.LH_FORK_DIR)
-	: path.resolve(import.meta.dirname, "../../../desktop");
+	: path.resolve(import.meta.dirname, "../../../../apps/desktop");
 
 const require = createRequire(import.meta.url);
 const { createPhoneAccessStore, createPhoneGateway } = require(
 	path.join(FORK, "electron/phone-access.cjs"),
 );
 type ForkHelpers = {
-	fake: typeof import("../../../desktop/tests/helpers/fake-openai-provider.ts");
-	dev: typeof import("../../../desktop/tests/helpers/next-dev-server.ts");
-	pinned: typeof import("../../../desktop/tests/helpers/pinned-fetch.ts");
+	fake: typeof import("../../../../apps/desktop/tests/helpers/fake-openai-provider.ts");
+	dev: typeof import("../../../../apps/desktop/tests/helpers/next-dev-server.ts");
+	pinned: typeof import("../../../../apps/desktop/tests/helpers/pinned-fetch.ts");
 };
 
 const SECRET = "d".repeat(64);
