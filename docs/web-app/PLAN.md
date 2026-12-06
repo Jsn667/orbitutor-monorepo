@@ -142,3 +142,14 @@ Legend: **[CP]** critical path · **[D1]** can start day one · each stream list
 - Upstream LearnHarness merges: keep hosted logic under `src/server/hosted/` with thin hooks; conflicts expected in `stores.ts`, route wrappers, `keys.ts`, `models.ts`, `plugins.ts`, registries.
 - Plugin R2 mirror latency/consistency; Chromium sandboxing in a container; memory per loaded user (cap + eviction).
 - `getProviderEnvValue` in pi-ai still falls back to `process.env` for region/proxy — boot env scrub mitigates.
+
+## Decisions log (after Wave 0)
+- **ChatGPT subscription (WS8):** deferred. Launch with BYOK only; the onboarding shows ChatGPT as "Coming soon". The user submits OpenAI's Sign in with ChatGPT interest form for hosted plan usage. Never ship Codex CLI device code or the paste-URL flow. See `spikes/ws08-chatgpt.md`.
+- **fly-replay (WS3):** binding constraints in `spikes/ws03-fly-replay.md` (`boot_id`, 1 MB replay limit → presigned uploads, upload routes outside the `proxy.ts` matcher, 15 s SSE keepalive).
+- **Session checks:** no Better Auth `cookieCache`. Every authenticated request validates the session row (indexed lookup), so sign-out and expiry take effect immediately.
+- **Client IP for rate limiting:** read only `fly-client-ip` (set by Fly's proxy). Ignore `X-Forwarded-For`. Locally and in e2e, the replay router sets `fly-client-ip`.
+- **RLS:** every policy uses `current_setting('app.user_id', true)`, so an unset value matches no rows. Policies are named `<table>_own_rows`. Every app table has `REFERENCES "user"(id) ON DELETE CASCADE`. WS1 adds the foreign key to `user_deks` and `user_secrets` once the Better Auth tables exist.
+- **Exports in R2:** keys are `exports/<userId>/<id>.zip`, because R2 lifecycle rules match from the bucket root. Everything else stays under `u/<userId>/…`.
+- **Two dev instances:** `next.config.ts` reads `ORBITUTOR_NEXT_DIST_DIR` (owned by WS3, for the e2e stack).
+- **Migrations in the image:** `hosted:migrate` is plain Node (`scripts/hosted-migrate.mjs`). WS12 makes sure it, `pg` and `db/migrations` ship in the standalone payload.
+- **Known local failures:** two tests in `tests/model-catalog.test.ts` fail on this machine because a real `claude` CLI is installed. They are not regressions.

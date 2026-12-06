@@ -100,7 +100,7 @@ export function hostedEnv(input: HostedEnvInput): Record<string, string> {
 
 /** ASSUMED (WS0): the migration runner command (PLAN names only
  * `db/migrations/`). Run with DATABASE_MIGRATION_URL set. */
-export const MIGRATE_COMMAND = ["npm", "run", "db:migrate", "-w", "orbitutor"] as const;
+export const MIGRATE_COMMAND = ["npm", "run", "hosted:migrate", "-w", "orbitutor"] as const;
 
 /** Postgres roles the launcher creates. PLAN: migrations run as the owner
  * role; the app role lacks BYPASSRLS. ASSUMED (WS0): role names, and that

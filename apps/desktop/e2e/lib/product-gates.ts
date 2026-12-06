@@ -20,7 +20,7 @@ interface Gate {
 }
 
 export const GATES = {
-	WS0: { why: "hosted mode, user context and the migration runner", files: ["src/server/hosted/mode.ts", "src/server/hosted/user-context.ts", "db/migrations"], contains: [["package.json", '"db:migrate"']] },
+	WS0: { why: "hosted mode, user context and the migration runner", files: ["src/server/hosted/mode.ts", "src/server/hosted/user-context.ts", "db/migrations"], contains: [["package.json", '"hosted:migrate"']] },
 	WS1: { why: "Better Auth sign-in, sessions, CSRF and the hosted proxy", files: ["src/server/hosted/auth.ts", "src/server/hosted/auth-providers.ts", "app/api/auth/[...all]/route.ts", "app/sign-in/page.tsx"] },
 	WS2: { why: "Postgres store adapters", files: ["src/store/pg"] },
 	WS3: { why: "leases, fly-replay and /api/healthz", files: ["src/server/hosted/lease.ts", "src/server/hosted/shutdown.ts", "app/api/healthz/route.ts"] },
