@@ -5,11 +5,11 @@ import * as path from "node:path";
 import test from "node:test";
 import { setupPlugins } from "../scripts/setup-plugins.mjs";
 
-function fixture(run: (root: string, plugin: (id: string, sdk?: boolean, lock?: boolean) => void) => void) {
+async function fixture(run: (root: string, plugin: (id: string, sdk?: boolean, lock?: boolean) => void) => Promise<void>) {
 	const root = mkdtempSync(path.join(tmpdir(), "lh-plugin-setup-"));
 	mkdirSync(path.join(root, "plugins"));
 	try {
-		run(root, (id, sdk = false, lock = true) => {
+		await run(root, (id, sdk = false, lock = true) => {
 			const directory = path.join(root, "plugins", id);
 			mkdirSync(directory, { recursive: true });
 			writeFileSync(path.join(directory, "package.json"), JSON.stringify({ scripts: sdk ? { sdk: "generate-types" } : {} }));
@@ -18,13 +18,13 @@ function fixture(run: (root: string, plugin: (id: string, sdk?: boolean, lock?: 
 	} finally { rmSync(root, { recursive: true, force: true }); }
 }
 
-test("plugin setup generates SDKs before locked installs in deterministic source-package order", () => {
-	fixture((root, plugin) => {
+test("plugin setup generates SDKs before locked installs, starting packages in source order", async () => {
+	await fixture(async (root, plugin) => {
 		plugin("z-types", true); plugin("a-javascript");
 		mkdirSync(path.join(root, "plugins", "not-a-package"));
 		mkdirSync(path.join(root, "data", "plugins", "learner-installation"), { recursive: true });
 		const calls: { args: string[]; cwd: string }[] = [];
-		setupPlugins(root, { run: (args: string[], cwd: string) => { calls.push({ args, cwd }); } });
+		await setupPlugins(root, { run: async (args: string[], cwd: string) => { calls.push({ args, cwd }); } });
 		assert.deepEqual(calls, [
 			{ args: ["ci"], cwd: path.join(root, "plugins", "a-javascript") },
 			{ args: ["run", "sdk"], cwd: path.join(root, "plugins", "z-types") },
@@ -34,30 +34,33 @@ test("plugin setup generates SDKs before locked installs in deterministic source
 	});
 });
 
-test("plugin setup refuses missing lockfiles before starting any installs", () => {
-	fixture((root, plugin) => {
+test("plugin setup refuses missing lockfiles before starting any installs", async () => {
+	await fixture(async (root, plugin) => {
 		plugin("a-valid", true); plugin("z-unlocked", false, false);
 		const calls: unknown[] = [];
-		assert.throws(() => setupPlugins(root, { run: (...args: unknown[]) => { calls.push(args); } }), /z-unlocked.*package-lock\.json/);
+		await assert.rejects(setupPlugins(root, { run: async (...args: unknown[]) => { calls.push(args); } }), /z-unlocked.*package-lock\.json/);
 		assert.deepEqual(calls, []);
 	});
 });
 
-test("plugin setup stops at a failed SDK generation rather than installing that or later packages", () => {
-	fixture((root, plugin) => {
+test("plugin setup fails at a failed SDK generation without installing that package", async () => {
+	await fixture(async (root, plugin) => {
 		plugin("a-types", true); plugin("z-later");
-		const calls: string[][] = [];
-		assert.throws(() => setupPlugins(root, { run: (args: string[]) => { calls.push(args); throw new Error("SDK failed"); } }), /SDK failed/);
-		assert.deepEqual(calls, [["run", "sdk"]]);
+		const calls: { args: string[]; plugin: string }[] = [];
+		await assert.rejects(setupPlugins(root, { run: async (args: string[], cwd: string) => {
+			calls.push({ args, plugin: path.basename(cwd) });
+			if (args[0] === "run") throw new Error("SDK failed");
+		} }), /SDK failed/);
+		assert.deepEqual(calls.filter(call => call.plugin === "a-types"), [{ args: ["run", "sdk"], plugin: "a-types" }]);
 	});
 });
 
-test("plugin setup stops at a failed locked install", () => {
-	fixture((root, plugin) => {
+test("plugin setup fails at a failed locked install", async () => {
+	await fixture(async (root, plugin) => {
 		plugin("a-first"); plugin("z-later");
-		const calls: string[][] = [];
-		assert.throws(() => setupPlugins(root, { run: (args: string[]) => { calls.push(args); throw new Error("Locked install failed"); } }), /Locked install failed/);
-		assert.deepEqual(calls, [["ci"]]);
+		await assert.rejects(setupPlugins(root, { run: async (_args: string[], cwd: string) => {
+			if (path.basename(cwd) === "a-first") throw new Error("Locked install failed");
+		} }), /Locked install failed/);
 	});
 });
 

@@ -121,6 +121,10 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+          # Plugin installs (plugins:setup) share the npm cache; key it on their lockfiles too.
+          cache-dependency-path: |
+            package-lock.json
+            apps/desktop/plugins/*/package-lock.json
       - run: npm ci
       - uses: actions/cache@v4
         with:
@@ -155,6 +159,10 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+          # Plugin installs (plugins:setup) share the npm cache; key it on their lockfiles too.
+          cache-dependency-path: |
+            package-lock.json
+            apps/desktop/plugins/*/package-lock.json
       - run: npm ci
       - run: npm run plugins:setup
       - run: npm run test:phone-integration
@@ -186,6 +194,10 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+          # Plugin installs (plugins:setup) share the npm cache; key it on their lockfiles too.
+          cache-dependency-path: |
+            package-lock.json
+            apps/desktop/plugins/*/package-lock.json
       - run: npm ci
       - run: npm run plugins:setup
       - name: Native renderer tests on this OS
@@ -193,6 +205,12 @@ jobs:
         env:
           NODE_ENV: test
           ELECTRON_RUN_AS_NODE: "1"
+      # Turbopack's build cache (next build, on by default since Next.js 16).
+      - uses: actions/cache@v4
+        with:
+          path: apps/desktop/.next/cache
+          key: next-build-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: next-build-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
       - run: npm run build
       # Check the fresh trace before any static copying/curation.
       - run: node scripts/smoke-provider-runtime.mjs
@@ -244,6 +262,10 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+          # Plugin installs (plugins:setup) share the npm cache; key it on their lockfiles too.
+          cache-dependency-path: |
+            package-lock.json
+            apps/desktop/plugins/*/package-lock.json
       - run: npm ci
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
