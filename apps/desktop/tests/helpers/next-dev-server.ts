@@ -16,9 +16,11 @@ import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { createRequire } from "node:module";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
-const NEXT_BIN = path.join(ROOT, "node_modules", "next", "dist", "bin", "next");
+// Resolved, not ROOT/node_modules: npm workspaces hoist next to the monorepo root.
+const NEXT_BIN = createRequire(import.meta.url).resolve("next/dist/bin/next");
 
 export interface DevServer {
 	url: string;

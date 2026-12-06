@@ -66,7 +66,7 @@ async function run(mode) {
 	}), { mode: 0o600 });
 	const port = await freePort(), origin = `http://localhost:${port}`;
 	let logs = "", exited = false;
-	const child = spawn(process.execPath, [path.join(ROOT, "node_modules/next/dist/bin/next"), mode, "-p", String(port)], { cwd: ROOT, env, stdio: ["ignore", "pipe", "pipe"] });
+	const child = spawn(process.execPath, [createRequire(import.meta.url).resolve("next/dist/bin/next"), mode, "-p", String(port)], { cwd: ROOT, env, stdio: ["ignore", "pipe", "pipe"] });
 	const exit = new Promise((resolve) => child.once("exit", () => { exited = true; resolve(); }));
 	try {
 		await timeout(new Promise((resolve, reject) => {
