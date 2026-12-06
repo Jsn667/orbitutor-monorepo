@@ -8,8 +8,7 @@
  */
 
 import { effectiveColors, isBuiltinThemeId, resolveTheme, themeVars, type AppearanceSettings, type Theme } from "@orbitutor/core";
-import { themeStore } from "../store/themes.ts";
-import { readSettings } from "../store/settings.ts";
+import { stores } from "./hosted/active-stores.ts";
 
 /** Everything the layout needs for a flash-free first paint. */
 export interface ThemeBoot {
@@ -21,9 +20,9 @@ export interface ThemeBoot {
 
 /** Read the record and selected custom file; resolve the active theme and its vars. */
 export function readThemeBoot(): ThemeBoot {
-	const appearance = readSettings()?.appearance;
+	const appearance = stores.settingsStore.readSettings()?.appearance;
 	const id = appearance?.theme;
-	const custom = id && !isBuiltinThemeId(id) ? themeStore.readTheme(id) : null;
+	const custom = id && !isBuiltinThemeId(id) ? stores.themeStore.readTheme(id) : null;
 	const theme = resolveTheme(id, custom ? [custom] : []);
 	return { appearance, theme, vars: themeVars(effectiveColors(theme, appearance), theme.mode, theme.buttons) };
 }

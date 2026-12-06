@@ -52,7 +52,8 @@ import {
 	maskKey,
 	validateKeyShape,
 } from "@orbitutor/core/auth-keys";
-import { authStore } from "../store/auth.ts";
+import { stores } from "./hosted/active-stores.ts";
+import { isHosted } from "./hosted/mode.ts";
 import { isSubscriptionProvider, subscriptionConnected } from "../agent/subscription-connections.ts";
 import { customProviderAvailable, installCustomProviderSource } from "./custom-provider.ts";
 import { claudeCodeAvailable } from "./claude-code-config.ts";
@@ -92,7 +93,7 @@ export function envKeysIgnored(): boolean {
  */
 export function initAuthEnv(): void {
 	const record = boot();
-	const fileVars = Object.fromEntries(Object.entries(authStore.authVars()).filter(([name]) => name !== CUSTOM_AUTH_BINDING));
+	const fileVars = Object.fromEntries(Object.entries(stores.authStore.authVars()).filter(([name]) => name !== CUSTOM_AUTH_BINDING));
 	const managed = new Set<string>([
 		...Object.keys(fileVars),
 		...AUTH_KEYS.map((k) => k.id),
@@ -128,7 +129,7 @@ export function initAuthEnv(): void {
 /** Is this env-var name one the keys system manages (curated, provider,
  *  or held in the file)? */
 function isManagedName(name: string): boolean {
-	return name !== CUSTOM_AUTH_BINDING && (isWritableAuthKey(name) || name in authStore.authVars());
+	return name !== CUSTOM_AUTH_BINDING && (isWritableAuthKey(name) || name in stores.authStore.authVars());
 }
 
 /**
@@ -174,7 +175,7 @@ export function resolveKeyStatuses(
 
 /** The GET view: every curated key (present or not) + unknown file vars. */
 export function keyStatuses(): AuthKeyStatus[] {
-	return resolveKeyStatuses(authStore.authVars(), process.env, boot().realEnv, new Set([...AUTH_PROVIDER_ENV_VARS, CUSTOM_PROVIDER.envVar]));
+	return resolveKeyStatuses(stores.authStore.authVars(), process.env, boot().realEnv, new Set([...AUTH_PROVIDER_ENV_VARS, CUSTOM_PROVIDER.envVar]));
 }
 
 /** The live value for one var, env-first (the env-wins rule) — the canonical
@@ -186,8 +187,8 @@ export function keyValue(id: string): string | undefined {
 	// The fresh-user switch: ONLY the file store counts (belt-and-
 	// suspenders — the boot deletion already emptied the env; this guards
 	// any env key reintroduced after boot).
-	if (envKeysIgnored()) return authStore.authVars()[id];
-	return process.env[id] ?? authStore.authVars()[id];
+	if (envKeysIgnored()) return stores.authStore.authVars()[id];
+	return process.env[id] ?? stores.authStore.authVars()[id];
 }
 
 /** The key-presence truth for one model provider (provider-key interlude,
@@ -217,7 +218,7 @@ export function saveKey(id: string, value: string): { ok: true; status: AuthKeyS
 	const shape = isProviderEnvVar(id) ? genericProviderKeyGuard(id, value) : validateKeyShape(id, value);
 	if (!shape.ok) return { ok: false, error: shape.error };
 	const trimmed = value.trim();
-	authStore.setAuthVar(id, trimmed);
+	stores.authStore.setAuthVar(id, trimmed);
 	const record = boot();
 	if (!record.realEnv.has(id)) {
 		process.env[id] = trimmed;
@@ -234,7 +235,7 @@ export function saveKey(id: string, value: string): { ok: true; status: AuthKeyS
  */
 export function deleteKey(id: string): AuthKeyStatus {
 	if (id === CUSTOM_PROVIDER.envVar || id === CUSTOM_AUTH_BINDING) throw new Error("Use the custom endpoint editor");
-	authStore.deleteAuthVar(id);
+	stores.authStore.deleteAuthVar(id);
 	const record = boot();
 	if (record.fillGap.has(id) && !record.realEnv.has(id)) {
 		delete process.env[id];
@@ -244,6 +245,7 @@ export function deleteKey(id: string): AuthKeyStatus {
 }
 
 // Reflect the file into the env at first import (idempotent; the module is
-// imported by every route/handler path that touches keys).
-initAuthEnv();
+// imported by every route/handler path that touches keys). Hosted mode never
+// reflects keys into process.env (per-user keys, WS4).
+if (!isHosted()) initAuthEnv();
 installCustomProviderSource();
