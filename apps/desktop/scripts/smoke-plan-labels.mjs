@@ -530,6 +530,9 @@ async function main() {
 	}
 	console.log(`\n${failures.length ? `FAILED: ${failures.length} checks` : "All plan label checks passed"}. Evidence: ${out}`);
 	process.exitCode = failures.length ? 1 : 0;
+	// Browser and server are closed and the results written. On the macOS CI
+	// runner something still held the process open ~30s after this line.
+	setTimeout(() => process.exit(), 2000).unref();
 }
 
 main().catch(async (error) => {
