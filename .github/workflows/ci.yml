@@ -185,8 +185,6 @@ jobs:
       - uses: ./.github/actions/setup-deps
         with:
           plugins: "true"
-          # Unpacking ~178k files on Windows is slower than npm ci there.
-          cache-modules: ${{ runner.os != 'Windows' }}
       - run: npm run plugins:setup
       - name: Native renderer tests on this OS
         run: npx electron --import tsx --test tests/pdf-native-render.test.ts tests/pdf-ops.test.ts tests/svg-native-render.test.ts tests/browser-service.test.ts

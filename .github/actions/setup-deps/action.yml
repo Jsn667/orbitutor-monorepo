@@ -12,9 +12,6 @@ inputs:
   skip-electron:
     description: Skip Electron's binary download (jobs that never start Electron).
     default: "false"
-  cache-modules:
-    description: Restore and save node_modules (off where unpacking ~178k files is slower than npm ci).
-    default: "true"
 runs:
   using: composite
   steps:
@@ -33,8 +30,7 @@ runs:
         cache-dependency-path: |
           package-lock.json
           apps/desktop/plugins/*/package-lock.json
-    - if: inputs.cache-modules == 'true'
-      id: modules
+    - id: modules
       uses: actions/cache/restore@v4
       with:
         path: |
@@ -44,13 +40,26 @@ runs:
     - if: steps.modules.outputs.cache-hit != 'true'
       run: npm ci
       shell: bash
+      working-directory: ${{ github.workspace }}
       env:
         ELECTRON_SKIP_BINARY_DOWNLOAD: ${{ inputs.skip-electron == 'true' && '1' || '' }}
     # Saved right after the install, before any job step can write into node_modules.
-    - if: inputs.cache-modules == 'true' && steps.modules.outputs.cache-hit != 'true'
+    - if: steps.modules.outputs.cache-hit != 'true'
       uses: actions/cache/save@v4
       with:
         path: |
           node_modules
           apps/*/node_modules
         key: ${{ steps.modules.outputs.cache-primary-key }}
+    # npm links the workspaces (symlinks; junctions on Windows). A restored
+    # cache must bring them back as links, not as stale copies.
+    - name: Check the workspace links
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      run: |
+        node -e '
+          const fs = require("node:fs");
+          for (const [link, target] of [["node_modules/@orbitutor/core", "packages/core"], ["node_modules/orbitutor", "apps/desktop"], ["node_modules/orbitutor-mobile", "apps/mobile"], ["node_modules/@orbitutor/website", "apps/website"]]) {
+            if (fs.realpathSync(link) !== fs.realpathSync(target)) throw new Error(link + " does not link to " + target);
+          }
+        '
