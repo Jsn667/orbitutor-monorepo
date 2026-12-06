@@ -1,0 +1,9 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "incremental": false,
+    "plugins": []
+  },
+  "include": ["**/*.ts", "../tests/helpers/fake-openai-provider.ts", "../tests/helpers/next-dev-server.ts"],
+  "exclude": [".results"]
+}

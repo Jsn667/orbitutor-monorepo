@@ -17,9 +17,10 @@
 		"build": "npm run plugins:build-core && npm run plugins:build-authoring && next build",
 		"start": "next start -H localhost",
 		"test": "NODE_ENV=test tsx --test tests/*.test.ts tests/*.test.tsx",
+		"e2e": "playwright test --config e2e/playwright.config.ts",
 		"test:phone-integration": "tsx --test --test-concurrency=1 tests/integration/*.test.ts",
 		"lint": "eslint .",
-		"typecheck": "tsc --noEmit",
+		"typecheck": "tsc --noEmit && tsc --noEmit -p e2e/tsconfig.json",
 		"rebrand:check": "node scripts/rebrand.mjs --check",
 		"plugins:setup": "node scripts/setup-plugins.mjs",
 		"plugins:build-authoring": "node scripts/build-plugin-authoring.mjs",
@@ -96,6 +97,7 @@
 	},
 	"devDependencies": {
 		"@next/eslint-plugin-next": "^16.4.6",
+		"@playwright/test": "^1.65.2",
 		"@tailwindcss/postcss": "^4.3.3",
 		"@types/node": "^24.0.0",
 		"@types/pg": "^8.23.1",
@@ -109,6 +111,7 @@
 		"eslint": "^9.39.5",
 		"eslint-import-resolver-typescript": "^4.4.5",
 		"eslint-plugin-import": "^2.32.0",
+		"oauth2-mock-server": "^9.3.0",
 		"tailwindcss": "^4.3.3",
 		"tsx": "^4.19.0",
 		"typescript": "^5.6.0"
