@@ -4,6 +4,7 @@
 # On main and manual runs, every job and task runs. Checks run through
 # Turborepo (turbo.json), with its local cache kept between runs. Every job
 # installs through .github/actions/setup-deps (node_modules cached by lockfile).
+# (Timing test PR: this line only changes ci.yml so every job and task runs.)
 name: CI
 
 on:
