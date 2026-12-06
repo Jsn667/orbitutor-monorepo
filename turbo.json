@@ -21,14 +21,14 @@
       "dependsOn": ["build"],
       "outputs": []
     },
-    "learnharness#build": {
+    "orbitutor#build": {
       "outputs": [".next/**", "!.next/cache/**", "core-plugins/**", "public/plugin-authoring/**"]
     },
-    "learnharness#test": {
+    "orbitutor#test": {
       "outputs": [],
       "env": ["LH_DATA_DIR"]
     },
-    "learnharness#desktop:dev": {
+    "orbitutor#desktop:dev": {
       "cache": false,
       "persistent": true
     },

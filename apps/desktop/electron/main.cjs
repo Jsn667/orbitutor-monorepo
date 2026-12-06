@@ -1,5 +1,5 @@
 /**
- * LearnHarness — the Electron shell (wrapper milestone, 2026-09-17).
+ * OrbiTutor — the Electron shell (wrapper milestone, 2026-09-17).
  *
  * What this process is and is not:
  *   IS:  a thin launcher + security guard around the app's real server —
@@ -33,6 +33,7 @@ const { attachSubscriptionChild, subscriptionControl } = require("./subscription
 const { desktopAPIHeaders } = require("./desktop-api.cjs");
 const { openWebSubscriptionBrowser } = require("./web-subscription-browser.cjs");
 const { createPhoneAccess } = require("./phone-access-window.cjs");
+const { migrateUserData, skipMigration } = require("./user-data-migration.cjs");
 const { randomBytes } = require("node:crypto");
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
@@ -44,18 +45,15 @@ const path = require("node:path");
 // renderer owns the number; this is the IPC widen target).
 const SIDEBAR_AUTOCLOSE = 928;
 
-const PRODUCT_NAME = "LearnHarness";
-// Mobile fork: upstream auto-update is off. LH_FORK_UPSTREAM_UPDATES=1 turns
-// it back on (the upstream updater tests use it to keep that code covered).
-const FORK_UPDATES_DISABLED = process.env.LH_FORK_UPSTREAM_UPDATES !== "1";
+const PRODUCT_NAME = "OrbiTutor";
 let phoneAccess = null; // mobile fork: phone gateway + its window
 
 // APP NAME → userData (owner, 2026-10-10): the Application Support dir is
-// exactly "LearnHarness" in dev AND packaged. Packaged Electron would
+// exactly "OrbiTutor" in dev AND packaged. Packaged Electron would
 // otherwise derive it from package.json "name" (now lowercase
-// "learnharness"), and productName metadata alone doesn't reach app.name.
+// "orbitutor"), and productName metadata alone doesn't reach app.name.
 // Must run before the LH_DEV_URL suffix below — dev becomes
-// "LearnHarness-dev".
+// "OrbiTutor-dev".
 app.setName(PRODUCT_NAME);
 const AUTH_FILE = () => path.join(app.getPath("userData"), "auth.json");
 const DATA_DIR = () => path.join(app.getPath("userData"), "data");
@@ -135,12 +133,26 @@ if (process.argv.includes("--browser-service")) {
 		app.setPath("userData", `${app.getPath("userData")}-dev`);
 	}
 
+	// Mobile fork, issue 22 phase E: the first OrbiTutor start COPIES the old
+	// app's userData folder (never moves it). It must run before the lock
+	// check, because the lock is the first write to userData. Until the
+	// rename, the name has no old folder and this does nothing.
+	const userData = app.getPath("userData");
+	const migration = migrateUserData({ userData });
+	if (migration.status === "copied") {
+		console.log(`[user-data] copied ${migration.files} files (${migration.bytes} bytes) from ${migration.from}`);
+	} else if (migration.status === "failed") {
+		console.error("[user-data] copy failed:", migration.reason, migration.error);
+	}
+
 	// The whole normal boot — lock included — lives in this else: a helper is
 	// a SECOND instance of this very binary on purpose (the running app owns
 	// the lock), so it must never reach this check.
-	if (!app.requestSingleInstanceLock()) {
-		app.quit();
-	} else {
+	const boot = () => {
+		if (!app.requestSingleInstanceLock()) {
+			app.quit();
+			return;
+		}
 		app.on("second-instance", () => {
 			const win = BrowserWindow.getAllWindows()[0];
 			if (win) {
@@ -149,6 +161,38 @@ if (process.argv.includes("--browser-service")) {
 			}
 		});
 		main();
+	};
+	if (migration.status === "old-app-running") {
+		dialog.showErrorBox(PRODUCT_NAME, migration.message);
+		app.exit(1);
+	} else if (migration.status === "failed") {
+		// A failure can repeat on each start (for example an unreadable file).
+		// The second button is the way out; the old folder never changes.
+		app.whenReady().then(() => {
+			const choice = dialog.showMessageBoxSync({
+				type: "error",
+				title: PRODUCT_NAME,
+				message: migration.title,
+				detail: migration.detail,
+				buttons: ["Quit", "Start without your LearnHarness data"], // rebrand-keep
+				defaultId: 0,
+				cancelId: 0,
+			});
+			if (choice !== 1) {
+				app.exit(1);
+				return;
+			}
+			try {
+				skipMigration({ userData, reason: migration.reason });
+			} catch (err) {
+				dialog.showErrorBox(PRODUCT_NAME, `OrbiTutor could not start: ${err.message}`);
+				app.exit(1);
+				return;
+			}
+			boot();
+		});
+	} else {
+		boot();
 	}
 }
 
@@ -543,13 +587,6 @@ function installUpdateNow() {
 }
 
 function setupAutoUpdater() {
-	// Mobile fork: an upstream update would replace this fork and remove phone
-	// access. Merge upstream releases into the fork manually instead.
-	if (FORK_UPDATES_DISABLED) {
-		log("auto-update: mobile fork — updater disabled");
-		reportUpdateStatus("disabled");
-		return;
-	}
 	if (!app.isPackaged) {
 		log("auto-update: dev build — updater disabled");
 		reportUpdateStatus("disabled");
@@ -760,7 +797,7 @@ async function main() {
 
 	// Mobile fork: the phone gateway forwards to the same loopback server.
 	phoneAccess = createPhoneAccess({
-		electron: { BrowserWindow, ipcMain, shell, clipboard },
+		electron: { BrowserWindow, ipcMain, shell, clipboard, dialog },
 		file: path.join(app.getPath("userData"), "phone-access.json"),
 		tlsDir: path.join(app.getPath("userData"), "phone-access-tls"),
 		target: () => ({ url, secret: desktopAPISecret }),
@@ -855,8 +892,8 @@ async function main() {
 			trustedSender(event, new URL(url).origin, BrowserWindow);
 		let messages;
 		if (app.isPackaged && !devUrl) {
-			const { dismissalStore, startMessages } = require("./startup-messages.cjs");
-			messages = startMessages(firstWindow, dismissalStore(app.getPath("userData")));
+			const { ENABLED, dismissalStore, startMessages } = require("./startup-messages.cjs");
+			if (ENABLED) messages = startMessages(firstWindow, dismissalStore(app.getPath("userData")));
 		}
 		ipcMain.handle("lh:startup-message:take", event => messages && fromFirstWindow(event) ? messages.take() : null);
 		ipcMain.handle("lh:startup-message:dismiss", (event, id) => !!messages && fromFirstWindow(event) && messages.dismiss(id));

@@ -91,7 +91,7 @@ jobs:
           restore-keys: turbo-${{ github.job }}-${{ runner.os }}-
       - run: npm run plugins:setup
         working-directory: apps/desktop
-      - run: npx turbo run typecheck test lint --filter=learnharness
+      - run: npx turbo run typecheck test lint --filter=orbitutor
 
   # The phone gateway in front of the real server (next dev), with a
   # scripted fake model. No provider keys: the test removes keys and secrets

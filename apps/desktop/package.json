@@ -1,13 +1,13 @@
 {
-	"name": "learnharness",
-	"version": "0.7.0",
+	"name": "orbitutor",
+	"version": "0.9.0",
 	"license": "AGPL-3.0-only",
 	"author": {
 		"name": "Amos Blomqvist",
 		"email": "255718537+amosblomqvist@users.noreply.github.com"
 	},
-	"homepage": "https://github.com/amosblomqvist/learnharness",
-	"desktopName": "learnharness.desktop",
+	"homepage": "https://github.com/cnovelles/orbitutor",
+	"desktopName": "orbitutor.desktop",
 	"description": "An agent harness for learning: adaptive teaching, practice, and a persistent knowledge graph.",
 	"type": "module",
 	"private": true,
@@ -20,11 +20,13 @@
 		"test:phone-integration": "tsx --test --test-concurrency=1 tests/integration/*.test.ts",
 		"lint": "eslint .",
 		"typecheck": "tsc --noEmit",
+		"rebrand:check": "node scripts/rebrand.mjs --check",
 		"plugins:setup": "node scripts/setup-plugins.mjs",
 		"plugins:build-authoring": "node scripts/build-plugin-authoring.mjs",
 		"plugins:build-core": "node scripts/build-core-plugins.mjs",
 		"desktop:dev": "concurrently -k \"npm run dev\" \"LH_DEV_URL=http://localhost:3000 electron .\"",
 		"dev:fresh": "bash scripts/dev-fresh.sh",
+		"desktop:sandbox": "node scripts/desktop-sandbox.mjs",
 		"desktop:personal": "node scripts/desktop-personal.mjs",
 		"desktop:dist": "rm -rf dist .next/standalone && npm run build && node scripts/smoke-provider-runtime.mjs && node scripts/build-server.mjs && node scripts/smoke-server.mjs && DEVELOPER_DIR=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer} APPLE_KEYCHAIN_PROFILE=LH_NOTARY APPLE_TEAM_ID=JS6XN22HY6 electron-builder --mac --arm64"
 	},

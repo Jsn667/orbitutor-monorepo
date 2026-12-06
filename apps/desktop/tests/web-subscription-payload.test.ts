@@ -18,6 +18,8 @@ for (const name of ["chatgpt-credentials.json", "github-copilot-credentials.json
 			// build-core-plugins.mjs imports @orbitutor/core: link the workspace package into the fixture.
 			mkdirSync(path.join(root, "node_modules", "@orbitutor"), { recursive: true });
 			symlinkSync(fileURLToPath(new URL("../../../packages/core", import.meta.url)), path.join(root, "node_modules", "@orbitutor", "core"), "dir");
+			mkdirSync(path.join(root, "scripts", "lib"));
+			copyFileSync(new URL("../scripts/lib/payload-guard.mjs", import.meta.url), path.join(root, "scripts", "lib", "payload-guard.mjs"));
 			writeFileSync(path.join(root, ".next", "standalone", "server.js"), "// fixture");
 			writeFileSync(path.join(root, ".next", "standalone", secret), "fixture-not-real-credentials", { mode: 0o600 });
 			const result = spawnSync(process.execPath, [path.join(root, "scripts", "build-server.mjs")], { encoding: "utf8", env: process.env });

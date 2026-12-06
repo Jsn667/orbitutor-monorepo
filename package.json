@@ -1,5 +1,5 @@
 {
-  "name": "orbitutor",
+  "name": "orbitutor-monorepo",
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
@@ -14,7 +14,7 @@
   "scripts": {
     "dev": "bash scripts/dev.sh",
     "build": "turbo run build",
-    "dev:desktop": "turbo run desktop:dev --filter=learnharness",
+    "dev:desktop": "turbo run desktop:dev --filter=orbitutor",
     "dev:mobile": "turbo run start --filter=orbitutor-mobile",
     "dev:website": "turbo run dev --filter=@orbitutor/website",
     "typecheck": "turbo run typecheck",
