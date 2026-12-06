@@ -1,6 +1,6 @@
 # Versions and releases (OrbiTutor iPhone app)
 
-Decision: D-021 in `docs/DECISIONS.md`. The desktop fork has the same scheme in its own file: `docs/fork-releases.md` in `cnovelles/orbitutor`.
+Decision: D-021 in `docs/DECISIONS.md`. The desktop app has the same scheme in its own file: `apps/desktop/docs/fork-releases.md`. Both apps release from the monorepo `Jsn667/orbitutor-monorepo`; the desktop gets `v<version>` tags, the phone `mobile-v<version>` pre-releases.
 
 ## The version scheme
 

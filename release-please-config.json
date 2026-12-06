@@ -1,14 +1,23 @@
 {
   "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
-  "include-component-in-tag": true,
   "include-v-in-tag": true,
   "bump-minor-pre-major": true,
-  "bootstrap-sha": "247e2d5db20c9906708faf16182824a4eda08abd",
+  "bootstrap-sha": "1ca50003ec39c660974fa689ca4336659b653267",
   "packages": {
+    "apps/desktop": {
+      "component": "orbitutor",
+      "release-type": "node",
+      "changelog-path": "CHANGELOG.md",
+      "include-component-in-tag": false,
+      "draft": true,
+      "force-tag-creation": true
+    },
     "apps/mobile": {
       "component": "mobile",
       "release-type": "expo",
-      "changelog-path": "CHANGELOG.md"
+      "changelog-path": "CHANGELOG.md",
+      "include-component-in-tag": true,
+      "prerelease": true
     }
   }
 }

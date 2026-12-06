@@ -342,13 +342,13 @@ describe("mobile fork", () => {
 
 	// An upstream feed would replace this app with upstream's and remove phone
 	// access. Keep this test green after each upstream merge.
-	it("the only update feed is the fork's own repo", () => {
+	it("the only update feed is the OrbiTutor monorepo", () => {
 		const config = readFileSync(path.join(path.dirname(mainFile), "..", "electron-builder.yml"), "utf8");
 		const publish = config.slice(config.search(/^publish:/m));
 		const values = (key: string) => [...publish.matchAll(new RegExp(`^\\s*(?:- )?${key}:\\s*(\\S+)`, "gm"))].map(m => m[1]);
 		assert.deepEqual(values("provider"), ["github"]);
-		assert.deepEqual(values("owner"), ["cnovelles"]);
-		assert.deepEqual(values("repo"), ["orbitutor"]);
+		assert.deepEqual(values("owner"), ["Jsn667"]);
+		assert.deepEqual(values("repo"), ["orbitutor-monorepo"]);
 	});
 
 	it("the app menu has Phone Access", () => {

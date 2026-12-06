@@ -283,8 +283,8 @@ describe("desktop packaging policy", () => {
 		assert.equal(config.linux.syncDesktopName, true);
 		assert.equal(config.publish[0].releaseType, "draft");
 		// mobile fork: never read or write upstream's releases.
-		assert.equal(config.publish[0].owner, "cnovelles");
-		assert.equal(config.publish[0].repo, "orbitutor");
+		assert.equal(config.publish[0].owner, "Jsn667");
+		assert.equal(config.publish[0].repo, "orbitutor-monorepo");
 	});
 
 	it("deb has public maintainer metadata and a matching desktop identity", () => {
@@ -292,7 +292,7 @@ describe("desktop packaging policy", () => {
 		assert.equal(pkg.author.name, "Amos Blomqvist");
 		assert.equal(pkg.author.email, "255718537+amosblomqvist@users.noreply.github.com");
 		// mobile fork: the release notes link and the update feed are the fork's.
-		assert.equal(pkg.homepage, "https://github.com/cnovelles/orbitutor");
+		assert.equal(pkg.homepage, "https://github.com/Jsn667/orbitutor-monorepo");
 		assert.equal(pkg.desktopName, "orbitutor.desktop");
 	});
 });

@@ -101,11 +101,12 @@ const dark = colors(
 );
 
 /**
- * The desktop downloads: GitHub release files of the fork, named as
+ * The desktop downloads: GitHub release files of the monorepo, named as
  * electron-builder names them (apps/desktop/electron-builder.yml, plus the
  * Mac names that the fork's Mac release script sets).
  */
-const RELEASE = "https://github.com/cnovelles/orbitutor/releases/download/v(\\d+\\.\\d+\\.\\d+)/";
+const RELEASE =
+	"https://github.com/Jsn667/orbitutor-monorepo/releases/download/v(\\d+\\.\\d+\\.\\d+)/";
 const RELEASE_FILE = new RegExp(`^${RELEASE}OrbiTutor-\\d+\\.\\d+\\.\\d+-`);
 const PLATFORM_FILES: Record<string, (v: string) => string> = {
 	"mac-arm64": (v) => `OrbiTutor-${v}-arm64.dmg`,
@@ -246,7 +247,7 @@ describe("the desktop downloads", () => {
 	it("points each button at the release file of its platform, all of one version", () => {
 		assert.match(version(), /^\d+\.\d+\.\d+$/);
 		for (const [key, href] of links()) {
-			const prefix = `https://github.com/cnovelles/orbitutor/releases/download/v${version()}/`;
+			const prefix = `https://github.com/Jsn667/orbitutor-monorepo/releases/download/v${version()}/`;
 			assert.equal(href, prefix + PLATFORM_FILES[key](version()));
 		}
 	});
@@ -282,7 +283,9 @@ describe("the desktop downloads", () => {
 	it("shows the same version and links its release notes", () => {
 		assert.ok(home().includes(`<span class="badge" data-release-version="">v${version()}</span>`));
 		assert.ok(
-			home().includes(`href="https://github.com/cnovelles/orbitutor/releases/tag/v${version()}"`),
+			home().includes(
+				`href="https://github.com/Jsn667/orbitutor-monorepo/releases/tag/v${version()}"`,
+			),
 		);
 	});
 

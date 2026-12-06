@@ -196,7 +196,7 @@ publish:
   # would be a leak. desktop:dist passes no --publish flag, so builds never
   # upload; publishing happens at release time (GH_TOKEN + --publish).
   - provider: github
-    owner: cnovelles # mobile fork: our own update feed, never upstream's
-    repo: orbitutor
+    owner: Jsn667 # OrbiTutor monorepo: our own update feed, never upstream's
+    repo: orbitutor-monorepo
     # All three CI jobs contribute assets; only the owner publishes it.
     releaseType: draft

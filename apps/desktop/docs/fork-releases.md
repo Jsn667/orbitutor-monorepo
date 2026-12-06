@@ -7,7 +7,7 @@ This file is only in the mobile fork (OrbiTutor). Upstream LearnHarness does not
 - The fork has its own [semver](https://semver.org) line. It does not use the upstream numbers. The first fork version is `0.8.0`. The upstream base of `0.8.0` is LearnHarness `0.7.0`. <!-- rebrand-keep: upstream name -->
 - The fork stays on `0.x` until the public launch. The launch release is `1.0.0`.
 - Each release note names its upstream LearnHarness base, for example "Based on LearnHarness 0.7.0". <!-- rebrand-keep: upstream name -->
-- The iPhone app (`cnovelles/orbitutor-mobile`) has its own version line. The two apps do not share a number. The pairing protocol number (`PROTOCOL` in the phone's `src/lib/pairing.ts`) decides which phone and Mac versions work together.
+- The iPhone app (`apps/mobile` in the monorepo) has its own version line. The two apps do not share a number. The pairing protocol number (`PROTOCOL` in the phone's `src/lib/pairing.ts`) decides which phone and Mac versions work together.
 - The tag is `v<version>`, for example `v0.8.0`. The release workflow refuses a tag that is not equal to `v` + the `package.json` version.
 
 How the next version comes from the commits (Conventional Commits):
@@ -51,7 +51,7 @@ Known risk (accepted by the owner on 2026-11-30): `release.yml` (from upstream) 
 
 ## The installers
 
-- The update feed is the fork's own GitHub Releases (`publish` in [`electron-builder.yml`](../electron-builder.yml), `owner: cnovelles`). A packaged fork app never reads upstream's releases.
+- The update feed is the fork's own GitHub Releases (`publish` in [`electron-builder.yml`](../electron-builder.yml), `owner: Jsn667`, `repo: orbitutor-monorepo`). A packaged fork app never reads upstream's releases.
 - A tag that release-please makes with the default `GITHUB_TOKEN` does not start other workflows. Thus the tag does not start `release.yml`.
 - The macOS job of `release.yml` needs a Developer ID certificate and notarization secrets on GitHub. The fork does not put them there. The Mac apps are signed and notarized on the maintainer's Mac (see "Build and sign the installers by hand").
 - The app checks this feed at startup and every 24 hours, starting with 0.9.0. Version 0.8.0 and older fork builds never check, so install 0.9.0 by hand over them. After each upstream merge, `tests/automatic-updates.test.ts` must still show that the feed is the fork's own repo.
@@ -95,10 +95,10 @@ The package script `desktop:dist` is upstream's (its team id and profile name ar
 
 0. Build and test before the merge, because a `v*` tag cannot change. Do steps 2–7 on the head commit of the release PR (use its branch as `--ref`). Let the owner test the signed app on sample data (`--user-data-dir=<folder>/OrbiTutor`). After the merge, check that `git rev-parse v<version>^{tree}` equals the tree of the built commit. Then go to step 8.
 1. Merge the release PR. release-please makes the tag and the draft (see "How a release starts").
-2. Start the manual run of `release.yml` on the tag. It is artifact-only: it never makes or changes a release.
+2. Start the manual run of `release-desktop.yml` (in the monorepo root `.github/workflows`) on the tag. It is artifact-only: it never makes or changes a release.
 
    ```bash
-   gh workflow run release.yml --repo cnovelles/orbitutor --ref v<version>
+   gh workflow run release-desktop.yml --repo Jsn667/orbitutor-monorepo --ref v<version>
    ```
 
    If the `macos-26` job says "not acquired by Runner", GitHub had no arm64 Mac free. Re-run only that job.
@@ -111,9 +111,9 @@ The package script `desktop:dist` is upstream's (its team id and profile name ar
 
 4. In that folder, do steps 1–6 of the build pipeline in [Desktop builds and releases](desktop-release.md): `npm ci`, `npm run plugins:setup`, `npm run build`, the provider smoke test, `node scripts/build-server.mjs` and `node scripts/smoke-server.mjs --electron`.
 5. Build, sign and notarize the Intel files: `node scripts/fork-mac-release.mjs x64`. Then move `dist/` to a folder for the x64 files, because the next step clears `dist/`.
-6. Download the run's artifacts with `gh run download <run id> --repo cnovelles/orbitutor`. Sign and notarize the Apple Silicon files: `node scripts/fork-mac-release.mjs arm64 <path>/OrbiTutor-<v>-arm64-mac.zip`.
+6. Download the run's artifacts with `gh run download <run id> --repo Jsn667/orbitutor-monorepo`. Sign and notarize the Apple Silicon files: `node scripts/fork-mac-release.mjs arm64 <path>/OrbiTutor-<v>-arm64-mac.zip`.
 7. Merge the two Mac feeds: `node scripts/fork-mac-release.mjs feed <x64 dir> <arm64 dir> <out dir>`.
-8. Check every file (see "Checks"). Then upload all of them to the draft: `gh release upload v<version> <files> --repo cnovelles/orbitutor`.
+8. Check every file (see "Checks"). Then upload all of them to the draft: `gh release upload v<version> <files> --repo Jsn667/orbitutor-monorepo`.
 9. The owner publishes the draft. Then update the website links (phone repo, `docs/WEBSITE.md`, "Desktop downloads").
 
 The script signs, notarizes and staples each app and each DMG. Stapling changes the DMG, so the script writes the new size, SHA-512 and blockmap of the DMG into `latest-mac.yml`. The updater ZIP does not change.
@@ -123,7 +123,7 @@ The script signs, notarizes and staples each app and each DMG. Stapling changes 
 - Mac apps and DMGs: `node scripts/fork-mac-release.mjs check <files>`. It needs team `52B7323R6Q`, a Developer ID signature with a secure timestamp, the hardened runtime (apps), `spctl` "Notarized Developer ID", a valid stapled ticket and the right arch (`lipo -archs`).
 - Windows and Linux: the SHA-512 and the size of each file must equal its feed entry (`openssl dgst -sha512 -binary <file> | base64`).
 - The payload: no `.env`, keys or real data, and no home folder path in `Resources/server/standalone/server.js`.
-- The draft: `gh release view v<version> --repo cnovelles/orbitutor --json assets` lists every file, and each feed names only uploaded files. `scripts/verify-release.ts` expects upstream's 11 files (arm64 only), so it does not fit a fork release with the Intel files.
+- The draft: `gh release view v<version> --repo Jsn667/orbitutor-monorepo --json assets` lists every file, and each feed names only uploaded files. `scripts/verify-release.ts` expects upstream's 11 files (arm64 only), so it does not fit a fork release with the Intel files.
 
 ### Security follow-ups (fixed in 0.9.0)
 

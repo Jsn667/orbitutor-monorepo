@@ -19,7 +19,7 @@ const html = fs.readFileSync(path.join(root, "app", "page.tsx"), "utf8");
 const downloads = [...html.matchAll(/<a\s[^>]*data-download="([^"]+)"[^>]*href="([^"]+)"/g)].map(
 	(m) => ({ name: m[1], url: m[2] }),
 );
-const RELEASE_TAG = "https://github.com/cnovelles/orbitutor/releases/tag/";
+const RELEASE_TAG = "https://github.com/Jsn667/orbitutor-monorepo/releases/tag/";
 const notes = [...html.matchAll(/href="([^"]+)"/g)]
 	.map((m) => m[1])
 	.find((url) => url.startsWith(RELEASE_TAG));

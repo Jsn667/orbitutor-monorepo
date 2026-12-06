@@ -1,9 +1,14 @@
-# OrbiTutor iPhone app (apps/mobile). It reads the Conventional Commits on main and
-# keeps one release PR open with the next version (package.json and
-# app.json) and the CHANGELOG. A merge of that PR makes the tag and a
-# GitHub release, tagged mobile-v<version> (plain v<version> tags start the
-# desktop release). It uploads nothing to App Store Connect. See
-# apps/mobile/docs/RELEASES.md.
+# Release PRs for the desktop app (apps/desktop) and the iPhone app
+# (apps/mobile). release-please reads the Conventional Commits on main and
+# keeps one release PR open for each app with the next version and the
+# CHANGELOG. A merge of that PR makes the tag and a GitHub release:
+#
+# - desktop: tag v<version> and a DRAFT release. Nothing is published until
+#   the owner publishes the draft (apps/desktop/docs/fork-releases.md). The
+#   desktop's update feed reads this repo's latest release.
+# - mobile: tag mobile-v<version> and a PRE-release, so that it never becomes
+#   the repo's latest release and the desktop update feed never reads it. It
+#   uploads nothing to App Store Connect (apps/mobile/docs/RELEASES.md).
 name: Release PR
 
 on:
@@ -22,7 +27,7 @@ concurrency:
 
 jobs:
   release-please:
-    if: github.repository_owner == 'cnovelles'
+    if: github.repository == 'Jsn667/orbitutor-monorepo'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

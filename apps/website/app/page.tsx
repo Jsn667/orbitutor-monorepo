@@ -47,7 +47,7 @@ export default function Home() {
 								<a className="btn btn-primary" href="#download">
 									Get OrbiTutor
 								</a>{" "}
-								<a className="btn btn-quiet" href="https://github.com/cnovelles/orbitutor-mobile">
+								<a className="btn btn-quiet" href="https://github.com/Jsn667/orbitutor-monorepo">
 									View the source
 								</a>
 							</div>
@@ -148,10 +148,13 @@ export default function Home() {
 							<span className="badge" data-release-version="">
 								v0.9.0
 							</span>{" "}
-							<a className="link" href="https://github.com/cnovelles/orbitutor/releases/tag/v0.9.0">
+							<a
+								className="link"
+								href="https://github.com/Jsn667/orbitutor-monorepo/releases/tag/v0.9.0"
+							>
 								Release notes
 							</a>{" "}
-							<a className="link" href="https://github.com/cnovelles/orbitutor/releases">
+							<a className="link" href="https://github.com/Jsn667/orbitutor-monorepo/releases">
 								All releases on GitHub
 							</a>
 						</p>
@@ -163,7 +166,7 @@ export default function Home() {
 									className="btn btn-primary"
 									data-download="mac-arm64"
 									aria-label="Download DMG for Apple Silicon Macs"
-									href="https://github.com/cnovelles/orbitutor/releases/download/v0.9.0/OrbiTutor-0.9.0-arm64.dmg"
+									href="https://github.com/Jsn667/orbitutor-monorepo/releases/download/v0.9.0/OrbiTutor-0.9.0-arm64.dmg"
 								>
 									Download DMG
 								</a>
@@ -179,7 +182,7 @@ export default function Home() {
 												className="btn btn-primary"
 												data-download="mac-x64"
 												aria-label="Download DMG for Intel Macs"
-												href="https://github.com/cnovelles/orbitutor/releases/download/v0.9.0/OrbiTutor-0.9.0-x64.dmg"
+												href="https://github.com/Jsn667/orbitutor-monorepo/releases/download/v0.9.0/OrbiTutor-0.9.0-x64.dmg"
 											>
 												Download DMG
 											</a>
@@ -191,7 +194,7 @@ export default function Home() {
 												className="btn btn-primary"
 												data-download="windows-x64"
 												aria-label="Download installer for Windows"
-												href="https://github.com/cnovelles/orbitutor/releases/download/v0.9.0/OrbiTutor-0.9.0-x64-setup.exe"
+												href="https://github.com/Jsn667/orbitutor-monorepo/releases/download/v0.9.0/OrbiTutor-0.9.0-x64-setup.exe"
 											>
 												Download installer
 											</a>
@@ -203,7 +206,7 @@ export default function Home() {
 												className="btn btn-primary"
 												data-download="linux-appimage"
 												aria-label="Download AppImage for Linux"
-												href="https://github.com/cnovelles/orbitutor/releases/download/v0.9.0/OrbiTutor-0.9.0-x86_64.AppImage"
+												href="https://github.com/Jsn667/orbitutor-monorepo/releases/download/v0.9.0/OrbiTutor-0.9.0-x86_64.AppImage"
 											>
 												Download AppImage
 											</a>
@@ -215,7 +218,7 @@ export default function Home() {
 												className="btn btn-primary"
 												data-download="linux-deb"
 												aria-label="Download .deb for Debian and Ubuntu"
-												href="https://github.com/cnovelles/orbitutor/releases/download/v0.9.0/OrbiTutor-0.9.0-amd64.deb"
+												href="https://github.com/Jsn667/orbitutor-monorepo/releases/download/v0.9.0/OrbiTutor-0.9.0-amd64.deb"
 											>
 												Download .deb
 											</a>
@@ -251,17 +254,17 @@ export default function Home() {
 									<summary>Show the commands</summary>
 									<p>You need Git and Node.js. Run these commands in a terminal:</p>
 									<pre tabIndex={0} aria-label="Commands to run the desktop app from the source">
-										<code>{`git clone -b mobile/phone-access https://github.com/cnovelles/orbitutor.git
-cd orbitutor
+										<code>{`git clone https://github.com/Jsn667/orbitutor-monorepo.git
+cd orbitutor-monorepo
 npm ci
-npm run plugins:setup
-npm run desktop:dev`}</code>
+npm run plugins:setup -w apps/desktop
+npm run dev:desktop`}</code>
 									</pre>
 								</details>
 								<div className="card-actions">
 									<a
 										className="btn btn-quiet"
-										href="https://github.com/cnovelles/orbitutor/tree/mobile/phone-access"
+										href="https://github.com/Jsn667/orbitutor-monorepo/tree/main/apps/desktop"
 									>
 										Source on GitHub
 									</a>
@@ -277,20 +280,20 @@ npm run desktop:dev`}</code>
 								<details className="source">
 									<summary>Build it from the source</summary>
 									<p>
-										You need a Mac with Xcode and the Mac app source in the same folder. The setup
-										guide gives the steps.
+										You need a Mac with Xcode. The iPhone app and the Mac app are in the same
+										repository. The setup guide gives the steps.
 									</p>
 								</details>
 								<div className="card-actions">
 									<a
 										className="btn btn-primary"
-										href="https://github.com/cnovelles/orbitutor-mobile"
+										href="https://github.com/Jsn667/orbitutor-monorepo/tree/main/apps/mobile"
 									>
 										Source on GitHub
 									</a>{" "}
 									<a
 										className="link"
-										href="https://github.com/cnovelles/orbitutor-mobile/blob/master/docs/SETUP.md"
+										href="https://github.com/Jsn667/orbitutor-monorepo/blob/main/apps/mobile/docs/SETUP.md"
 									>
 										Setup guide
 									</a>
@@ -346,9 +349,14 @@ npm run desktop:dev`}</code>
 								GNU Affero General Public License, version 3 only
 							</a>{" "}
 							(AGPL-3.0-only). Get the complete source code for the{" "}
-							<a href="https://github.com/cnovelles/orbitutor/tree/mobile/phone-access">Mac app</a>{" "}
-							and the <a href="https://github.com/cnovelles/orbitutor-mobile">iPhone app</a> on
-							GitHub.
+							<a href="https://github.com/Jsn667/orbitutor-monorepo/tree/main/apps/desktop">
+								Mac app
+							</a>{" "}
+							and the{" "}
+							<a href="https://github.com/Jsn667/orbitutor-monorepo/tree/main/apps/mobile">
+								iPhone app
+							</a>{" "}
+							on GitHub.
 						</p>
 						<p>
 							Based on <a href="https://github.com/amosblomqvist/learnharness">LearnHarness</a>,
