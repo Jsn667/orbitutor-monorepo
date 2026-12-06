@@ -88,3 +88,5 @@ Security vulnerabilities: report privately as described in [SECURITY.md](SECURIT
 [AGPL-3.0](LICENSE)
 
 The app is free and open forever. If we ever charge for anything, it will be for convenience — managed keys, hosting — never for features you can run locally.
+
+<!-- Test PR for turbo --affected; not for merging. -->
