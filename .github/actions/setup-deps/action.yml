@@ -1,84 +1,31 @@
-# Node from .nvmrc and the workspace's node_modules. node_modules is restored
-# from the Actions cache when the lockfile, OS, Node version and Electron
-# setting all match; only a miss runs `npm ci` (and saves the result).
+# Node from .nvmrc, then a clean `npm ci`. Only npm's download cache is
+# cached (setup-node, keyed on the root and plugin lockfiles), never
+# node_modules: npm ci always builds node_modules from the lockfile, and the
+# desktop plugin installs (plugins:setup) read the same cache.
 # Electron (44+) has no install script: its binary downloads on the first
-# require("electron"). Jobs that use Electron install it here, before the
-# save, so the cache carries it and no test pays for the download.
-# The desktop plugins' node_modules are not cached: plugins:setup also
-# regenerates each plugin's SDK types from packages/core. Their installs get a
-# small npm download cache of their own instead. There is no npm download
-# cache for the root: with node_modules restored nothing reads it, and a
-# lockfile change (a node_modules miss) downloads from the registry once.
+# require("electron"). Jobs that use Electron install it here, so no test
+# pays for that download inside its own timeout.
 name: Set up Node and dependencies
-description: Node from .nvmrc, then node_modules from the cache or npm ci.
+description: Node from .nvmrc and npm's download cache, then npm ci.
 inputs:
-  plugins:
-    description: The job runs plugins:setup; restore the plugins' npm download cache and point npm at it.
-    default: "false"
   skip-electron:
     description: Leave out Electron's binary (jobs that never start Electron).
     default: "false"
-  cache-modules:
-    description: Restore and save node_modules; "false" always runs npm ci.
-    default: "true"
 runs:
   using: composite
   steps:
-    - id: node
-      uses: actions/setup-node@v7
+    - uses: actions/setup-node@v7
       with:
         node-version-file: .nvmrc
-        # setup-node turns npm caching on by itself when package.json has a
-        # packageManager field (ours does); keep it off, see the note above.
-        package-manager-cache: false
-    - if: inputs.cache-modules == 'true'
-      id: modules
-      uses: actions/cache/restore@v4
-      with:
-        path: |
-          node_modules
-          apps/*/node_modules
-        key: modules-${{ runner.os }}-${{ runner.arch }}-node${{ steps.node.outputs.node-version }}-electron-${{ inputs.skip-electron == 'true' && 'none' || 'binary' }}-${{ hashFiles('package-lock.json') }}
+        cache: npm
+        cache-dependency-path: |
+          package-lock.json
+          apps/desktop/plugins/*/package-lock.json
     # No audit report or funding notice: setup needs neither (a network round trip each).
-    - if: steps.modules.outputs.cache-hit != 'true'
-      run: npm ci --no-audit --no-fund --prefer-offline
+    - run: npm ci --no-audit --no-fund --prefer-offline
       shell: bash
       working-directory: ${{ github.workspace }}
-      env:
-        ELECTRON_SKIP_BINARY_DOWNLOAD: ${{ inputs.skip-electron == 'true' && '1' || '' }}
-    # A no-op when the binary is already there (a cache hit).
     - if: inputs.skip-electron != 'true'
       run: node node_modules/electron/install.js
       shell: bash
       working-directory: ${{ github.workspace }}
-    # Saved right after the install, before any job step can write into node_modules.
-    - if: inputs.cache-modules == 'true' && steps.modules.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v4
-      with:
-        path: |
-          node_modules
-          apps/*/node_modules
-        key: ${{ steps.modules.outputs.cache-primary-key }}
-    # npm links the workspaces (symlinks; junctions on Windows). A restored
-    # cache must bring them back as links, not as stale copies.
-    - name: Check the workspace links
-      shell: bash
-      working-directory: ${{ github.workspace }}
-      run: |
-        node -e '
-          const fs = require("node:fs");
-          for (const [link, target] of [["node_modules/@orbitutor/core", "packages/core"], ["node_modules/orbitutor", "apps/desktop"], ["node_modules/orbitutor-mobile", "apps/mobile"], ["node_modules/@orbitutor/website", "apps/website"]]) {
-            if (fs.realpathSync(link) !== fs.realpathSync(target)) throw new Error(link + " does not link to " + target);
-          }
-        '
-    # Only the plugin installs (plugins:setup, later in the job) use this
-    # npm cache. Saved at the end of the job when the key missed.
-    - if: inputs.plugins == 'true'
-      uses: actions/cache@v4
-      with:
-        path: ${{ runner.temp }}/npm-plugins
-        key: npm-plugins-${{ runner.os }}-${{ hashFiles('apps/desktop/plugins/*/package-lock.json') }}
-        restore-keys: npm-plugins-${{ runner.os }}-
-    - if: inputs.plugins == 'true'
-      shell: bash
-      run: echo "npm_config_cache=$RUNNER_TEMP/npm-plugins" >> "$GITHUB_ENV"
