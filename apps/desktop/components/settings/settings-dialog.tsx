@@ -59,6 +59,7 @@ import { PluginSettingsPage } from "./plugin-settings-page.tsx";
 import { usePlugins } from "@/components/plugins";
 import { ChatGPTUIProvider } from "./chatgpt-connection.tsx";
 import { NativeSubscriptionUIProvider } from "./subscription-connections.tsx";
+import { subscriptionsAvailable, useCapabilities } from "@/components/capabilities";
 
 /** Owner (2026-09-20): hints earn their place — mechanics-explaining
  *  prose is out; only the keyboard note stays (storage location is a
@@ -125,6 +126,7 @@ export function SettingsDialogProvider({
 		setShow(true);
 	}, [interactions, layerId]);
 	const close = useCallback((): CloseOutcome => { setShow(false); return "closed"; }, []);
+	const capabilities = useCapabilities();
 	useEffect(() => window.lh?.onOpenSettings?.((section) => open(section)), [open]);
 	useEffect(() => {
 		const onPluginSettings = (event: Event) => {
@@ -134,14 +136,19 @@ export function SettingsDialogProvider({
 		window.addEventListener("lh:open-plugin-settings", onPluginSettings);
 		return () => window.removeEventListener("lh:open-plugin-settings", onPluginSettings);
 	}, [open]);
-	return (
-		<ChatGPTUIProvider><NativeSubscriptionUIProvider><WriteOrderContext.Provider value={writeOrder}><DialogContext.Provider value={{ open }}>
+	const body = (
+		<WriteOrderContext.Provider value={writeOrder}><DialogContext.Provider value={{ open }}>
 			{children}
 			{show && (
 				<SettingsDialog onClose={close} initialSection={landOn} initialRow={landOnRow} navigationRequest={navigationRequest} layerId={layerId} />
 			)}
-		</DialogContext.Provider></WriteOrderContext.Provider></NativeSubscriptionUIProvider></ChatGPTUIProvider>
+		</DialogContext.Provider></WriteOrderContext.Provider>
 	);
+	// Hosted (WS7): no subscription sign-in runs, so its bridges never mount
+	// (no status polling of refused routes); consumers read empty defaults.
+	return subscriptionsAvailable(capabilities)
+		? <ChatGPTUIProvider><NativeSubscriptionUIProvider>{body}</NativeSubscriptionUIProvider></ChatGPTUIProvider>
+		: body;
 }
 
 export function useSettingsDialog() {
@@ -198,6 +205,7 @@ export function SettingsDialogBody({
 	const standaloneWriteOrder = useRef(newWriteOrder());
 	const writeOrder = inheritedWriteOrder ?? standaloneWriteOrder;
 	const { snapshot } = usePlugins();
+	const communityPlugins = useCapabilities().communityPlugins === "on";
 	const [record, setRecord] = useState<UserSettings | null | undefined>(
 		undefined,
 	);
@@ -251,15 +259,17 @@ export function SettingsDialogBody({
 	// Keep a deep link pending while discovery loads. Once discovery settles,
 	// disabled/uninstalled destinations return to management, never stale DOM.
 	const missingPlugin = activePluginId !== null && !activePlugin && !snapshot.loading;
-	const management = snapshot.plugins.find(plugin => plugin.info.id === activePluginId)?.info.origin === "core" ? "core-plugins" : "plugins";
+	const management = !communityPlugins || snapshot.plugins.find(plugin => plugin.info.id === activePluginId)?.info.origin === "core" ? "core-plugins" : "plugins";
 	useEffect(() => {
 		if (missingPlugin) setActive(management);
 	}, [missingPlugin, management]);
-	const selected = missingPlugin ? management : active;
+	// Hosted (WS7): Community plugins is absent; its deep links land on Core.
+	const selected = missingPlugin ? management : active === "plugins" && !communityPlugins ? "core-plugins" : active;
+	const lastManagement: SectionId = communityPlugins ? "plugins" : "core-plugins";
 	const navSections: { id: SectionId; label: string; icon?: LucideIcon }[] = [
 		...SECTIONS,
 		{ id: "core-plugins", label: "Core plugins", icon: PlugIcon },
-		{ id: "plugins", label: "Community plugins", icon: PuzzleIcon },
+		...(communityPlugins ? [{ id: "plugins" as const, label: "Community plugins", icon: PuzzleIcon }] : []),
 		...enabledPlugins.map(plugin => ({ id: `plugin:${plugin.info.id}` as const, label: plugin.info.manifest?.name ?? plugin.info.id })),
 	];
 
@@ -446,7 +456,7 @@ export function SettingsDialogBody({
 								{s.icon && <s.icon aria-hidden="true" focusable="false" className="size-3.5 shrink-0" />}
 								<span className="min-w-0">{s.label}</span>
 							</button>
-							{s.id === "plugins" && <hr className="my-2 border-border" />}
+							{s.id === lastManagement && <hr className="my-2 border-border" />}
 						</div>
 					))}
 				</nav>
