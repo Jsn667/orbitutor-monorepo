@@ -6,10 +6,7 @@ import { emit, subscribe } from "@orbitutor/core/events";
 import { createPluginAgentService } from "../agent/plugin-agents.ts";
 import { createPluginWorkerService } from "../agent/plugin-workers.ts";
 import { registerJobAbort, unregisterJobAbort } from "../agent/subagents/aborts.ts";
-import { createPluginAgentRecordStore } from "../store/plugin-agent-records.ts";
-import { createPluginTaskRecordStore, readPluginTaskRecord, recoverPluginTaskRecords } from "../store/plugin-task-records.ts";
 import corePluginIds from "../../core-plugins.json";
-import { assertGraphFormat } from "../store/graph-format.ts";
 import { createPluginLearningData } from "./plugin-learning.ts";
 import { createPluginInference } from "./plugin-inference.ts";
 import { createPluginBackgroundTool, recoverPluginBackgroundJob } from "./plugin-background-tools.ts";
@@ -44,7 +41,7 @@ function runtime(): Runtime {
 		directory: PATHS.data, chatStore: stores.chatStore, graphStore: stores.graphStore,
 		isBusy: isTurnRunning, isCompacting: compactionInFlight,
 		readMetadata(name) {
-			assertGraphFormat();
+			stores.graphFormatStore.assertGraphFormat();
 			try { return JSON.parse(fs.readFileSync(name === "format.json" ? GRAPH_FORMAT_FILE : RENDER_SETTINGS_FILE, "utf8")); }
 			catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return null; throw error; }
 		},
@@ -58,7 +55,7 @@ function runtime(): Runtime {
 		createServices({ manifest, dataDirectory, signal }) {
 			const inference = createPluginInference({ signal, dataDirectory });
 			const agents = createPluginAgentService({
-				store: createPluginAgentRecordStore(path.join(/* turbopackIgnore: true */ dataDirectory, "agents")),
+				store: stores.pluginRecordStores.createPluginAgentRecordStore(path.join(/* turbopackIgnore: true */ dataDirectory, "agents")),
 				engineFor: inference.engineFor, onUsage: inference.onUsage, signal,
 				onChange: () => { if (!signal.aborted) emit("plugin-message", { pluginId: manifest.id, topic: "agents-changed" }); },
 			});
@@ -67,7 +64,7 @@ function runtime(): Runtime {
 				cancel: taskId => workers.cancel(taskId),
 			});
 			const workers = createPluginWorkerService({
-				store: createPluginTaskRecordStore(path.join(/* turbopackIgnore: true */ dataDirectory, "tasks")),
+				store: stores.pluginRecordStores.createPluginTaskRecordStore(path.join(/* turbopackIgnore: true */ dataDirectory, "tasks")),
 				engineFor: inference.engineFor, onUsage: inference.onUsage, signal,
 				onChange: workerActivity,
 			});
@@ -89,12 +86,12 @@ function runtime(): Runtime {
 	const ready = Promise.resolve().then(async () => {
 		setPluginJobRecovery(job => recoverPluginBackgroundJob(job, {
 			jobStore: stores.jobStore, deliver: deliverJobResult,
-			readTask: (pluginId, taskId, requestId) => readPluginTaskRecord(pluginDirectory, pluginId, taskId, requestId, coreData),
+			readTask: (pluginId, taskId, requestId) => stores.pluginRecordStores.readPluginTaskRecord(pluginDirectory, pluginId, taskId, requestId, coreData),
 			registerAbort: registerJobAbort, unregisterAbort: unregisterJobAbort,
 		}));
 		// Exclusive bootstrap sweep, including disabled packages whose services
 		// will not construct. Read-only job recovery never activates plugin code.
-		for (const [id, error] of Object.entries(recoverPluginTaskRecords(pluginDirectory, coreData))) {
+		for (const [id, error] of Object.entries(stores.pluginRecordStores.recoverPluginTaskRecords(pluginDirectory, coreData))) {
 			installationErrors[id] = `Task recovery failed: ${error}`;
 		}
 		await host.initialize();

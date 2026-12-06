@@ -14,7 +14,7 @@ import type { PluginAgentKind, PluginBackendContext, PluginBackendModule, Plugin
 import type { PluginAgentService } from "@orbitutor/core/plugin-agents";
 import type { PluginWorkerService } from "@orbitutor/core/plugin-workers";
 import type { ServerEvent } from "@orbitutor/core/events";
-import { safePluginDataDirectory } from "../store/plugin-data-paths.ts";
+import { safePluginDataDirectory } from "./hosted/active-stores.ts";
 
 /** Expected host/transport failure. Exceptions thrown by plugin handlers stay ordinary 500 errors. */
 export class PluginHostError extends Error {

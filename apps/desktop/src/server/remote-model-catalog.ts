@@ -8,7 +8,7 @@ import { PATHS } from "../../config.ts";
 import { setModelCatalogOverlay } from "../agent/models.ts";
 import { AUTH_PROVIDER_KEYS } from "@orbitutor/core/auth-keys";
 import type { ModelCatalogRefreshOutcome } from "@orbitutor/core/contracts/models";
-import { writeFileAtomicSync } from "../store/atomic-write.ts";
+import { writeFileAtomicSync } from "./hosted/active-stores.ts";
 import { keyValue } from "./keys.ts";
 import { readBoundedJson } from "./custom-provider-body.ts";
 
