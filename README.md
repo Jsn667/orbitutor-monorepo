@@ -11,7 +11,7 @@ An open-source tutor for your Mac and iPhone, based on [LearnHarness](https://gi
 
 ## Setup
 
-The quick way: run `npm run dev` (or `./scripts/dev.sh` when there is no Node at all). Without Nix or Node 26, it offers to install Nix for you (the Determinate installer, or your Linux distro's package via apt, dnf, pacman, zypper, apk or xbps), or Node 26 through Homebrew, mise, fnm or nvm. Homebrew has no Nix package, so on macOS Nix comes from the Determinate installer.
+The quick way: run `npm run dev` (or `./scripts/dev.sh` when there is no Node at all). Without Nix or Node 26, it offers to install Nix for you (the Determinate installer, or your Linux distro's package via apt, dnf, pacman, zypper, apk or xbps), or Node 26 through Homebrew, mise, fnm or nvm. Homebrew has no Nix package, so on macOS Nix comes from the Determinate installer. [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) has the full startup guide, with readiness checks, data locations and fixes.
 
 By hand:
 
