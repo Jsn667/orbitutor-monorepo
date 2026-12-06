@@ -76,7 +76,6 @@ import type { PiEngine } from "../src/agent/models.ts";
 import type { SearchProvider } from "@orbitutor/core/search";
 import { PATHS } from "../config.ts";
 import { projectView as projectNative } from "@orbitutor/core/view";
-import { subscribe } from "@orbitutor/core/events";
 import type { LhMessage } from "@orbitutor/core/native-messages";
 import type { SteerInput, TurnInput } from "@orbitutor/core/input-events";
 
@@ -250,69 +249,7 @@ function waitFor(cond: () => boolean, timeoutMs = 30_000, what = "condition"): P
 	});
 }
 
-// ─── 1. job store CRUD ───────────────────────────────────────────────────────
-
-describe("job store", () => {
-	it("create → get → update → list round-trips", () => {
-		const job = jobStore.createJob({ kind: "research", chatId: "chat_storetest", toolCallId: "call-store" });
-		trackJob(job.id);
-
-		assert.match(job.id, /^job_/);
-		assert.equal(job.status, "running");
-		assert.equal(job.activity, "starting");
-
-		const loaded = jobStore.getJob(job.id)!;
-		assert.equal(loaded.toolCallId, "call-store");
-		assert.equal(loaded.kind, "research");
-
-		const updated = jobStore.updateJob(job.id, { activity: 'web_search: "test"', status: "done", result: { brief: "b" } })!;
-		assert.equal(updated.activity, 'web_search: "test"');
-		assert.equal(updated.status, "done");
-		assert.ok(updated.updatedAt >= job.updatedAt);
-		// immutable identity fields survive a patch
-		assert.equal(updated.toolCallId, "call-store");
-		assert.equal(jobStore.getJob(updated.id)!.toolCallId, "call-store");
-
-		const listed = jobStore.listJobs("chat_storetest");
-		assert.ok(listed.some((j) => j.id === job.id));
-		assert.equal(jobStore.listJobs("chat_other").some((j) => j.id === job.id), false, "jobs are scoped to their chat");
-
-		const byTool = jobStore.findJobByToolCallId("chat_storetest", "call-store");
-		assert.equal(byTool?.id, job.id);
-		assert.equal(jobStore.findJobByToolCallId("chat_storetest", "call-missing"), null);
-	});
-
-	// ── push-architecture S4 (2026-10-02): every WRITE announces on the
-	// events channel (notify-after-write); reads stay silent ──
-	it("every mutation emits jobs-changed {chatId}; reads emit nothing", () => {
-		const got: { chatId?: string }[] = [];
-		const off = subscribe((e) => {
-			if (e.type === "jobs-changed") got.push({ chatId: e.chatId });
-		});
-		const job = jobStore.createJob({ kind: "research", chatId: "chat_storeemit", toolCallId: "call-emit" });
-		trackJob(job.id);
-		assert.deepEqual(got, [{ chatId: "chat_storeemit" }], "createJob announces after the write");
-		got.length = 0;
-
-		jobStore.updateJob(job.id, { activity: "still working" });
-		assert.deepEqual(got, [{ chatId: "chat_storeemit" }], "updateJob announces on EVERY write — progress lines included");
-		got.length = 0;
-
-		jobStore.updateJob("job_missing", { activity: "noop" });
-		assert.deepEqual(got, [], "a missing id wrote nothing — silent");
-
-		jobStore.listJobs("chat_storeemit");
-		jobStore.getJob(job.id);
-		assert.deepEqual(got, [], "reads are silent");
-
-		jobStore.deleteJobsForChat("chat_storeemit");
-		assert.deepEqual(got, [{ chatId: "chat_storeemit" }], "a real delete announces");
-		got.length = 0;
-		jobStore.deleteJobsForChat("chat_storeemit");
-		assert.deepEqual(got, [], "a zero-file delete wrote nothing — silent");
-		off();
-	});
-});
+// ─── 1. job store CRUD: tests/store-contract/job-store.ts (fs + pg) ─────────
 
 // ─── 2. steer helpers (pure) ─────────────────────────────────────────────────
 
