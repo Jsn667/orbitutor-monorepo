@@ -1,6 +1,9 @@
 # Node from .nvmrc and the workspace's node_modules. node_modules is restored
 # from the Actions cache when the lockfile, OS, Node version and Electron
 # setting all match; only a miss runs `npm ci` (and saves the result).
+# Electron (44+) has no install script: its binary downloads on the first
+# require("electron"). Jobs that use Electron install it here, before the
+# save, so the cache carries it and no test pays for the download.
 # The desktop plugins' node_modules are not cached: plugins:setup also
 # regenerates each plugin's SDK types from packages/core.
 name: Set up Node and dependencies
@@ -10,7 +13,7 @@ inputs:
     description: The job runs plugins:setup, so the npm download cache also keys on the plugin lockfiles.
     default: "false"
   skip-electron:
-    description: Skip Electron's binary download (jobs that never start Electron).
+    description: Leave out Electron's binary (jobs that never start Electron).
     default: "false"
   cache-modules:
     description: Restore and save node_modules; "false" always runs npm ci.
@@ -40,7 +43,7 @@ runs:
         path: |
           node_modules
           apps/*/node_modules
-        key: modules-${{ runner.os }}-${{ runner.arch }}-node${{ steps.node.outputs.node-version || steps.node-plugins.outputs.node-version }}-electron-${{ inputs.skip-electron == 'true' && 'skipped' || 'installed' }}-${{ hashFiles('package-lock.json') }}
+        key: modules-${{ runner.os }}-${{ runner.arch }}-node${{ steps.node.outputs.node-version || steps.node-plugins.outputs.node-version }}-electron-${{ inputs.skip-electron == 'true' && 'none' || 'binary' }}-${{ hashFiles('package-lock.json') }}
     # No audit report or funding notice: setup needs neither (a network round trip each).
     - if: steps.modules.outputs.cache-hit != 'true'
       run: npm ci --no-audit --no-fund --prefer-offline
@@ -48,6 +51,11 @@ runs:
       working-directory: ${{ github.workspace }}
       env:
         ELECTRON_SKIP_BINARY_DOWNLOAD: ${{ inputs.skip-electron == 'true' && '1' || '' }}
+    # A no-op when the binary is already there (a cache hit).
+    - if: inputs.skip-electron != 'true'
+      run: node node_modules/electron/install.js
+      shell: bash
+      working-directory: ${{ github.workspace }}
     # Saved right after the install, before any job step can write into node_modules.
     - if: inputs.cache-modules == 'true' && steps.modules.outputs.cache-hit != 'true'
       uses: actions/cache/save@v4
