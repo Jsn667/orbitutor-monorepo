@@ -17,7 +17,9 @@
  *   in the popup, after a live font switch through Settings (no reload), and
  *   after a cold reload in that font — which must also log no hydration
  *   error.
- * - Evidence (screenshots + results.json) stays in the out dir.
+ * - Evidence (screenshots + results.json) stays in the out dir. With
+ *   --shots-on-failure (CI), a screenshot is taken only where a check failed
+ *   since the previous one; results.json is always written.
  *
  * Fonts the OS lacks fall back to another font; the check still runs on what
  * actually renders. Does not cover the Electron shell.
@@ -36,6 +38,7 @@ const root = path.resolve(import.meta.dirname, "..");
 const outArg = process.argv.indexOf("--out");
 const out = outArg > 0 ? path.resolve(process.argv[outArg + 1]) : fs.mkdtempSync(path.join(os.tmpdir(), "lh-plan-labels-"));
 const home = fs.mkdtempSync(path.join(os.tmpdir(), "lh-plan-labels-home-"));
+const shotsOnFailure = process.argv.includes("--shots-on-failure");
 const PAD_X = 16; // components/plan-layout.ts
 const SLACK = 0.5; // px: sub-pixel rounding between measure and render
 const FIXTURE_CHAT = "chat_mv27rrra_feff23b6";
@@ -409,7 +412,16 @@ async function checkFontInvalidation(page, origin) {
 }
 
 /** Element screenshot after scrolling it to the top and letting layout settle. */
+let failuresAtLastShot = 0;
+/** Every screenshot by default; with --shots-on-failure, only after a new failure. */
+function wantShot() {
+	const want = !shotsOnFailure || failures.length > failuresAtLastShot;
+	failuresAtLastShot = failures.length;
+	return want;
+}
+
 async function shoot(page, selector, file) {
+	if (!wantShot()) return;
 	await page.$eval(selector, (el) => el.scrollIntoView({ block: "start" }));
 	await settle(page);
 	await (await page.$(selector)).screenshot({ path: path.join(out, file) });
@@ -419,7 +431,9 @@ async function shoot(page, selector, file) {
  *  diagrams (the server HTML is the chart's rough first paint, by design),
  *  the reading font matches `font` when given (Settings applies it after its
  *  own fetch), and box widths hold still for three polls in a row. */
+let openedOnce = false;
 async function openChat(page, origin, id, font) {
+	const opening = Date.now();
 	await page.goto(`${origin}/chat/${id}`, { waitUntil: "load", timeout: 120_000 });
 	await page.waitForSelector('[data-testid=plan-block-full] svg[aria-label="Plan diagram"]', { timeout: 60_000 });
 	await page.waitForFunction(
@@ -431,6 +445,8 @@ async function openChat(page, origin, id, font) {
 		{ timeout: 30_000 },
 		font ?? null,
 	);
+	// A loaded page keeps changing longer than one settle can see on a slow
+	// runner (one settle here failed the first checks with 4x CPU throttling).
 	let last = "";
 	for (let same = 0, tries = 0; same < 3 && tries < 40; tries++) {
 		await settle(page);
@@ -438,19 +454,36 @@ async function openChat(page, origin, id, font) {
 		same = now === last ? same + 1 : 0;
 		last = now;
 	}
+	if (!openedOnce) {
+		openedOnce = true;
+		console.log(`startup: first chat open in ${((Date.now() - opening) / 1000).toFixed(1)}s`);
+	}
 }
 
 async function main() {
 	fs.mkdirSync(out, { recursive: true });
-	const origin = await startServer(seedData());
-	const browser = await puppeteer.launch({
-		headless: true,
-		...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: "chrome" }),
-		defaultViewport: { width: 1600, height: 2400 },
-		// Ubuntu 24.04 runners block Chrome's user-namespace sandbox (same flag
-		// as scripts/smoke-demo-runtime.mjs); the page is our own local server.
-		args: process.platform === "linux" ? ["--no-sandbox"] : [],
-	});
+	// The server and Chrome start together: neither needs the other before the first page.
+	const t0 = Date.now();
+	const since = () => `${((Date.now() - t0) / 1000).toFixed(1)}s`;
+	let serverReady = "", chromeReady = "";
+	const [started, launched] = await Promise.allSettled([
+		startServer(seedData()).then((origin) => { serverReady = since(); return origin; }),
+		puppeteer.launch({
+			headless: true,
+			...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: "chrome" }),
+			defaultViewport: { width: 1600, height: 2400 },
+			// Ubuntu 24.04 runners block Chrome's user-namespace sandbox (same flag
+			// as scripts/smoke-demo-runtime.mjs); the page is our own local server.
+			args: process.platform === "linux" ? ["--no-sandbox"] : [],
+		}).then((browser) => { chromeReady = since(); return browser; }),
+	]);
+	if (started.status === "rejected") {
+		if (launched.status === "fulfilled") await launched.value.close();
+		throw started.reason;
+	}
+	if (launched.status === "rejected") throw launched.reason;
+	const origin = started.value, browser = launched.value;
+	console.log(`startup: next start answered after ${serverReady}, Chrome launched after ${chromeReady}`);
 	try {
 		const page = await browser.newPage();
 		page.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text()));
@@ -484,7 +517,7 @@ async function main() {
 			await setFont(page, stack, size);
 			check(`popup · hard titles · ${name} · ${size ?? "11px"}`, await measureLabels(page, "[data-testid=plan-popup]"), size);
 		}
-		await (await page.$("[data-testid=plan-popup]")).screenshot({ path: path.join(out, "popup-hard-mono-24px.png") });
+		if (wantShot()) await (await page.$("[data-testid=plan-popup]")).screenshot({ path: path.join(out, "popup-hard-mono-24px.png") });
 		await setFont(page, null, null);
 		await page.click("[data-testid=plan-popup-close]");
 
@@ -495,7 +528,7 @@ async function main() {
 			await setFont(page, stack, size);
 			check(`dock marginalia · hard titles · ${name} · ${size ?? "11px"}`, await measureLabels(page, "[data-testid=plan-marginalia]"), size);
 		}
-		await (await page.$("[data-testid=plan-marginalia]")).screenshot({ path: path.join(out, "marginalia-hard-mono-16px.png") });
+		if (wantShot()) await (await page.$("[data-testid=plan-marginalia]")).screenshot({ path: path.join(out, "marginalia-hard-mono-16px.png") });
 		await setFont(page, null, null);
 
 		// 3. The real user path: pick JetBrains Mono in Settings, no reload.
@@ -505,7 +538,7 @@ async function main() {
 		const live = await measureLabels(page, "[data-testid=plan-block-full]");
 		assert.match(live[0].font, /JetBrains Mono/, "Settings switched the plan labels to JetBrains Mono");
 		check("Settings → JetBrains Mono, no reload", live);
-		await (await page.$("[data-testid=plan-block-full]")).screenshot({ path: path.join(out, "settings-switch-mono.png") });
+		if (wantShot()) await (await page.$("[data-testid=plan-block-full]")).screenshot({ path: path.join(out, "settings-switch-mono.png") });
 
 		// 4. Cold load in that font (server HTML first, then measured) — no hydration errors.
 		consoleErrors.length = 0;

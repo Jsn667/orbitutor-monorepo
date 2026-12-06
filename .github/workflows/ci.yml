@@ -200,10 +200,35 @@ jobs:
       - run: npm run build
       # Check the fresh trace before any static copying/curation.
       - run: node scripts/smoke-provider-runtime.mjs
-      # Plan map labels fit their boxes in real Chrome, in any font (#671).
-      - run: node scripts/smoke-plan-labels.mjs
-      - run: node scripts/build-server.mjs
-      - run: node scripts/smoke-server.mjs --electron
+      # Two independent checks at once, both on the fresh build:
+      # - plan map labels fit their boxes in real Chrome, in any font (#671),
+      #   via next start on .next;
+      # - the server payload: build-server writes .next/standalone, then
+      #   smoke-server boots it under Electron (its own free port).
+      - name: Plan label smoke, alongside the server payload build and smoke
+        run: |
+          set +e
+          node scripts/smoke-plan-labels.mjs --out "$RUNNER_TEMP/plan-labels" --shots-on-failure > "$RUNNER_TEMP/plan-labels.log" 2>&1 &
+          labels=$!
+          echo "::group::Server payload: build-server, then smoke-server --electron"
+          node scripts/build-server.mjs && node scripts/smoke-server.mjs --electron
+          payload=$?
+          echo "::endgroup::"
+          wait $labels
+          labels_status=$?
+          echo "::group::Plan label smoke (exit $labels_status)"
+          cat "$RUNNER_TEMP/plan-labels.log"
+          echo "::endgroup::"
+          [ $payload -eq 0 ] || echo "::error::Server payload build or smoke failed (exit $payload)"
+          [ $labels_status -eq 0 ] || echo "::error::Plan label smoke failed (exit $labels_status); screenshots and results.json are in the plan-labels artifact"
+          exit $(( payload || labels_status ))
+      # Only when the job fails: the failing checks' screenshots + results.json.
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: plan-labels-${{ matrix.platform }}
+          path: ${{ runner.temp }}/plan-labels
+          if-no-files-found: ignore
 
   # One runner for all four tasks: each takes well under a job's setup time.
   mobile:
