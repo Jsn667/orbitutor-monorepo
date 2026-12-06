@@ -34,7 +34,7 @@ npm run dev -- --install-only    # installs only
 
 ## Everyday commands
 
-[Turborepo](https://turborepo.com) runs the tasks of every workspace (`turbo.json`), in dependency order and with a local cache in `.turbo/`.
+[Nx](https://nx.dev) runs the tasks of every workspace (`nx.json`, and a `project.json` in each app for its own task inputs), in dependency order and with a local cache in `.nx/cache`. `npx nx affected -t <task>` runs only the tasks whose inputs changed since `main`.
 
 ```bash
 npm run dev:desktop     # the desktop app (next dev + Electron)
@@ -42,8 +42,8 @@ npm run dev:mobile      # the Expo dev server
 npm run dev:website     # orbitutor.com on next dev
 npm run typecheck       # every workspace
 npm run lint
-npm test                # the website's tests build it first (turbo.json)
-npx turbo run test --filter=orbitutor-mobile   # one workspace
+npm test                # the website's tests build it first (apps/website/project.json)
+npx nx run orbitutor-mobile:test   # one workspace
 ```
 
 Run any other script of one workspace with `-w`, for example `npm run e2e:test -w apps/mobile`. Add a dependency to the workspace that uses it (`npm install <pkg> -w apps/desktop`; for the phone, `npx expo install <pkg>` inside `apps/mobile`). npm hoists the packages into the root `node_modules`, and the one root `package-lock.json` pins all of them.

@@ -1,0 +1,62 @@
+{
+  "$schema": "./node_modules/nx/schemas/nx-schema.json",
+  "defaultBase": "main",
+  "parallel": 4,
+  "pluginsConfig": {
+    "@nx/js": {
+      "analyzeSourceFiles": true
+    }
+  },
+  "namedInputs": {
+    "sharedGlobals": [
+      "{workspaceRoot}/.nvmrc",
+      "{workspaceRoot}/.github/workflows/ci.yml",
+      "{workspaceRoot}/.github/actions/**/*",
+      {
+        "env": "NODE_ENV"
+      }
+    ],
+    "default": ["{projectRoot}/**/*", "sharedGlobals"],
+    "production": [
+      "default",
+      "!{projectRoot}/tests/**/*",
+      "!{projectRoot}/**/*.test.{ts,tsx}",
+      "!{projectRoot}/e2e/**/*",
+      "!{projectRoot}/eslint.config.{js,mjs}",
+      "!{projectRoot}/CHANGELOG.md"
+    ],
+    "prettier": ["{workspaceRoot}/.prettierrc.json", "{workspaceRoot}/.prettierignore"]
+  },
+  "targetDefaults": {
+    "build": {
+      "dependsOn": ["^build"],
+      "inputs": ["production", "^production"],
+      "outputs": ["{projectRoot}/.next", "!{projectRoot}/.next/cache", "{projectRoot}/.open-next"],
+      "cache": true
+    },
+    "typecheck": {
+      "inputs": ["default", "^production"],
+      "cache": true
+    },
+    "lint": {
+      "inputs": ["default", "^production"],
+      "cache": true
+    },
+    "test": {
+      "inputs": ["default", "^production"],
+      "cache": true
+    },
+    "format:check": {
+      "inputs": ["default", "prettier"],
+      "cache": true
+    },
+    "dev": {
+      "continuous": true,
+      "cache": false
+    },
+    "start": {
+      "continuous": true,
+      "cache": false
+    }
+  }
+}

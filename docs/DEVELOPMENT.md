@@ -74,7 +74,7 @@ The Electron window of `npm run dev` keeps its own window state in `~/Library/Ap
 
 ## Checks
 
-From the root, through Turborepo: `npm run typecheck`, `npm run lint`, `npm test`, or one package with `npx turbo run <task> --filter=<package>`. The package names are `orbitutor` (desktop), `orbitutor-mobile`, `@orbitutor/website` and `@orbitutor/core`. The tests need no keys and no running server; some bind loopback ports, so a running dev server can get in the way.
+From the root, through Nx: `npm run typecheck`, `npm run lint`, `npm test`, one package with `npx nx run <package>:<task>`, or only what your branch changed with `npx nx affected -t <task>`. The package names are `orbitutor` (desktop), `orbitutor-mobile`, `@orbitutor/website` and `@orbitutor/core`. The tests need no keys and no running server; some bind loopback ports, so a running dev server can get in the way.
 
 ## Problems and fixes
 

@@ -1,0 +1,44 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "orbitutor",
+  "targets": {
+    "build": {
+      "outputs": [
+        "{projectRoot}/.next",
+        "!{projectRoot}/.next/cache",
+        "{projectRoot}/core-plugins",
+        "{projectRoot}/public/plugin-authoring"
+      ]
+    },
+    "test": {
+      "inputs": ["default", "^production", { "env": "TEST_SHARD" }, { "env": "LH_DATA_DIR" }]
+    },
+    "rebrand:check": {
+      "inputs": ["default"],
+      "cache": true
+    },
+    "test:phone-integration": {
+      "inputs": ["default", "^production"],
+      "cache": false
+    },
+    "test-native": {
+      "command": "npx electron --import tsx --test tests/pdf-native-render.test.ts tests/pdf-ops.test.ts tests/svg-native-render.test.ts tests/browser-service.test.ts",
+      "options": {
+        "cwd": "{projectRoot}",
+        "env": { "NODE_ENV": "test", "ELECTRON_RUN_AS_NODE": "1" }
+      },
+      "inputs": [
+        "production",
+        "^production",
+        "{projectRoot}/tests/pdf-native-render.test.ts",
+        "{projectRoot}/tests/pdf-ops.test.ts",
+        "{projectRoot}/tests/svg-native-render.test.ts",
+        "{projectRoot}/tests/browser-service.test.ts",
+        "{projectRoot}/tests/helpers/**/*",
+        "{projectRoot}/tests/fixtures/**/*"
+      ],
+      "cache": false
+    },
+    "desktop:dev": { "continuous": true, "cache": false }
+  }
+}

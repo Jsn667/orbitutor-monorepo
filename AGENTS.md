@@ -7,7 +7,7 @@ npm workspaces: `apps/desktop` (Next.js + Electron), `apps/mobile` (Expo), `apps
 - Import shared code as `@orbitutor/core` (the barrel) or `@orbitutor/core/<file>`. Never import across apps by relative path, except the phone tests that read the desktop's fixtures and helpers.
 - `packages/core` stays pure: no `node:` import, no React, no DOM, no import from an app. The phone bundles it with Metro.
 - A change to `packages/core` must pass the checks of both the desktop and the phone.
-- Run checks through Turborepo from the root (`npm run typecheck`, `npm run lint`, `npm test`, or `npx turbo run <task> --filter=<package>`). The package names are `orbitutor` (desktop), `orbitutor-mobile`, `@orbitutor/website` and `@orbitutor/core`.
+- Run checks through Nx from the root (`npm run typecheck`, `npm run lint`, `npm test`, `npx nx run <package>:<task>`, or `npx nx affected -t <task>`). A task that reads files outside its own app (as the phone tests read the desktop's fixtures and helpers) must list them in its `inputs` in the app's `project.json`, or Nx skips it when they change. The package names are `orbitutor` (desktop), `orbitutor-mobile`, `@orbitutor/website` and `@orbitutor/core`.
 - Only the workflows in the root `.github/workflows` run. `apps/desktop/.github/workflows` keeps upstream's files unchanged: the desktop tests read them, and upstream syncs merge into them. Mirror a relevant upstream change into the root workflows by hand.
 - Upstream LearnHarness syncs go through `npm run sync-upstream` (see `apps/mobile/docs/UPSTREAM-SYNC.md`).
 - Commit subjects are Conventional Commits with the app as scope when it fits, for example `fix(mobile): …`, `feat(website): …`, `refactor(core): …`.

@@ -1,0 +1,43 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "orbitutor-mobile",
+  "targets": {
+    "typecheck": {
+      "inputs": [
+        "default",
+        {
+          "projects": "@orbitutor/core",
+          "input": "production"
+        },
+        "{workspaceRoot}/apps/desktop/tests/helpers/**/*"
+      ]
+    },
+    "lint": {
+      "inputs": [
+        "default",
+        {
+          "projects": "@orbitutor/core",
+          "input": "production"
+        },
+        "{workspaceRoot}/apps/desktop/tests/helpers/**/*"
+      ]
+    },
+    "test": {
+      "inputs": [
+        "default",
+        "^production",
+        "{workspaceRoot}/apps/desktop/tests/helpers/**/*",
+        "{workspaceRoot}/apps/desktop/tests/fixtures/**/*"
+      ]
+    },
+    "test:integration": {
+      "inputs": [
+        "default",
+        "^production",
+        "{workspaceRoot}/apps/desktop/tests/helpers/**/*",
+        "{workspaceRoot}/apps/desktop/tests/fixtures/**/*"
+      ],
+      "cache": false
+    }
+  }
+}

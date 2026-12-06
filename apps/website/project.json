@@ -1,0 +1,13 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "@orbitutor/website",
+  "targets": {
+    "test": {
+      "dependsOn": ["build"]
+    },
+    "deploy:dry-run": {
+      "inputs": ["production", "^production"],
+      "cache": false
+    }
+  }
+}

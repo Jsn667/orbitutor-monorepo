@@ -2,4 +2,5 @@ node_modules/
 .direnv/
 .DS_Store
 *.log
-.turbo/
+.nx/cache
+.nx/workspace-data
