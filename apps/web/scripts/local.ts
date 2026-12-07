@@ -7,8 +7,9 @@
  *    required value that is still empty. It never changes a value you set.
  * 2. Starts the throwaway Postgres (scripts/db.mjs) and applies migrations.
  * 3. Sign-in: real Google when GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are
- *    set (file or shell); otherwise the mock provider from `dev-idp`, which
- *    signs every login in as dev@orbitutor.test.
+ *    set; otherwise the mock provider from `dev-idp`, which signs every
+ *    login in as dev@orbitutor.test. Values come from the shell, then
+ *    .env.local (yours), then .env.hosted.local (written by this script).
  * 4. Runs `npm run dev`'s steps and starts the server, waits for
  *    /api/healthz, opens the browser (--no-open to skip). Ctrl-C lets the
  *    server drain for up to 10 s, then kills it; a second Ctrl-C kills it now.
@@ -24,6 +25,7 @@ import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseEnv } from "node:util";
 import { AUTH_PROVIDER_ENV_VARS } from "@orbitutor/core/auth-keys";
 import { MOCK_CLIENT_ID, MOCK_CLIENT_SECRET, startMockOidc, type MockOidc } from "../tests/helpers/e2e-stack.ts";
 
@@ -31,6 +33,7 @@ const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DEV_DIR = path.join(APP, ".hosted-dev");
 const ENV_FILE = path.join(APP, ".env.hosted.local");
 const EXAMPLE_FILE = path.join(APP, ".env.hosted.example");
+const LOCAL_ENV_FILE = path.join(APP, ".env.local");
 const PORT = Number(process.env.PORT ?? 3000);
 const IDP_PORT = Number(process.env.DEV_IDP_PORT ?? 54330);
 const DEV_EMAIL = process.env.DEV_USER_EMAIL ?? "dev@orbitutor.test";
@@ -67,13 +70,12 @@ function ensureEnvFile(): Record<string, string> {
 		fs.writeFileSync(ENV_FILE, text, { mode: 0o600 });
 		say(created ? `created ${path.relative(process.cwd(), ENV_FILE)} with fresh secrets` : `filled ${filled.join(", ")} in .env.hosted.local`);
 	}
-	return Object.fromEntries(
-		text
-			.split("\n")
-			.map((line) => /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/.exec(line.trim()))
-			.filter((match): match is RegExpExecArray => match !== null)
-			.map((match) => [match[1], match[2]]),
-	);
+	return parseEnv(text) as Record<string, string>;
+}
+
+/** apps/web/.env.local, where Next and most people put their own values. */
+function readLocalEnv(): Record<string, string> {
+	return fs.existsSync(LOCAL_ENV_FILE) ? (parseEnv(fs.readFileSync(LOCAL_ENV_FILE, "utf8")) as Record<string, string>) : {};
 }
 
 function portFree(port: number): Promise<boolean> {
@@ -138,7 +140,7 @@ async function main() {
 	const file = ensureEnvFile();
 	const base = `http://localhost:${PORT}`;
 
-	const env: NodeJS.ProcessEnv = { ...file, ...process.env, PORT: String(PORT), BETTER_AUTH_URL: base };
+	const env: NodeJS.ProcessEnv = { ...file, ...readLocalEnv(), ...process.env, PORT: String(PORT), BETTER_AUTH_URL: base };
 	const stripped = [...AUTH_PROVIDER_ENV_VARS, ...PROXY_ENV_VARS].filter((name) => env[name] !== undefined);
 	for (const name of stripped) delete env[name];
 	if (stripped.length > 0) say(`left ${stripped.join(", ")} out of the server's environment (the web app keeps keys per user)`);
@@ -175,7 +177,7 @@ async function main() {
 	await waitHealthy(`${base}/api/healthz`, server);
 	console.log(`
 \x1b[1m\x1b[32m  OrbiTutor web is running: ${base}\x1b[0m
-  Sign-in: ${google ? "Google (your real account)" : `mock, every login is ${DEV_EMAIL}`}
+  Sign-in: ${google ? `Google (redirect URI ${base}/api/auth/callback/google)` : `mock, every login is ${DEV_EMAIL}. For Google, set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in apps/web/.env.local`}
   Stop:    Ctrl-C
 `);
 	if (!process.argv.includes("--no-open") && process.platform === "darwin") spawn("open", [base], { stdio: "ignore", detached: true }).unref();
