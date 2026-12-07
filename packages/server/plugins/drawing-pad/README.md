@@ -1,8 +1,8 @@
 # Drawing Pad
 
 A trusted-local Core OrbiTutor plugin for drawing over read-only question references.
-Requires the public [session-view context](../../docs/plugin-view-context.md),
-[scoped action shortcuts](../../docs/plugin-authoring.md#action-shortcuts), surfaces
+Requires the public [session-view context](../../../../apps/desktop/docs/plugin-view-context.md),
+[scoped action shortcuts](../../../../apps/desktop/docs/plugin-authoring.md#action-shortcuts), surfaces
 and learner-submission interception APIs. A version number alone does not establish
 capabilities; use host documentation/types matching the target app.
 
@@ -237,9 +237,9 @@ cross-platform behavior. This project has no `test:native` script.
   [`scripts/build.mjs`](scripts/build.mjs) and [`tests/`](tests/): preferences,
   validation, packaging and fixtures.
 
-See the [example map](../../docs/plugin-examples.md),
-[authoring guide](../../docs/plugin-authoring.md) and
-[API reference](../../docs/plugin-api/README.md).
+See the [example map](../../../../apps/desktop/docs/plugin-examples.md),
+[authoring guide](../../../../apps/desktop/docs/plugin-authoring.md) and
+[API reference](../../../../apps/desktop/docs/plugin-api/README.md).
 
 ## License
 
