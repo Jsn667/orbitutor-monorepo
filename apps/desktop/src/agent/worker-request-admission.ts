@@ -1,8 +1,10 @@
 import type { AssistantMessage, AssistantMessageEvent, StreamFunction } from "@earendil-works/pi-ai";
 import { AssistantMessageEventStream } from "@earendil-works/pi-ai/utils/event-stream";
 import { markUnadmittedUsage } from "./subscription-request-cycle.ts";
+import { registriesScoped, registryState } from "./registry-scope.ts";
 
 const POOL_KEY = Symbol.for("lh.worker-request-admission.pool.v1");
+const USER_POOL_KEY = Symbol.for("lh.worker-request-admission.user-pool.v1");
 const WRAPPED_KEY = Symbol.for("lh.worker-request-admission.wrapped.v1");
 const DEFAULT_LIMIT = 8;
 type Waiter = { state: "queued" | "active" | "cancelled"; grant: (release: () => void) => void; release?: () => void };
@@ -10,8 +12,21 @@ type Pool = { getLimit: () => number; limit: number; active: number; queue: Wait
 const shared = globalThis as typeof globalThis & { [POOL_KEY]?: Pool };
 // Resolve at use time as well as across module copies; tests can replace this seam
 // with a fresh, idle global pool without introducing a second production lane.
-function pool(): Pool {
+function machinePool(): Pool {
 	return shared[POOL_KEY] ??= { getLimit: () => DEFAULT_LIMIT, limit: DEFAULT_LIMIT, active: 0, queue: [] };
+}
+/** Desktop: the one machine pool. Hosted: the current user's own pool
+ * (./registry-scope.ts), sized by that user's setting through the
+ * configured getter, so one user's queued requests never hold or wait
+ * behind another user's permits. */
+function pool(): Pool {
+	if (!registriesScoped()) return machinePool();
+	return registryState<Pool>(USER_POOL_KEY, () => {
+		const getLimit = () => machinePool().getLimit();
+		let limit = DEFAULT_LIMIT;
+		try { limit = validLimit(getLimit()); } catch { /* keep the default, like an invalid configure */ }
+		return { getLimit, limit, active: 0, queue: [] };
+	});
 }
 function validLimit(value: number): number {
 	if (!Number.isSafeInteger(value) || value <= 0) throw new RangeError("Worker request concurrency must be a positive whole integer");
@@ -52,6 +67,12 @@ function acquire(state: Pool, grant: Waiter["grant"]): () => void {
 
 /** Inject settings without importing stores/server code. Invalid getters leave the previous configuration intact. */
 export function configureWorkerRequestAdmission(getLimit: () => number): void {
+	if (registriesScoped()) {
+		// Configured at import, when no user is current: each user's pool reads
+		// the getter in that user's context when it is created or refreshed.
+		machinePool().getLimit = getLimit;
+		return;
+	}
 	const limit = validLimit(getLimit());
 	const state = pool();
 	state.getLimit = getLimit;

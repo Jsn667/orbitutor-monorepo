@@ -1,6 +1,7 @@
 /** Live metadata only. Never read task history to render the activity feed. */
 import type { PluginWorkerActivityMetadata } from "../agent/plugin-workers.ts";
 import { emit } from "@orbitutor/core/events";
+import { tenantGlobal } from "./hosted/tenant.ts";
 
 export interface PluginWorkerActivity extends Omit<PluginWorkerActivityMetadata, "id" | "status"> {
 	status: "queued" | "running";
@@ -15,10 +16,9 @@ interface Activation {
 	cancel(taskId: string): void;
 	cleanup(): void;
 }
-interface ActivityGlobal { __lhPluginWorkerActivity?: Map<string, Activation> }
+/** Per user in hosted mode (hosted/tenant.ts), like the plugin runtimes. */
 function registry(): Map<string, Activation> {
-	const global = globalThis as typeof globalThis & ActivityGlobal;
-	return global.__lhPluginWorkerActivity ??= new Map();
+	return tenantGlobal("__lhPluginWorkerActivity", () => new Map<string, Activation>());
 }
 
 /** One registration per activation. Old signals/callbacks cannot erase a replacement. */

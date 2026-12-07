@@ -18,13 +18,13 @@
  * (status error "Aborted by learner" + the abort steer); the runner only unwinds.
  */
 
-interface LhAbortGlobal {
-	__lhJobAborts?: Map<string, AbortController>;
-}
+import { registryState } from "../registry-scope.ts";
 
+/** Per user in hosted mode (../registry-scope.ts): another user's
+ * jobId never reaches a controller. The runner registers inside the job's
+ * request context, which its awaits and timers keep. */
 function registry(): Map<string, AbortController> {
-	const g = globalThis as typeof globalThis & LhAbortGlobal;
-	return (g.__lhJobAborts ??= new Map());
+	return registryState("__lhJobAborts", () => new Map<string, AbortController>());
 }
 
 /** The runner registers its controller at job start (idempotent overwrite). */
@@ -57,4 +57,12 @@ export function fireJobAbort(jobId: string): boolean {
 	registry().delete(jobId);
 	controller.abort();
 	return true;
+}
+
+/** Fire every registered job abort of the current registry (hosted
+ *  eviction: the current user's). Returns how many were fired. */
+export function fireAllJobAborts(): number {
+	const ids = [...registry().keys()];
+	for (const jobId of ids) fireJobAbort(jobId);
+	return ids.length;
 }

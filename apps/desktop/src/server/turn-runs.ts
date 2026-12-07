@@ -30,22 +30,18 @@
  */
 
 import type { PiTurnHandle } from "./pi/ui-stream.ts";
+import { tenantGlobal } from "./hosted/tenant.ts";
 
-interface LhTurnRunsGlobal {
-	__lhTurnRuns?: Map<string, PiTurnHandle>;
-	__lhTurnFailures?: Map<string, string>;
-}
-
+// Hosted mode: each user has their own maps (hosted/tenant.ts), so another
+// user's chatId never resolves to a handle here.
 function runs(): Map<string, PiTurnHandle> {
-	const g = globalThis as typeof globalThis & LhTurnRunsGlobal;
-	return (g.__lhTurnRuns ??= new Map<string, PiTurnHandle>());
+	return tenantGlobal("__lhTurnRuns", () => new Map<string, PiTurnHandle>());
 }
 
 /** One small, transient notice per failed session. Never stores messages.
  * Cleared on the next accepted begin, session deletion, or process exit. */
 function failures(): Map<string, string> {
-	const g = globalThis as typeof globalThis & LhTurnRunsGlobal;
-	return (g.__lhTurnFailures ??= new Map<string, string>());
+	return tenantGlobal("__lhTurnFailures", () => new Map<string, string>());
 }
 
 export function rememberTurnFailure(chatId: string, errorText: string): void {
@@ -106,4 +102,12 @@ export function settledTurnResponse(chatId?: string): Response {
 			"X-Accel-Buffering": "no",
 		},
 	});
+}
+
+/** Abort every running turn of the current registry (hosted eviction:
+ *  the current user's). Returns how many were aborted. */
+export function abortAllTurns(): number {
+	const handles = [...runs().values()];
+	for (const handle of handles) handle.abort();
+	return handles.length;
 }

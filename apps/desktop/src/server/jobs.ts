@@ -75,6 +75,7 @@ import { resolveConversationSpec } from "@orbitutor/core/settings-resolution";
 import { connectionBackgroundAllowed, isSubscriptionProvider, onSubscriptionChange } from "../agent/subscription-connections.ts";
 import { isTurnRunning } from "./turn-liveness.ts";
 import type { Agent } from "@earendil-works/pi-agent-core";
+import { eachTenant, tenantGlobal } from "./hosted/tenant.ts";
 
 /** Fires one server-side teacher turn: (chatId, input) → HTTP-ish status.
  *  Wave C: the input is the IDLE WAKE — every queued marker as the turn's
@@ -86,7 +87,7 @@ export type TurnRunner = (chatId: string, input: TurnInput) => Promise<number>;
 export type JobRespawn = (jobId: string) => void;
 export type PluginJobRecovery = (job: JobRecord) => Promise<void>;
 export function setPluginJobRecovery(recover: PluginJobRecovery): void {
-	state().recoverPlugin = recover;
+	wiring().recoverPlugin = recover;
 }
 
 interface QueuedSteer {
@@ -138,19 +139,32 @@ interface LhWakeGlobal {
 	__lhWakePipeline?: WakeState;
 }
 
-function state(): WakeState {
+function freshState(): WakeState {
+	return { queues: new Map(), liveAgents: new Map(), userSteers: new Map(), pumping: new Set(), lastSweepAt: 0, automaticDeferred: new WeakSet() };
+}
+
+/** The process-wide wiring (turnRunner, respawn, recoverPlugin, the
+ *  connection watch): set at module init, when no user is current. */
+function wiring(): WakeState {
 	const g = globalThis as typeof globalThis & LhWakeGlobal;
-	return (g.__lhWakePipeline ??= { queues: new Map(), liveAgents: new Map(), userSteers: new Map(), pumping: new Set(), lastSweepAt: 0, automaticDeferred: new WeakSet() });
+	return (g.__lhWakePipeline ??= freshState());
+}
+
+/** The delivery registries. Desktop: the same object as wiring(). Hosted:
+ *  the current user's own (hosted/tenant.ts), so another user's chatId
+ *  never reaches a queue, a steer or a live agent. */
+function state(): WakeState {
+	return tenantGlobal("__lhWakePipeline", freshState);
 }
 
 /** chat-handler wires this at module init: its adapter around handleChatRequest. */
 export function setTurnRunner(run: TurnRunner): void {
-	state().turnRunner = run;
+	wiring().turnRunner = run;
 }
 
 /** chat-handler wires this at module init: its job runner's runJob. */
 export function setJobRespawn(respawn: JobRespawn): void {
-	state().respawn = respawn;
+	wiring().respawn = respawn;
 }
 
 const POLL_MS = 400;
@@ -559,7 +573,8 @@ async function pump(chatId: string): Promise<void> {
 
 			// The runner is required — chat-handler sets it at init. If some
 			// module instance missed the wiring, fail loudly rather than hang.
-			if (!s.turnRunner) {
+			const { turnRunner } = wiring();
+			if (!turnRunner) {
 				const err = new Error("wake pipeline: no turn runner wired (setTurnRunner)");
 				for (const entry of stillPending) deferOrReject(chatId, entry, err);
 				parked = true;
@@ -594,7 +609,7 @@ async function pump(chatId: string): Promise<void> {
 			// Fire the wake with cargo still registered. A 409 releases its
 			// vehicle flag and retries after the existing backoff, without
 			// appending another registry entry.
-			const status = await s.turnRunner(chatId, { type: "steers", steers }).catch((err: unknown) => {
+			const status = await turnRunner(chatId, { type: "steers", steers }).catch((err: unknown) => {
 				console.error(`[steer ${steers.map((x) => x.id).join(",")}] wake turn crashed:`, err);
 				return -1;
 			});
@@ -632,8 +647,9 @@ async function pump(chatId: string): Promise<void> {
 
 // Connection changes are the only wake for consent-deferred automatic work.
 // No retry timer, inference, or API-key fallback is started while consent is off.
-state().stopConnectionWatch?.();
-state().stopConnectionWatch = onSubscriptionChange(() => {
+// Hosted: re-enter every user that has delivery state (hosted/tenant.ts).
+wiring().stopConnectionWatch?.();
+wiring().stopConnectionWatch = onSubscriptionChange(() => eachTenant(() => {
 	const s = state();
 	for (const [chatId, agent] of s.liveAgents) {
 		if (!isSubscriptionProvider(agent.state?.model?.provider) || automaticFollowUpAllowed(chatId, agent)) continue;
@@ -648,7 +664,7 @@ state().stopConnectionWatch = onSubscriptionChange(() => {
 	for (const chatId of s.queues.keys()) {
 		if (automaticFollowUpAllowed(chatId, s.liveAgents.get(chatId))) void pump(chatId);
 	}
-});
+}));
 
 function deferOrReject(chatId: string, entry: QueuedSteer, error: Error): void {
 	entry.waking = false;
@@ -773,7 +789,8 @@ export function recoverStaleJobs(): void {
 				} else if (job.status === "running" && !job.result) {
 					if (job.kind === "plugin") {
 						// Canonical task reads only; never respawn plugin tools/code.
-						if (s.recoverPlugin) void s.recoverPlugin(job).catch((error: unknown) => {
+						const { recoverPlugin } = wiring();
+						if (recoverPlugin) void recoverPlugin(job).catch((error: unknown) => {
 							if (stores.jobStore.getJob(job.id)?.status !== "running") return;
 							const failure = `Plugin job recovery failed: ${String(error)}`;
 							stores.jobStore.updateJob(job.id, { status: "error", error: failure, activity: "recovery failed", delivery: { kind: "failure", status: "pending" } });
@@ -782,9 +799,10 @@ export function recoverStaleJobs(): void {
 						continue;
 					}
 					// The sub-agent loop itself died with the process: re-spawn.
-					if (!s.respawn) continue;
+					const { respawn } = wiring();
+					if (!respawn) continue;
 					stores.jobStore.updateJob(job.id, { activity: "recovering: re-running" });
-					s.respawn(job.id);
+					respawn(job.id);
 				}
 			}
 		}
