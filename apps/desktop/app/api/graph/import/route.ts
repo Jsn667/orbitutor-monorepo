@@ -20,7 +20,7 @@
  * healthy. The dock's chips + graph refetch track progress live through
  * /api/graph/status, as with session runs.
  */
-import { convertPdf, extraction, joinPages, NotesImportError, sourceDirectory } from "@/src/server";
+import { convertPdf, extraction, isHosted, joinPages, NotesImportError, readReadyUploads, sourceDirectory } from "@/src/server";
 import { IMPORT_EXTENSIONS, MAX_IMPORT_BODY_BYTES, MAX_IMPORT_BYTES, UNSUPPORTED_TYPE_MESSAGE, validNotesPath } from "@/lib/notes-import-limits.ts";
 import { FormBodyLimitError, readBoundedFormData } from "@/lib/bounded-form-data.ts";
 import {
@@ -57,10 +57,13 @@ const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d]; // "%PDF-"
 
 type NotesFile = { kind: "notes"; text: string; notice?: string } | { kind: "refused"; error: string };
 
+/** One file to import: its name, its bytes (read lazily) and its identity path. */
+interface NotesInput { name: string; size: number; bytes(): Promise<Uint8Array> }
+
 /** A PDF becomes page-marked Markdown; any other accepted file is read as text. */
-async function readNotesFile(file: File): Promise<NotesFile> {
+async function readNotesFile(file: NotesInput): Promise<NotesFile> {
 	if (!IMPORT_EXTENSIONS.test(file.name)) return { kind: "refused", error: UNSUPPORTED_TYPE_MESSAGE };
-	const bytes = new Uint8Array(await file.arrayBuffer());
+	const bytes = await file.bytes();
 	if (!PDF_MAGIC.every((byte, i) => bytes[i] === byte)) {
 		if (bytes.subarray(0, 8192).includes(0)) return { kind: "refused", error: "This file isn't plain text." };
 		return { kind: "notes", text: new TextDecoder().decode(bytes) };
@@ -81,7 +84,34 @@ async function readNotesFile(file: File): Promise<NotesFile> {
 	}
 }
 
+/** Hosted mode (WS6): the files were uploaded through presign → PUT →
+ * finalize; the body is JSON {uploads: [{uploadId, path}]}, so no large
+ * multipart body crosses the proxy. */
+async function readHostedImport(request: Request): Promise<{ files: NotesInput[]; paths: string[] } | Response> {
+	if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {
+		return Response.json({ results: [] as ImportResult[], error: "Upload the files first, then import them by upload id." }, { status: 415 });
+	}
+	let body: unknown;
+	try { body = await request.json(); } catch { body = null; }
+	const uploads = body && typeof body === "object" && "uploads" in body ? (body as { uploads: unknown }).uploads : null;
+	if (!Array.isArray(uploads) || uploads.length > 1000 || uploads.some((u) => !u || typeof u !== "object" || typeof u.uploadId !== "string" || typeof u.path !== "string")) {
+		return Response.json({ results: [] as ImportResult[], error: "Invalid import request" }, { status: 400 });
+	}
+	const list = uploads as { uploadId: string; path: string }[];
+	const loaded = await readReadyUploads(list.map((u) => u.uploadId), MAX_IMPORT_BYTES);
+	if (loaded === "too-big") return Response.json({ results: [] as ImportResult[], error: "Too big. Max 25 MB." }, { status: 413 });
+	if (loaded === "unknown") return Response.json({ results: [] as ImportResult[], error: "Unknown upload" }, { status: 404 });
+	const files: NotesInput[] = loaded.map(({ row, bytes }) => ({ name: row.name, size: bytes.byteLength, bytes: async () => bytes }));
+	const paths = list.map((u) => u.path);
+	return { files, paths };
+}
+
 export async function POST(request: Request) {
+	if (isHosted()) {
+		const hosted = await readHostedImport(request);
+		if (hosted instanceof Response) return hosted;
+		return runImport(hosted.files, hosted.paths);
+	}
 	let form: FormData;
 	try {
 		form = await readBoundedFormData(request, MAX_IMPORT_BODY_BYTES);
@@ -98,14 +128,24 @@ export async function POST(request: Request) {
 	if (files.length === 0) {
 		return Response.json({ results: [] as ImportResult[], error: "no files" }, { status: 400 });
 	}
-
 	// PR198: folder-relative identity, matched to either browser filename form.
-	// Validate every path before conversions, metadata writes, or model calls.
 	const suppliedPaths = form.getAll("paths");
 	if (suppliedPaths.length > 0 && (suppliedPaths.length !== files.length || suppliedPaths.some((p) => typeof p !== "string"))) {
 		return Response.json({ results: [], error: "Invalid import paths" }, { status: 400 });
 	}
 	const paths = suppliedPaths.length > 0 ? suppliedPaths as string[] : files.map((f) => f.name);
+	return runImport(files.map((file) => ({ name: file.name, size: file.size, bytes: async () => new Uint8Array(await file.arrayBuffer()) })), paths);
+}
+
+async function runImport(files: NotesInput[], paths: string[]): Promise<Response> {
+	if (files.reduce((total, file) => total + file.size, 0) > MAX_IMPORT_BYTES) {
+		return Response.json({ results: [] as ImportResult[], error: "Too big. Max 25 MB." }, { status: 413 });
+	}
+	if (files.length === 0) {
+		return Response.json({ results: [] as ImportResult[], error: "no files" }, { status: 400 });
+	}
+
+	// Validate every path before conversions, metadata writes, or model calls.
 	if (files.some((file, i) => !validNotesPath(paths[i]!, file.name))) {
 		return Response.json({ results: [], error: "Import contains an unsafe or mismatched relative path" }, { status: 400 });
 	}

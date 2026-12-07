@@ -67,3 +67,8 @@ export { claudeCodeInstallationResponse } from "./claude-code.ts";
 // No import side effects; the boot sync lives in stores.ts.
 export * from "./custom-provider.ts";
 export { customProviderGet, customProviderMutation } from "./custom-provider-http.ts";
+// Hosted uploads (web app WS6): route-facing handlers and the hosted switch.
+export { isHosted } from "./hosted/mode.ts";
+export { withUser } from "./hosted/user-context.ts";
+export { handleFinalize, handlePresign, handleUploadPolicy, readReadyUploads } from "./hosted/uploads.ts";
+export { handleFsUpload } from "./hosted/uploads-fs.ts";
