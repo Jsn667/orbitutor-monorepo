@@ -5,12 +5,13 @@
  * every color override stays exactly as it was.
  */
 
+import { withUser } from "@/src/server";
 import { isBuiltinThemeId } from "@orbitutor/core";
 import { readSettingsRecord, themeStore, writeSettingsRecord } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
-export async function DELETE(_request: Request, ctx: { params: Promise<{ id: string }> }) {
+export const DELETE = withUser(async function DELETE(_request: Request, ctx: { params: Promise<{ id: string }> }) {
 	const { id } = await ctx.params;
 	if (isBuiltinThemeId(id)) return Response.json({ error: `"${id}" is a built-in theme` }, { status: 400 });
 	const theme = themeStore.readTheme(id);
@@ -21,4 +22,4 @@ export async function DELETE(_request: Request, ctx: { params: Promise<{ id: str
 		writeSettingsRecord({ ...record, appearance: { ...record.appearance, theme: "default" } });
 	}
 	return Response.json({ theme });
-}
+});
