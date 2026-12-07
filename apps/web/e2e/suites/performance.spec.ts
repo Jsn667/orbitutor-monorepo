@@ -4,9 +4,8 @@
  * warm-ups and asserts the p95. The numbers go into the test annotations
  * and a JSON attachment, so CI keeps a history.
  *
- * Note: the local stack runs `next dev` (the mock IdP needs a non-production
- * server), which is slower than the production server. Run these against a
- * production build before treating a miss as a product regression.
+ * The local stack runs the standalone servers of the e2e build: a
+ * production build, with only the test sign-in switched on at build time.
  */
 import crypto from "node:crypto";
 import { AUTH, BUDGETS, COMPOSER, PAGES, PG_ROLES, SIGN_IN_BUTTON, USER_LOAD_TIMING } from "../contracts.ts";

@@ -18,12 +18,9 @@
  *     measured on staging);
  *   - at most 10 replays per request, then a 502.
  *
- * WebSocket upgrades (Next's dev HMR socket; the browser's client runtime
- * needs it to hydrate under `next dev`) are piped, without replay, to the
- * instance that served the most recent HTML document: a page whose HMR
- * socket reaches the other dev server sees a different server session and
- * reloads itself. (Harness-only; concurrent browser pages on different
- * instances can still race.)
+ * WebSocket upgrades are piped, without replay, to the instance that served
+ * the most recent HTML document. (Kept from the `next dev` stack, whose HMR
+ * socket needed it; the production servers the stack runs now open none.)
  *
  * Every final response carries `x-e2e-served-by: <instance>` and
  * `x-e2e-route: a>b>…`, and the router records each request's hops.

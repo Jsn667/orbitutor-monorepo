@@ -1,9 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { caseFor, pathValues, ROUTE_CASES, type ForeignIds } from "../isolation/route-cases.ts";
-import { exportedMethods, fillPattern, routeInventory } from "../lib/route-inventory.ts";
+import { gated, missing } from "../lib/product-gates.ts";
+import { DESKTOP_ONLY, exportedMethods, fillPattern, routeInventory, sharedRoutes, webMounts } from "../lib/route-inventory.ts";
 
 /** The 47 routes on main when WS13 started (wave 0). New ones may appear;
- * none of these may silently vanish from the inventory. */
+ * none of these may silently vanish from the inventory (served by the web
+ * app, or listed as unmounted or desktop-only so the suites check the web
+ * app refuses them). */
 const BASELINE = [
 	"/api/activity",
 	"/api/activity/abort",
@@ -101,10 +104,11 @@ test("the classification names no route or method that does not exist", () => {
 	for (const [pattern, entry] of Object.entries(ROUTE_CASES)) {
 		const route = byPattern.get(pattern);
 		if (!route) {
+			if (entry.optional) continue;
 			if (!entry.pending) stale.push(`${pattern}: no such route`);
+			else if (!missing(entry.pending).length) stale.push(`${pattern}: ${entry.pending} has landed in apps/web but the route is missing`);
 			continue;
 		}
-		if (entry.pending) stale.push(`${pattern}: exists now, remove "pending: ${entry.pending}" and classify its methods`);
 		for (const method of Object.keys(entry.methods)) if (method !== "*" && !route.methods.includes(method as never)) stale.push(`${method} ${pattern}: not exported`);
 	}
 	expect(stale).toEqual([]);
@@ -115,4 +119,35 @@ test("every dynamic segment gets a value for the isolation matrix", () => {
 	for (const route of inventory) expect(() => fillPattern(route.pattern, pathValues(route.pattern, ids)), route.pattern).not.toThrow();
 	expect(fillPattern("/api/chats/[id]/images/[snapshotId]", pathValues("/api/chats/[id]/images/[snapshotId]", ids))).toBe("/api/chats/c/images/s");
 	expect(fillPattern("/api/settings/prompts/[...segment]", { segment: ["a", "b c"] })).toBe("/api/settings/prompts/a/b%20c");
+});
+
+test("the inventory reads routes.json, mounts.json and apps/web only", () => {
+	const shared = sharedRoutes();
+	const { include, exclude = {} } = webMounts();
+	for (const route of inventory) {
+		if (route.source === "mounted") {
+			expect(include, `${route.file} is generated but not in mounts.json`).toContain(route.pattern);
+			expect(route.methods, route.file).toEqual(expect.arrayContaining(shared[route.pattern]!.methods as never[]));
+		}
+		if (route.source === "unmounted") expect(Object.keys(exclude), route.pattern).toContain(route.pattern);
+		if (route.source === "desktop-only") expect(shared[route.pattern], route.pattern).toBeUndefined();
+		expect(route.file.startsWith("../desktop"), route.file).toBe(false);
+	}
+	for (const pattern of include) expect(inventory.find((r) => r.pattern === pattern)?.source, `${pattern} is in mounts.json but has no generated route file`).toBe("mounted");
+	for (const pattern of Object.keys(DESKTOP_ONLY)) expect(inventory.find((r) => r.pattern === pattern)?.served, pattern).toBe(false);
+});
+
+test("a route the web app does not serve is refused for everyone in the classification", () => {
+	const wrong: string[] = [];
+	for (const route of inventory.filter((r) => r.source === "desktop-only")) for (const method of route.methods) if (caseFor(route.pattern, method)?.kind !== "hosted-off") wrong.push(`${method} ${route.pattern}`);
+	expect(wrong, "classify these hosted-off").toEqual([]);
+});
+
+// While the hosted code is still on its way to apps/web (restructure D2),
+// most shared routes are unmounted on purpose; once it has landed, an
+// unmounted route must be one the web app refuses.
+gated(test, ["WS1", "WS2", "WS6", "WS11"], "once the hosted app is in apps/web, every unmounted route is classified hosted-off", () => {
+	const wrong: string[] = [];
+	for (const route of inventory.filter((r) => r.source === "unmounted")) for (const method of route.methods) if (caseFor(route.pattern, method)?.kind !== "hosted-off") wrong.push(`${method} ${route.pattern}`);
+	expect(wrong, "mount these in apps/web/mounts.json, or classify them hosted-off").toEqual([]);
 });

@@ -4,6 +4,6 @@
     "incremental": false,
     "plugins": []
   },
-  "include": ["**/*.ts", "../tests/helpers/fake-openai-provider.ts", "../tests/helpers/next-dev-server.ts"],
+  "include": ["**/*.ts"],
   "exclude": [".results"]
 }

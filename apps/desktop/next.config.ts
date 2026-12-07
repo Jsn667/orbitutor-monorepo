@@ -13,9 +13,6 @@ const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), 
  */
 const nextConfig: NextConfig = {
 	...orbitutorNextConfig(import.meta.dirname),
-	// Hosted e2e: two `next dev` instances from one checkout need separate dist
-	// dirs (`next dev` locks <distDir>/dev). Unset (desktop, builds): ".next".
-	...(process.env.ORBITUTOR_NEXT_DIST_DIR ? { distDir: process.env.ORBITUTOR_NEXT_DIST_DIR } : {}),
 	// Public build metadata only; no new runtime Electron version API.
 	env: { LH_VERSION: pkg.version, LH_HOMEPAGE: pkg.homepage },
 };
