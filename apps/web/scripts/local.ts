@@ -27,7 +27,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseEnv } from "node:util";
 import { AUTH_PROVIDER_ENV_VARS } from "@orbitutor/core/auth-keys";
-import { MOCK_CLIENT_ID, MOCK_CLIENT_SECRET, startMockOidc, type MockOidc } from "../tests/helpers/e2e-stack.ts";
+import {
+	MOCK_CLIENT_ID,
+	MOCK_CLIENT_SECRET,
+	startMockOidc,
+	type MockOidc,
+} from "../tests/helpers/e2e-stack.ts";
 
 const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DEV_DIR = path.join(APP, ".hosted-dev");
@@ -41,7 +46,14 @@ const BOOT_TIMEOUT_MS = 240_000;
 const STOP_GRACE_MS = 10_000;
 // Same list as server/secrets.ts (HOSTED_FORBIDDEN_PROXY_ENV_VARS), which this
 // script does not import so it stays free of the server's module graph.
-const PROXY_ENV_VARS = ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"];
+const PROXY_ENV_VARS = [
+	"HTTP_PROXY",
+	"HTTPS_PROXY",
+	"ALL_PROXY",
+	"http_proxy",
+	"https_proxy",
+	"all_proxy",
+];
 
 const say = (text: string) => console.log(`\x1b[1m[web]\x1b[0m ${text}`);
 const secret = () => randomBytes(32).toString("base64");
@@ -68,14 +80,31 @@ function ensureEnvFile(): Record<string, string> {
 	}
 	if (created || filled.length > 0) {
 		fs.writeFileSync(ENV_FILE, text, { mode: 0o600 });
-		say(created ? `created ${path.relative(process.cwd(), ENV_FILE)} with fresh secrets` : `filled ${filled.join(", ")} in .env.hosted.local`);
+		say(
+			created
+				? `created ${path.relative(process.cwd(), ENV_FILE)} with fresh secrets`
+				: `filled ${filled.join(", ")} in .env.hosted.local`,
+		);
 	}
 	return parseEnv(text) as Record<string, string>;
 }
 
-/** apps/web/.env.local, where Next and most people put their own values. */
+const LOCAL_ENV_TEMPLATE = `# Your own values for \`npm run dev:web\` (git-ignored). They win over
+# .env.hosted.local, which the script writes and manages.
+
+# Real Google sign-in. Leave empty to use the mock sign-in (dev@orbitutor.test).
+# OAuth client type "Web application", redirect URI:
+#   http://localhost:3000/api/auth/callback/google
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+`;
+
+/** apps/web/.env.local, where Next and most people put their own values.
+ *  Written on first run with the Google fields empty, ready to fill in. */
 function readLocalEnv(): Record<string, string> {
-	return fs.existsSync(LOCAL_ENV_FILE) ? (parseEnv(fs.readFileSync(LOCAL_ENV_FILE, "utf8")) as Record<string, string>) : {};
+	if (!fs.existsSync(LOCAL_ENV_FILE))
+		fs.writeFileSync(LOCAL_ENV_FILE, LOCAL_ENV_TEMPLATE, { mode: 0o600 });
+	return parseEnv(fs.readFileSync(LOCAL_ENV_FILE, "utf8")) as Record<string, string>;
 }
 
 function portFree(port: number): Promise<boolean> {
@@ -99,7 +128,11 @@ async function waitHealthy(url: string, server: { exited: boolean }) {
 	throw new Error(`the server did not answer ${url} within ${BOOT_TIMEOUT_MS / 1000} s`);
 }
 
-const db = (command: "start" | "stop") => execFileSync(process.execPath, [path.join(APP, "scripts", "db.mjs"), command], { cwd: APP, stdio: ["ignore", "ignore", "inherit"] });
+const db = (command: "start" | "stop") =>
+	execFileSync(process.execPath, [path.join(APP, "scripts", "db.mjs"), command], {
+		cwd: APP,
+		stdio: ["ignore", "ignore", "inherit"],
+	});
 
 let idp: MockOidc | undefined;
 let child: ChildProcess | undefined;
@@ -136,37 +169,82 @@ function stop() {
 }
 
 async function main() {
-	if (!(await portFree(PORT))) throw new Error(`port ${PORT} is in use (often the desktop's dev server). Stop it, or run with PORT=<another port>.`);
+	if (!(await portFree(PORT)))
+		throw new Error(
+			`port ${PORT} is in use (often the desktop's dev server). Stop it, or run with PORT=<another port>.`,
+		);
 	const file = ensureEnvFile();
 	const base = `http://localhost:${PORT}`;
 
-	const env: NodeJS.ProcessEnv = { ...file, ...readLocalEnv(), ...process.env, PORT: String(PORT), BETTER_AUTH_URL: base };
-	const stripped = [...AUTH_PROVIDER_ENV_VARS, ...PROXY_ENV_VARS].filter((name) => env[name] !== undefined);
+	const env: NodeJS.ProcessEnv = {
+		...file,
+		...readLocalEnv(),
+		...process.env,
+		PORT: String(PORT),
+		BETTER_AUTH_URL: base,
+	};
+	const stripped = [...AUTH_PROVIDER_ENV_VARS, ...PROXY_ENV_VARS].filter(
+		(name) => env[name] !== undefined,
+	);
 	for (const name of stripped) delete env[name];
-	if (stripped.length > 0) say(`left ${stripped.join(", ")} out of the server's environment (the web app keeps keys per user)`);
+	if (stripped.length > 0)
+		say(
+			`left ${stripped.join(", ")} out of the server's environment (the web app keeps keys per user)`,
+		);
 
 	say("starting Postgres");
 	db("start");
 	dbStarted = true;
-	execFileSync(process.execPath, [path.join(APP, "scripts", "migrate.mjs")], { cwd: APP, env, stdio: ["ignore", "ignore", "inherit"] });
+	execFileSync(process.execPath, [path.join(APP, "scripts", "migrate.mjs")], {
+		cwd: APP,
+		env,
+		stdio: ["ignore", "ignore", "inherit"],
+	});
 
 	const google = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
 	if (google) {
 		env.AUTH_PROVIDERS = "google";
 	} else {
-		if (!(await portFree(IDP_PORT))) throw new Error(`port ${IDP_PORT} (the mock sign-in) is in use. Stop what holds it, or set DEV_IDP_PORT.`);
-		idp = await startMockOidc({ users: [{ sub: `dev-${DEV_EMAIL}`, email: DEV_EMAIL, name: "Dev User", email_verified: true }], host: "127.0.0.1", port: IDP_PORT });
-		Object.assign(env, { ORBITUTOR_E2E: "1", AUTH_PROVIDERS: "mock-oidc", MOCK_OIDC_ISSUER: idp.issuer, MOCK_OIDC_CLIENT_ID: MOCK_CLIENT_ID, MOCK_OIDC_CLIENT_SECRET: MOCK_CLIENT_SECRET });
+		if (!(await portFree(IDP_PORT)))
+			throw new Error(
+				`port ${IDP_PORT} (the mock sign-in) is in use. Stop what holds it, or set DEV_IDP_PORT.`,
+			);
+		idp = await startMockOidc({
+			users: [
+				{ sub: `dev-${DEV_EMAIL}`, email: DEV_EMAIL, name: "Dev User", email_verified: true },
+			],
+			host: "127.0.0.1",
+			port: IDP_PORT,
+		});
+		Object.assign(env, {
+			ORBITUTOR_E2E: "1",
+			AUTH_PROVIDERS: "mock-oidc",
+			MOCK_OIDC_ISSUER: idp.issuer,
+			MOCK_OIDC_CLIENT_ID: MOCK_CLIENT_ID,
+			MOCK_OIDC_CLIENT_SECRET: MOCK_CLIENT_SECRET,
+		});
 	}
 
 	say(`starting the server on ${base} (the first start compiles for a minute)`);
 	const server = { exited: false };
 	// `npm run dev`'s steps, with the server started directly: in its own
 	// process group, so a stop reaches next dev and its workers, not just npm.
-	for (const script of [["../../packages/ui/scripts/sync-public.mjs", "."], ["../../packages/server/scripts/build-core-plugins.mjs", "--app", "."]]) {
-		execFileSync(process.execPath, script, { cwd: APP, env, stdio: ["ignore", "ignore", "inherit"] });
+	for (const script of [
+		["../../packages/ui/scripts/sync-public.mjs", "."],
+		["../../packages/server/scripts/build-core-plugins.mjs", "--app", "."],
+	]) {
+		execFileSync(process.execPath, script, {
+			cwd: APP,
+			env,
+			stdio: ["ignore", "ignore", "inherit"],
+		});
 	}
-	child = spawn(process.execPath, [path.join(APP, "scripts", "dev.mjs")], { cwd: APP, env, stdio: "inherit", detached: true });
+	child = spawn(process.execPath, [path.join(APP, "scripts", "dev.mjs")], {
+		cwd: APP,
+		env,
+		stdio: "inherit",
+		detached: true,
+	});
 	process.on("SIGINT", stop);
 	process.on("SIGTERM", stop);
 	child.on("exit", (code) => {
@@ -180,7 +258,8 @@ async function main() {
   Sign-in: ${google ? `Google (redirect URI ${base}/api/auth/callback/google)` : `mock, every login is ${DEV_EMAIL}. For Google, set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in apps/web/.env.local`}
   Stop:    Ctrl-C
 `);
-	if (!process.argv.includes("--no-open") && process.platform === "darwin") spawn("open", [base], { stdio: "ignore", detached: true }).unref();
+	if (!process.argv.includes("--no-open") && process.platform === "darwin")
+		spawn("open", [base], { stdio: "ignore", detached: true }).unref();
 }
 
 main().catch(async (error: unknown) => {
