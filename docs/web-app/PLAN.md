@@ -153,3 +153,13 @@ Legend: **[CP]** critical path · **[D1]** can start day one · each stream list
 - **Two dev instances:** `next.config.ts` reads `ORBITUTOR_NEXT_DIST_DIR` (owned by WS3, for the e2e stack).
 - **Migrations in the image:** `hosted:migrate` is plain Node (`scripts/hosted-migrate.mjs`). WS12 makes sure it, `pg` and `db/migrations` ship in the standalone payload.
 - **Known local failures:** two tests in `tests/model-catalog.test.ts` fail on this machine because a real `claude` CLI is installed. They are not regressions.
+
+## Decisions log (after Wave 1) — coordinator defaults, user may override
+- **Auth:** sign-in rate limit 20 per 10 s per IP; Better Auth's default sessions (7 days, refreshed daily); after sign-in users always land on `/chat/new`; Better Auth 1.7 social routes (`/api/auth/sign-in/social`, `/api/auth/callback/<id>`).
+- **Storage:** record columns use `json` (not `jsonb`) with lz4 compression, because jsonb reorders keys and rejects `\u0000`. Missing image blob at load → that chat is unreadable but deletable. Blob garbage collection is deferred (blobs are purged with the account).
+- **Uploads:** PDF, PNG, JPEG, GIF, WebP plus the notes-import text types; 25 MB per file; referenced as `~/uploads/<id>/<name>`; no folder upload in hosted mode.
+- **Leases:** loaded-user cap 100 per machine (revisit after measuring memory per user). `ORBITUTOR_KILL_TIMEOUT_S` = 300, to match fly.toml. Without `FLY_MACHINE_ID`: `local-<hostname>` in dev, refused in production.
+- **Hosted providers:** only plain-key providers from `AUTH_PROVIDER_KEYS`. No Bedrock, Vertex, Azure, Cloudflare or other machine-credential providers.
+- **Capabilities UI:** out-of-scope rows are hidden, not disabled. ChatGPT shows a muted "Coming soon" label. The refusal body is "Not available in the web app."
+- **Events:** `MACHINE_WIDE_EVENTS` stays empty (unscoped events reach no hosted client).
+- **WS14 added:** hosted integration (wires the streams together), on the critical path before WS13's suites can run.
