@@ -1,3 +1,4 @@
+import { withUser } from "@/src/server";
 import { modelCatalog, refreshConnectionCatalog, refreshModelCatalog } from "@/src/server";
 import type { ModelCatalogRefreshResponse } from "@orbitutor/core";
 
@@ -9,15 +10,15 @@ const headers = { "Cache-Control": "no-store" };
  * model's supported thinking levels. Reads bundled and locally saved
  * metadata; the existing connection catalogs still refresh independently.
  */
-export async function GET() {
+export const GET = withUser(async function GET() {
 	await refreshConnectionCatalog();
 	return Response.json(modelCatalog(), { headers });
-}
+});
 
 /** Only this explicit action may contact pi.dev. The API Proxy guards it. */
-export async function POST() {
+export const POST = withUser(async function POST() {
 	let outcome;
 	try { outcome = await refreshModelCatalog(); }
 	catch { return Response.json({ error: "Model catalog refresh failed" }, { status: 502, headers }); }
 	return Response.json({ outcome, catalog: modelCatalog() } satisfies ModelCatalogRefreshResponse, { headers });
-}
+});
