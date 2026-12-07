@@ -19,6 +19,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import pg from "pg";
 import { startMockOidc, USER_A, type MockOidc } from "../e2e/stack/mock-oidc.ts";
 import { startFakeProvider, type FakeProvider } from "../tests/helpers/fake-openai-provider.ts";
 import { isolatedEnv } from "../tests/helpers/next-dev-server.ts";
@@ -296,10 +297,19 @@ async function main() {
 		check(reloaded.status === 200 && reloadedHtml.includes("Teach me vectors") && reloadedHtml.includes("fake tutor"), `/chat/${chatId} shows the message and the reply (${reloaded.status})`);
 
 		step("Restart the server (SIGTERM drain), then reload: history from Postgres");
+		const session = await browser.json<{ user?: { id?: string } }>("/api/auth/get-session");
+		const userId = session.body.user?.id;
+		check(userId, "the session names the user");
+		const leaseLive = async () => {
+			const pool = new pg.Pool({ connectionString: DATABASE_URL, max: 1 });
+			try { return (await pool.query<{ live: boolean }>("SELECT live FROM lease_lookup($1)", [userId])).rows[0]?.live ?? false; }
+			finally { await pool.end(); }
+		};
+		check(await leaseLive(), "this server holds the user's lease");
 		const code = await server.stop(60_000);
-		const drained = server.log();
 		ok(`server stopped (exit ${code})`);
-		if (!/\[shutdown\]/.test(drained)) console.log("  (no [shutdown] log lines)");
+		check(!server.log().includes("NEXT_MANUAL_SIG_HANDLE is not 1"), "the drain was installed with NEXT_MANUAL_SIG_HANDLE=1");
+		check(!(await leaseLive()), "the drain released the lease at once (no TTL wait)");
 		server = await startServer(port, env);
 		ok("server is back");
 		const api = await browser.json<{ messages?: unknown[] }>(`/api/chats/${chatId}`);
