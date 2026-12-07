@@ -82,7 +82,7 @@ Do these once per environment (staging first, then production). Use a staging ap
 
 ### 5. Secrets
 
-Set them with `flyctl secrets set --config apps/web/fly.toml NAME=value …` (or `--stage` before the first deploy). Never commit them. `fly.toml` `[env]` already sets `ORBITUTOR_HOSTED=1`, `AUTH_PROVIDERS=google`, `HOSTNAME` and `PORT`; the image sets `NODE_ENV=production`, `PUPPETEER_EXECUTABLE_PATH`, `ORBITUTOR_SCRATCH_DIR` and `LH_DATA_DIR`.
+Set them with `flyctl secrets set --config apps/web/fly.toml NAME=value …` (or `--stage` before the first deploy). Never commit them. `fly.toml` `[env]` already sets `AUTH_PROVIDERS=google`, `HOSTNAME` and `PORT`; the image sets `NODE_ENV=production`, `PUPPETEER_EXECUTABLE_PATH`, `ORBITUTOR_SCRATCH_DIR` and `LH_DATA_DIR`.
 
 | Secret                                                                 | Value                                                   |
 | ---------------------------------------------------------------------- | ------------------------------------------------------- |

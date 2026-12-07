@@ -47,7 +47,6 @@
     "node_modules",
     "dist",
     "dist-personal",
-    ".next",
-    "e2e"
+    ".next"
   ]
 }

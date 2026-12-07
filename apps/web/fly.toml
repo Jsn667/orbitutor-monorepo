@@ -50,7 +50,6 @@ kill_timeout = 300
   release_command = "npm run migrate"
 
 [env]
-  ORBITUTOR_HOSTED = "1"
   AUTH_PROVIDERS = "google"
   # Next's standalone server binds HOSTNAME. Set it explicitly so a
   # HOSTNAME from the platform (the machine name) never narrows the bind.

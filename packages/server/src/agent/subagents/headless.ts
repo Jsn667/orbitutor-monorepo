@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import { createRequire } from "node:module";
 import * as path from "node:path";
-import { DESKTOP_APP_ROOT } from "#server/config.ts";
+import { appPaths } from "#server/app-paths.ts";
 import type { PDFPageProxy } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { standardFontsDir } from "./pdf-ops";
 import { svgImageSource } from "@orbitutor/core/svg-image-source";
@@ -206,10 +206,10 @@ async function connectBrowserService(): Promise<ConnectedBrowserService | null> 
 		// flagless it would open Electron's default app instead of our shell.
 		const appArgs = process.versions.electron ? ["--browser-service"] : [
 			// The desktop app folder (electron/main.cjs).
-			DESKTOP_APP_ROOT,
+			appPaths().appRoot,
 			"--browser-service",
 		];
-		// turbopackIgnore: the dev-only app path (DESKTOP_APP_ROOT) is not a
+		// turbopackIgnore: the dev-only app path (appPaths().appRoot) is not a
 		// payload asset; the packaged app passes only a flag.
 		proc = spawn(/* turbopackIgnore: true */ binary, appArgs, {
 			// Cast: the sanitizer is pure over a loose record; NODE_ENV is

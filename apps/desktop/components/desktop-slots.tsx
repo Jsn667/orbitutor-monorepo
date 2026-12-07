@@ -16,8 +16,7 @@ export const DESKTOP_SLOTS: AppSlots = {
 	UpdateSettings,
 };
 
-/** Adds the desktop slots to the facts and slots already provided above (the
- * hosted ones while hosted mode runs from this app, restructure D2). */
+/** Adds the desktop slots to the facts and slots already provided above. */
 export function DesktopSlots({ children }: { children: ReactNode }) {
 	const facts = useAppFacts(), slots = useAppSlots();
 	return <AppFactsProvider facts={facts} slots={{ ...slots, ...DESKTOP_SLOTS }}>{children}</AppFactsProvider>;

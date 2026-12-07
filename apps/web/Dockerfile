@@ -119,7 +119,6 @@ RUN apt-get update \
 #   Durability).
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
-    ORBITUTOR_HOSTED=1 \
     NEXT_MANUAL_SIG_HANDLE=1 \
     HOSTNAME=0.0.0.0 \
     PORT=3000 \

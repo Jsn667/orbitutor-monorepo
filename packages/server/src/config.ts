@@ -1,18 +1,10 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { configuredAppPaths } from "./app-paths.ts";
 
 /** This package's root (this file is at <root>/src/config.ts): the read-only
  * assets it ships (prompts, Core plugins) resolve from here. */
 export const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-
-/**
- * The desktop app's folder (apps/desktop), where the mutable dev defaults
- * lived before the shared code moved into this package: data/ and auth.json
- * when LH_DATA_DIR / LH_AUTH_FILE are unset, and the Electron app the dev
- * browser helper starts. Kept byte-for-byte as before the move (restructure
- * stream A: no behaviour change); an app-provided seam replaces it later.
- */
-export const DESKTOP_APP_ROOT = path.join(/* turbopackIgnore: true */ ROOT, "..", "..", "apps", "desktop");
 
 /**
  * THE data-location seam (the Electron contract, 2026-09-17): LH_DATA_DIR
@@ -20,16 +12,24 @@ export const DESKTOP_APP_ROOT = path.join(/* turbopackIgnore: true */ ROOT, ".."
  * embedding model cache — when set. The desktop shell points it at
  * userData so nothing is written inside the read-only .app bundle
  * (macOS translocation guarantees the bundle is read-only anyway).
- * Unset (plain web dev / repo work) it resolves to the repo's data/,
- * byte-for-byte as before. Read-only assets (prompts) stay ROOT-anchored
- * on purpose: they ship inside the app bundle by design.
+ * Unset (plain web dev / repo work) it resolves to the app's data folder
+ * (app-paths.ts: the desktop's is apps/desktop/data, as before). Read-only
+ * assets (prompts) stay ROOT-anchored on purpose: they ship inside the app
+ * bundle by design.
  */
 // Mutable runtime paths are not deployment assets. Turbopack analyzes each
 // path-producing call independently, so derived paths need their own opt-out.
 // Keep ROOT/teacherPrompt traceable: read-only shipped assets still belong.
+/** The app's folders (app-paths.ts). Unconfigured — a process that loads this
+ * package without the app's boot, such as Next's build workers collecting
+ * page data — the working directory, which Next sets to the app's folder. */
+const APP_PATHS = configuredAppPaths() ?? {
+	dataDir: path.join(/* turbopackIgnore: true */ process.cwd(), "data"),
+	authFile: path.join(/* turbopackIgnore: true */ process.cwd(), "auth.json"),
+};
 const DATA_ROOT = process.env.LH_DATA_DIR
 	? path.resolve(/* turbopackIgnore: true */ process.env.LH_DATA_DIR)
-	: path.join(/* turbopackIgnore: true */ DESKTOP_APP_ROOT, "data");
+	: APP_PATHS.dataDir;
 
 export const PATHS = {
 	root: ROOT,
@@ -154,4 +154,4 @@ export const THEMES_DIR = path.join(/* turbopackIgnore: true */ DATA_ROOT, "them
  */
 export const AUTH_FILE = process.env.LH_AUTH_FILE
 	? path.resolve(/* turbopackIgnore: true */ process.env.LH_AUTH_FILE)
-	: path.join(/* turbopackIgnore: true */ DESKTOP_APP_ROOT, "auth.json");
+	: APP_PATHS.authFile;

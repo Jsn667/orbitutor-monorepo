@@ -81,7 +81,6 @@ export const MOCK_CLIENT_SECRET = "orbitutor-e2e-secret";
 
 export function hostedEnv(input: HostedEnvInput): Record<string, string> {
 	return {
-		ORBITUTOR_HOSTED: "1",
 		ORBITUTOR_E2E: "1",
 		FLY_MACHINE_ID: input.machineId,
 		DATABASE_URL: input.databaseUrl,

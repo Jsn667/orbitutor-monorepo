@@ -2,7 +2,7 @@
  * The recommended-models table (WS10, provisional; packages/core/src/
  * recommended-models.ts) never names a model the installed pi-ai catalog
  * lacks, every vision pick takes images, and every provider in it is a
- * plain-key provider the hosted onboarding can offer.
+ * plain-key provider the web app's onboarding can offer.
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
