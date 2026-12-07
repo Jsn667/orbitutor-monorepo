@@ -6,12 +6,16 @@ import * as path from "node:path";
 import * as os from "node:os";
 import { it } from "node:test";
 
+// Builds the plugin SDK types and runs tsc: ~80 s alone, far longer when every
+// workspace's tests run at once (turbo). A tight cap made these fail under load.
+const PLUGIN_TYPES_TIMEOUT_MS = 600_000;
+
 it("packaged question SDK contracts support strict consumers without exposing host authority APIs", () => {
 	const root = path.resolve(import.meta.dirname, "..");
 	const home = fs.mkdtempSync(path.join(os.tmpdir(), "lh-question-types-test-"));
 	try {
 		const output = path.join(home, "api");
-		const build = spawnSync(process.execPath, [path.join(root, "scripts", "build-plugin-types.mjs"), output], { cwd: root, encoding: "utf8", timeout: 120_000 });
+		const build = spawnSync(process.execPath, [path.join(root, "scripts", "build-plugin-types.mjs"), output], { cwd: root, encoding: "utf8", timeout: PLUGIN_TYPES_TIMEOUT_MS });
 		assert.equal(build.status, 0, String(build.stdout) + String(build.stderr));
 		assert.ok(fs.existsSync(path.join(output, "src/core/plugin-questions.d.ts")));
 		assert.equal(fs.existsSync(path.join(output, "src/server")), false);
@@ -101,7 +105,7 @@ frontend.registerQuestionAssessment({id:"example"});
 void [typed, grading, asynchronous, empty, ready, syncGrading, gradingResult, gradingError, invalidGrading];
 `);
 		const tsc = createRequire(import.meta.url).resolve("typescript/bin/tsc");
-		const check = spawnSync(process.execPath, [tsc, "--noEmit", "--strict", "--skipLibCheck", "--allowImportingTsExtensions", "--target", "ES2022", "--module", "ESNext", "--moduleResolution", "bundler", consumer], { cwd: home, encoding: "utf8", timeout: 120_000 });
+		const check = spawnSync(process.execPath, [tsc, "--noEmit", "--strict", "--skipLibCheck", "--allowImportingTsExtensions", "--target", "ES2022", "--module", "ESNext", "--moduleResolution", "bundler", consumer], { cwd: home, encoding: "utf8", timeout: PLUGIN_TYPES_TIMEOUT_MS });
 		assert.equal(check.status, 0, String(check.stdout) + String(check.stderr));
 	} finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
