@@ -15,6 +15,7 @@ import { lazyApi, lazyStream } from "@earendil-works/pi-ai/api/lazy";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { type ModelRole } from "../../config.ts";
 import { DEFAULT_THINKING_ORDER } from "@orbitutor/core/settings";
+import { AUTH_PROVIDER_ENV_VARS, AUTH_PROVIDER_KEYS } from "@orbitutor/core/auth-keys";
 import packageMetadata from "../../package.json" with { type: "json" };
 import { chatGPTModel } from "./chatgpt-bridge.ts";
 import { chatGPTStream } from "./chatgpt-stream.ts";
@@ -89,12 +90,97 @@ let providerSource: ProviderSource | undefined;
 export function configureProviderSource(source: ProviderSource): void {
 	// Server module re-evaluation can replace the source while this collection
 	// survives. Retire only the previous source's routes, not built-ins.
-	if (collection && providerSource) {
-		for (const provider of collection.getProviders()) {
-			if (providerSource.isCustom(provider.id)) collection.deleteProvider(provider.id);
+	if (providerSource) {
+		for (const models of [collection, ...hosted().collections.values()]) {
+			if (!models) continue;
+			for (const provider of models.getProviders()) {
+				if (providerSource.isCustom(provider.id)) models.deleteProvider(provider.id);
+			}
 		}
 	}
 	providerSource = source;
+}
+
+/**
+ * HOSTED MODE (web app WS4): one Models collection per user, never the
+ * process-wide one. Its auth context reads only that user's decrypted keys
+ * (`credential`), never process.env, and reports no files, so pi-ai cannot
+ * pick up ambient machine credentials. The server injects the source (the
+ * agent layer never imports stores or the user context).
+ */
+export interface HostedModelsSource {
+	/** The current user's id. Throws when there is none (hosted fails closed). */
+	requireUserId(): string;
+	/** The named provider key of `userId`, or undefined. Throws when `userId`
+	 *  is not the current user or is not loaded. */
+	credential(userId: string, name: string): string | undefined;
+}
+
+interface HostedModelsState {
+	source?: HostedModelsSource;
+	collections: Map<string, MutableModels>;
+}
+// Anchored on globalThis: Next compiles route modules separately.
+const HOSTED_KEY = Symbol.for("lh.hosted-models");
+const hostedGlobal = globalThis as typeof globalThis & { [HOSTED_KEY]?: HostedModelsState };
+function hosted(): HostedModelsState {
+	return hostedGlobal[HOSTED_KEY] ??= { collections: new Map() };
+}
+
+/** Read live, like src/server/hosted/mode.ts (this layer cannot import it). */
+function hostedMode(): boolean {
+	return process.env.ORBITUTOR_HOSTED === "1";
+}
+
+/** Install (or clear) the hosted per-user key source. */
+export function configureHostedModels(source: HostedModelsSource | undefined): void {
+	hosted().source = source;
+}
+
+/** Drop a user's Models collection (eviction, sign-out, account deletion). */
+export function evictHostedModels(userId: string): void {
+	const state = hosted();
+	const models = state.collections.get(userId);
+	if (!models) return;
+	models.clearProviders();
+	state.collections.delete(userId);
+}
+
+/** Hosted users get only the builtin providers that take a plain API key the
+ *  user can save. Ambient-credential providers (Bedrock, Vertex, Azure,
+ *  Cloudflare), subscription logins and the Claude Code CLI are not
+ *  registered, so no request can reach machine credentials or local CLIs. */
+const HOSTED_PROVIDER_IDS: ReadonlySet<string> = new Set(AUTH_PROVIDER_KEYS.map((p) => p.id));
+
+function hostedSource(): HostedModelsSource {
+	const source = hosted().source;
+	if (!source) throw new Error("Hosted models are not configured");
+	return source;
+}
+
+function hostedCollection(userId: string, source: HostedModelsSource): MutableModels {
+	const models = createModels({
+		identity: APP_IDENTITY,
+		authContext: {
+			env: async (name) => (AUTH_PROVIDER_ENV_VARS.has(name) ? source.credential(userId, name) : undefined),
+			fileExists: async () => false,
+		},
+	});
+	for (const provider of builtinProviders()) {
+		if (HOSTED_PROVIDER_IDS.has(provider.id)) models.setProvider(withCatalogOverlay(provider));
+	}
+	return models;
+}
+
+function hostedModels(): MutableModels {
+	const source = hostedSource();
+	const userId = source.requireUserId();
+	const state = hosted();
+	const cached = state.collections.get(userId);
+	const models = cached ?? hostedCollection(userId, source);
+	providerSource?.sync(models); // reads the user's stores: throws when not loaded
+	if (!cached) state.collections.set(userId, models);
+	return models;
 }
 
 /** The process-wide pi-ai Models collection — EVERY builtin provider's
@@ -105,7 +191,8 @@ export function configureProviderSource(source: ProviderSource): void {
  *  a provider with no key simply fails its stream with "not configured" —
  *  honest, late, and unreachable through the picker, which gates on
  *  keyPresent. */
-export function piModels() {
+export function piModels(): MutableModels {
+	if (hostedMode()) return hostedModels();
 	if (!collection) {
 		collection = createModels({ identity: APP_IDENTITY });
 		for (const provider of builtinProviders()) {
@@ -124,6 +211,10 @@ export function piModels() {
 
 /** OpenRouter API key (BYOK); tests never read this — they inject engines. */
 export function openRouterApiKey(): string | undefined {
+	if (hostedMode()) {
+		const source = hostedSource();
+		return source.credential(source.requireUserId(), "OPENROUTER_API_KEY") || undefined;
+	}
 	return process.env.OPENROUTER_API_KEY || undefined;
 }
 

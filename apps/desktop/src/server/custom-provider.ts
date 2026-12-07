@@ -5,7 +5,7 @@
  * local servers work via a placeholder key resolved at request time.
  */
 
-import { createProvider, type Api, type Model, type Provider } from "@earendil-works/pi-ai";
+import { createProvider, type Api, type FetchFunction, type Model, type MutableModels, type Provider, type ProviderStreams } from "@earendil-works/pi-ai";
 import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completions.lazy";
 import { configureProviderSource, piModels } from "../agent/models.ts";
 import { stores } from "./hosted/active-stores.ts";
@@ -13,6 +13,8 @@ import { CustomBodyLimitError, readBoundedJson } from "./custom-provider-body.ts
 import { CUSTOM_PROVIDER } from "@orbitutor/core/auth-keys";
 import { customBindingMatches } from "@orbitutor/core/custom-provider-auth";
 import { customAuthState, customKeyAuthorized } from "./custom-provider-auth.ts";
+import { isHosted } from "./hosted/mode.ts";
+import { BlockedModelAddressError, hostedModelFetch } from "./hosted/model-fetch.ts";
 import {
 	CUSTOM_MODEL_DEFAULT_CONTEXT_WINDOW,
 	CUSTOM_MODEL_DEFAULT_MAX_TOKENS,
@@ -34,7 +36,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  * Publication captures a consistent snapshot; an already-started operation
  * cannot acquire a later endpoint's key. No file configuration source exists. */
 export function installCustomProviderSource(readAuth = customAuthState): void {
-	let fingerprint: string | undefined;
+	// One fingerprint per collection: hosted mode has one collection per user.
+	const fingerprints = new WeakMap<MutableModels, string>();
 	configureProviderSource({
 		isCustom: (id) => id === CUSTOM_PROVIDER.id,
 		sync(models) {
@@ -45,10 +48,11 @@ export function installCustomProviderSource(readAuth = customAuthState): void {
 			const key = auth.key;
 			const ready = customProviderUsable(cp) && auth.readable && customBindingMatches(cp, auth.binding) && (cp.authMode === "keyless" || customKeyAuthorized(cp, auth));
 			const next = JSON.stringify([cp, auth]); // Private in-memory fingerprint, never a public revision.
-			if (next === fingerprint) return;
-			if (ready) models.setProvider(buildOpenAiCompatibleProvider({ ...cp, baseUrl: cp.baseUrl, models: cp.models ?? [], apiKey: key }));
+			if (next === fingerprints.get(models)) return;
+			// Hosted: every request goes through the public-address-only fetch.
+			if (ready) models.setProvider(buildOpenAiCompatibleProvider({ ...cp, baseUrl: cp.baseUrl, models: cp.models ?? [], apiKey: key, ...(isHosted() ? { fetch: hostedModelFetch } : {}) }));
 			else models.deleteProvider(CUSTOM_PROVIDER.id);
-			fingerprint = next;
+			fingerprints.set(models, next);
 		},
 	});
 }
@@ -95,8 +99,11 @@ export function buildOpenAiCompatibleProvider(input: {
 	overrides?: Record<string, CustomModelOverride>;
 	/** Already resolved for this publication; absent means explicit keyless. */
 	apiKey?: string;
+	/** Forced on every request of this provider (hosted: hostedModelFetch). */
+	fetch?: FetchFunction;
 }): Provider<Api> {
 	const overrides = input.overrides ?? {};
+	const api = openAICompletionsApi();
 	return createProvider<Api>({
 		id: CUSTOM_PROVIDER.id,
 		name: CUSTOM_PROVIDER.label,
@@ -106,8 +113,19 @@ export function buildOpenAiCompatibleProvider(input: {
 			resolve: async () => ({ auth: { apiKey: input.apiKey ?? KEYLESS_PLACEHOLDER }, source: input.apiKey ? CUSTOM_PROVIDER.envVar : "keyless" }),
 		} },
 		models: input.models.map((m) => toPiModel(m, input.baseUrl, overrides)),
-		api: openAICompletionsApi(),
+		api: input.fetch ? withFetch(api, input.fetch) : api,
 	});
+}
+
+/** Every operation of `api` uses `fetch`, whatever the caller's options say. */
+function withFetch(api: ProviderStreams, fetch: FetchFunction): ProviderStreams {
+	return {
+		...api,
+		stream: (model, context, options) => api.stream(model, context, { ...options, fetch }),
+		streamSimple: (model, context, options) => api.streamSimple(model, context, { ...options, fetch }),
+		...(api.fetchDeferred ? { fetchDeferred: (model, handle, options) => api.fetchDeferred!(model, handle, { ...options, fetch }) } : {}),
+		...(api.cancelDeferred ? { cancelDeferred: (model, handle, options) => api.cancelDeferred!(model, handle, { ...options, fetch }) } : {}),
+	};
 }
 
 /** Re-sync the provider into piModels() (idempotent): usable → rebuild;
@@ -132,8 +150,10 @@ export async function discoverModels(baseUrl: string, apiKey?: string): Promise<
 	const key = apiKey?.trim();
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), 15_000);
+	// Hosted: discovery goes through the same public-address-only fetch.
+	const request = isHosted() ? hostedModelFetch : fetch;
 	try {
-		const res = await fetch(`${base}/models`, {
+		const res = await request(`${base}/models`, {
 			headers: key ? { authorization: `Bearer ${key}` } : {},
 			signal: controller.signal,
 			redirect: "manual",
@@ -148,6 +168,8 @@ export async function discoverModels(baseUrl: string, apiKey?: string): Promise<
 		if (list === null) return { ok: false, error: "Endpoint response was not a model list" };
 		return { ok: true, models: list };
 	} catch (err) {
+		// A refused address is fatal: manual model ids cannot bypass it.
+		if (err instanceof BlockedModelAddressError) return { ok: false, error: err.message, fatal: true };
 		return { ok: false, error: err instanceof CustomBodyLimitError ? err.message : controller.signal.aborted ? "Endpoint timed out" : "Discovery request failed", fatal: err instanceof CustomBodyLimitError };
 	} finally {
 		clearTimeout(timer);
