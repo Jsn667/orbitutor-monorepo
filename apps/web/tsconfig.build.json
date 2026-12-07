@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "exclude": [
+    "node_modules",
+    ".next",
+    ".next-e2e",
+    "e2e",
+    "tests",
+    "scripts/dev-idp.ts",
+    "scripts/smoke.ts"
+  ]
+}
