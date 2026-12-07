@@ -3,7 +3,9 @@
  * a `: ping` comment every 15 s keeps Fly's proxy from idling the socket
  * out, and every open stream is registered with the drain (shutdown.ts
  * `registerSseClient`) so a SIGTERM closes it and the client reconnects to
- * the user's new owner. An open stream also keeps the user from idle
+ * the user's new owner. Before that close the drain writes
+ * `event: reconnect\ndata: {}\n\n` (user decision, Wave 3): the client
+ * reconnects at once, with no backoff and no error UI. An open stream also keeps the user from idle
  * eviction.
  */
 import { isHosted } from "./mode.ts";
@@ -12,6 +14,9 @@ import { requireUser } from "./user-context.ts";
 
 export const HOSTED_SSE_PING_MS = 15_000;
 const PING = new TextEncoder().encode(": ping\n\n");
+/** The drain's last frame before it closes a stream. */
+export const RECONNECT_FRAME = "event: reconnect\ndata: {}\n\n";
+const RECONNECT = new TextEncoder().encode(RECONNECT_FRAME);
 
 /** Wrap an SSE response for hosted mode: same status and headers, the same
  * frames, plus pings, ended by the drain. Cancelling the wrapper cancels the
@@ -35,7 +40,13 @@ export function hostedSseResponse(userId: string, response: Response): Response 
 				}
 			};
 			finish = () => end(false);
-			const unregister = registerSseClient(userId, () => end(true));
+			// The drain: tell the client to reconnect, then close.
+			const unregister = registerSseClient(userId, () => {
+				if (!ended) {
+					try { controller.enqueue(RECONNECT); } catch { /* the reader is gone */ }
+				}
+				end(true);
+			});
 			const timer = setInterval(() => {
 				try { controller.enqueue(PING); } catch { end(false); }
 			}, HOSTED_SSE_PING_MS);
