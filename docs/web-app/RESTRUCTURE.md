@@ -79,3 +79,41 @@ packages/core  pure shared core (unchanged rules).
 - **`instrumentation.ts` and `proxy.ts`:** web needs its own, composing desktop boot pieces with web boot.
 - **Plugins:** core plugin bundles and the plugin host's file paths must resolve when the server's cwd is `apps/web`.
 - **e2e reload loop:** two `next dev` instances with custom dist dirs rewrite the shared `tsconfig.json` / `next-env.d.ts`, and open pages reload. The new harness must not let any instance write shared tracked files. Candidates: separate per-instance project copies, or a production build run with `next start` plus an explicit e2e-only build flag that keeps mock-oidc refused in real production.
+
+## Decisions (2026-12-07, user, after the spike)
+
+- Packages are `@orbitutor/server` (`packages/server`) and `@orbitutor/ui` (`packages/ui`).
+- **e2e runs production builds.** `npm run build:e2e -w @orbitutor/web` bakes `ORBITUTOR_E2E_BUILD=1` in at build time, and N standalone servers start from that one build. Mock sign-in needs `ORBITUTOR_E2E=1` **and** (not production, or the baked-in flag). In a normal production build the check compiles to always-false. CI keeps a test that the normal build refuses it.
+- **Shared static files** live in `packages/ui/public`. A build step copies them into each app's `public/`, and CI checks the copies are in sync.
+
+## Execution (every stream merges green: no intermediate merge may break the desktop, web or package tests)
+
+Spike reference: branch `feat/web-app-ws20-spike` (merged). Its scaffolding (`packages/server/{next-config.ts,routes.json,scripts/mount-routes.mjs,src/resources.ts}`, `packages/ui/src/{providers.tsx,styles.css}`, the `apps/web` skeleton) is the starting point. Its copied files must become real moves (no duplicate source).
+
+### Path contract (fixed up front so the parallel streams agree)
+
+| From (`apps/desktop/…`)                                                 | To                                                                              | Imported as                                               |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `src/agent/**`                                                          | `packages/server/src/agent/**`                                                  | `@orbitutor/server/agent/…` (inside: `#server/agent/…`)   |
+| `src/server/**` except `hosted/`                                        | `packages/server/src/server/**`                                                 | `@orbitutor/server/server/…`                              |
+| `src/store/**` except `pg/`                                             | `packages/server/src/store/**`                                                  | `@orbitutor/server/store/…`                               |
+| `config.ts`; `lib/` files only the server uses                          | `packages/server/src/…` (`config.ts`, `lib/…`)                                  | `@orbitutor/server/config.ts`, `@orbitutor/server/lib/…`  |
+| route handler bodies (`app/api/**/route.ts`)                            | `packages/server/src/routes/**` + `routes.json`                                 | mounted by the generated `app/**/route.ts` in each app    |
+| `components/**` except `components/hosted/*`                            | `packages/ui/src/components/**`                                                 | `@orbitutor/ui/components/…` (inside: `#ui/components/…`) |
+| client `lib/` files                                                     | `packages/ui/src/lib/**`                                                        | `@orbitutor/ui/lib/…`                                     |
+| page bodies from `app/**/page.tsx`; `app/globals.css` tokens; `public/` | `packages/ui/src/pages/**`, `packages/ui/src/styles.css`, `packages/ui/public/` | `@orbitutor/ui/pages/…`                                   |
+
+Both packages export `"./*": "./src/*"`, plus named entries (`next-config`, `testing`). Desktop-only files (Electron, phone gateway, auto-update, Claude Code, subscriptions/ChatGPT, desktop access, community plugin install, packaging) stay in `apps/desktop`. Lint bans `ui` → `server` runtime imports (types are allowed), and bans either package importing an app.
+
+### Phases and streams
+
+- **Phase 1 (parallel), pure moves, no behaviour change:**
+  - **A — server move:** `git mv` per the contract; codemod `@/src`, `@/lib` (server) and relative imports across the repo; fix every `process.cwd()` path to package-relative (`learner-image.ts`, `resize.ts`, `plugin-host.ts:330`, and any others); plugins, skills and the plugin build output into `packages/server`; `routes.json` plus handler modules plus the mount generator, with desktop's routes generated (pass-through); move the server tests to `packages/server/tests`, with shared helpers on the `./testing` entry. The existing `isHosted()` branches move unchanged; the hosted code in `apps/desktop/src/server/hosted` and `src/store/pg` keeps working via its imports.
+  - **B — UI move:** `git mv` per the contract; codemod `@/components` and client `@/lib` imports; `styles.css` and tokens with `@source`; `packages/ui/public` plus the copy step and its sync check; extract the page bodies (`app/**/page.tsx` become thin); move the `.tsx` tests to `packages/ui/tests`; add the lint rule. `useHosted()`/capabilities stay as they are for now.
+- **Phase 2 (parallel):**
+  - **C — thin desktop:** `next.config` spreads `orbitutorNextConfig`; desktop `proxy.ts` and `instrumentation.ts`; re-point `build-server.mjs` and its curation to the new standalone layout; desktop-only modules and tests; `desktop:dist` and the desktop smoke scripts green.
+  - **D1 — hooks:** replace every `isHosted()` / `ORBITUTOR_HOSTED` read in `packages/*` with the `configure…` hooks (groups 1–8 from the spike report: stores, keys and model fetch, registries, SSE wrap, turn hooks, file access, plugin runtimes, capabilities), with today's desktop behaviour as the default; UI group 10 becomes an `AppFacts` prop plus slots. The hosted code installs the hooks at boot from its current location, so hosted tests stay green. End state: `grep -r ORBITUTOR_HOSTED packages/` finds nothing.
+- **Phase 3 (parallel):**
+  - **D2 — apps/web:** move `src/server/hosted/*`, `src/store/pg/*`, `db/migrations`, `components/hosted/*`, the sign-in page, the hosted scripts, `Dockerfile.hosted`, `fly.toml` and `.env.hosted.example` to `apps/web`; generated mounts with `withUser`; web `proxy.ts` and `instrumentation.ts` (boot installs the hooks); layout and pages; `build:e2e` and the build-time mock gate; the hosted tests; `hosted:smoke` green. End state: `apps/desktop` has no hosted code, and `grep -ri hosted apps/desktop/src` finds only desktop meanings.
+  - **E — harness, CI and docs:** move the e2e harness to `apps/web/e2e` running on `build:e2e` with N standalone instances; `route-cases` driven by `routes.json` plus web `mounts.json`; turbo pipelines; CI path filters per package (a desktop-only change skips the web jobs); `hosted.yml`, Docker and Fly re-pointed; `DEVELOPMENT.md` §6, root, desktop and web `AGENTS.md`, `docs/web-app/*`.
+- **Final:** coordinator merge, then the full checks for every package, `hosted:smoke`, every e2e suite (no edits to the worktree during the run), `desktop:dist`, and the PR.
