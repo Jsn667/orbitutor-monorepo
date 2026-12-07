@@ -1,5 +1,5 @@
 {
-	"$comment": "Which @orbitutor/server routes the web app mounts (packages/server/scripts/mount-routes.mjs). Every shared route is included or excluded with a reason. The wrapper (server/mount.ts) is withUser: each route runs as the signed-in user. Out-of-scope parts of mounted routes (the claudeCode settings section, the community plugins rescan) are refused by proxy.ts (server/capabilities.ts); the desktop-only routes (Claude Code, subscriptions) are the desktop's own files and are not in this app. \"own\" lists the web app's own API routes (not from routes.json); with \"include\" it is the API proxy.ts serves: any other /api path answers 404, signed in or not (tests/api-routes.test.ts keeps it equal to app/api).",
+	"$comment": "Which @orbitutor/server routes the web app mounts (packages/server/scripts/mount-routes.mjs). Every shared route is included or excluded with a reason. The wrapper (server/mount.ts) is withUser: each route runs as the signed-in user. Out-of-scope parts of mounted routes (the claudeCode settings section, the community plugins rescan) are refused by proxy.ts (server/capabilities.ts); the desktop-only routes (Claude Code, subscriptions) are the desktop's own files and are not in this app. \"own\" lists the web app's own API routes (not from routes.json); with \"include\" it is the API proxy.ts serves: any other /api path answers 404, signed in or not (tests/api-routes.test.ts keeps it equal to app/api). \"testOnly\" lists included routes served only to the test harness (server/test-mode.ts testModeAllowed): in a normal production build proxy.ts answers 404 for them.",
 	"wrapper": "server/mount.ts",
 	"own": [
 		"/api/account/delete",
@@ -48,6 +48,7 @@
 		"/api/plugins/[id]/assets/[...file]",
 		"/api/plugins/[id]/call",
 		"/api/plugins/[id]/documents/markdown",
+		"/api/runtime-check",
 		"/api/search",
 		"/api/settings",
 		"/api/settings/[section]",
@@ -57,7 +58,8 @@
 		"/api/themes",
 		"/api/themes/[id]"
 	],
-	"exclude": {
-		"/api/runtime-check": "Diagnostic from the restructure spike: it shows server folder paths, so it is not served to web users."
-	}
+	"exclude": {},
+	"testOnly": [
+		"/api/runtime-check"
+	]
 }

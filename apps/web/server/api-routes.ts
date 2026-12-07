@@ -8,6 +8,7 @@
  * Pure: proxy.ts imports it.
  */
 import mounts from "../mounts.json" with { type: "json" };
+import { testModeAllowed } from "./test-mode.ts";
 
 const SEGMENT = /^\[[^.\]]+\]$/;
 const CATCH_ALL = /^\[\.\.\.[^\]]+\]$/;
@@ -29,7 +30,12 @@ function matcher(pattern: string): Matcher {
 
 /** Every API route pattern this app serves. */
 export const SERVED_API_PATTERNS: readonly string[] = [...mounts.own, ...mounts.include];
-const MATCHERS = SERVED_API_PATTERNS.map(matcher);
+/** Mounted routes served only to the test harness (a diagnostic the smoke
+ * run uses): 404 unless testModeAllowed(), so never in a normal production
+ * build. */
+export const TEST_ONLY_API_PATTERNS: readonly string[] = mounts.testOnly ?? [];
+const MATCHERS = SERVED_API_PATTERNS.filter((p) => !TEST_ONLY_API_PATTERNS.includes(p)).map(matcher);
+const TEST_ONLY_MATCHERS = TEST_ONLY_API_PATTERNS.map(matcher);
 
 /** Whether `pathname` (an /api path, percent-encoded as received) is one of
  * this app's routes. Next decodes dynamic segments, so matching runs on the
@@ -41,7 +47,8 @@ export function isServedApiPath(pathname: string): boolean {
 	} catch {
 		return false;
 	}
-	return MATCHERS.some((match) => match(segments));
+	if (MATCHERS.some((match) => match(segments))) return true;
+	return testModeAllowed() && TEST_ONLY_MATCHERS.some((match) => match(segments));
 }
 
 const NOT_FOUND_HEADERS = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };

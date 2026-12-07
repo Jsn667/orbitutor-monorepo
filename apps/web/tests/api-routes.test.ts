@@ -10,7 +10,7 @@ import { describe, it } from "node:test";
 import { NextRequest } from "next/server";
 import "./helpers/next-async-storage.ts";
 
-const { isServedApiPath, SERVED_API_PATTERNS } = await import("../server/api-routes.ts");
+const { isServedApiPath, SERVED_API_PATTERNS, TEST_ONLY_API_PATTERNS } = await import("../server/api-routes.ts");
 const { proxy } = await import("../proxy.ts");
 
 const WEB = path.resolve(import.meta.dirname, "..");
@@ -20,6 +20,37 @@ describe("served API routes", () => {
 	it("are exactly the route files under app/api", () => {
 		const files = fs.globSync("app/api/**/route.ts", { cwd: WEB }).map((file) => `/${path.dirname(file).split(path.sep).join("/").replace(/^app\//, "")}`).sort();
 		assert.deepEqual([...SERVED_API_PATTERNS].sort(), files);
+	});
+
+	it("test-only routes are served only in test mode, never in a normal production build", () => {
+		const keys = ["NODE_ENV", "ORBITUTOR_E2E", "ORBITUTOR_E2E_BUILD"] as const;
+		const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+		const live = process.env as Record<string, string | undefined>;
+		const set = (env: Partial<Record<(typeof keys)[number], string>>) => {
+			for (const k of keys) {
+				if (env[k] === undefined) delete live[k];
+				else live[k] = env[k];
+			}
+		};
+		try {
+			assert.ok(TEST_ONLY_API_PATTERNS.includes("/api/runtime-check"));
+			set({ NODE_ENV: "production", ORBITUTOR_E2E: "1" });
+			assert.equal(isServedApiPath("/api/runtime-check"), false, "normal production build, even with ORBITUTOR_E2E=1");
+			set({ NODE_ENV: "production" });
+			assert.equal(isServedApiPath("/api/runtime-check"), false);
+			set({ NODE_ENV: "production", ORBITUTOR_E2E: "1", ORBITUTOR_E2E_BUILD: "1" });
+			assert.equal(isServedApiPath("/api/runtime-check"), true, "the e2e build with ORBITUTOR_E2E=1");
+			set({ NODE_ENV: "development", ORBITUTOR_E2E: "1" });
+			assert.equal(isServedApiPath("/api/runtime-check"), true, "dev with ORBITUTOR_E2E=1");
+			set({ NODE_ENV: "development" });
+			assert.equal(isServedApiPath("/api/runtime-check"), false, "dev without ORBITUTOR_E2E");
+			assert.equal(isServedApiPath("/api/chats"), true, "ordinary routes are unaffected");
+		} finally {
+			for (const k of keys) {
+				if (saved[k] === undefined) delete live[k];
+				else live[k] = saved[k];
+			}
+		}
 	});
 
 	it("match Next's patterns: one segment per [id], one or more for [...rest], decoded, trailing slash ignored", () => {

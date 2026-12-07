@@ -203,7 +203,7 @@ export const ROUTE_CASES: Record<string, RouteCases> = {
 	// stream D2, which moves the hosted code into apps/web (the gates).
 	"/api/auth/[...all]": { pending: "WS1", methods: { "*": { kind: "exempt", resource: "auth", reason: "Better Auth: sign-in, callback, session; covered by auth-security" } } },
 	"/api/healthz": { methods: { "*": { kind: "exempt", resource: "health", reason: "Fly health check, no user data" } } },
-	"/api/runtime-check": { methods: { "*": { kind: "hosted-off", resource: "health", owner: "WS7", note: "restructure-spike diagnostic (shows server folder paths); not mounted in the web app" } } },
+	"/api/runtime-check": { methods: { "*": { kind: "exempt", resource: "health", reason: "test-only diagnostic (mounts.json testOnly): served only in test mode, 404 in a normal production build; no user data" } } },
 	"/api/spike/auth-mode": { optional: "spike WS20 stand-in, replaced by the hosted sign-in (D2)", methods: { GET: { kind: "exempt", resource: "auth", reason: "spike WS20: reports whether the test sign-in is allowed, no user data" } } },
 	"/api/spike/sign-in": { optional: "spike WS20 stand-in, replaced by the hosted sign-in (D2)", methods: { POST: { kind: "exempt", resource: "auth", reason: "spike WS20: stand-in test sign-in, refused outside an e2e build" } } },
 	"/api/uploads/presign": { pending: "WS6", methods: { GET: own("upload", ["WS6"], { note: "the upload policy, same for everyone" }), POST: own("upload", ["WS6"], { body: { name: "a.pdf", size: 64, mime: "application/pdf" } }) } },
