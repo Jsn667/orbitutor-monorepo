@@ -1,6 +1,6 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { appPaths } from "./app-paths.ts";
+import { configuredAppPaths } from "./app-paths.ts";
 
 /** This package's root (this file is at <root>/src/config.ts): the read-only
  * assets it ships (prompts, Core plugins) resolve from here. */
@@ -20,9 +20,16 @@ export const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 // Mutable runtime paths are not deployment assets. Turbopack analyzes each
 // path-producing call independently, so derived paths need their own opt-out.
 // Keep ROOT/teacherPrompt traceable: read-only shipped assets still belong.
+/** The app's folders (app-paths.ts). Unconfigured — a process that loads this
+ * package without the app's boot, such as Next's build workers collecting
+ * page data — the working directory, which Next sets to the app's folder. */
+const APP_PATHS = configuredAppPaths() ?? {
+	dataDir: path.join(/* turbopackIgnore: true */ process.cwd(), "data"),
+	authFile: path.join(/* turbopackIgnore: true */ process.cwd(), "auth.json"),
+};
 const DATA_ROOT = process.env.LH_DATA_DIR
 	? path.resolve(/* turbopackIgnore: true */ process.env.LH_DATA_DIR)
-	: appPaths().dataDir;
+	: APP_PATHS.dataDir;
 
 export const PATHS = {
 	root: ROOT,
@@ -147,4 +154,4 @@ export const THEMES_DIR = path.join(/* turbopackIgnore: true */ DATA_ROOT, "them
  */
 export const AUTH_FILE = process.env.LH_AUTH_FILE
 	? path.resolve(/* turbopackIgnore: true */ process.env.LH_AUTH_FILE)
-	: appPaths().authFile;
+	: APP_PATHS.authFile;

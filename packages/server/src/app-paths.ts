@@ -8,7 +8,10 @@
  *    `<app>/auth.json`, the values before the shared code moved;
  *  - apps/web (`installHostedHooks`): its own folder, likewise.
  *
- * `LH_DATA_DIR` and `LH_AUTH_FILE` still win when set (config.ts).
+ * `LH_DATA_DIR` and `LH_AUTH_FILE` still win when set (config.ts). A process
+ * that loads the package without the app's boot (Next's build workers
+ * collecting page data run no instrumentation) gets config.ts's fallback:
+ * the working directory, which Next sets to the app's folder.
  *
  * Anchored on globalThis: Next compiles route modules and instrumentation
  * separately, and every copy must see the one configured value.
@@ -29,6 +32,13 @@ const global = globalThis as typeof globalThis & { [KEY]?: Readonly<AppPaths> };
 /** Set the app's folders. Call once at boot, before config.ts loads. */
 export function configureAppPaths(paths: AppPaths): void {
 	global[KEY] = Object.freeze({ appRoot: paths.appRoot, dataDir: paths.dataDir, authFile: paths.authFile });
+}
+
+/** The configured folders, or undefined when the app has not configured
+ * them (config.ts falls back for processes that load the package without the
+ * app's boot, such as Next's build workers). */
+export function configuredAppPaths(): Readonly<AppPaths> | undefined {
+	return global[KEY];
 }
 
 /** The configured folders. Throws when the app has not configured them. */

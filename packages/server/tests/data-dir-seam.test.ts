@@ -12,7 +12,7 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { describe, it } from "node:test";
 
@@ -53,13 +53,17 @@ describe("LH_DATA_DIR seam", () => {
 		assert.equal(parsed.auth, paths.authFile);
 	});
 
-	it("unset and no app paths: config.ts refuses to load (no guessed folder)", () => {
-		const result = spawnSync(
+	it("unset and no app paths (no app boot, e.g. Next's build workers): the working directory's data/", () => {
+		const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "lh-seam-cwd-"));
+		const out = execFileSync(
 			process.execPath,
-			["--import", TSX_LOADER, "--eval", `await import(${JSON.stringify(path.join(REPO_ROOT, "src", "config.ts"))});`],
-			{ cwd: REPO_ROOT, encoding: "utf-8", env: { PATH: process.env.PATH ?? "", NODE_ENV: "test" } },
+			["--import", TSX_LOADER, "--eval", `const m = await import(${JSON.stringify(path.join(REPO_ROOT, "src", "config.ts"))}); console.log(JSON.stringify({ data: m.PATHS.data, auth: m.AUTH_FILE }));`],
+			{ cwd, encoding: "utf-8", env: { PATH: process.env.PATH ?? "", NODE_ENV: "test" } },
 		);
-		assert.notEqual(result.status, 0);
-		assert.match(result.stderr, /App paths are not configured/);
+		const real = fs.realpathSync(cwd);
+		const parsed = JSON.parse(out) as { data: string; auth: string };
+		assert.equal(fs.realpathSync(path.dirname(parsed.data)), real);
+		assert.equal(path.basename(parsed.data), "data");
+		assert.equal(path.basename(parsed.auth), "auth.json");
 	});
 });

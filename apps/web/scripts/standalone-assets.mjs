@@ -7,7 +7,8 @@
  *     .env files) — the same guard as the desktop's build-server.mjs.
  *  2. `.next/static` and `public/` next to the server.
  *  3. The built Core plugins (`packages/server/core-plugins`, from
- *     `npm run plugins:build-core`), validated against this app's version
+ *     `npm run plugins:build-core`) and their catalog (`core-plugins.json`,
+ *     read by path at runtime), validated against this app's version
  *     before and after the copy: the plugin host loads them by path from the
  *     package folder, outside Next's module graph.
  *
@@ -48,6 +49,7 @@ const packaged = path.join(standalone, "packages", "server", "core-plugins");
 validateCorePackages(SERVER, core, appVersion);
 fs.rmSync(packaged, { recursive: true, force: true });
 fs.cpSync(core, packaged, { recursive: true });
+fs.copyFileSync(path.join(SERVER, "core-plugins.json"), path.join(standalone, "packages", "server", "core-plugins.json"));
 validateCorePackages(SERVER, packaged, appVersion);
 
 console.log(`[standalone-assets] static, public/ and the Core plugins copied into ${path.relative(WEB, standalone)}`);
