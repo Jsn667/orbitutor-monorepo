@@ -66,7 +66,6 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test:native-pin": "sh modules/pinned-fetch/tests/run-pin-check-test.sh",
-    "test:integration": "tsx --test --test-concurrency=1 tests/integration/*.test.ts",
     "e2e:mac": "tsx scripts/e2e-mac.ts",
     "e2e:test": "sh scripts/e2e-test.sh e2e/first-turn.yaml",
     "e2e:teach": "sh scripts/e2e-test.sh e2e/teach-cycle.yaml",
@@ -136,8 +135,7 @@
       ]
     },
     "testPathIgnorePatterns": [
-      "/node_modules/",
-      "<rootDir>/tests/integration/"
+      "/node_modules/"
     ],
     "setupFiles": [
       "react-native-gesture-handler/jestSetup.js"

@@ -17,6 +17,9 @@
  * no-cache/no-transform, X-Accel-Buffering off — plus a `: ping` comment
  * every 25s to keep any intermediary from idling the socket out (locally
  * unnecessary, harmless, and it makes dead-connection detection cheap).
+ * One `: open` comment goes out at connect: the server sends the response
+ * headers with the first bytes, so without it a client waits for an event
+ * or the first ping (up to 25s) before its fetch or EventSource opens.
  *
  * The DIFFERENCE from the turn stream is lifetime: a turn's stream ends at
  * settle ([DONE]); this channel ends when the CLIENT goes away — cancel()
@@ -75,6 +78,9 @@ export function eventsResponse(): Response {
 			});
 			// Hosted: hostedSseResponse pings every 15 s instead.
 			if (userId === undefined) heartbeat = setInterval(() => frame(": ping\n\n"), 25_000);
+			// Write once now: the server sends the headers with the first bytes,
+			// so the client sees the channel open at once, not at the first ping.
+			frame(": open\n\n");
 
 			teardown = stop;
 		},

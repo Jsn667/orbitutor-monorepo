@@ -4,7 +4,7 @@
  * draws the scene with Skia.
  *
  * - The draw numbers are the desktop's: the fork's default render settings
- *   (`DEFAULT_RENDER_SETTINGS`, checked by tests/knowledge-golden.test.ts)
+ *   (`DEFAULT_RENDER_SETTINGS`, checked by packages/mobile-desktop-parity/tests/knowledge-golden.test.ts)
  *   and the shared draw helpers in fork `src/core/graph-canvas-geometry.ts`
  *   (edge glyphs, label wrap, region anchors and the region splat).
  * - The camera is the desktop transform: screen = world × k + (x, y). Fit

@@ -91,10 +91,12 @@ async function readSSE(res: Response, stop: (frames: Frame[]) => boolean, timeou
 	const deadline = Date.now() + timeoutMs;
 	try {
 		while (Date.now() < deadline) {
+			// Clear each read's timer: a pending one keeps the test process alive after the suite.
+			let timer: ReturnType<typeof setTimeout> | undefined;
 			const { value, done } = await Promise.race([
 				reader.read(),
-				new Promise<never>((_, reject) => setTimeout(() => reject(new Error("SSE read timeout")), Math.max(1, deadline - Date.now()))),
-			]);
+				new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error("SSE read timeout")), Math.max(1, deadline - Date.now())))),
+			]).finally(() => clearTimeout(timer));
 			if (done) return { frames, ended: true };
 			buffer += decoder.decode(value, { stream: true });
 			let cut: number;

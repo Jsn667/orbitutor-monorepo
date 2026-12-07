@@ -48,7 +48,7 @@ Docs: https://docs.expo.dev/eas/index.md
 ## Commits
 
 - Write each commit subject as a Conventional Commit, the same as upstream LearnHarness: `type(scope): summary`. Example: `fix(session): open a long session at its last message`.
-- Use the GitHub noreply email `278555343+cnovelles@users.noreply.github.com`. Add no AI attribution lines.
+- Use the GitHub noreply email `278555343+cnovelles@users.noreply.github.com`.
 - Run `npm run format:check`, `npx expo lint`, `npx tsc --noEmit` and `npx jest` before each commit.
 
 ## The user's real data

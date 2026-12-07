@@ -1,6 +1,9 @@
-# CI for the OrbiTutor monorepo. Each app's jobs run when its folder, the
-# shared core (packages/core) or the root workspace files change. Checks run
-# through Turborepo (turbo.json), with its local cache kept between runs.
+# CI for the OrbiTutor monorepo. On pull requests, each app's jobs run when
+# its folder, the shared core (packages/core) or the root workspace files
+# change, and Turborepo runs tasks only for affected packages (--affected).
+# On main and manual runs, every job and task runs. Checks run through
+# Turborepo (turbo.json), with its local cache kept between runs. Every job
+# installs through .github/actions/setup-deps (npm ci with npm's download cache).
 name: CI
 
 on:
@@ -18,6 +21,9 @@ concurrency:
 
 env:
   NEXT_TELEMETRY_DISABLED: "1"
+  # Pull requests: only packages changed since the base, and their dependents.
+  TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha }}
+  TURBO_AFFECTED: ${{ github.event_name == 'pull_request' && '--affected' || '' }}
 
 jobs:
   changes:
@@ -25,8 +31,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
+      core: ${{ steps.filter.outputs.core }}
       desktop: ${{ steps.filter.outputs.desktop }}
       mobile: ${{ steps.filter.outputs.mobile }}
+      parity: ${{ steps.filter.outputs.parity }}
       website: ${{ steps.filter.outputs.website }}
       hosted: ${{ steps.filter.outputs.hosted }}
     steps:
@@ -42,14 +50,22 @@ jobs:
               - "turbo.json"
               - ".nvmrc"
               - ".github/workflows/ci.yml"
+              - ".github/actions/**"
+            core:
+              - *shared
             desktop:
               - *shared
               - "apps/desktop/**"
             mobile:
               - *shared
-              # The phone tests read the desktop's fixtures and run its server.
+              - "apps/mobile/**"
+            # The tests that tie the phone to the desktop: golden tests that
+            # run the desktop's code, the desktop's fixtures, its server.
+            parity:
+              - *shared
               - "apps/desktop/**"
               - "apps/mobile/**"
+              - "packages/mobile-desktop-parity/**"
             website:
               - *shared
               - "apps/website/**"
@@ -61,45 +77,76 @@ jobs:
 
   core:
     name: Core typecheck
+    needs: changes
+    if: needs.changes.outputs.core == 'true' || github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      # Full history (without file contents) so --affected can diff against the base.
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
         with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/setup-deps
+        with:
+          skip-electron: "true"
       - uses: actions/cache@v4
         with:
           path: .turbo/cache
           key: turbo-${{ github.job }}-${{ runner.os }}-${{ github.sha }}
           restore-keys: turbo-${{ github.job }}-${{ runner.os }}-
-      - run: npx turbo run typecheck --filter=@orbitutor/core
+      - run: npx turbo run typecheck --filter=@orbitutor/core $TURBO_AFFECTED
 
+  # Core is typechecked once, in its own job; the transit task in turbo.json
+  # keeps core's sources in these tasks' cache keys without running it here.
+  # Typecheck and lint share a runner (turbo runs them at once); only the
+  # unit tests, much longer than a job's setup, split across runners.
   desktop:
-    name: Desktop typecheck, tests, lint
+    name: Desktop ${{ matrix.name }}
     needs: changes
-    if: needs.changes.outputs.desktop == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.desktop == 'true' || github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: typecheck, lint
+            id: checks
+            tasks: typecheck lint
+          # node --test-shard (apps/desktop/package.json reads TEST_SHARD).
+          - name: test 1/3
+            id: test-1
+            tasks: test
+            shard: 1/3
+          - name: test 2/3
+            id: test-2
+            tasks: test
+            shard: 2/3
+          - name: test 3/3
+            id: test-3
+            tasks: test
+            shard: 3/3
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
+      # Full history (without file contents) so --affected can diff against the base.
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
         with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/setup-deps
       - uses: actions/cache@v4
         with:
           path: .turbo/cache
-          key: turbo-${{ github.job }}-${{ runner.os }}-${{ github.sha }}
-          restore-keys: turbo-${{ github.job }}-${{ runner.os }}-
+          key: turbo-${{ github.job }}-${{ matrix.id }}-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ github.job }}-${{ matrix.id }}-${{ runner.os }}-
       - run: npm run plugins:setup
         working-directory: apps/desktop
-      - run: npx turbo run typecheck test lint --filter=orbitutor
+      - run: npx turbo run ${{ matrix.tasks }} --filter=orbitutor $TURBO_AFFECTED
+        env:
+          TEST_SHARD: ${{ matrix.shard }}
       # No old LearnHarness name outside apps/desktop/scripts/rebrand.allow.json.
-      - run: npm run rebrand:check
+      - if: matrix.id == 'checks'
+        run: npm run rebrand:check
         working-directory: apps/desktop
 
   # The phone gateway in front of the real server (next dev), with a
@@ -108,7 +155,7 @@ jobs:
   desktop-phone-integration:
     name: Desktop phone gateway integration
     needs: changes
-    if: needs.changes.outputs.desktop == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.desktop == 'true' || github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     defaults:
@@ -116,18 +163,14 @@ jobs:
         working-directory: apps/desktop
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
+      - uses: ./.github/actions/setup-deps
       - run: npm run plugins:setup
       - run: npm run test:phone-integration
 
   desktop-standalone:
     name: Desktop standalone (${{ matrix.platform }})
     needs: changes
-    if: needs.changes.outputs.desktop == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.desktop == 'true' || github.event_name != 'pull_request'
     strategy:
       fail-fast: false
       matrix:
@@ -147,24 +190,51 @@ jobs:
         working-directory: apps/desktop
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
+      - uses: ./.github/actions/setup-deps
       - run: npm run plugins:setup
       - name: Native renderer tests on this OS
         run: npx electron --import tsx --test tests/pdf-native-render.test.ts tests/pdf-ops.test.ts tests/svg-native-render.test.ts tests/browser-service.test.ts
         env:
           NODE_ENV: test
           ELECTRON_RUN_AS_NODE: "1"
+      # Turbopack's build cache (next build, on by default since Next.js 16).
+      - uses: actions/cache@v4
+        with:
+          path: apps/desktop/.next/cache
+          key: next-build-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: next-build-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
       - run: npm run build
       # Check the fresh trace before any static copying/curation.
       - run: node scripts/smoke-provider-runtime.mjs
-      # Plan map labels fit their boxes in real Chrome, in any font (#671).
-      - run: node scripts/smoke-plan-labels.mjs
-      - run: node scripts/build-server.mjs
-      - run: node scripts/smoke-server.mjs --electron
+      # Two independent checks at once, both on the fresh build:
+      # - plan map labels fit their boxes in real Chrome, in any font (#671),
+      #   via next start on .next;
+      # - the server payload: build-server writes .next/standalone, then
+      #   smoke-server boots it under Electron (its own free port).
+      - name: Plan label smoke, alongside the server payload build and smoke
+        run: |
+          set +e
+          node scripts/smoke-plan-labels.mjs --out "$RUNNER_TEMP/plan-labels" --shots-on-failure > "$RUNNER_TEMP/plan-labels.log" 2>&1 &
+          labels=$!
+          echo "::group::Server payload: build-server, then smoke-server --electron"
+          node scripts/build-server.mjs && node scripts/smoke-server.mjs --electron
+          payload=$?
+          echo "::endgroup::"
+          wait $labels
+          labels_status=$?
+          echo "::group::Plan label smoke (exit $labels_status)"
+          cat "$RUNNER_TEMP/plan-labels.log"
+          echo "::endgroup::"
+          [ $payload -eq 0 ] || echo "::error::Server payload build or smoke failed (exit $payload)"
+          [ $labels_status -eq 0 ] || echo "::error::Plan label smoke failed (exit $labels_status); screenshots and results.json are in the plan-labels artifact"
+          exit $(( payload || labels_status ))
+      # Only when the job fails: the failing checks' screenshots + results.json.
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: plan-labels-${{ matrix.platform }}
+          path: ${{ runner.temp }}/plan-labels
+          if-no-files-found: ignore
 
   # The hosted server image builds (no push, no secrets), so a broken
   # Dockerfile.hosted or payload fails here and not after the merge in
@@ -187,72 +257,83 @@ jobs:
           cache-from: type=gha,scope=hosted
           cache-to: type=gha,scope=hosted,mode=max
 
+  # One runner for all four tasks: each takes well under a job's setup time.
   mobile:
     name: Mobile format, lint, typecheck, tests
     needs: changes
-    if: needs.changes.outputs.mobile == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.mobile == 'true' || github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
+      # Full history (without file contents) so --affected can diff against the base.
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
         with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-        env:
-          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/setup-deps
+        with:
+          skip-electron: "true"
       - uses: actions/cache@v4
         with:
           path: .turbo/cache
           key: turbo-${{ github.job }}-${{ runner.os }}-${{ github.sha }}
           restore-keys: turbo-${{ github.job }}-${{ runner.os }}-
       # Jest runs with --ci by itself when CI is set.
-      - run: npx turbo run format:check lint typecheck test --filter=orbitutor-mobile
+      - run: npx turbo run format:check lint typecheck test --filter=orbitutor-mobile $TURBO_AFFECTED
 
-  mobile-integration:
-    name: Mobile against the real desktop server
+  # The tests that tie the phone to the desktop (packages/mobile-desktop-parity):
+  # golden tests that run the desktop's code and the phone's code on the same
+  # data, then the phone code against the real desktop server (fake model).
+  parity:
+    name: Mobile/desktop parity and the real desktop server
     needs: changes
-    if: needs.changes.outputs.mobile == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.parity == 'true' || github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
+      # Full history (without file contents) so --affected can diff against the base.
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
         with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-        env:
-          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/setup-deps
+        with:
+          skip-electron: "true"
+      - uses: actions/cache@v4
+        with:
+          path: .turbo/cache
+          key: turbo-${{ github.job }}-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ github.job }}-${{ runner.os }}-
       - run: npm run plugins:setup
         working-directory: apps/desktop
+      # Jest runs with --ci by itself when CI is set.
+      - run: npx turbo run format:check lint typecheck test --filter=@orbitutor/mobile-desktop-parity $TURBO_AFFECTED
       - name: Phone code against the real server (fake model)
         run: npm run test:integration
-        working-directory: apps/mobile
+        working-directory: packages/mobile-desktop-parity
 
   website:
     name: Website build, tests, Cloudflare dry run
     needs: changes
-    if: needs.changes.outputs.website == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.website == 'true' || github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      # Full history (without file contents) so --affected can diff against the base.
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
         with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-        env:
-          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/setup-deps
+        with:
+          skip-electron: "true"
       - uses: actions/cache@v4
         with:
           path: .turbo/cache
           key: turbo-${{ github.job }}-${{ runner.os }}-${{ github.sha }}
           restore-keys: turbo-${{ github.job }}-${{ runner.os }}-
       # test depends on build (turbo.json): next build, then the tests against next start.
-      - run: npx turbo run format:check typecheck test --filter=@orbitutor/website
+      - run: npx turbo run format:check typecheck test --filter=@orbitutor/website $TURBO_AFFECTED
       - name: OpenNext build and Wrangler dry run (no upload, no token)
         run: npm run deploy:dry-run
         working-directory: apps/website

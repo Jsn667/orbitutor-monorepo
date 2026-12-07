@@ -1,0 +1,31 @@
+# Node from .nvmrc, then a clean `npm ci`. Only npm's download cache is
+# cached (setup-node, keyed on the root and plugin lockfiles), never
+# node_modules: npm ci always builds node_modules from the lockfile, and the
+# desktop plugin installs (plugins:setup) read the same cache.
+# Electron (44+) has no install script: its binary downloads on the first
+# require("electron"). Jobs that use Electron install it here, so no test
+# pays for that download inside its own timeout.
+name: Set up Node and dependencies
+description: Node from .nvmrc and npm's download cache, then npm ci.
+inputs:
+  skip-electron:
+    description: Leave out Electron's binary (jobs that never start Electron).
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: .nvmrc
+        cache: npm
+        cache-dependency-path: |
+          package-lock.json
+          apps/desktop/plugins/*/package-lock.json
+    # No audit report or funding notice: setup needs neither (a network round trip each).
+    - run: npm ci --no-audit --no-fund --prefer-offline
+      shell: bash
+      working-directory: ${{ github.workspace }}
+    - if: inputs.skip-electron != 'true'
+      run: node node_modules/electron/install.js
+      shell: bash
+      working-directory: ${{ github.workspace }}

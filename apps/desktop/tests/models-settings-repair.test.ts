@@ -15,9 +15,10 @@ process.env.LH_IGNORE_ENV_KEYS = "1";
 fs.writeFileSync(process.env.LH_AUTH_FILE, "{}");
 const originalSend = Object.getOwnPropertyDescriptor(process, "send");
 const originalConnected = Object.getOwnPropertyDescriptor(process, "connected");
-const marker = process.env.LH_DESKTOP_SERVER, secret = process.env.LH_DESKTOP_API_SECRET;
+const marker = process.env.LH_DESKTOP_SERVER, secret = process.env.LH_DESKTOP_API_SECRET, desktopIPC = process.env.LH_DESKTOP_IPC;
 process.env.LH_DESKTOP_SERVER = "1";
 process.env.LH_DESKTOP_API_SECRET = "d".repeat(64);
+process.env.LH_DESKTOP_IPC = "1";
 Object.defineProperty(process, "connected", { configurable: true, value: true });
 
 const { piModels, piEngineForSpec } = await import("../src/agent/models.ts");
@@ -54,7 +55,7 @@ beforeEach(async () => {
 after(() => {
 	if (originalSend) Object.defineProperty(process, "send", originalSend); else delete process.send;
 	if (originalConnected) Object.defineProperty(process, "connected", originalConnected); else delete (process as { connected?: boolean }).connected;
-	for (const [key, value] of [["LH_DESKTOP_SERVER", marker], ["LH_DESKTOP_API_SECRET", secret]]) {
+	for (const [key, value] of [["LH_DESKTOP_SERVER", marker], ["LH_DESKTOP_API_SECRET", secret], ["LH_DESKTOP_IPC", desktopIPC]]) {
 		if (value === undefined) delete process.env[key!]; else process.env[key!] = value;
 	}
 	fs.rmSync(directory, { recursive: true, force: true });

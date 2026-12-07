@@ -34,7 +34,7 @@ appId: com.orbitutor.app
     visible: "TEACHING"
     timeout: 30000
 # The dollars follow the fork's price catalog (pi-ai), so the flow checks
-# only their format, as tests/integration/graph-stats.test.ts does.
+# only their format, as packages/mobile-desktop-parity/tests/integration/graph-stats.test.ts does.
 - extendedWaitUntil:
     visible: "Session stats: context 36\\.9k, cost \\$0\\.[0-9]{4}"
     timeout: 30000
