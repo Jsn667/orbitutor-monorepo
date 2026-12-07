@@ -1,6 +1,6 @@
 import { Resvg } from "@resvg/resvg-js";
 import { corePluginStatuses } from "#server/plugins.ts";
-import { RESIZE_WORKER, resizeImageInWorker } from "#server/image-processing/resize.ts";
+import { RESIZE_WORKER, resizeImageInWorker } from "#server/agent/image-processing/resize.ts";
 import { SERVER_ROOT } from "#server/resources.ts";
 
 /** GET /api/runtime-check (spike): every runtime-path risk in one answer —

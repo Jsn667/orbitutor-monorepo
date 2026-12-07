@@ -11,7 +11,7 @@ import {
 	sanitizeUserSettings,
 	type AppearanceSettings,
 } from "@orbitutor/core";
-import { parseAppearanceSettingsBody } from "../src/server/settings-body.ts";
+import { parseAppearanceSettingsBody } from "@orbitutor/server/server/settings-body.ts";
 import { AppearanceProvider, appearanceVars, resolveAppearance, useAppearance } from "../components/settings/appearance.tsx";
 import { AppearanceSection, transcriptWidthLabel } from "../components/settings/appearance-section.tsx";
 import { InteractionLayersProvider } from "../components/interaction-layers.tsx";

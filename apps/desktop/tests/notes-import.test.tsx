@@ -7,7 +7,7 @@ import { renderWithInteractionLayers as renderToStaticMarkup } from "./interacti
 import { parseHTML } from "linkedom";
 import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
 import { installModalDom } from "./modal-dom.ts";
-import { IMPORT_EXTENSIONS } from "../lib/notes-import-limits.ts";
+import { IMPORT_EXTENSIONS } from "@orbitutor/server/lib/notes-import-limits.ts";
 import { MAX_IMPORT_BYTES, NotesImportControl, NotesImportErrors, NotesImportNotices, parseNotesImportResults, postNotesImport, useNotesImport, type NotesImportResult } from "../components/notes-import.tsx";
 
 const dom = parseHTML("<html><body></body></html>");

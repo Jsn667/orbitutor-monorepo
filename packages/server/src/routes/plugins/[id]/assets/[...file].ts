@@ -1,0 +1,6 @@
+import { pluginTransport } from "#server/server/index.ts";
+
+export async function GET(_request: Request, context: { params: Promise<{ id: string; file: string[] }> }) {
+	const { id, file } = await context.params;
+	return pluginTransport.asset(id, file);
+}

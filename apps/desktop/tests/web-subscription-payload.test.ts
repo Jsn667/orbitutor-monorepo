@@ -13,7 +13,7 @@ for (const name of ["chatgpt-credentials.json", "github-copilot-credentials.json
 		try {
 			mkdirSync(path.join(root, "scripts")); mkdirSync(path.join(root, ".next", "standalone"), { recursive: true }); mkdirSync(path.join(root, ".next", "static"));
 			copyFileSync(new URL("../scripts/build-server.mjs", import.meta.url), path.join(root, "scripts", "build-server.mjs"));
-			copyFileSync(new URL("../scripts/build-core-plugins.mjs", import.meta.url), path.join(root, "scripts", "build-core-plugins.mjs"));
+			copyFileSync(new URL("../../../packages/server/scripts/build-core-plugins.mjs", import.meta.url), path.join(root, "scripts", "build-core-plugins.mjs"));
 			copyFileSync(new URL("../scripts/build-plugin-authoring.mjs", import.meta.url), path.join(root, "scripts", "build-plugin-authoring.mjs"));
 			// build-core-plugins.mjs imports @orbitutor/core: link the workspace package into the fixture.
 			mkdirSync(path.join(root, "node_modules", "@orbitutor"), { recursive: true });

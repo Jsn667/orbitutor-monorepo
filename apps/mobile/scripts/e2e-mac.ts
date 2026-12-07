@@ -34,7 +34,7 @@
  * It also makes the prober send a probe_done that the Mac refuses, then a
  * rich assessment with 3 strands (slice D).
  *
- * LH_E2E_GOLDEN=1 copies the fork's golden data (tests/fixtures/golden-data:
+ * LH_E2E_GOLDEN=1 copies the fork's golden data (packages/server/tests/fixtures/golden-data:
  * chats and graph) into the data folder: a long recorded teach session, a
  * practice session and a real graph. For the session open position and
  * the issue 08 screens.
@@ -402,7 +402,7 @@ async function main() {
 	if (process.env.LH_E2E_GOLDEN === "1") {
 		// The fork's recorded data: a long teach session (95 messages, one
 		// compaction), a practice session and the graph ledgers.
-		const golden = path.join(FORK, "tests/fixtures/golden-data");
+		const golden = path.join(FORK, "../../packages/server/tests/fixtures/golden-data");
 		for (const dir of ["chats", "graph"])
 			fs.cpSync(path.join(golden, dir), path.join(server.dataDir, dir), { recursive: true });
 		if (process.env.LH_E2E_MATH === "1")

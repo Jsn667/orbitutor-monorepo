@@ -4,7 +4,7 @@
  * 404 in production, outside hosted mode, or when R2_ENDPOINT is set.
  */
 
-import { handleFsUpload } from "@/src/server";
+import { handleFsUpload } from "@orbitutor/server/server/index.ts";
 
 export const dynamic = "force-dynamic";
 

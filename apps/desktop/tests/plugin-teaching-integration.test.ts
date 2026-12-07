@@ -20,15 +20,15 @@ globalThis.fetch = async () => { throw new Error("Unexpected network in teaching
 after(() => { globalThis.fetch = originalFetch; fs.rmSync(root, { recursive: true, force: true }); });
 
 // Configure storage BEFORE loading any module which reads app paths.
-const { createPluginHost } = await import("../src/server/plugin-host.ts");
-const { createPluginInference } = await import("../src/server/plugin-inference.ts");
-const { createPluginWorkerService } = await import("../src/agent/plugin-workers.ts");
-const { createPluginTaskRecordStore } = await import("../src/store/plugin-task-records.ts");
-const { createPluginBackgroundTool } = await import("../src/server/plugin-background-tools.ts");
-const { createTeacherAgent } = await import("../src/agent/teacher-agent.ts");
-const { chatStore } = await import("../src/store/chats.ts");
-const { jobStore } = await import("../src/store/jobs.ts");
-const { registerJobAbort, unregisterJobAbort, isJobLive } = await import("../src/agent/subagents/aborts.ts");
+const { createPluginHost } = await import("@orbitutor/server/server/plugin-host.ts");
+const { createPluginInference } = await import("@orbitutor/server/server/plugin-inference.ts");
+const { createPluginWorkerService } = await import("@orbitutor/server/agent/plugin-workers.ts");
+const { createPluginTaskRecordStore } = await import("@orbitutor/server/store/plugin-task-records.ts");
+const { createPluginBackgroundTool } = await import("@orbitutor/server/server/plugin-background-tools.ts");
+const { createTeacherAgent } = await import("@orbitutor/server/agent/teacher-agent.ts");
+const { chatStore } = await import("@orbitutor/server/store/chats.ts");
+const { jobStore } = await import("@orbitutor/server/store/jobs.ts");
+const { registerJobAbort, unregisterJobAbort, isJobLive } = await import("@orbitutor/server/agent/subagents/aborts.ts");
 const { projectView } = await import("@orbitutor/core/view");
 
 test("external teaching example composes native tools, validated workers, separate delivery and automatic native-record storage", { timeout: 10000 }, async t => {

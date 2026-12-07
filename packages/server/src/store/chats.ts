@@ -10,7 +10,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { createHash } from "node:crypto";
-import { chatsDir } from "#server/data-root.ts";
+import { PATHS } from "#server/config.ts";
 import { emit } from "@orbitutor/core/events";
 import type { ChatStore } from "@orbitutor/core/ports";
 import type { ChatRecord, ChatSettings, ChatSummary, ExtractionRunUsage, ImageSnapshot, PlanTree, SideChatThread, TurnUsage } from "@orbitutor/core/contracts";
@@ -18,11 +18,11 @@ import { CURRENT_CHAT_VERSION } from "@orbitutor/core/contracts";
 import type { LhMessage } from "@orbitutor/core/native-messages";
 import { activeProblemOf, danglingQuestionOf, problemCountOf } from "@orbitutor/core/native-messages";
 import { phaseAt3Lh } from "@orbitutor/core/phases";
-import { removeLeftoverTemps, writeFileAtomicSync } from "#server/store/atomic-write.ts";
+import { removeLeftoverTemps, writeFileAtomicSync } from "./atomic-write.ts";
 
 function chatFile(id: string): string {
 	if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new Error(`Invalid chat id: ${id}`);
-	return path.join(/* turbopackIgnore: true */ chatsDir(), `${id}.json`);
+	return path.join(/* turbopackIgnore: true */ PATHS.chats, `${id}.json`);
 }
 
 /** THE SILENCE LAW (push S6, 2026-10-02): chats-changed announces ONLY
@@ -46,7 +46,7 @@ function createChat(title: string, kind?: "practice"): ChatRecord {
 		// reads as teach — pre-practice records never migrate).
 		...(kind === "practice" ? { kind: "practice" as const } : {}),
 	};
-	fs.mkdirSync(chatsDir(), { recursive: true });
+	fs.mkdirSync(PATHS.chats, { recursive: true });
 	writeChat(record);
 	emit("chats-changed", {});
 	return { ...record, version: CURRENT_CHAT_VERSION }; // the in-memory twin of what landed on disk
@@ -120,9 +120,9 @@ export function chatSummaryOf(record: ChatRecord): ChatSummary | null {
 
 function listChats(): ChatSummary[] {
 	try {
-		fs.mkdirSync(chatsDir(), { recursive: true });
+		fs.mkdirSync(PATHS.chats, { recursive: true });
 		return fs
-			.readdirSync(/* turbopackIgnore: true */ chatsDir())
+			.readdirSync(/* turbopackIgnore: true */ PATHS.chats)
 			.filter((f) => f.endsWith(".json"))
 			.map((f) => getChat(f.slice(0, -5)))
 			.filter((r): r is ChatRecord => r !== null)

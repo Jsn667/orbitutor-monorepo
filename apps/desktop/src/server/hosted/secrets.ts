@@ -13,7 +13,7 @@
  * - `releaseUserSecrets`: drop a user's Models collection on eviction.
  */
 import { AUTH_PROVIDER_ENV_VARS } from "@orbitutor/core/auth-keys";
-import { configureHostedModels, evictHostedModels } from "../../agent/models.ts";
+import { configureHostedModels, evictHostedModels } from "@orbitutor/server/agent/models.ts";
 import { requireUser } from "./user-context.ts";
 import { getLoadedUserData } from "./user-data.ts";
 

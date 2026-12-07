@@ -3,13 +3,13 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ChangeEvent } from "react";
 import { WaypointsIcon } from "lucide-react";
 import { Hint } from "@/components/ui/hint";
-import { IMPORT_ACCEPT } from "@/lib/notes-import-limits.ts";
+import { IMPORT_ACCEPT } from "@orbitutor/server/lib/notes-import-limits.ts";
 import { useInteractionLayer, useInteractionLayers } from "@/components/interaction-layers";
 import { INTERACTION_LAYER_Z_BASE } from "@/components/host-dialog";
 import { createNotesImportQueue, EMPTY_IMPORT_QUEUE, notesPath } from "./notes-import-queue";
 import { hostedUploadsAvailable, uploadFile } from "@/lib/hosted-uploads";
 
-export { MAX_IMPORT_BYTES } from "@/lib/notes-import-limits.ts";
+export { MAX_IMPORT_BYTES } from "@orbitutor/server/lib/notes-import-limits.ts";
 export { notesPath } from "./notes-import-queue";
 
 // Transport-only types: never import the server's extraction/agent module here.

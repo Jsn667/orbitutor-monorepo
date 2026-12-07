@@ -14,10 +14,10 @@
  *
  * Desktop never calls these.
  */
-import { abortAllExtractions } from "../../agent/subagents/extraction.ts";
-import { fireAllJobAborts } from "../../agent/subagents/aborts.ts";
-import { abortAllTurns } from "../turn-runs.ts";
-import { disposeUserPlugins, initializePlugins } from "../plugins.ts";
+import { abortAllExtractions } from "@orbitutor/server/agent/subagents/extraction.ts";
+import { fireAllJobAborts } from "@orbitutor/server/agent/subagents/aborts.ts";
+import { abortAllTurns } from "@orbitutor/server/server/turn-runs.ts";
+import { disposeUserPlugins, initializePlugins } from "@orbitutor/server/server/plugins.ts";
 import { runAsUser, type UserContext } from "./user-context.ts";
 import { dropTenantState, tenantContext } from "./tenant.ts";
 

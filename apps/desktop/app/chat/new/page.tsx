@@ -1,5 +1,5 @@
 import { NewSession } from "@/components/new-session";
-import { readSettingsRecord, withPageUser } from "@/src/server";
+import { readSettingsRecord, withPageUser } from "@orbitutor/server/server/index.ts";
 import { slotsConfigured } from "@orbitutor/core";
 
 export const dynamic = "force-dynamic";

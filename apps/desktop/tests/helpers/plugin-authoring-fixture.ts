@@ -27,9 +27,11 @@ export function markdownAnchors(text: string): Set<string> {
 
 export function seedAuthoringReferenceFixture(root: string) {
 	const source = path.resolve(import.meta.dirname, "../..");
+	// The plugin sources live in @orbitutor/server.
+	const server = path.resolve(source, "../../packages/server");
 	for (const id of ["flashcards", "coding-questions", "drawing-pad", "rich-code-blocks", "ui-showcase"]) {
 		for (const name of [".gitignore", "README.md", "LICENSE", "THIRD-PARTY.md", "FSRS-LICENSE.txt", "manifest.json", "package.json", "package-lock.json", "tsconfig.json", "src", "scripts", "tests", "licenses"]) {
-			const from = path.join(source, "plugins", id, name);
+			const from = path.join(server, "plugins", id, name);
 			if (!fs.existsSync(from)) continue;
 			const to = path.join(root, "plugins", id, name);
 			fs.mkdirSync(path.dirname(to), { recursive: true }); fs.cpSync(from, to, { recursive: true });

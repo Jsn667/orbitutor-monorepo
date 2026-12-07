@@ -261,14 +261,14 @@ export async function makeRoom(control: MachineControl, incomingUserId: string, 
 /** True when one of the user's chats has a teacher turn or a compaction in
  * flight on this machine. */
 export async function defaultTurnsRunning(userId: string, epoch: number): Promise<boolean> {
-	const [{ isTurnRunning }, { compactionInFlight }] = await Promise.all([import("../turn-liveness.ts"), import("../compaction.ts")]);
+	const [{ isTurnRunning }, { compactionInFlight }] = await Promise.all([import("@orbitutor/server/server/turn-liveness.ts"), import("@orbitutor/server/server/compaction.ts")]);
 	const data = getLoadedUserData(userId);
 	return runAsUser({ userId, sessionId: "", epoch }, () => data.stores.chatStore.listChats().some((chat) => isTurnRunning(chat.id) || compactionInFlight(chat.id)));
 }
 
 /** True when one of the user's jobs has a live loop on this machine. */
 export async function defaultJobsRunning(userId: string, epoch: number): Promise<boolean> {
-	const { isJobLive } = await import("../../agent/subagents/aborts.ts");
+	const { isJobLive } = await import("@orbitutor/server/agent/subagents/aborts.ts");
 	const data = getLoadedUserData(userId);
 	return runAsUser({ userId, sessionId: "", epoch }, () => data.stores.chatStore.listChats().some((chat) => data.stores.jobStore.listJobs(chat.id).some((job) => isJobLive(job.id))));
 }

@@ -19,14 +19,14 @@ const routeCasesModule: string = "../e2e/isolation/route-cases.ts";
 // Typed locally: route-cases.ts imports @playwright/test, whose types (via
 // Electron's) break the desktop type program.
 const { ROUTE_CASES } = (await import(routeCasesModule)) as { ROUTE_CASES: Record<string, { methods: Record<string, { kind?: string } | undefined> }> };
-const { SETTINGS_SECTIONS } = await import("../src/server/settings-body.ts");
-const { claudeCodeEnabled, claudeCodeAvailable } = await import("../src/server/claude-code-config.ts");
-const { claudeCodeInstallationStatus } = await import("../src/server/claude-code.ts");
-const { createClaudeLauncher } = await import("../src/agent/claude-code/launch.ts");
-const { createWebSubscriptionOwner, webSubscriptionOwner, webSubscriptionsEnabled, webSubscriptionRequest } = await import("../src/server/web-subscriptions.ts");
-const { subscriptionControlsResponse } = await import("../src/server/web-subscription-http.ts");
-const { createPluginHost } = await import("../src/server/plugin-host.ts");
-type PluginHostDependencies = import("../src/server/plugin-host.ts").PluginHostDependencies;
+const { SETTINGS_SECTIONS } = await import("@orbitutor/server/server/settings-body.ts");
+const { claudeCodeEnabled, claudeCodeAvailable } = await import("@orbitutor/server/server/claude-code-config.ts");
+const { claudeCodeInstallationStatus } = await import("@orbitutor/server/server/claude-code.ts");
+const { createClaudeLauncher } = await import("@orbitutor/server/agent/claude-code/launch.ts");
+const { createWebSubscriptionOwner, webSubscriptionOwner, webSubscriptionsEnabled, webSubscriptionRequest } = await import("@orbitutor/server/server/web-subscriptions.ts");
+const { subscriptionControlsResponse } = await import("@orbitutor/server/server/web-subscription-http.ts");
+const { createPluginHost } = await import("@orbitutor/server/server/plugin-host.ts");
+type PluginHostDependencies = import("@orbitutor/server/server/plugin-host.ts").PluginHostDependencies;
 
 const app = path.resolve(import.meta.dirname, "..");
 const METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];

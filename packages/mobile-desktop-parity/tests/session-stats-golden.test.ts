@@ -21,7 +21,8 @@ import {
 } from "@/lib/session-stats";
 import { SessionModel, cliContextWindowOf, type LhMessage } from "@/lib/shared";
 
-const FORK = path.resolve(__dirname, "../../../apps/desktop");
+// The desktop's Node code (stores, server, fixtures) lives in @orbitutor/server.
+const FORK = path.resolve(__dirname, "../../server");
 const CHAT = "chat_mv27rrra_feff23b6";
 
 interface DesktopStats {

@@ -19,8 +19,8 @@ import * as path from "node:path";
 import { setImmediate } from "node:timers/promises";
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import puppeteer from "puppeteer-core";
-import { configureRegistryScope } from "../src/agent/registry-scope.ts";
-import { realHeadless } from "../src/agent/subagents/headless.ts";
+import { configureRegistryScope } from "@orbitutor/server/agent/registry-scope.ts";
+import { realHeadless } from "@orbitutor/server/agent/subagents/headless.ts";
 import {
 	ChromiumSandboxError,
 	DEMO_CHECK_DEFAULTS,
@@ -34,7 +34,7 @@ import {
 	hostedChromiumArgs,
 	hostedChromiumEnv,
 	isHostedPageRequestAllowed,
-} from "../src/agent/subagents/headless-hosted.ts";
+} from "@orbitutor/server/agent/subagents/headless-hosted.ts";
 
 // ─── A per-user registry scope (as src/server/hosted/tenant.ts installs) ─────
 

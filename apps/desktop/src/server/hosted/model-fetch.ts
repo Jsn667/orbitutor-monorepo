@@ -17,7 +17,7 @@
  */
 import dns from "node:dns";
 import { isIP, type LookupFunction } from "node:net";
-import { BlockedAddressError, createAddressCheckedAgent, isPublicAddress, safeFetch } from "../../agent/tools/safe-fetch.ts";
+import { BlockedAddressError, createAddressCheckedAgent, isPublicAddress, safeFetch } from "@orbitutor/server/agent/tools/safe-fetch.ts";
 
 /** A request to a non-public address was refused before it was sent. */
 export class BlockedModelAddressError extends Error {

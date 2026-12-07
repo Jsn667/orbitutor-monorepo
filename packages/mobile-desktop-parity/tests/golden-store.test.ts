@@ -19,7 +19,8 @@ import { makeTestStore } from "../../../apps/mobile/tests/helpers/local-store";
 
 jest.setTimeout(60_000);
 
-const FORK = path.resolve(__dirname, "../../../apps/desktop");
+// The desktop's Node code (stores, server, fixtures) lives in @orbitutor/server.
+const FORK = path.resolve(__dirname, "../../server");
 const GOLDEN = path.join(FORK, "tests/fixtures/golden-data");
 
 interface Desktop {

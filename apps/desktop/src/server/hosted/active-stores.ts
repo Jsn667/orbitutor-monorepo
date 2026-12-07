@@ -15,18 +15,18 @@
  * stores.ts did not reach before (keys.ts, custom-provider*.ts, plugin-host.ts,
  * …) import it directly: no import cycle, no new boot side effects.
  */
-import { chatStore } from "../../store/chats.ts";
-import { graphStore } from "../../store/graph.ts";
-import { sourceOrganizationStore } from "../../store/source-organization.ts";
-import { jobStore } from "../../store/jobs.ts";
-import { readFileAccessSettings, settingsStore } from "../../store/settings.ts";
-import { themeStore } from "../../store/themes.ts";
-import { authStore, readCustomAuth, writeCustomAuth } from "../../store/auth.ts";
-import { promptOverrides } from "../../store/prompt-overrides.ts";
-import { readRenderSettings, writeRenderSettings } from "../../store/render-settings.ts";
-import { assertGraphFormat, readGraphFormat } from "../../store/graph-format.ts";
-import { createPluginAgentRecordStore } from "../../store/plugin-agent-records.ts";
-import { createPluginTaskRecordStore, readPluginTaskRecord, recoverPluginTaskRecords } from "../../store/plugin-task-records.ts";
+import { chatStore } from "@orbitutor/server/store/chats.ts";
+import { graphStore } from "@orbitutor/server/store/graph.ts";
+import { sourceOrganizationStore } from "@orbitutor/server/store/source-organization.ts";
+import { jobStore } from "@orbitutor/server/store/jobs.ts";
+import { readFileAccessSettings, settingsStore } from "@orbitutor/server/store/settings.ts";
+import { themeStore } from "@orbitutor/server/store/themes.ts";
+import { authStore, readCustomAuth, writeCustomAuth } from "@orbitutor/server/store/auth.ts";
+import { promptOverrides } from "@orbitutor/server/store/prompt-overrides.ts";
+import { readRenderSettings, writeRenderSettings } from "@orbitutor/server/store/render-settings.ts";
+import { assertGraphFormat, readGraphFormat } from "@orbitutor/server/store/graph-format.ts";
+import { createPluginAgentRecordStore } from "@orbitutor/server/store/plugin-agent-records.ts";
+import { createPluginTaskRecordStore, readPluginTaskRecord, recoverPluginTaskRecords } from "@orbitutor/server/store/plugin-task-records.ts";
 import type {
 	AuthStore,
 	ChatStore,
@@ -43,8 +43,8 @@ import { getLoadedUserData } from "./user-data.ts";
 
 // Adapter helpers that hold no user data: a path check, and the atomic file
 // write the machine-wide model-catalog cache uses.
-export { safePluginDataDirectory } from "../../store/plugin-data-paths.ts";
-export { writeFileAtomicSync } from "../../store/atomic-write.ts";
+export { safePluginDataDirectory } from "@orbitutor/server/store/plugin-data-paths.ts";
+export { writeFileAtomicSync } from "@orbitutor/server/store/atomic-write.ts";
 
 /** Every store a user's data is reached through. Satisfies core/graph.ts's
  * GraphDeps structurally. The non-port members group the adapter functions

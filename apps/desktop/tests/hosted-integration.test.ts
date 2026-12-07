@@ -30,7 +30,7 @@ fs.mkdirSync(process.env.LH_DATA_DIR, { recursive: true });
 
 const { startTestDb } = await import("./helpers/hosted-pg.ts");
 const { startHostedSessions } = await import("./helpers/hosted-session.ts");
-const { startFakeProvider } = await import("./helpers/fake-openai-provider.ts");
+const { startFakeProvider } = await import("@orbitutor/server/testing/helpers/fake-openai-provider.ts");
 const { USER_A, USER_B } = await import("../e2e/stack/mock-oidc.ts");
 
 const REPLY = "Vectors have a size and a direction.";

@@ -5,11 +5,11 @@
  *
  *   npx tsx --env-file=.env.local scripts/backfill-graph.ts
  */
-import { chatStore } from "../src/store/chats.ts";
-import { graphStore } from "../src/store/graph.ts";
-import { createExtractionPipeline } from "../src/agent/subagents/extraction.ts";
+import { chatStore } from "@orbitutor/server/store/chats.ts";
+import { graphStore } from "@orbitutor/server/store/graph.ts";
+import { createExtractionPipeline } from "@orbitutor/server/agent/subagents/extraction.ts";
 import { getGraph } from "@orbitutor/core/graph";
-import { effectiveSettings } from "../src/server/stores.ts";
+import { effectiveSettings } from "@orbitutor/server/server/stores.ts";
 
 async function main() {
 	const only = process.argv[2]; // optional: extract just one chat id

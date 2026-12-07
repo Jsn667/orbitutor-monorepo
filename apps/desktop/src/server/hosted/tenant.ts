@@ -20,7 +20,7 @@
  *
  * Anchored on globalThis: Next compiles route modules separately.
  */
-import { configureRegistryScope } from "../../agent/registry-scope.ts";
+import { configureRegistryScope } from "@orbitutor/server/agent/registry-scope.ts";
 import { isHosted } from "./mode.ts";
 import { requireUser, runAsUser, type UserContext } from "./user-context.ts";
 

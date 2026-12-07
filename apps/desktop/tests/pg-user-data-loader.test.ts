@@ -10,8 +10,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
+import { GOLDEN_DATA_DIR } from "@orbitutor/server/testing/fixtures.ts";
 
-const FIXTURE = path.join(import.meta.dirname, "fixtures", "golden-data");
+const FIXTURE = GOLDEN_DATA_DIR;
 const TMP_DATA = fs.mkdtempSync(path.join(os.tmpdir(), "lh-pg-loader-"));
 fs.cpSync(FIXTURE, TMP_DATA, { recursive: true });
 process.env.LH_DATA_DIR = TMP_DATA;

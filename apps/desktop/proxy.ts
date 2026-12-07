@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { apiRequestRefusal } from "./src/server/desktop-access.ts";
+import { apiRequestRefusal } from "@orbitutor/server/server/desktop-access.ts";
 import { hostedRouteRefusal } from "./src/server/hosted/capabilities.ts";
 import { isHosted } from "./src/server/hosted/mode.ts";
 import { ensureOwnership, withOwnerHeaders } from "./src/server/hosted/ownership.ts";

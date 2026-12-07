@@ -7,8 +7,8 @@ import { parseHTML } from "linkedom";
 import { StatsBar as StatsBarBase } from "../components/stats-bar.tsx";
 import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
 function StatsBar(props: React.ComponentProps<typeof StatsBarBase>) { return <InteractionLayersProvider><StatsBarBase {...props} /></InteractionLayersProvider>; }
-import { CLAUDE_CODE_MODELS } from "../src/agent/claude-code/provider.ts";
-import { toModelDto } from "../src/server/model-catalog.ts";
+import { CLAUDE_CODE_MODELS } from "@orbitutor/server/agent/claude-code/provider.ts";
+import { toModelDto } from "@orbitutor/server/server/model-catalog.ts";
 import type { ModelCatalogResponse, TurnUsage } from "@orbitutor/core";
 
 const dom = parseHTML("<html><body></body></html>");

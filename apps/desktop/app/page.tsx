@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { Home } from "@/components/home";
-import { isHosted, readSettingsRecord } from "@/src/server";
+import { isHosted, readSettingsRecord } from "@orbitutor/server/server/index.ts";
 import { resolveSettings, slotsConfigured } from "@orbitutor/core";
 
 // Dynamic: the configured state is server-rendered into the page (the

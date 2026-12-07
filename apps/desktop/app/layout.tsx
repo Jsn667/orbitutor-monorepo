@@ -11,7 +11,7 @@ import UpdateBanner from "@/components/update-banner";
 import { PluginsProvider } from "@/components/plugins";
 import { CapabilitiesProvider } from "@/components/capabilities";
 import { HostedProvider } from "@/components/hosted/hosted-context";
-import { capabilityStates, defaultThemeBoot, hostedSessionUser, isHosted, optionalPageUser, readThemeBoot, withPageUser } from "@/src/server";
+import { capabilityStates, defaultThemeBoot, hostedSessionUser, isHosted, optionalPageUser, readThemeBoot, withPageUser } from "@orbitutor/server/server/index.ts";
 
 // Chrome = JetBrains Mono, teaching prose = Source Sans 3, titles = CMU
 // Serif (the bundled lh-cmu @font-face in globals.css — no CDN).

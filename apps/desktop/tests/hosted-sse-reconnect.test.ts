@@ -19,7 +19,7 @@ fs.mkdirSync(process.env.LH_DATA_DIR, { recursive: true });
 const { hostedSseResponse, turnStreamResponse, RECONNECT_FRAME } = await import("../src/server/hosted/sse.ts");
 const { closeSseClients, hasSseClients, resetShutdownStateForTests } = await import("../src/server/hosted/shutdown.ts");
 const { runAsUser } = await import("../src/server/hosted/user-context.ts");
-const { eventsResponse } = await import("../src/server/events-stream.ts");
+const { eventsResponse } = await import("@orbitutor/server/server/events-stream.ts");
 
 const saved = process.env.ORBITUTOR_HOSTED;
 afterEach(() => {

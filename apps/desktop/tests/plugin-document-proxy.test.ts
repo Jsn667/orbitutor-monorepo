@@ -7,8 +7,8 @@ import { NextRequest } from "next/server";
 // Installed Next retains this name for its Proxy matcher test helper.
 import { unstable_doesMiddlewareMatch as unstable_doesProxyMatch } from "next/experimental/testing/server";
 import { config, desktopProxy as proxy } from "../proxy.ts";
-import { createPluginDocumentConverter, MAX_DOCUMENT_BODY_BYTES } from "../src/server/plugin-documents.ts";
-import { createPluginDocumentRoute, createPluginTransport } from "../src/server/plugin-transport.ts";
+import { createPluginDocumentConverter, MAX_DOCUMENT_BODY_BYTES } from "@orbitutor/server/server/plugin-documents.ts";
+import { createPluginDocumentRoute, createPluginTransport } from "@orbitutor/server/server/plugin-transport.ts";
 
 const origin = "http://localhost";
 const documentPath = "/api/plugins/document-one/documents/markdown";

@@ -1,5 +1,5 @@
 import path from "node:path";
-import { configureChatsDir } from "@orbitutor/server/data-root";
+import { configureChatsDir } from "@orbitutor/server/data-root.ts";
 import { requireUserId } from "./user.ts";
 
 /** Node-only boot (instrumentation.ts imports it for the nodejs runtime). */

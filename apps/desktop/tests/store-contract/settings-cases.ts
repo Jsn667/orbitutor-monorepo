@@ -10,7 +10,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import { resolveSettings } from "@orbitutor/core/settings-resolution";
-import { parseAppearanceSettingsBody, parseCompactionSettingsBody } from "../../src/server/settings-body.ts";
+import { parseAppearanceSettingsBody, parseCompactionSettingsBody } from "@orbitutor/server/server/settings-body.ts";
 import type { SettingsHarness } from "./settings-harness.ts";
 
 const BLOCKED = /File-access configuration.*blocked/;

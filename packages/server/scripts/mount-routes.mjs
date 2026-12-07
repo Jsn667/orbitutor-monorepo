@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Mount @orbitutor/server's routes in a Next app (spike WS20).
+ * Mount @orbitutor/server's routes in a Next app.
  *
  *   node <server>/scripts/mount-routes.mjs <appDir> [--check]
  *
@@ -9,7 +9,7 @@
  * or excluded (a new shared route cannot be forgotten). For each included
  * route it writes <appDir>/app<path>/route.ts:
  *
- *   import * as route from "@orbitutor/server/routes/<module>";
+ *   import * as route from "@orbitutor/server/routes/<module>.ts";
  *   import { mount } from "<relative>/server/mount.ts";
  *   export const GET = mount(route.GET);
  *   export const dynamic = "force-dynamic";   // segment config must be a literal here
@@ -41,12 +41,13 @@ function render(urlPath, spec, target) {
 	if (!wrapper.startsWith(".")) wrapper = `./${wrapper}`;
 	return [
 		HEADER,
-		`import * as route from "@orbitutor/server/routes/${spec.module}";`,
+		`import * as route from "@orbitutor/server/routes/${spec.module}.ts";`,
 		`import { mount } from "${wrapper}";`,
 		"",
 		...spec.methods.map((m) => `export const ${m} = mount(route.${m});`),
 		...(spec.dynamic ? [`export const dynamic = ${JSON.stringify(spec.dynamic)};`] : []),
 		...(spec.runtime ? [`export const runtime = ${JSON.stringify(spec.runtime)};`] : []),
+		...(spec.maxDuration ? [`export const maxDuration = ${JSON.stringify(spec.maxDuration)};`] : []),
 		"",
 	].join("\n");
 }

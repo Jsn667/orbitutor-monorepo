@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { isHosted, signInButtons } from "@/src/server";
+import { isHosted, signInButtons } from "@orbitutor/server/server/index.ts";
 import { LhMark } from "@/components/lh-mark";
 import { SignInButton } from "./sign-in-button";
 

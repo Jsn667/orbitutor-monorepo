@@ -6,17 +6,17 @@ import { describe, it } from "node:test";
 import { Type } from "typebox";
 import { createFauxCore, fauxAssistantMessage, fauxText, fauxToolCall, normalizeContext, type Model, type SimpleStreamOptions } from "@earendil-works/pi-ai";
 import { streamSimple as streamCodex } from "@earendil-works/pi-ai/api/openai-codex-responses";
-import { APP_IDENTITY, piEngineForSpec, piModels, type PiEngine } from "../src/agent/models.ts";
-import { buildOpenAiCompatibleProvider } from "../src/server/custom-provider.ts";
-import { createPluginWorkerService } from "../src/agent/plugin-workers.ts";
-import { createProberAgent, createTeacherAgent, createPracticeAgent, type AgentBuildOptions } from "../src/agent/teacher-agent.ts";
-import { streamSideAnswer } from "../src/agent/side-chat.ts";
-import { CLAUDE_CODE_PROVIDER } from "../src/agent/claude-code/constants.ts";
-import { runSubagent } from "../src/agent/subagents/pi-run.ts";
-import { healToolRecord } from "../src/agent/tools/heal.ts";
+import { APP_IDENTITY, piEngineForSpec, piModels, type PiEngine } from "@orbitutor/server/agent/models.ts";
+import { buildOpenAiCompatibleProvider } from "@orbitutor/server/server/custom-provider.ts";
+import { createPluginWorkerService } from "@orbitutor/server/agent/plugin-workers.ts";
+import { createProberAgent, createTeacherAgent, createPracticeAgent, type AgentBuildOptions } from "@orbitutor/server/agent/teacher-agent.ts";
+import { streamSideAnswer } from "@orbitutor/server/agent/side-chat.ts";
+import { CLAUDE_CODE_PROVIDER } from "@orbitutor/server/agent/claude-code/constants.ts";
+import { runSubagent } from "@orbitutor/server/agent/subagents/pi-run.ts";
+import { healToolRecord } from "@orbitutor/server/agent/tools/heal.ts";
 import type { ModelCatalogResponse } from "@orbitutor/core/contracts/models";
-import { createPluginInference } from "../src/server/plugin-inference.ts";
-import { createPluginTaskRecordStore } from "../src/store/plugin-task-records.ts";
+import { createPluginInference } from "@orbitutor/server/server/plugin-inference.ts";
+import { createPluginTaskRecordStore } from "@orbitutor/server/store/plugin-task-records.ts";
 import metadata from "../package.json" with { type: "json" };
 
 // Pin the published routes rather than deriving expectations from the same SDK.

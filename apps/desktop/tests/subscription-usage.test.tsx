@@ -4,13 +4,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { renderWithInteractionLayers as renderToStaticMarkup } from "./interaction-layer-render.tsx";
 import { subscriptionLabel, subscriptionLabels, isSubscriptionModel, type TurnUsage } from "@orbitutor/core";
-import { sessionCost, callCost } from "../src/server/pricing.ts";
+import { sessionCost, callCost } from "@orbitutor/server/server/pricing.ts";
 import { graphCostSummary } from "@orbitutor/core/cost-summary";
 import { planCostLabel } from "../components/usage-format.ts";
 import { StatsBar } from "../components/stats-bar.tsx";
 import { ModelMenuList } from "../components/settings/model-menu.tsx";
-import { toModelDto } from "../src/server/model-catalog.ts";
-import { piModels } from "../src/agent/models.ts";
+import { toModelDto } from "@orbitutor/server/server/model-catalog.ts";
+import { piModels } from "@orbitutor/server/agent/models.ts";
 const step = { inputTokens: 1000, outputTokens: 100, cacheReadTokens: undefined, cacheWriteTokens: undefined, reasoningTokens: undefined };
 const turn = (model: string, id: string): TurnUsage => ({ id, messageId: id, at: "2026-10-24T00:00:00Z", model, steps: [step] });
 

@@ -67,7 +67,7 @@ function fixture(run: (root: string) => void) {
 		write("docs/archive/plugin-implementation-history.md", "REPOSITORY_ONLY_HISTORY_SENTINEL");
 		write("LICENSE", fs.readFileSync(path.join(source, "LICENSE"), "utf8"));
 		for (const doc of AUTHORING_DOCS) write(`docs/${doc}`, fs.readFileSync(path.join(source, "docs", doc), "utf8"));
-		for (const file of ["SKILL.md", "README.md"]) write(`skills/orbitutor-plugins/${file}`, fs.readFileSync(path.join(source, "skills/orbitutor-plugins", file), "utf8"));
+		for (const file of ["SKILL.md", "README.md"]) write(`skills/orbitutor-plugins/${file}`, fs.readFileSync(path.join(source, "../../packages/server/skills/orbitutor-plugins", file), "utf8"));
 		for (const id of AUTHORING_EXAMPLES) fs.cpSync(path.join(source, "examples/plugins", id), path.join(root, "examples/plugins", id), { recursive: true });
 		write("scripts/build-plugin-types.mjs", `import fs from 'node:fs';const p=process.argv[2];fs.mkdirSync(p,{recursive:true});fs.writeFileSync(p+'/package.json',JSON.stringify({name:'orbitutor-plugin-api',version:'1.0.0'}));fs.writeFileSync(p+'/index.d.ts','export interface Example {}');`);
 		write("docs/not-authoring.md", "not bundled"); write("data/private.json", "AUTHORING_PRIVATE_SENTINEL_9b1f"); write("auth.json", "AUTHORING_PRIVATE_SENTINEL_9b1f");
@@ -86,7 +86,7 @@ it("produces the complete rooted skill, matching versions, current example layou
 	for (const id of AUTHORING_PROJECTS) {
 		const prefix = `orbitutor-plugins/plugins/${id}/`;
 		const names = [...entries.keys()].filter(name => name.startsWith(prefix));
-		const tracked = execFileSync("git", ["ls-files", `plugins/${id}`], { cwd: path.resolve(import.meta.dirname, ".."), encoding: "utf8" }).trim().split("\n").filter(Boolean);
+		const tracked = execFileSync("git", ["ls-files", `plugins/${id}`], { cwd: path.resolve(import.meta.dirname, "../../../packages/server"), encoding: "utf8" }).trim().split("\n").filter(Boolean);
 		assert.deepEqual(names.map(name => name.slice("orbitutor-plugins/".length)).sort(), tracked.sort(), `Complete canonical project: ${id}`);
 		assert.ok(names.some(name => name.startsWith(prefix + "src/")), id);
 		for (const name of names) {
