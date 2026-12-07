@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { PATHS, GRAPH_FORMAT_FILE, RENDER_SETTINGS_FILE } from "#server/config.ts";
-import packageJson from "../../../../apps/desktop/package.json";
+import { appInfo } from "#server/app-info.ts";
 import { emit, subscribe } from "@orbitutor/core/events";
 import { createPluginAgentService } from "../agent/plugin-agents.ts";
 import { createPluginWorkerService } from "../agent/plugin-workers.ts";
@@ -107,7 +107,7 @@ function createRuntime(paths: PluginPaths, userId?: string): Runtime {
 	});
 	const installationErrors: Record<string, string> = Object.create(null);
 	const host = createPluginHost({
-		directory: paths.directory, core: coreForUser, appVersion: packageJson.version, installationErrors,
+		directory: paths.directory, core: coreForUser, appVersion: appInfo().version, installationErrors,
 		// The process-global runtime owns one admission slot across all plugins
 		// and every separately compiled Next route module.
 		convertDocument: createPluginDocumentConverter().convert,

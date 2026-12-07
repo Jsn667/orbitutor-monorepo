@@ -16,7 +16,7 @@ import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { type ModelRole } from "#server/config.ts";
 import { DEFAULT_THINKING_ORDER } from "@orbitutor/core/settings";
 import { AUTH_PROVIDER_ENV_VARS, AUTH_PROVIDER_KEYS } from "@orbitutor/core/auth-keys";
-import packageMetadata from "../../../../apps/desktop/package.json" with { type: "json" };
+import { appInfo, type AppInfo } from "#server/app-info.ts";
 import { chatGPTModel } from "./chatgpt-bridge.ts";
 import { chatGPTStream } from "./chatgpt-stream.ts";
 import type { ChatGPTDispatchLifecycle } from "./chatgpt-request-cycle.ts";
@@ -26,11 +26,19 @@ import { nativeSubscriptionId, nativeSubscriptionModel } from "./subscription-br
 import { nativeSubscriptionStream } from "./subscription-stream.ts";
 
 /** App identity is immutable and shared by Models and every native Agent.
- * Agent's default Pi attribution otherwise overrides the Models identity. */
-export const APP_IDENTITY = Object.freeze({
-	userAgent: Object.freeze({ custom: `orbitutor/${packageMetadata.version}` }),
-	attribution: Object.freeze({ name: packageMetadata.name, url: packageMetadata.homepage }),
-});
+ * Agent's default Pi attribution otherwise overrides the Models identity.
+ * Built from the app's configured info (configureAppInfo), once per value. */
+let identity: { info: Readonly<AppInfo>; value: Readonly<{ userAgent: Readonly<{ custom: string }>; attribution: Readonly<{ name: string; url: string }> }> } | undefined;
+export function appIdentity() {
+	const info = appInfo();
+	if (identity?.info !== info) {
+		identity = { info, value: Object.freeze({
+			userAgent: Object.freeze({ custom: `orbitutor/${info.version}` }),
+			attribution: Object.freeze({ name: "orbitutor", url: info.homepage }),
+		}) };
+	}
+	return identity.value;
+}
 
 /**
  * The one engine factory every agent's model comes from (the pi-ai swap,
@@ -160,7 +168,7 @@ function hostedSource(): HostedModelsSource {
 
 function hostedCollection(userId: string, source: HostedModelsSource): MutableModels {
 	const models = createModels({
-		identity: APP_IDENTITY,
+		identity: appIdentity(),
 		authContext: {
 			env: async (name) => (AUTH_PROVIDER_ENV_VARS.has(name) ? source.credential(userId, name) : undefined),
 			fileExists: async () => false,
@@ -194,7 +202,7 @@ function hostedModels(): MutableModels {
 export function piModels(): MutableModels {
 	if (hostedMode()) return hostedModels();
 	if (!collection) {
-		collection = createModels({ identity: APP_IDENTITY });
+		collection = createModels({ identity: appIdentity() });
 		for (const provider of builtinProviders()) {
 			// Keep the native Bedrock implementation reachable by standalone tracing.
 			// Pi's default Node-only loader hides this import from bundlers. Only

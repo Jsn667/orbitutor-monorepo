@@ -6,7 +6,7 @@ import { describe, it } from "node:test";
 import { Type } from "typebox";
 import { createFauxCore, fauxAssistantMessage, fauxText, fauxToolCall, normalizeContext, type Model, type SimpleStreamOptions } from "@earendil-works/pi-ai";
 import { streamSimple as streamCodex } from "@earendil-works/pi-ai/api/openai-codex-responses";
-import { APP_IDENTITY, piEngineForSpec, piModels, type PiEngine } from "@orbitutor/server/agent/models.ts";
+import { appIdentity, piEngineForSpec, piModels, type PiEngine } from "@orbitutor/server/agent/models.ts";
 import { buildOpenAiCompatibleProvider } from "@orbitutor/server/server/custom-provider.ts";
 import { createPluginWorkerService } from "@orbitutor/server/agent/plugin-workers.ts";
 import { createProberAgent, createTeacherAgent, createPracticeAgent, type AgentBuildOptions } from "@orbitutor/server/agent/teacher-agent.ts";
@@ -67,9 +67,9 @@ async function closed<T>(run: () => Promise<T>): Promise<T> {
 
 describe("native app and conversation identity", { concurrency: false }, () => {
 	it("shares one deeply frozen metadata-derived identity, without mutable conversation state", () => {
-		assert.deepEqual(APP_IDENTITY, { userAgent: { custom: `orbitutor/${metadata.version}` }, attribution: { name: metadata.name, url: metadata.homepage } });
-		for (const value of [APP_IDENTITY, APP_IDENTITY.userAgent, APP_IDENTITY.attribution]) assert.ok(Object.isFrozen(value));
-		assert.ok(!Object.hasOwn(APP_IDENTITY, "sessionId"));
+		assert.deepEqual(appIdentity(), { userAgent: { custom: `orbitutor/${metadata.version}` }, attribution: { name: metadata.name, url: metadata.homepage } });
+		for (const value of [appIdentity(), appIdentity().userAgent, appIdentity().attribution]) assert.ok(Object.isFrozen(value));
+		assert.ok(!Object.hasOwn(appIdentity(), "sessionId"));
 	});
 
 	it("reconstructed prober/teacher/practice Agents reuse the exact chat id across tool rounds", async () => {
@@ -77,13 +77,13 @@ describe("native app and conversation identity", { concurrency: false }, () => {
 			for (const factory of factories) {
 				const { engine, requests } = recordingEngine();
 				const agent = factory({ engine, chatId, tools: { again } });
-				assert.equal(agent.identity, APP_IDENTITY);
+				assert.equal(agent.identity, appIdentity());
 				assert.equal(agent.sessionId, chatId);
 				await agent.prompt("offline");
 				assert.equal(requests.length, 2);
 				for (const options of requests) {
 					assert.equal(options.sessionId, chatId);
-					assert.deepEqual(options.identity, APP_IDENTITY);
+					assert.deepEqual(options.identity, appIdentity());
 					assert.ok(options.signal instanceof AbortSignal);
 					assert.equal(options.apiKey, undefined);
 				}
@@ -105,7 +105,7 @@ describe("native app and conversation identity", { concurrency: false }, () => {
 			assert.notEqual(id, "chat_shared_debug_only");
 			assert.ok(!ids.has(id));
 			ids.add(id);
-			for (const options of requests) { assert.equal(options.sessionId, id); assert.deepEqual(options.identity, APP_IDENTITY); }
+			for (const options of requests) { assert.equal(options.sessionId, id); assert.deepEqual(options.identity, appIdentity()); }
 			assert.ok(result.newMessages.some((m) => m.role === "toolResult" && typeof m.durationMs === "number"), "new native tool duration fields are preserved");
 			assert.ok(result.newMessages.some((m) => m.role === "assistant" && typeof m.durationMs === "number"), "new native assistant duration fields are preserved");
 		}
@@ -296,7 +296,7 @@ describe("native app and conversation identity", { concurrency: false }, () => {
 			// serializer directly rather than adding an OAuth configuration path.
 			assert.equal(engine.model.api, "openai-codex-responses");
 			const result = await streamCodex(engine.model as Model<"openai-codex-responses">, normalizeContext({ messages: [{ role: "user", content: "offline", timestamp: 1 }] }), {
-				apiKey, sessionId, identity: APP_IDENTITY,
+				apiKey, sessionId, identity: appIdentity(),
 				onPayload: (value) => { payload = value; throw new Error("CLOSED: payload captured"); },
 			}).result();
 			assert.ok(payload, result.errorMessage);

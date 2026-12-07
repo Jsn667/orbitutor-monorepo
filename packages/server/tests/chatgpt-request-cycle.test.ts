@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { type Model } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
 import type { AgentEvent, AgentMessage } from "@earendil-works/pi-agent-core";
-import { piModels, piEngineForSpec, APP_IDENTITY } from "../src/agent/models.ts";
+import { piModels, piEngineForSpec, appIdentity } from "../src/agent/models.ts";
 import { refreshChatGPTModels, chatGPTScopeCurrent } from "../src/agent/chatgpt-bridge.ts";
 import { ChatGPTRequestCycle } from "../src/agent/chatgpt-request-cycle.ts";
 import { createTeacherAgent } from "../src/agent/teacher-agent.ts";
@@ -48,7 +48,7 @@ before(() => {
   const request = new Request(input, init);
   assert.equal(request.url, "https://api.openai.com/v1/responses");
   assert.equal(request.headers.get("authorization"), "Bearer dummy-oauth-native");
-  assert.equal(request.headers.get("user-agent"), APP_IDENTITY.userAgent.custom);
+  assert.equal(request.headers.get("user-agent"), appIdentity().userAgent.custom);
   const body = JSON.parse(await request.text()); assert.equal(body.model, model.id); assert.equal(body.store, false);
   fetches++;
   if (cut === "afterFetch") { cut = "none"; revoke(); throw new Error("admitted local abort"); }

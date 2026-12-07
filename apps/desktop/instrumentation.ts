@@ -2,6 +2,11 @@
  * must not prevent access to existing learning data or teaching/practice. */
 export async function register() {
 	if (process.env.NEXT_RUNTIME === "nodejs") {
+		// The desktop's registrations into the shared packages (app info, …).
+		// Hosted mode still runs from this app until restructure D2 and keeps
+		// the same registrations, so its behaviour is unchanged.
+		const { bootDesktop } = await import("./src/server/boot.ts");
+		bootDesktop();
 		if (process.env.ORBITUTOR_HOSTED === "1") {
 			// Hosted: every seam is configured in one place (boot checks, the
 			// user-data loader, the lifecycle, the drain). No user exists at
