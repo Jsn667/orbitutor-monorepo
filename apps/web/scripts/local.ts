@@ -2,14 +2,13 @@
  * `npm run dev:web` (root) or `npm run local -w @orbitutor/web`: the web app
  * on this machine in one command. Ctrl-C stops everything it started.
  *
- * 1. Writes apps/web/.env.hosted.local on first run (from .env.hosted.example,
- *    with fresh secrets and data folders under .hosted-dev/), and fills any
- *    required value that is still empty. It never changes a value you set.
+ * 1. Writes apps/web/.env.local on first run (from .env.example, with fresh
+ *    secrets and data folders under .hosted-dev/), and fills any required
+ *    value that is still empty. It never changes a value you set.
  * 2. Starts the throwaway Postgres (scripts/db.mjs) and applies migrations.
  * 3. Sign-in: real Google when GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are
  *    set; otherwise the mock provider from `dev-idp`, which signs every
- *    login in as dev@orbitutor.test. Values come from the shell, then
- *    .env.local (yours), then .env.hosted.local (written by this script).
+ *    login in as dev@orbitutor.test. The shell wins over .env.local.
  * 4. Runs `npm run dev`'s steps and starts the server, waits for
  *    /api/healthz, opens the browser (--no-open to skip). Ctrl-C lets the
  *    server drain for up to 10 s, then kills it; a second Ctrl-C kills it now.
@@ -36,9 +35,10 @@ import {
 
 const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DEV_DIR = path.join(APP, ".hosted-dev");
-const ENV_FILE = path.join(APP, ".env.hosted.local");
-const EXAMPLE_FILE = path.join(APP, ".env.hosted.example");
-const LOCAL_ENV_FILE = path.join(APP, ".env.local");
+const ENV_FILE = path.join(APP, ".env.local");
+const EXAMPLE_FILE = path.join(APP, ".env.example");
+// The env file before it was merged into .env.local (see ensureEnvFile).
+const LEGACY_ENV_FILE = path.join(APP, ".env.hosted.local");
 const PORT = Number(process.env.PORT ?? 3000);
 const IDP_PORT = Number(process.env.DEV_IDP_PORT ?? 54330);
 const DEV_EMAIL = process.env.DEV_USER_EMAIL ?? "dev@orbitutor.test";
@@ -58,10 +58,30 @@ const PROXY_ENV_VARS = [
 const say = (text: string) => console.log(`\x1b[1m[web]\x1b[0m ${text}`);
 const secret = () => randomBytes(32).toString("base64");
 
-/** Create or complete .env.hosted.local; returns its values. */
+/** Set NAME=value in env-file text: replace its line, or append one. */
+function setValue(text: string, name: string, value: string): string {
+	const line = new RegExp(`^${name}=.*$`, "m");
+	const entry = `${name}=${value}`;
+	return line.test(text) ? text.replace(line, () => entry) : `${text.trimEnd()}\n${entry}\n`;
+}
+
+/**
+ * Create or complete apps/web/.env.local, the web app's one env file
+ * (git-ignored; Next loads it too). The first run copies .env.example; every
+ * run fills required values that are still empty. A value you set is never
+ * changed. An older .env.hosted.local is merged in (its values, then this
+ * file's non-empty ones on top) and removed, keeping its secrets: a new
+ * ORBITUTOR_KEK_V1 would make the keys saved in the dev database unreadable.
+ */
 function ensureEnvFile(): Record<string, string> {
-	const created = !fs.existsSync(ENV_FILE);
-	let text = fs.readFileSync(created ? EXAMPLE_FILE : ENV_FILE, "utf8");
+	const exists = fs.existsSync(ENV_FILE);
+	const legacy = fs.existsSync(LEGACY_ENV_FILE);
+	let text = fs.readFileSync(legacy ? LEGACY_ENV_FILE : exists ? ENV_FILE : EXAMPLE_FILE, "utf8");
+	if (legacy && exists) {
+		for (const [name, value] of Object.entries(parseEnv(fs.readFileSync(ENV_FILE, "utf8")))) {
+			if (value) text = setValue(text, name, value);
+		}
+	}
 	const defaults: Record<string, () => string> = {
 		BETTER_AUTH_SECRET: secret,
 		ORBITUTOR_KEK_V1: secret,
@@ -71,40 +91,23 @@ function ensureEnvFile(): Record<string, string> {
 	};
 	const filled: string[] = [];
 	for (const [name, value] of Object.entries(defaults)) {
-		const line = new RegExp(`^${name}=(.*)$`, "m");
-		const match = line.exec(text);
-		if (match?.[1]?.trim()) continue;
-		const entry = `${name}=${value()}`;
-		text = match ? text.replace(line, entry) : `${text.trimEnd()}\n${entry}\n`;
+		if (parseEnv(text)[name]) continue;
+		text = setValue(text, name, value());
 		filled.push(name);
 	}
-	if (created || filled.length > 0) {
-		fs.writeFileSync(ENV_FILE, text, { mode: 0o600 });
+	if (!exists || legacy || filled.length > 0) {
+		fs.writeFileSync(ENV_FILE, text);
+		fs.chmodSync(ENV_FILE, 0o600); // it holds secrets
+		if (legacy) fs.rmSync(LEGACY_ENV_FILE);
 		say(
-			created
-				? `created ${path.relative(process.cwd(), ENV_FILE)} with fresh secrets`
-				: `filled ${filled.join(", ")} in .env.hosted.local`,
+			legacy
+				? "merged .env.hosted.local into apps/web/.env.local (one env file now)"
+				: !exists
+					? "created apps/web/.env.local from .env.example with fresh secrets"
+					: `filled ${filled.join(", ")} in apps/web/.env.local`,
 		);
 	}
 	return parseEnv(text) as Record<string, string>;
-}
-
-const LOCAL_ENV_TEMPLATE = `# Your own values for \`npm run dev:web\` (git-ignored). They win over
-# .env.hosted.local, which the script writes and manages.
-
-# Real Google sign-in. Leave empty to use the mock sign-in (dev@orbitutor.test).
-# OAuth client type "Web application", redirect URI:
-#   http://localhost:3000/api/auth/callback/google
-GOOGLE_CLIENT_ID=
-GOOGLE_CLIENT_SECRET=
-`;
-
-/** apps/web/.env.local, where Next and most people put their own values.
- *  Written on first run with the Google fields empty, ready to fill in. */
-function readLocalEnv(): Record<string, string> {
-	if (!fs.existsSync(LOCAL_ENV_FILE))
-		fs.writeFileSync(LOCAL_ENV_FILE, LOCAL_ENV_TEMPLATE, { mode: 0o600 });
-	return parseEnv(fs.readFileSync(LOCAL_ENV_FILE, "utf8")) as Record<string, string>;
 }
 
 function portFree(port: number): Promise<boolean> {
@@ -178,7 +181,6 @@ async function main() {
 
 	const env: NodeJS.ProcessEnv = {
 		...file,
-		...readLocalEnv(),
 		...process.env,
 		PORT: String(PORT),
 		BETTER_AUTH_URL: base,

@@ -1,6 +1,6 @@
 /**
  * The hosted-mode environment variables (docs/web-app/PLAN.md, "Env";
- * documented in apps/web/.env.hosted.example). Names only, plus a reader
+ * documented in apps/web/.env.example). Names only, plus a reader
  * that refuses a missing value. Format checks belong to the stream that uses
  * the variable.
  */

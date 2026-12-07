@@ -4,7 +4,7 @@
 #   docker compose -f apps/web/docker-compose.hosted.yml up -d
 #
 # Postgres listens on the same port, with the same roles, as `npm run db`, so the
-# URLs in .env.hosted.example work with either. Dev credentials only.
+# URLs in .env.example work with either. Dev credentials only.
 services:
   postgres:
     image: postgres:17

@@ -26,7 +26,7 @@ web app always installs them, and the desktop never does.
 | `tenant.ts` | (WS5) `tenantGlobal(key, create)`: a registry's state: the current user's instance (no user throws); `tenantLocal(create)` for closure-held service state; `eachTenant(body)` re-enters every user with state (machine-wide callbacks); `tenantContext(userId)`, `dropTenantState(userId)`. `hostedRegistryScope` is the package's registry scope (`registryState`/`registryLocal`/`eachRegistryScope`). |
 | `event-scope.ts` | (WS5) `ensureHostedEventScope()` installs `configureEventScope(() => currentUser()?.userId)` on the core bus; `deliverableTo(userId, event, meta)`; `MACHINE_WIDE_EVENTS` (empty: unscoped events reach no hosted client). |
 | `user-runtime.ts` | (WS5) Lifecycle hooks for the loader / WS3: `initializeUserRuntime(ctx)` (create + start the user's plugin runtime at load) and `disposeUserRuntime(userId)` (abort the user's turns, jobs and extraction runs, dispose their plugin runtime, drop their registry state; call before flushing and unregistering their data). |
-| `env.ts` | `HOSTED_ENV_VARS`, `HOSTED_TEST_ENV_VARS`, `requireEnv(name)`, `optionalEnv(name)`. The variables are documented in `apps/web/.env.hosted.example`. |
+| `env.ts` | `HOSTED_ENV_VARS`, `HOSTED_TEST_ENV_VARS`, `requireEnv(name)`, `optionalEnv(name)`. The variables are documented in `apps/web/.env.example`. |
 | `with-user.ts` (WS1) | `withUser(handler)`: CSRF (403) → session row (401) → `ensureOwnership` (claims, loads) → `runAsUser` → handler → `flush()` for POST/PUT/PATCH/DELETE. Wraps every `app/api/**` handler except `app/api/auth/[...all]`. |
 | `auth.ts` (WS1) | Better Auth instance (`getAuth()`, pg Pool on `DATABASE_URL`), `getSession(headers)` (database lookup on every call, no cookie cache), `requireSession()` for server components (redirects to `/sign-in`). |
 | `auth-providers.ts` (WS1) | Provider registry → Better Auth `socialProviders` / `genericOAuth`; `AUTH_PROVIDERS` enables entries; `mock-oidc` only with `ORBITUTOR_E2E=1` outside production (`assertHostedAuthConfig`, run at boot from `instrumentation.ts`). |
@@ -84,7 +84,7 @@ Tests: `tests/helpers/in-memory-user-data.ts` is a test-only loader.
   MinIO with bucket `orbitutor`, and the navikt mock OAuth2 server, for CI and
   Docker users.
 - `npm run dev -w @orbitutor/web`: `next dev`, loading
-  `apps/web/.env.hosted.local` (copy `.env.hosted.example`).
+  `apps/web/.env.local` (copy `.env.example`, or run `npm run dev:web`).
 
 ## Authentication (WS1)
 

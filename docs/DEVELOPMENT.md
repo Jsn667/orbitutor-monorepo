@@ -94,11 +94,11 @@ One command, no keys, no cost. It starts Postgres, applies the migrations, start
 npm run dev:web
 ```
 
-One command; Ctrl-C stops everything it started. It installs what changed (like `npm run dev`), writes `apps/web/.env.hosted.local` on the first run (fresh secrets, data folders under `apps/web/.hosted-dev/`), starts Postgres, applies the migrations, starts the sign-in provider and the server, and opens <http://localhost:3000> once `/api/healthz` answers. Then: the sign-in page, onboarding (pick a provider, paste a key), the chat.
+One command; Ctrl-C stops everything it started. It installs what changed (like `npm run dev`), writes `apps/web/.env.local`, the web app's one env file, on the first run (a copy of `apps/web/.env.example` with fresh secrets and data folders under `apps/web/.hosted-dev/`), starts Postgres, applies the migrations, starts the sign-in provider and the server, and opens <http://localhost:3000> once `/api/healthz` answers. Then: the sign-in page, onboarding (pick a provider, paste a key), the chat.
 
-- **Sign-in:** without Google credentials it uses the mock provider, which signs every login in as `dev@orbitutor.test`. To sign in with a real Google account, fill in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `apps/web/.env.local` (the first run creates it with both empty; it wins over `.env.hosted.local`): an OAuth client of type "Web application" with redirect URI `http://localhost:3000/api/auth/callback/google`, and while the consent screen is in Testing, your account listed as a test user. The next start uses Google.
+- **Sign-in:** without Google credentials it uses the mock provider, which signs every login in as `dev@orbitutor.test`. To sign in with a real Google account, fill in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `apps/web/.env.local`: an OAuth client of type "Web application" with redirect URI `http://localhost:3000/api/auth/callback/google`, and while the consent screen is in Testing, your account listed as a test user. The next start uses Google.
 - Provider keys and proxy variables in your shell are left out of the server's environment (the web app refuses to start with them; users bring their own keys).
-- The data stays between runs. Start over: delete `apps/web/.hosted-dev/` (the env file can stay).
+- The data stays between runs. Start over: delete `apps/web/.hosted-dev/` (the env file can stay). To set up by hand instead, copy `apps/web/.env.example` to `apps/web/.env.local` and fill it in; the comments explain each value.
 - Options: `PORT=3002 npm run dev:web` (Google's redirect URI must then use that port); `npm run local -w @orbitutor/web -- --no-open` skips the Nix shell and installs and does not open the browser.
 - The pieces one at a time, as the script runs them: `npm run db`, `npm run migrate`, `npm run dev-idp` (prints the mock sign-in variables) and `npm run dev`, each `-w @orbitutor/web`; `npm run db:stop -w @orbitutor/web` stops Postgres.
 

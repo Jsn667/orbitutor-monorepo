@@ -4,7 +4,7 @@
  * e2e harness's mock OpenID Connect provider (oauth2-mock-server) on a fixed
  * port and signs every login in as one dev user, with no login screen.
  *
- * Add the printed variables to apps/web/.env.hosted.local, then run
+ * Add the printed variables to apps/web/.env.local, then run
  * `npm run dev -w @orbitutor/web`. Test-only: the app refuses the
  * mock-oidc provider unless ORBITUTOR_E2E=1 and NODE_ENV is not production
  * (server/test-mode.ts).
@@ -22,7 +22,7 @@ const idp = await startMockOidc({ users: [user], host: "127.0.0.1", port });
 
 console.log(`Mock sign-in provider running at ${idp.issuer}; every login signs in as ${email}.
 
-Add to apps/web/.env.hosted.local:
+Add to apps/web/.env.local:
 
 ORBITUTOR_E2E=1
 AUTH_PROVIDERS=mock-oidc
