@@ -103,13 +103,26 @@ test("a replayed code without PKCE hits the single-use hook", async () => {
 	const replay = await post();
 	expect(replay.status).toBe(400);
 	expect(((await replay.json()) as { error?: string }).error).toBe("invalid_grant");
-	expect(oidc.exchanges.at(-1)).toEqual({ code, ok: false });
+	expect(oidc.exchanges.at(-1)).toMatchObject({ code, ok: false });
 });
 
 test("a wrong PKCE verifier is refused", async () => {
 	const { location, discovery } = await authorize(USER_A);
 	const res = await exchange(discovery.token_endpoint!, location.searchParams.get("code")!, b64url(crypto.randomBytes(32)));
 	expect(res.status).toBeGreaterThanOrEqual(400);
+});
+
+test("userForState binds an authorize request to a user, whatever nextUser says", async () => {
+	const discovery = (await (await fetch(`${oidc.issuer}/.well-known/openid-configuration`)).json()) as Record<string, string>;
+	const verifier = b64url(crypto.randomBytes(32));
+	const url = new URL(discovery.authorization_endpoint!);
+	url.search = new URLSearchParams({ response_type: "code", client_id: MOCK_CLIENT_ID, redirect_uri: "http://localhost:1/cb", scope: "openid", state: "bound-to-b", code_challenge: b64url(crypto.createHash("sha256").update(verifier).digest()), code_challenge_method: "S256" }).toString();
+	oidc.userForState("bound-to-b", USER_B);
+	oidc.nextUser(USER_A);
+	const code = new URL((await fetch(url, { redirect: "manual" })).headers.get("location")!).searchParams.get("code")!;
+	const { status, body } = await exchange(discovery.token_endpoint!, code, verifier);
+	expect(status).toBe(200);
+	expect(claimsOf(body.id_token!)).toMatchObject({ sub: USER_B.sub });
 });
 
 test("userinfo without a token it issued is 401", async () => {

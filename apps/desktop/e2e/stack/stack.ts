@@ -126,6 +126,7 @@ export async function startStack(options: StackOptions = {}): Promise<Stack> {
 					issuer: oidc.issuer,
 					scratchDir: path.join(home, "scratch"),
 					dataDir: path.join(home, "data"),
+					blobDir: path.join(root, "blobs"),
 					modelBaseUrl: model.baseUrl,
 				});
 				instances.push(createAppInstance({ id, port: await freePort(), home, env: { ...env, ...extra }, mode: options.mode }));

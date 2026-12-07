@@ -8,20 +8,34 @@
  * server), which is slower than the production server. Run these against a
  * production build before treating a miss as a product regression.
  */
+import crypto from "node:crypto";
 import { AUTH, BUDGETS, COMPOSER, PAGES, PG_ROLES, SIGN_IN_BUTTON, USER_LOAD_TIMING } from "../contracts.ts";
-import { expect, test, USER_A } from "../fixtures.ts";
+import { expect, test } from "../fixtures.ts";
+import { CHAT_NEW_URL, openSignIn } from "../lib/browser.ts";
+import type { MockUser } from "../stack/mock-oidc.ts";
 import { connectFakeModel, fakeByokKey } from "../lib/hosted-user.ts";
-import { signIn, type ApiClient } from "../lib/http-client.ts";
+import { signIn, signInSlot, type ApiClient } from "../lib/http-client.ts";
 import { waitsOn } from "../lib/product-gates.ts";
 import { latestText, readSse } from "../lib/sse.ts";
 import { measure, PERF_N, summarize } from "../lib/stats.ts";
 
-function report(name: string, samples: number[], budget: number) {
+/** Record the numbers (annotation, JSON attachment, stdout) and, when a
+ * budget is given, assert the p95. */
+function report(name: string, samples: number[], budget?: number) {
 	const s = summarize(samples);
-	test.info().annotations.push({ type: "perf", description: `${name}: p95 ${s.p95.toFixed(1)} ms (budget ${budget}), p50 ${s.p50.toFixed(1)}, n ${s.n}` });
-	void test.info().attach(`${name}.json`, { body: JSON.stringify({ name, budget, ...s, samples }, null, 2), contentType: "application/json" });
-	expect(s.p95, `${name} p95 over budget`).toBeLessThan(budget);
+	const line = `${name}: p50 ${s.p50.toFixed(1)} ms, p95 ${s.p95.toFixed(1)} ms${budget === undefined ? " (no budget)" : ` (budget ${budget})`}, min ${s.min.toFixed(1)}, max ${s.max.toFixed(1)}, n ${s.n}`;
+	console.log(`[perf] ${line}`);
+	test.info().annotations.push({ type: "perf", description: line });
+	void test.info().attach(`${name}.json`, { body: JSON.stringify({ name, budget: budget ?? null, ...s, samples }, null, 2), contentType: "application/json" });
+	if (budget !== undefined) expect(s.p95, `${name} p95 over budget`).toBeLessThan(budget);
 }
+
+/** The returning perf user: their key and model slots are set before any
+ * measurement, so /chat/new shows the composer, not the onboarding. */
+const PERF_USER: MockUser = { sub: "e2e-user-perf", email: "perf@e2e.orbitutor.test", name: "Perf E2E", email_verified: true };
+const ONBOARDING = '[data-testid="hosted-onboarding"]';
+
+
 
 test.describe("performance budgets", () => {
 	waitsOn(test, "WS2", "WS10");
@@ -30,28 +44,72 @@ test.describe("performance budgets", () => {
 
 	let client: ApiClient;
 	test.beforeAll(async ({ stack }) => {
-		client = (await signIn(stack.url, stack.oidc, USER_A)).client;
+		client = (await signIn(stack.url, stack.oidc, PERF_USER)).client;
 		await connectFakeModel(client, stack.model.baseUrl, fakeByokKey("perf"));
 	});
 
-	test(`sign-in click → /chat/new interactive: p95 < ${BUDGETS.signInToChatInteractive} ms`, async ({ browser, baseURL }) => {
+	test(`sign-in click → /chat/new interactive (returning user): p95 < ${BUDGETS.signInToChatInteractive} ms`, async ({ browser, baseURL, stack }) => {
 		const samples = await measure(PERF_N, async () => {
 			const context = await browser.newContext({ baseURL });
 			const page = await context.newPage();
 			try {
-				await page.goto(PAGES.signIn);
-				const button = page.locator(SIGN_IN_BUTTON);
-				await button.waitFor();
+				await openSignIn(page); // hydrated: the click starts the flow
+				stack.oidc.nextUser(PERF_USER);
+				await signInSlot(); // below the sign-in rate limit, outside the measured span
 				const t0 = performance.now();
-				await button.click();
-				await page.waitForURL(new RegExp(`${PAGES.chatNew}$`));
-				await page.locator(COMPOSER).waitFor();
-				return performance.now() - t0;
+				await page.locator(SIGN_IN_BUTTON).click();
+				await page.waitForURL(CHAT_NEW_URL);
+				await page.locator(COMPOSER).waitFor({ timeout: 30_000 });
+				const took = performance.now() - t0;
+				expect(await page.locator(ONBOARDING).count(), "a returning user never sees the onboarding").toBe(0);
+				return took;
 			} finally {
 				await context.close();
 			}
 		});
 		report("sign-in-to-chat", samples, BUDGETS.signInToChatInteractive);
+	});
+
+	test("first-time user: sign-in → onboarding → composer (measured, no budget)", async ({ browser, baseURL, stack }) => {
+		const toOnboarding: number[] = [];
+		const onboardingToComposer: number[] = [];
+		const total: number[] = [];
+		const n = Math.min(PERF_N, 10);
+		for (let i = -1; i < n; i++) {
+			const user: MockUser = { sub: `e2e-onb-${crypto.randomBytes(6).toString("hex")}`, email: `onb-${crypto.randomBytes(6).toString("hex")}@e2e.orbitutor.test`, name: "New E2E", email_verified: true };
+			const context = await browser.newContext({ baseURL });
+			const page = await context.newPage();
+			try {
+				await openSignIn(page);
+				stack.oidc.nextUser(user);
+				await signInSlot(); // below the sign-in rate limit, outside the measured span
+				const t0 = performance.now();
+				await page.locator(SIGN_IN_BUTTON).click();
+				await page.waitForURL(CHAT_NEW_URL);
+				await page.locator(ONBOARDING).waitFor({ timeout: 30_000 });
+				const providers = page.locator('[data-testid^="onboarding-provider-"]:not([data-testid="onboarding-provider-other"])');
+				await providers.first().waitFor({ timeout: 30_000 });
+				const t1 = performance.now();
+				const openai = page.locator('[data-testid="onboarding-provider-openai"]');
+				await ((await openai.count()) ? openai : providers.first()).click();
+				// A well-formed key that no provider will ever see: onboarding
+				// only stores it and reads the local catalog (no live ping).
+				await page.locator('[data-testid="onboarding-key-input"]').fill(`sk-proj-e2e${crypto.randomBytes(24).toString("hex")}`);
+				await page.locator('[data-testid="onboarding-continue"]').click();
+				await page.locator(COMPOSER).waitFor({ timeout: 30_000 });
+				const t2 = performance.now();
+				if (i >= 0) {
+					toOnboarding.push(t1 - t0);
+					onboardingToComposer.push(t2 - t1);
+					total.push(t2 - t0);
+				}
+			} finally {
+				await context.close();
+			}
+		}
+		report("first-time-sign-in-to-onboarding", toOnboarding);
+		report("first-time-onboarding-to-composer", onboardingToComposer);
+		report("first-time-sign-in-to-composer", total);
 	});
 
 	test(`/chat/new TTFB, returning user: p95 < ${BUDGETS.chatNewTtfb} ms`, async () => {
@@ -79,7 +137,9 @@ test.describe("performance budgets", () => {
 	test(`first streamed token after send (fake model): p95 < ${BUDGETS.firstToken} ms`, async ({ stack }) => {
 		const samples = await measure(PERF_N, async () => {
 			const chat = await client.json<{ id: string }>("/api/chats", { method: "POST", json: { title: "perf" } });
-			stack.model.enqueue("prober", { text: "First token here, then more.", chunkSize: 4 });
+			// The first turn of a new chat is the prober's. Slow enough that the
+			// stream is still running when we attach right after the send.
+			stack.model.enqueue("prober", { text: "First token here, then more. ".repeat(10), chunkSize: 4, chunkDelayMs: 20 });
 			const t0 = performance.now();
 			const post = await client.json("/api/chat", { method: "POST", json: { chatId: chat.body.id, input: { type: "text", text: "hello" } } });
 			expect(post.status).toBe(200);
@@ -110,7 +170,8 @@ test.describe("performance budgets", () => {
 			expect(res.status).toBe(200);
 			const timing = res.headers.get("server-timing") ?? "";
 			const m = new RegExp(`${USER_LOAD_TIMING};dur=([\\d.]+)`).exec(timing);
-			return m ? Number(m[1]) : total;
+			expect(m, `the claiming request reports Server-Timing ${USER_LOAD_TIMING} (got "${timing}", request took ${total.toFixed(0)} ms)`).not.toBeNull();
+			return Number(m![1]);
 		}, 1);
 		report("user-load-on-claim", samples, BUDGETS.userDataLoadOnClaim);
 	});

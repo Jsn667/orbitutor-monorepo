@@ -5,9 +5,9 @@
  * machine (same FLY_MACHINE_ID, new boot_id) does not steal an unexpired
  * lease; SIGTERM drains and releases; SSE keepalive.
  */
-import { AUTH, FLY, PG_ROLES } from "../contracts.ts";
+import { AUTH, FLY, PG_ROLES, UPLOADS } from "../contracts.ts";
 import { expect, test, USER_A } from "../fixtures.ts";
-import { connectFakeModel, fakeByokKey } from "../lib/hosted-user.ts";
+import { connectFakeModel, fakeByokKey, presignUpload, putPresigned } from "../lib/hosted-user.ts";
 import { signIn, type ApiClient } from "../lib/http-client.ts";
 import { waitsOn } from "../lib/product-gates.ts";
 import { readSse } from "../lib/sse.ts";
@@ -194,9 +194,21 @@ test.describe("leases and failover", () => {
 			const other = stack.instances.find((i) => i.id !== owner)!;
 			stack.router.setPicker(() => other.id);
 			try {
-				const presign = await client.json<{ url?: string }>("/api/uploads/presign", { method: "POST", json: { name: "big.pdf", size: 2 * 1024 * 1024, mime: "application/pdf" } });
+				const size = 2 * 1024 * 1024;
+				const presign = await presignUpload(client, "big.pdf", "application/pdf", size);
 				expect(presign.status).toBe(200);
-				expect(new URL(presign.body.url!).origin, "the PUT goes to storage, not through the app").not.toBe(new URL(stack.url).origin);
+				const url = new URL(presign.body.url);
+				if (url.origin !== new URL(stack.url).origin) return; // S3 / MinIO: the PUT never touches the app
+				// Filesystem driver: the PUT goes through the router to the
+				// non-owner and is served there, never replayed (a replayed
+				// body over 1 MB would get a 502).
+				const body = Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.alloc(size - 16, 32), Buffer.from("\n%%EOF\n")]);
+				expect(body.length).toBe(size);
+				const put = await putPresigned(presign.body, body);
+				expect(put.status, await put.clone().text()).toBe(200);
+				expect(put.headers.get("x-e2e-route"), "served by the first machine, no replay").toBe(other.id);
+				const done = await client.json(UPLOADS.finalize, { method: "POST", json: { uploadId: presign.body.uploadId } });
+				expect(done.status, "the owner finds the bytes the other machine stored (shared blob store)").toBe(200);
 			} finally {
 				stack.router.setPicker(undefined);
 			}

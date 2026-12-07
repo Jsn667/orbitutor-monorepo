@@ -6,20 +6,29 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { AUTH, AUTH_TABLES, hostedEnv, MOCK_PROVIDER_ID, PAGES, SESSION_COOKIE, SIGN_IN_BUTTON } from "../contracts.ts";
+import { AUTH, AUTH_TABLES, FLY, hostedEnv, MOCK_PROVIDER_ID, PAGES, PG_ROLES, SESSION_COOKIE } from "../contracts.ts";
 import { expect, test, USER_A, USER_B } from "../fixtures.ts";
 import { caseFor } from "../isolation/route-cases.ts";
+import { browserSignIn, CHAT_NEW_URL, pageFetch, sessionCookie, SIGN_IN_URL } from "../lib/browser.ts";
 import { ApiClient, authorizeAt, beginSignIn, signIn } from "../lib/http-client.ts";
 import { pendingReason, waitsOn, withStack } from "../lib/product-gates.ts";
 import { fillPattern, routeInventory, APP_ROOT } from "../lib/route-inventory.ts";
 import { createAppInstance } from "../stack/app-instance.ts";
 import { freePort } from "../stack/ports.ts";
 
-const SAMPLE = { id: "x0", threadId: "t0", snapshotId: "s0", section: "appearance", segment: ["teacher"], file: ["index.js"], all: ["x"] };
+const SAMPLE = { id: "x0", threadId: "t0", snapshotId: "s0", section: "appearance", segment: ["teacher"], file: ["index.js"], all: ["x"], token: "t0" };
 const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const inventory = routeInventory();
-/** Every route + method that needs a session (not exempt). */
-const protectedCalls = inventory.flatMap((r) => r.methods.filter((m) => caseFor(r.pattern, m)?.kind !== "exempt").map((m) => ({ method: m, pattern: r.pattern, url: fillPattern(r.pattern, SAMPLE) })));
+/** Every route + method that needs a session (not exempt). `hostedOff`:
+ * refused by capability gating (WS7), which runs before the session check,
+ * so it answers 404 to everyone (decided: it leaks nothing user-specific). */
+const protectedCalls = inventory.flatMap((r) =>
+	r.methods
+		.filter((m) => caseFor(r.pattern, m)?.kind !== "exempt")
+		.map((m) => ({ method: m, pattern: r.pattern, url: fillPattern(r.pattern, SAMPLE), hostedOff: caseFor(r.pattern, m)?.kind === "hosted-off" })),
+);
+/** Gated paths that are not a route of their own: the claudeCode settings section. */
+const EXTRA_HOSTED_OFF = [{ method: "PUT", pattern: "/api/settings/claudeCode", url: "/api/settings/claudeCode", hostedOff: true }];
 
 test.describe("OAuth flow", () => {
 	waitsOn(test, "WS1");
@@ -141,27 +150,204 @@ test.describe("sessions", () => {
 	});
 
 	test("an expired session: API 401 and pages redirect to /sign-in", async ({ stack, page, context }) => {
-		const { client } = await signIn(stack.url, stack.oidc, USER_A);
+		await browserSignIn(page, stack.oidc, USER_A);
+		const cookie = await sessionCookie(context);
+		expect(cookie, "the browser holds the session cookie").toBeTruthy();
+		expect((await pageFetch(page, "/api/chats")).status).toBe(200);
 		// The cookie is `<token>.<signature>`, URL-encoded; the table keeps the token.
-		const token = decodeURIComponent(client.session()!).split(".")[0]!;
-		await stack.pg.sql(`UPDATE ${AUTH_TABLES.session} SET ${AUTH_TABLES.sessionExpires} = now() - interval '1 minute' WHERE ${AUTH_TABLES.sessionToken} = '${token.replace(/'/g, "''")}'`, "orbitutor");
-		expect((await client.request("/api/chats")).status).toBe(401);
-		await context.addCookies([...client.jar.cookies].map(([name, value]) => ({ name, value, url: stack.url, secure: true, httpOnly: true, sameSite: "Lax" as const })));
+		const token = decodeURIComponent(cookie!.value).split(".")[0]!;
+		const updated = await stack.pg.sql(`WITH u AS (UPDATE ${AUTH_TABLES.session} SET ${AUTH_TABLES.sessionExpires} = now() - interval '1 minute' WHERE ${AUTH_TABLES.sessionToken} = '${token.replace(/'/g, "''")}' RETURNING 1) SELECT count(*) FROM u`, PG_ROLES.database);
+		expect(updated, "the session row was found by its token").toBe("1");
+		expect((await pageFetch(page, "/api/chats")).status).toBe(401);
 		await page.goto(PAGES.chatNew);
-		await expect(page).toHaveURL(new RegExp(`${PAGES.signIn}(\\?|$)`));
+		await expect(page).toHaveURL(SIGN_IN_URL);
 	});
 
 	test("unauthenticated pages redirect to /sign-in", async ({ page }) => {
 		await page.goto(PAGES.chatNew);
-		await expect(page).toHaveURL(new RegExp(`${PAGES.signIn}(\\?|$)`));
+		await expect(page).toHaveURL(SIGN_IN_URL);
 	});
 
-	test("the sign-in page signs in through the mock IdP and lands on /chat/new", async ({ page }) => {
-		await page.goto(PAGES.signIn);
-		await page.locator(SIGN_IN_BUTTON).click();
-		await expect(page).toHaveURL(new RegExp(`${PAGES.chatNew}$`));
-		const cookies = await page.context().cookies();
-		expect(cookies.find((c) => c.name === SESSION_COOKIE)).toMatchObject({ httpOnly: true, secure: true, sameSite: "Lax" });
+	test("the sign-in page signs in through the mock IdP and lands on /chat/new", async ({ stack, page, context }) => {
+		await browserSignIn(page, stack.oidc, USER_A);
+		await expect(page).toHaveURL(CHAT_NEW_URL);
+		expect(await sessionCookie(context)).toMatchObject({ httpOnly: true, secure: true, sameSite: "Lax", path: "/" });
+		const who = await pageFetch(page, AUTH.getSession);
+		expect(JSON.parse(who.text)?.user?.email).toBe(USER_A.email);
+	});
+
+	test("the session cookie is not readable from JavaScript (HttpOnly in the browser)", async ({ stack, page, context }) => {
+		await browserSignIn(page, stack.oidc, USER_A);
+		const cookie = await sessionCookie(context);
+		expect(cookie).toBeTruthy();
+		const visible = await page.evaluate(() => document.cookie);
+		expect(visible).not.toContain(SESSION_COOKIE);
+		expect(visible).not.toContain(cookie!.value);
+		expect(visible).not.toContain(decodeURIComponent(cookie!.value).split(".")[0]!);
+		// Nor through the async Cookie Store API.
+		const store = await page.evaluate(async () => {
+			const cs = (globalThis as { cookieStore?: { getAll(): Promise<Array<{ name: string }>> } }).cookieStore;
+			return cs ? (await cs.getAll()).map((c) => c.name) : [];
+		});
+		expect(store).not.toContain(SESSION_COOKIE);
+	});
+
+	test("sign-out in one tab signs out every other tab and every copy of the cookie", async ({ stack, context }) => {
+		const tab1 = await context.newPage();
+		await browserSignIn(tab1, stack.oidc, USER_A);
+		const tab2 = await context.newPage();
+		await tab2.goto(PAGES.chatNew);
+		await expect(tab2).toHaveURL(CHAT_NEW_URL);
+		expect((await pageFetch(tab2, "/api/chats")).status).toBe(200);
+		// The same cookie on another device (a copy taken before sign-out).
+		const copy = new ApiClient(stack.url);
+		copy.jar.cookies.set(SESSION_COOKIE, (await sessionCookie(context))!.value);
+		expect((await copy.request("/api/chats")).status).toBe(200);
+
+		const out = await pageFetch(tab1, AUTH.signOut, { method: "POST", json: {} });
+		expect(out.status).toBeLessThan(400);
+
+		// Tab 2 still shows the app, but its next call and its next navigation fail.
+		expect((await pageFetch(tab2, "/api/chats")).status).toBe(401);
+		await tab2.reload();
+		await expect(tab2).toHaveURL(SIGN_IN_URL);
+		expect((await copy.request("/api/chats")).status).toBe(401);
+		const page = await copy.request(PAGES.chatNew);
+		await page.arrayBuffer();
+		expect(page.status).toBe(307);
+		expect(new URL(page.headers.get("location") ?? "", stack.url).pathname).toBe(PAGES.signIn);
+	});
+});
+
+test.describe("OAuth state and code binding", () => {
+	waitsOn(test, "WS1");
+
+	test("another user's complete callback (their code and state) delivered to my browser gives me no session", async ({ stack }) => {
+		// The victim started a sign-in (holds a state cookie for their own flow).
+		const victim = new ApiClient(stack.url);
+		const mine = await beginSignIn(victim);
+		expect(mine.authorizeUrl).toBeTruthy();
+		// The attacker completes the IdP step as B, then gets the victim's
+		// browser to open the attacker's callback URL (login CSRF).
+		const attacker = new ApiClient(stack.url);
+		const theirs = await beginSignIn(attacker);
+		const attackerCallback = await authorizeAt(stack.oidc, theirs.authorizeUrl!, USER_B);
+		const res = await victim.request(attackerCallback.toString());
+		await res.arrayBuffer();
+		expect(victim.session(), "no session from someone else's state").toBeUndefined();
+		const who = await victim.json<{ user?: { email?: string } } | null>(AUTH.getSession);
+		expect(who.body?.user?.email).toBeUndefined();
+	});
+
+	test("my state with another user's code (code injection) gives no session: PKCE binds the code to its flow", async ({ stack }) => {
+		const victim = new ApiClient(stack.url);
+		const mine = await beginSignIn(victim);
+		const myCallback = await authorizeAt(stack.oidc, mine.authorizeUrl!, USER_A);
+		const attacker = new ApiClient(stack.url);
+		const theirs = await beginSignIn(attacker);
+		const attackerCallback = await authorizeAt(stack.oidc, theirs.authorizeUrl!, USER_B);
+		const injected = new URL(myCallback);
+		injected.searchParams.set("code", attackerCallback.searchParams.get("code")!);
+		const res = await victim.request(injected.toString());
+		await res.arrayBuffer();
+		const who = await victim.json<{ user?: { email?: string } } | null>(AUTH.getSession);
+		expect(who.body?.user?.email, "the victim is never signed in as the attacker").not.toBe(USER_B.email);
+		expect(victim.session()).toBeUndefined();
+		const exchange = stack.oidc.exchanges.find((e) => e.code === attackerCallback.searchParams.get("code"));
+		expect(exchange?.ok ?? false, "the IdP refused the injected code").toBe(false);
+	});
+
+	test("the app sends a PKCE verifier at the token endpoint (a normal sign-in passes the IdP's PKCE check)", async ({ stack }) => {
+		const { trace } = await signIn(stack.url, stack.oidc, USER_A);
+		const code = trace.callbackUrl.searchParams.get("code")!;
+		expect(stack.oidc.exchanges.filter((e) => e.code === code)).toEqual([{ code, ok: true }]);
+	});
+});
+
+test.describe("login CSRF", () => {
+	waitsOn(test, "WS1");
+
+	test("a cross-site POST to the sign-in start is refused and starts no flow", async ({ stack, anon }) => {
+		const body = JSON.stringify({ provider: MOCK_PROVIDER_ID, callbackURL: PAGES.chatNew });
+		const variants: Array<[string, Record<string, string>, string | null]> = [
+			["Origin: evil, JSON", { "content-type": "application/json" }, "https://evil.example"],
+			["Origin: evil, text/plain (no preflight)", { "content-type": "text/plain" }, "https://evil.example"],
+			["Origin: evil, form-encoded (no preflight)", { "content-type": "application/x-www-form-urlencoded" }, "https://evil.example"],
+			["Origin: null (sandboxed frame)", { "content-type": "application/json" }, "null"],
+			["no Origin, Sec-Fetch-Site: cross-site", { "content-type": "application/json", "sec-fetch-site": "cross-site" }, null],
+		];
+		const failures: string[] = [];
+		for (const [label, headers, origin] of variants) {
+			const before = stack.oidc.authorizations.length;
+			const res = await anon.request(AUTH.signIn, { method: "POST", body, headers, origin });
+			const text = await res.text();
+			const setCookies = res.headers.getSetCookie();
+			if (res.status !== 403) failures.push(`${label} → ${res.status} ${text.slice(0, 100)}`);
+			if (text.includes(new URL(stack.oidc.issuer).host)) failures.push(`${label}: answered with an authorize URL`);
+			if (setCookies.length) failures.push(`${label}: set cookies ${setCookies.map((c) => c.split("=")[0]).join(", ")}`);
+			if (stack.oidc.authorizations.length !== before) failures.push(`${label}: reached the IdP`);
+		}
+		expect(failures).toEqual([]);
+	});
+
+	test("a form on another site that auto-submits to the sign-in start does not sign the browser in", async ({ stack, page, context }) => {
+		const evil = "http://evil.example";
+		await page.route(`${evil}/**`, (route) =>
+			route.fulfill({
+				contentType: "text/html",
+				body: `<form id="f" method="POST" enctype="text/plain" action="${stack.url}${AUTH.signIn}"><input name='{"provider":"${MOCK_PROVIDER_ID}","callbackURL":"/chat/new","x":"' value='"}'></form><script>document.getElementById("f").submit()</script>`,
+			}),
+		);
+		const response = page.waitForResponse((r) => r.url().includes(AUTH.signIn));
+		await page.goto(`${evil}/login-csrf`);
+		const res = await response;
+		expect(res.status()).toBe(403);
+		await page.waitForLoadState();
+		expect(page.url()).not.toContain(new URL(stack.oidc.issuer).host);
+		expect(await sessionCookie(context)).toBeUndefined();
+		expect((await context.cookies(stack.url)).map((c) => c.name)).toEqual([]);
+	});
+});
+
+test.describe("concurrent sign-ins", () => {
+	waitsOn(test, "WS1", "WS2", "WS3");
+
+	test("two users signing in at once on the two instances never get each other's session", async ({ stack }) => {
+		const [ida, idb] = stack.instances.map((i) => i.id) as [string, string];
+		const rounds = 4;
+		for (let round = 0; round < rounds; round++) {
+			const a = new ApiClient(stack.url);
+			const b = new ApiClient(stack.url);
+			const [sa, sb] = await Promise.all([beginSignIn(a), beginSignIn(b)]);
+			const [ca, cb] = await Promise.all([authorizeAt(stack.oidc, sa.authorizeUrl!, USER_A), authorizeAt(stack.oidc, sb.authorizeUrl!, USER_B)]);
+			// Each callback lands on a different machine, at the same time; swap the machines every round.
+			const [ma, mb] = round % 2 ? [idb, ida] : [ida, idb];
+			await Promise.all([
+				a.request(ca.toString(), { headers: { [FLY.forceInstance]: ma } }).then((r) => r.arrayBuffer()),
+				b.request(cb.toString(), { headers: { [FLY.forceInstance]: mb } }).then((r) => r.arrayBuffer()),
+			]);
+			expect(a.session(), `round ${round}: A got a session`).toBeTruthy();
+			expect(b.session(), `round ${round}: B got a session`).toBeTruthy();
+			expect(a.session()).not.toBe(b.session());
+			// Ask both machines at once, many times, who each cookie belongs to.
+			const checks = await Promise.all(
+				[a, b, a, b, a, b, a, b].flatMap((client, i) => [ida, idb].map(async (machine) => {
+					const who = await client.json<{ user?: { email?: string } } | null>(AUTH.getSession, { headers: { [FLY.forceInstance]: machine } });
+					return { expected: i % 2 ? USER_B.email : USER_A.email, got: who.body?.user?.email, machine, status: who.status };
+				})),
+			);
+			for (const c of checks) expect(c.got, `round ${round} via ${c.machine} (${c.status})`).toBe(c.expected);
+			// And their data stays apart while both are active.
+			const marker = `concurrent-${round}-${Date.now()}`;
+			const [chatA] = await Promise.all([a.json<{ id: string }>("/api/chats", { method: "POST", json: { title: `${marker} A` } }), b.json("/api/chats", { method: "POST", json: { title: `${marker} B` } })]);
+			expect(chatA.status).toBe(200);
+			const [listA, listB] = await Promise.all([a.request("/api/chats").then((r) => r.text()), b.request("/api/chats").then((r) => r.text())]);
+			expect(listA).toContain(`${marker} A`);
+			expect(listA).not.toContain(`${marker} B`);
+			expect(listB).toContain(`${marker} B`);
+			expect(listB).not.toContain(`${marker} A`);
+			expect((await b.request(`/api/chats/${chatA.body.id}`)).status).toBe(404);
+		}
 	});
 });
 
@@ -183,7 +369,8 @@ test.describe("CSRF on mutating /api", () => {
 			for (const [label, opts] of variants) {
 				const res = await client.request(call.url, { method: call.method, json: {}, ...opts });
 				await res.arrayBuffer();
-				if (res.status !== 403) failures.push(`${call.method} ${call.pattern} [${label}] → ${res.status}`);
+				const expected = call.hostedOff ? 404 : 403;
+				if (res.status !== expected) failures.push(`${call.method} ${call.pattern} [${label}] → ${res.status} (expected ${expected})`);
 			}
 		}
 		expect(failures).toEqual([]);
@@ -204,12 +391,13 @@ test.describe("CSRF on mutating /api", () => {
 test.describe("no session, no API", () => {
 	waitsOn(test, "WS1");
 
-	test("every protected API route and method is 401 without a session", async ({ anon }) => {
+	test("every protected API route and method is 401 without a session (404 for routes gated off in hosted mode)", async ({ anon }) => {
 		const failures: string[] = [];
-		for (const call of protectedCalls) {
+		for (const call of [...protectedCalls, ...EXTRA_HOSTED_OFF]) {
 			const res = await anon.request(call.url, { method: call.method, ...(MUTATING.has(call.method) ? { json: {} } : {}) });
-			await res.arrayBuffer();
-			if (res.status !== 401) failures.push(`${call.method} ${call.pattern} → ${res.status}`);
+			const text = await res.text();
+			const expected = call.hostedOff ? 404 : 401;
+			if (res.status !== expected) failures.push(`${call.method} ${call.pattern} → ${res.status} (expected ${expected}) ${text.slice(0, 120)}`);
 		}
 		expect(failures).toEqual([]);
 	});
@@ -231,7 +419,13 @@ test.describe("sign-in rate limit", () => {
 
 	test("hammering sign-in gets 429, and a spoofed X-Forwarded-For does not reset it", async ({ anon }) => {
 		const statuses: number[] = [];
-		for (let i = 0; i < 30 && !statuses.includes(429); i++) statuses.push((await beginSignIn(anon)).status);
+		// Raw requests: beginSignIn paces itself below the limit.
+		const start = async () => {
+			const res = await anon.request(AUTH.signIn, { method: "POST", json: { provider: MOCK_PROVIDER_ID, callbackURL: PAGES.chatNew } });
+			await res.arrayBuffer();
+			return res.status;
+		};
+		for (let i = 0; i < 30 && !statuses.includes(429); i++) statuses.push(await start());
 		expect(statuses).toContain(429);
 		const spoofed = await anon.request(AUTH.signIn, { method: "POST", json: { provider: MOCK_PROVIDER_ID, callbackURL: PAGES.chatNew }, headers: { "x-forwarded-for": "203.0.113.77" } });
 		expect(spoofed.status).toBe(429);
@@ -253,7 +447,7 @@ test.describe("mock-oidc in a production build", () => {
 		test.setTimeout(240_000);
 		const port = await freePort();
 		const home = path.join(stack.root, "prod-check");
-		const env = hostedEnv({ machineId: "e2e-prod-check", databaseUrl: stack.databaseUrl, migrationUrl: stack.migrationUrl, publicUrl: `http://127.0.0.1:${port}`, issuer: stack.oidc.issuer, scratchDir: path.join(home, "scratch"), dataDir: path.join(home, "data"), modelBaseUrl: stack.model.baseUrl });
+		const env = hostedEnv({ machineId: "e2e-prod-check", databaseUrl: stack.databaseUrl, migrationUrl: stack.migrationUrl, publicUrl: `http://127.0.0.1:${port}`, issuer: stack.oidc.issuer, scratchDir: path.join(home, "scratch"), dataDir: path.join(home, "data"), blobDir: path.join(home, "blobs"), modelBaseUrl: stack.model.baseUrl });
 		const prod = createAppInstance({ id: "e2e-prod-check", port, home, env, mode: "start", bootTimeoutMs: 60_000 });
 		try {
 			await prod.start();

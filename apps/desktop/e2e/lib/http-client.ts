@@ -123,8 +123,26 @@ export interface SignInTrace {
 	setCookies: SetCookie[];
 }
 
+/** Sign-in is rate limited to 20 per 10 s per client IP (decisions log) and
+ * every e2e request comes from 127.0.0.1. Every helper that starts a
+ * sign-in takes a slot first (at most 15 per rolling 10.5 s), so ordinary
+ * tests never trip the limit; the rate-limit test calls the route directly. */
+const signInStarts: number[] = [];
+export async function signInSlot() {
+	for (;;) {
+		const now = Date.now();
+		while (signInStarts.length && now - signInStarts[0]! > 10_500) signInStarts.shift();
+		if (signInStarts.length < 15) {
+			signInStarts.push(now);
+			return;
+		}
+		await new Promise((r) => setTimeout(r, signInStarts[0]! + 10_500 - now + 10));
+	}
+}
+
 /** Start a sign-in: returns the IdP authorize URL (state + PKCE inside). */
 export async function beginSignIn(client: ApiClient, callbackURL: string = PAGES.chatNew): Promise<{ status: number; authorizeUrl?: URL; body: unknown }> {
+	await signInSlot();
 	const { status, body } = await client.json<{ url?: string }>(AUTH.signIn, { method: "POST", json: { provider: MOCK_PROVIDER_ID, callbackURL } });
 	const url = body && typeof body === "object" && typeof (body as { url?: unknown }).url === "string" ? new URL((body as { url: string }).url) : undefined;
 	return { status, authorizeUrl: url, body };
@@ -132,7 +150,9 @@ export async function beginSignIn(client: ApiClient, callbackURL: string = PAGES
 
 /** Ask the mock IdP to authorize; returns its redirect to the app callback. */
 export async function authorizeAt(oidc: MockOidc, authorizeUrl: URL, user: MockUser): Promise<URL> {
-	oidc.nextUser(user);
+	const state = authorizeUrl.searchParams.get("state");
+	if (state) oidc.userForState(state, user);
+	else oidc.nextUser(user);
 	const res = await fetch(authorizeUrl, { redirect: "manual" });
 	await res.arrayBuffer();
 	const location = res.headers.get("location");
