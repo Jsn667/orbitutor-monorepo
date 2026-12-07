@@ -1,5 +1,5 @@
 import { NewSession } from "@/components/new-session";
-import { readSettingsRecord } from "@/src/server";
+import { readSettingsRecord, withPageUser } from "@/src/server";
 import { slotsConfigured } from "@orbitutor/core";
 
 export const dynamic = "force-dynamic";
@@ -21,9 +21,10 @@ export default async function NewSessionPage({
 	searchParams: Promise<{ mode?: string }>;
 }) {
 	const { mode } = await searchParams;
+	const record = await withPageUser(readSettingsRecord);
 	return (
 		<NewSession
-			initialConfigured={slotsConfigured(readSettingsRecord()?.models)}
+			initialConfigured={slotsConfigured(record?.models)}
 			mode={mode === "practice" ? "practice" : "teach"}
 		/>
 	);

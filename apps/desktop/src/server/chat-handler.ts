@@ -77,6 +77,9 @@ import {
 } from "@orbitutor/core/input-events";
 import { steerDelivered } from "@orbitutor/core/contracts";
 import type {CallUsage} from "@orbitutor/core/contracts";
+import { isHosted } from "./hosted/mode.ts";
+import { requireUser } from "./hosted/user-context.ts";
+import { materializeReferencedUploads } from "./hosted/scratch.ts";
 
 /**
  * One chat turn over the server-owned native record. Framework-free (plain
@@ -311,6 +314,11 @@ export async function handleChatInput(
 		const envelope = providerKeyMissingEnvelope(conversation.provider, ["strong"]);
 		console.info(`[chat ${chatId}] turn refused — ${JSON.stringify(envelope)}`);
 		return Response.json(envelope, { status: 503 });
+	}
+	// Hosted: copy the uploads this input references (~/uploads/<id>/<name>)
+	// into the user's scratch dir, so the file tools find them on this machine.
+	if (isHosted() && (input.type === "text" || input.type === "thinking")) {
+		await materializeReferencedUploads(requireUser().userId, input.text);
 	}
 
 	// THE COMPACTION GATE (owner round 14, 2026-10-05 — the structural

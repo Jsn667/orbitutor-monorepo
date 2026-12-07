@@ -23,6 +23,16 @@ export function readThemeBoot(): ThemeBoot {
 	const appearance = stores.settingsStore.readSettings()?.appearance;
 	const id = appearance?.theme;
 	const custom = id && !isBuiltinThemeId(id) ? stores.themeStore.readTheme(id) : null;
-	const theme = resolveTheme(id, custom ? [custom] : []);
+	return themeBootOf(appearance, custom);
+}
+
+/** The factory theme with no stored appearance: hosted pages rendered without
+ * a signed-in user (/sign-in) read no store. */
+export function defaultThemeBoot(): ThemeBoot {
+	return themeBootOf(undefined, null);
+}
+
+function themeBootOf(appearance: AppearanceSettings | undefined, custom: Theme | null): ThemeBoot {
+	const theme = resolveTheme(appearance?.theme, custom ? [custom] : []);
 	return { appearance, theme, vars: themeVars(effectiveColors(theme, appearance), theme.mode, theme.buttons) };
 }

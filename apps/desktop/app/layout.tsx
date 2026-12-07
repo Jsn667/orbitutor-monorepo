@@ -10,7 +10,7 @@ import { AppearanceProvider } from "@/components/settings/appearance";
 import UpdateBanner from "@/components/update-banner";
 import { PluginsProvider } from "@/components/plugins";
 import { CapabilitiesProvider } from "@/components/capabilities";
-import { capabilityStates, readThemeBoot } from "@/src/server";
+import { capabilityStates, defaultThemeBoot, isHosted, optionalPageUser, readThemeBoot, withPageUser } from "@/src/server";
 
 // Chrome = JetBrains Mono, teaching prose = Source Sans 3, titles = CMU
 // Serif (the bundled lh-cmu @font-face in globals.css — no CDN).
@@ -22,13 +22,20 @@ export const metadata: Metadata = {
 	description: "A teacher agent with a memory — sessions, quizzes, and a knowledge graph of what you know.",
 };
 
+/** Desktop: the record's theme. Hosted: the signed-in user's, read as that
+ * user; without a session (/sign-in) the factory theme, reading no store. */
+async function themeBoot() {
+	if (!isHosted()) return readThemeBoot();
+	return (await optionalPageUser()) ? withPageUser(readThemeBoot) : defaultThemeBoot();
+}
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
 	// The theme is server-rendered — its class AND its color variables —
 	// so no first frame ever shows the wrong theme. connection(): the
 	// record and the theme files are per-machine disk state — without it a
 	// prerendered route (settings) would bake the BUILD machine's record.
 	await connection();
-	const { appearance, theme, vars } = readThemeBoot();
+	const { appearance, theme, vars } = await themeBoot();
 	return (
 		<html
 			lang="en"

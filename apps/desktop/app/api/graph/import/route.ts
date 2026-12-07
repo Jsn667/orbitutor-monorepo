@@ -21,7 +21,7 @@
  * /api/graph/status, as with session runs.
  */
 import { withUser } from "@/src/server";
-import { convertPdf, extraction, isHosted, joinPages, NotesImportError, readReadyUploads, sourceDirectory } from "@/src/server";
+import { convertPdf, drainRefusal, extraction, isHosted, joinPages, NotesImportError, readReadyUploads, sourceDirectory } from "@/src/server";
 import { IMPORT_EXTENSIONS, MAX_IMPORT_BODY_BYTES, MAX_IMPORT_BYTES, UNSUPPORTED_TYPE_MESSAGE, validNotesPath } from "@/lib/notes-import-limits.ts";
 import { FormBodyLimitError, readBoundedFormData } from "@/lib/bounded-form-data.ts";
 import {
@@ -108,6 +108,8 @@ async function readHostedImport(request: Request): Promise<{ files: NotesInput[]
 }
 
 export const POST = withUser(async function POST(request: Request) {
+	const draining = drainRefusal();
+	if (draining) return draining;
 	if (isHosted()) {
 		const hosted = await readHostedImport(request);
 		if (hosted instanceof Response) return hosted;

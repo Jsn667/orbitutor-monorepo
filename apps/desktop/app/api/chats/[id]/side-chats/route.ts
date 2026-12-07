@@ -14,7 +14,7 @@
  */
 import { withUser } from "@/src/server";
 import { parseSideAskInput, SideChatInputError } from "@orbitutor/core";
-import { sideChats } from "@/src/server";
+import { drainRefusal, sideChats } from "@/src/server";
 
 export const GET = withUser(async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
 	const { id } = await ctx.params;
@@ -24,6 +24,8 @@ export const GET = withUser(async function GET(_req: Request, ctx: { params: Pro
 });
 
 export const POST = withUser(async function POST(request: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
+	const draining = drainRefusal();
+	if (draining) return draining;
 	const { id } = await ctx.params;
 	let input;
 	try {

@@ -27,6 +27,7 @@
 import { subscribe, type EventMeta, type ServerEvent } from "@orbitutor/core/events";
 import { deliverableTo, ensureHostedEventScope } from "./hosted/event-scope.ts";
 import { isHosted } from "./hosted/mode.ts";
+import { hostedSseResponse } from "./hosted/sse.ts";
 import { requireUser } from "./hosted/user-context.ts";
 
 /** One window's subscription as an SSE Response. Hosted mode: only the
@@ -72,7 +73,8 @@ export function eventsResponse(): Response {
 				const { type, ...payload } = event;
 				frame(`event: ${type}\ndata: ${JSON.stringify(payload)}\n\n`);
 			});
-			heartbeat = setInterval(() => frame(": ping\n\n"), 25_000);
+			// Hosted: hostedSseResponse pings every 15 s instead.
+			if (userId === undefined) heartbeat = setInterval(() => frame(": ping\n\n"), 25_000);
 
 			teardown = stop;
 		},
@@ -82,11 +84,13 @@ export function eventsResponse(): Response {
 			teardown?.();
 		},
 	});
-	return new Response(stream, {
+	const response = new Response(stream, {
 		headers: {
 			"Content-Type": "text/event-stream",
 			"Cache-Control": "no-cache, no-transform",
 			"X-Accel-Buffering": "no",
 		},
 	});
+	// Hosted: 15 s pings, closed by the drain (hosted/sse.ts).
+	return userId === undefined ? response : hostedSseResponse(userId, response);
 }

@@ -30,7 +30,7 @@ export const {
 	themeStore,
 } = delegatingStores;
 export const { readSettings: readSettingsRecord, writeSettings: writeSettingsRecord } = delegatingStores.settingsStore;
-export { readThemeBoot, type ThemeBoot } from "./theme-boot.ts";
+export { defaultThemeBoot, readThemeBoot, type ThemeBoot } from "./theme-boot.ts";
 export { capabilityStates } from "./hosted/capabilities.ts";
 export { isValidSegmentPath } from "@orbitutor/core/prompt-segments";
 // The canonical segment discovery/resolution lives in the agent layer
@@ -71,6 +71,9 @@ export { customProviderGet, customProviderMutation } from "./custom-provider-htt
 // Hosted mode (web app, WS1): the route wrapper, the sign-in page's provider
 // list and the Better Auth route handler. Auth code loads only when hosted.
 export { withUser } from "./hosted/with-user.ts";
+// Hosted server components (WS14): page reads as the signed-in user.
+export { optionalPageUser, withPageUser } from "./hosted/page-user.ts";
+export { turnStreamResponse } from "./hosted/sse.ts";
 export { isHosted } from "./hosted/mode.ts";
 export { signInButtons } from "./hosted/auth-providers.ts";
 export { hostedAuthHandler } from "./hosted/auth-handler.ts";
@@ -78,4 +81,4 @@ export { hostedAuthHandler } from "./hosted/auth-handler.ts";
 export { handleFinalize, handlePresign, handleUploadPolicy, readReadyUploads } from "./hosted/uploads.ts";
 export { handleFsUpload } from "./hosted/uploads-fs.ts";
 // Hosted health check (WS3): no auth, no database, no user data.
-export { healthResponse } from "./hosted/shutdown.ts";
+export { drainRefusal, healthResponse } from "./hosted/shutdown.ts";
