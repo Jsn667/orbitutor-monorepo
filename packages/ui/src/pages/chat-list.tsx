@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Button } from "#ui/components/button.tsx";
+import { Button } from "#ui/components/ui/button.tsx";
 import { useAppFacts } from "#ui/providers.tsx";
 
 interface ChatItem { id: string; title: string }

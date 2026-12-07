@@ -6,14 +6,24 @@
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
     "strict": true,
+    "noUncheckedIndexedAccess": true,
     "verbatimModuleSyntax": true,
     "allowImportingTsExtensions": true,
     "noEmit": true,
     "skipLibCheck": true,
     "esModuleInterop": true,
     "isolatedModules": true,
+    "resolveJsonModule": true,
+    "allowJs": true,
     "types": ["node"]
   },
   "include": ["**/*.ts", "**/*.tsx"],
-  "exclude": ["node_modules"]
+  "exclude": [
+    "node_modules",
+    "public",
+    // Never type-checked in apps/desktop either: next to tests/render-settings.test.ts
+    // tsc's include skipped the same-named .tsx. It has type errors (missing
+    // compaction props); fixing them is a test change, out of a pure move.
+    "tests/render-settings.test.tsx"
+  ]
 }

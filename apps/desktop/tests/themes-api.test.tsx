@@ -14,7 +14,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { after, beforeEach, describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
+import { InteractionLayersProvider } from "@orbitutor/ui/components/interaction-layers.tsx";
 
 const TMP_DATA = fs.mkdtempSync(path.join(os.tmpdir(), "lh-themes-"));
 process.env.LH_DATA_DIR = TMP_DATA;
@@ -25,8 +25,8 @@ const { GET: getThemes, POST: postTheme } = await import("../app/api/themes/rout
 const { DELETE: deleteTheme } = await import("../app/api/themes/[id]/route.ts");
 const { readSettingsRecord, writeSettingsRecord, readThemeBoot, themeStore } = await import("../src/server/index.ts");
 const { BUILTIN_THEMES, exportThemeFile, themeVars, effectiveColors } = await import("@orbitutor/core");
-const { AppearanceProvider, appearanceVars, resolveAppearance } = await import("../components/settings/appearance.tsx");
-const { AppearanceSection } = await import("../components/settings/appearance-section.tsx");
+const { AppearanceProvider, appearanceVars, resolveAppearance } = await import("@orbitutor/ui/components/settings/appearance.tsx");
+const { AppearanceSection } = await import("@orbitutor/ui/components/settings/appearance-section.tsx");
 type Theme = import("@orbitutor/core").Theme;
 type AppearanceSettings = import("@orbitutor/core").AppearanceSettings;
 

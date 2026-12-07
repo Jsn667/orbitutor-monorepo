@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { chatStore } from "@orbitutor/server/store/chats";
-import { ChatListPage } from "@orbitutor/ui/pages/chat-list";
+import { ChatListPage } from "@orbitutor/ui/pages/chat-list.tsx";
 import { runAsUser, USER_COOKIE } from "../server/user.ts";
 
 export const dynamic = "force-dynamic";

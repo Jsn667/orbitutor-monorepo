@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import puppeteer from "puppeteer-core";
 
-const root = fileURLToPath(new URL("../", import.meta.url)), repo = path.resolve(root, "../..");
+const root = fileURLToPath(new URL("../", import.meta.url)), repo = path.resolve(root, "../.."), ui = path.resolve(repo, "../../packages/ui");
 const evidence = fs.mkdtempSync(path.join(os.tmpdir(), "lh-drawing-pad-browser-"));
 const chrome = process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const errors = [], denied = [], groups = [], requests = [];
@@ -21,7 +21,7 @@ try {
     plugins: [{ name: "discard-unused-node-only-barrel-import", setup(builder) {
       // Inject only the React hook's manager context; keep the actual host
       // dispatcher, shortcut resolver and Keyboard settings component intact.
-      builder.onResolve({ filter: /^\.\/plugins$/ }, args => args.importer === path.join(repo, "components/plugin-shortcuts.tsx")
+      builder.onResolve({ filter: /^\.\/plugins$/ }, args => args.importer === path.join(ui, "src/components/plugin-shortcuts.tsx")
         ? { path: path.join(root, "tests/keyboard-context.mjs") } : undefined);
       if (process.argv.includes("--built")) builder.onResolve({ filter: /^\.\.\/src\/main\.ts$/ }, args =>
         args.importer === path.join(root, "tests/browser-fixture.mjs") ? { path: path.join(root, "dist/main.js") } : undefined);
@@ -45,7 +45,7 @@ try {
     if (url.pathname === "/styles/nested/deeper.css") { response.setHeader("content-type", "text/css"); response.end('@supports (font-family:serif){@media screen{@font-face{font-family:"Drawing Fixture, Nested";font-display:swap;src:url("../../fonts/cmunbx.ttf") format("truetype")}}}'); return; }
     if (url.pathname === "/fixture.js") { file = path.join(evidence, "fixture.js"); type = "text/javascript"; }
     else if (url.pathname === "/plugin.css") { file = path.join(root, "src/styles.css"); type = "text/css"; }
-    else if (url.pathname === "/fonts/cmunbx.ttf") { file = path.join(repo, "public/fonts/cmunbx.ttf"); type = "font/ttf"; }
+    else if (url.pathname === "/fonts/cmunbx.ttf") { file = path.join(ui, "public/fonts/cmunbx.ttf"); type = "font/ttf"; }
     else if (url.pathname.startsWith("/katex/")) {
       const suffix = decodeURIComponent(url.pathname.slice(7));
       file = path.resolve(repo, "node_modules/katex/dist", suffix);

@@ -8,7 +8,7 @@ import { parseHTML } from "linkedom";
 import { createRoot } from "react-dom/client";
 import { createPortal } from "react-dom";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime.js";
-import { installModalDom } from "./modal-dom.ts";
+import { installModalDom } from "@orbitutor/ui/testing/modal-dom.ts";
 import type { GraphSnapshot, SourceDirectory } from "@orbitutor/core";
 import type { PluginKnowledgePickerProps, PluginWidgetHandle } from "@orbitutor/core/plugin-ui";
 
@@ -21,16 +21,16 @@ process.env.LH_AUTH_FILE = path.join(scratch, "auth.json");
 fs.mkdirSync(process.env.HOME, { recursive: true });
 fs.writeFileSync(process.env.LH_AUTH_FILE, "{}");
 after(() => { process.env = environment; fs.rmSync(scratch, { recursive: true, force: true }); });
-const { createPluginUiStore, PluginUiHost } = await import("../components/plugin-ui-host.tsx");
-const { InteractionLayersProvider, useInteractionLayers } = await import("../components/interaction-layers.tsx");
-const { KeyboardShortcuts } = await import("../components/keyboard-shortcuts.tsx");
-const { useFieldCycle } = await import("../components/field-cycle.ts");
-const { ServerEventsProvider } = await import("../components/server-events.tsx");
-const { DeleteSourceDialog } = await import("../components/delete-source-dialog.tsx");
-const { SessionFind } = await import("../components/session-find.tsx");
-const { SettingsDialogProvider, useSettingsDialog } = await import("../components/settings/settings-dialog.tsx");
-const { HostContentRootContext, HostRouteLifetimeContext, HostRouteLifetimeProvider } = await import("../components/host-content-root.tsx");
-const { SurfaceRegion, usePageSurfaceBoundary } = await import("../components/plugin-surfaces.tsx");
+const { createPluginUiStore, PluginUiHost } = await import("@orbitutor/ui/components/plugin-ui-host.tsx");
+const { InteractionLayersProvider, useInteractionLayers } = await import("@orbitutor/ui/components/interaction-layers.tsx");
+const { KeyboardShortcuts } = await import("@orbitutor/ui/components/keyboard-shortcuts.tsx");
+const { useFieldCycle } = await import("@orbitutor/ui/components/field-cycle.ts");
+const { ServerEventsProvider } = await import("@orbitutor/ui/components/server-events.tsx");
+const { DeleteSourceDialog } = await import("@orbitutor/ui/components/delete-source-dialog.tsx");
+const { SessionFind } = await import("@orbitutor/ui/components/session-find.tsx");
+const { SettingsDialogProvider, useSettingsDialog } = await import("@orbitutor/ui/components/settings/settings-dialog.tsx");
+const { HostContentRootContext, HostRouteLifetimeContext, HostRouteLifetimeProvider } = await import("@orbitutor/ui/components/host-content-root.tsx");
+const { SurfaceRegion, usePageSurfaceBoundary } = await import("@orbitutor/ui/components/plugin-surfaces.tsx");
 
 const graph: GraphSnapshot = {
 	nodes: [], edges: [], logicalEdges: [], impLinks: [], nodeSessions: {}, clusters: [],

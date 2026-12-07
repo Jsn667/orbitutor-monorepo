@@ -8,8 +8,9 @@ import importPlugin from "eslint-plugin-import";
  * architecture, docs/architecture.md). Everything else stays out of the
  * way — this is not a style linter.
  *
- *   components/**  →  "@orbitutor/core"  (the pure core barrel) — ONLY
  *   app/**         →  "@orbitutor/core" + "@/src/server" (the server barrel) — ONLY
+ *                    (+ "@orbitutor/ui/…", the shared React layer, which has
+ *                    its own law in packages/ui/eslint.config.mjs)
  *   packages/core  →  a separate workspace package with no dependency on
  *                    this app, so it cannot import src/agent, src/server,
  *                    src/store (adapters implement core/ports.ts)
@@ -65,7 +66,7 @@ export default defineConfig([
 	{
 		// The shell sees only the core barrel. session-core and svg-image-source
 		// were shell files before core became @orbitutor/core, so they stay open.
-		files: ["components/**/*.{js,mjs,ts,tsx}", "app/**/*.{js,mjs,ts,tsx}"],
+		files: ["app/**/*.{js,mjs,ts,tsx}"],
 		rules: {
 			"no-restricted-imports": [
 				"error",
