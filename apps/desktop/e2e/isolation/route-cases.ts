@@ -183,8 +183,8 @@ export const ROUTE_CASES: Record<string, RouteCases> = {
 	"/api/healthz": { pending: "WS3", methods: { "*": { kind: "exempt", resource: "health", reason: "Fly health check, no user data" } } },
 	"/api/uploads/presign": { pending: "WS6", methods: { "*": own("upload", ["WS6"]) } },
 	"/api/uploads/finalize": { pending: "WS6", methods: { "*": { kind: "foreign-body", resource: "upload", waitsOn: ["WS6"], bodies: (ids) => [{ uploadId: ids.uploadId }] } } },
-	"/api/account/export": { pending: "WS11", methods: { "*": own("account", ["WS11"]) } },
-	"/api/account/delete": { pending: "WS11", methods: { "*": own("account", ["WS11"], { note: "deletes A only; B's rows and objects untouched" }) } },
+	"/api/account/export": { methods: { "*": own("account", ["WS11"]) } },
+	"/api/account/delete": { methods: { "*": own("account", ["WS11"], { note: "deletes A only; B's rows and objects untouched" }) } },
 };
 
 /** The case for one route + method, or undefined if unclassified. */
