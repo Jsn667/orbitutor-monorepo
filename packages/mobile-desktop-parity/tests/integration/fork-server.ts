@@ -11,7 +11,7 @@
  */
 import path from "node:path";
 
-type DevServerModule = typeof import("../../../desktop/tests/helpers/next-dev-server.ts");
+type DevServerModule = typeof import("../../../../apps/desktop/tests/helpers/next-dev-server.ts");
 export type DevServer = Awaited<ReturnType<DevServerModule["startDevServer"]>>;
 type Options = Parameters<DevServerModule["startDevServer"]>[0];
 
