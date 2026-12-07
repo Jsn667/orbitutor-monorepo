@@ -93,4 +93,61 @@ describe("hosted: foreign ids answer 404", () => {
 		}
 	});
 
+	it("DELETE /api/chats/[id] is 404 with or without a mode, and Bob's chat survives", async () => {
+		for (const query of ["", "?mode=preserve-graph", "?mode=delete-nodes"]) {
+			await assertNotFound(await routes.chat.DELETE(alice.request(`/api/chats/${bobChat}${query}`, { method: "DELETE" }), p({ id: bobChat })), { error: "No such session", code: "not_found" });
+		}
+	});
+
+	it("side chats: POST with an invalid body, PATCH and stop are 404 for another user's chat", async () => {
+		await assertNotFound(await routes.sideChats.POST(alice.request(`/api/chats/${bobChat}/side-chats`, { json: {} }), p({ id: bobChat })), { error: "Unknown chat" });
+		await assertNotFound(await routes.sideChats.POST(alice.request(`/api/chats/${bobChat}/side-chats`, { json: { anchor: { messageId: "m", block: 0 }, text: "hi" } }), p({ id: bobChat })), { error: "Unknown chat" });
+		await assertNotFound(await routes.sideThread.PATCH(alice.request(`/api/chats/${bobChat}/side-chats/t1`, { method: "PATCH", json: null }), p({ id: bobChat, threadId: "t1" })), { error: "Unknown chat" });
+		await assertNotFound(await routes.sideStop.POST(alice.request(`/api/chats/${bobChat}/side-chats/t1/stop`, { method: "POST" }), p({ id: bobChat, threadId: "t1" })), { error: "Unknown chat" });
+	});
+
+	it("DELETE /api/graph/sources/folders/[id] is 404 with a bad mode or scope, and Bob's folder survives", async () => {
+		const scope = { parentId: null, folderIds: [bobFolder], chatIds: [], noteIds: [] };
+		for (const [query, body] of [["", undefined], ["?mode=preserve-graph", {}], ["?mode=preserve-graph", scope]] as const) {
+			const request = alice.request(`/api/graph/sources/folders/${bobFolder}${query}`, { method: "DELETE", ...(body === undefined ? {} : { json: body }) });
+			await assertNotFound(await routes.folder.DELETE(request, p({ id: bobFolder })), { error: "This folder no longer exists.", code: "not_found" });
+		}
+	});
+
+	it("Bob still has his chat and folder", async () => {
+		const bob = await sessions.signIn(USER_B);
+		assert.equal((await routes.chat.GET(bob.request(`/api/chats/${bobChat}`), p({ id: bobChat }))).status, 200);
+		const directory = (await (await (routes.sources.GET as unknown as (r: Request) => Promise<Response>)(bob.request("/api/graph/sources"))).json()) as { organization: { folders: { id: string }[] } };
+		assert.ok(directory.organization.folders.some((f) => f.id === bobFolder));
+	});
+
+	it("the owner keeps the route's own validation (400 for a missing mode, 409 for nothing running)", async () => {
+		const created = await routes.chats.POST(alice.request("/api/chats", { json: { title: "Alice's chat" } }));
+		const id = ((await created.json()) as { id: string }).id;
+		const bad = await routes.chat.DELETE(alice.request(`/api/chats/${id}`, { method: "DELETE" }), p({ id }));
+		assert.equal(bad.status, 400);
+		assert.equal(((await bad.json()) as { code: string }).code, "bad_mode");
+		const stop = await routes.sideStop.POST(alice.request(`/api/chats/${id}/side-chats/t1/stop`, { method: "POST" }), p({ id, threadId: "t1" }));
+		assert.equal(stop.status, 409);
+	});
+
+	it("desktop (ORBITUTOR_HOSTED unset) keeps its responses for unknown ids", async () => {
+		const saved = process.env.ORBITUTOR_HOSTED;
+		delete process.env.ORBITUTOR_HOSTED;
+		try {
+			const req = (url: string, init: RequestInit = {}) => new Request(`http://127.0.0.1:3000${url}`, init);
+			const bad = await routes.chat.DELETE(req("/api/chats/nope", { method: "DELETE" }), p({ id: "nope" }));
+			assert.equal(bad.status, 400);
+			assert.deepEqual(await bad.json(), { error: 'mode is required and must be "preserve-graph" or "delete-nodes"', code: "bad_mode" });
+			const stop = await routes.sideStop.POST(req("/api/chats/nope/side-chats/t1/stop", { method: "POST" }), p({ id: "nope", threadId: "t1" }));
+			assert.equal(stop.status, 409);
+			assert.deepEqual(await stop.json(), { error: "No side answer is running" });
+			const side = await routes.sideChats.POST(req("/api/chats/nope/side-chats", { method: "POST", body: "{}", headers: { "content-type": "application/json" } }), p({ id: "nope" }));
+			assert.equal(side.status, 400);
+			const folder = await routes.folder.DELETE(req("/api/graph/sources/folders/nope", { method: "DELETE" }), p({ id: "nope" }));
+			assert.equal(folder.status, 400);
+		} finally {
+			process.env.ORBITUTOR_HOSTED = saved;
+		}
+	});
 });
