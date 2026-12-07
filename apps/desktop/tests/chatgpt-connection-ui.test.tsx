@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { parseHTML } from "linkedom";
 import { createRequire } from "node:module";
 import { generateKeyPair, exportJWK, SignJWT } from "jose";
-import { ChatGPTBackgroundAccess, ChatGPTConnection, ChatGPTUIProvider, CHATGPT_NOTICE, CHATGPT_DISCONNECT_COPY } from "@orbitutor/ui/components/settings/chatgpt-connection.tsx";
+import { ChatGPTBackgroundAccess, ChatGPTConnection, ChatGPTUIProvider, CHATGPT_NOTICE, CHATGPT_DISCONNECT_COPY } from "../components/settings/chatgpt-connection.tsx";
 import { SettingsDialogBody } from "@orbitutor/ui/components/settings/settings-dialog.tsx";
 import { KeysSection } from "@orbitutor/ui/components/settings/keys-section.tsx";
 import { ModelControl } from "@orbitutor/ui/components/model-picker.tsx";

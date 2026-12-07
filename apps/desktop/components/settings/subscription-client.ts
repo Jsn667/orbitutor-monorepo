@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import type { ChatGPTControlBridge, ChatGPTStatus, NativeSubscriptionControlBridge, NativeSubscriptionProviderId, NativeSubscriptionStatus } from "@orbitutor/core";
-import { useNotifyHub, type createNotifyHub } from "#ui/components/server-events.tsx";
+import { useNotifyHub, type createNotifyHub } from "@orbitutor/ui/components/server-events.tsx";
 
 type Hub = ReturnType<typeof createNotifyHub> | null;
 type Reply<T> = { value: T; browserAction?: string; error?: string };

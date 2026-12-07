@@ -50,8 +50,8 @@ import { savedSlotsConfigured } from "#ui/components/setup-cta.tsx";
 import { Hint } from "#ui/components/ui/hint.tsx";
 import { type ProviderKeyInfo, CUSTOM_PROVIDER_INFO, CustomEndpointSetup } from "#ui/components/settings/keys-section.tsx";
 import { ProviderMenuList } from "#ui/components/settings/model-menu.tsx";
-import { ChatGPTBackgroundAccess } from "#ui/components/settings/chatgpt-connection.tsx";
-import { NativeSubscriptionBackgroundAccess, SubscriptionConnections, useSubscriptionRowsVisible } from "#ui/components/settings/subscription-connections.tsx";
+import { SubscriptionBackgroundAccess } from "#ui/components/app-slots.tsx";
+import { SubscriptionConnections, useSubscriptionRowsVisible } from "#ui/components/settings/subscription-connections.tsx";
 import { defaultOrderLevel, populateLevel, THINKING_LABEL } from "#ui/components/thinking-default.ts";
 import { ThinkingMenuList } from "#ui/components/settings/model-menu.tsx";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
@@ -490,7 +490,7 @@ function OpenSetupDialog({ onClose, onDone }: SetupDialogProps) {
 										)}
 									</span>
 									<span className="text-xs text-muted-foreground/70">{SLOT_META[slot].roster}</span>
-									{slot !== "strong" && <><ChatGPTBackgroundAccess provider={entry?.provider} /><NativeSubscriptionBackgroundAccess provider={entry?.provider} /></>}
+									{slot !== "strong" && <SubscriptionBackgroundAccess provider={entry?.provider} />}
 									<div className="flex items-center gap-2">
 										<div className="relative flex-1">
 											<Hint label={entry ? `${entry.provider}:${entry.id}` : "Pick a model…"}>

@@ -5,9 +5,9 @@ import { afterEach, test } from "node:test";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { parseHTML } from "linkedom";
-import { ClaudeCodeInstallationStatus, claudeCodeStatusLabel } from "../src/components/settings/claude-code-status.tsx";
-import { ConnectionRow } from "../src/components/settings/connection-controls.tsx";
-import { useModelCatalog } from "../src/components/model-catalog.ts";
+import { ClaudeCodeInstallationStatus, claudeCodeStatusLabel } from "../components/settings/claude-code-status.tsx";
+import { ConnectionRow } from "@orbitutor/ui/components/settings/connection-controls.tsx";
+import { useModelCatalog } from "@orbitutor/ui/components/model-catalog.ts";
 import type { ClaudeCodeStatus } from "@orbitutor/core/contracts/claude-code";
 
 const dom = parseHTML("<html><body></body></html>");

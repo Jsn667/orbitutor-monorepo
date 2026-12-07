@@ -7,7 +7,8 @@ import { AppShell, SidebarProvider } from "@orbitutor/ui/components/sidebar.tsx"
 import { ActivityProvider } from "@orbitutor/ui/components/activity-dock.tsx";
 import { ServerEventsProvider } from "@orbitutor/ui/components/server-events.tsx";
 import { AppearanceProvider } from "@orbitutor/ui/components/settings/appearance.tsx";
-import UpdateBanner from "@orbitutor/ui/components/update-banner.tsx";
+import UpdateBanner from "@/components/update-banner.tsx";
+import { DesktopSlots } from "@/components/desktop-slots.tsx";
 import { PluginsProvider } from "@orbitutor/ui/components/plugins.tsx";
 import { CapabilitiesProvider } from "@orbitutor/ui/components/capabilities.tsx";
 import { HostedProvider } from "@orbitutor/ui/components/hosted/hosted-context.tsx";
@@ -55,6 +56,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 				 and pages all subscribe as the polls retire (push S3, 2026-10-02). */}
 			{/* Hosted capability gating (WS7): what this mode offers, read once. */}
 			<CapabilitiesProvider capabilities={capabilityStates()}>
+			{/* The desktop's own UI in the shared screens' slots. */}
+			<DesktopSlots>
 			<HostedProvider hosted={hosted} user={user}>
 			{signedIn ? (
 			<ServerEventsProvider>
@@ -76,6 +79,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 				</AppearanceProvider>
 			)}
 			</HostedProvider>
+			</DesktopSlots>
 			{/* Auto-update banner (Wave C): fixed card, Electron-only pushes. */}
 			<UpdateBanner />
 			</CapabilitiesProvider>

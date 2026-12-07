@@ -1,16 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button } from "#ui/components/ui/button.tsx";
-import { BrailleSpinner } from "#ui/components/braille-spinner.tsx";
-import { SettingsRow, Toggle } from "./controls.tsx";
+import { Button } from "@orbitutor/ui/components/ui/button.tsx";
+import { BrailleSpinner } from "@orbitutor/ui/components/braille-spinner.tsx";
+import { SettingsRow, Toggle } from "@orbitutor/ui/components/settings/controls.tsx";
 
-/** Observational snapshot from electron/main.cjs; never updater permission. */
-export type UpdateState = {
-	status: "idle" | "checking" | "downloading" | "up-to-date" | "downloaded" | "error" | "disabled";
-	version: string | null;
-	revision: number;
-};
+import type { UpdateState } from "@orbitutor/ui/lib/update-state.ts";
+export type { UpdateState };
 
 export const APP_VERSION = process.env.LH_VERSION ?? "";
 const HOMEPAGE = process.env.LH_HOMEPAGE ?? "";

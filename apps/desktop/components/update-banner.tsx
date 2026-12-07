@@ -13,7 +13,7 @@
 
 import { useState } from "react";
 import { XIcon } from "lucide-react";
-import { useUpdateState } from "#ui/components/settings/update-settings.tsx";
+import { useUpdateState } from "./settings/update-settings.tsx";
 
 export default function UpdateBanner() {
 	const { state: ready } = useUpdateState();
