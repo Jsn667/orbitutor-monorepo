@@ -24,7 +24,7 @@ import { themeStore } from "../../store/themes.ts";
 import { authStore, readCustomAuth, writeCustomAuth } from "../../store/auth.ts";
 import { promptOverrides } from "../../store/prompt-overrides.ts";
 import { readRenderSettings, writeRenderSettings } from "../../store/render-settings.ts";
-import { assertGraphFormat } from "../../store/graph-format.ts";
+import { assertGraphFormat, readGraphFormat } from "../../store/graph-format.ts";
 import { createPluginAgentRecordStore } from "../../store/plugin-agent-records.ts";
 import { createPluginTaskRecordStore, readPluginTaskRecord, recoverPluginTaskRecords } from "../../store/plugin-task-records.ts";
 import type {
@@ -64,8 +64,8 @@ export interface Stores {
 	fileAccessSettingsStore: { readFileAccessSettings: typeof readFileAccessSettings };
 	/** Graph render settings (src/store/render-settings.ts). */
 	renderSettingsStore: { readRenderSettings: typeof readRenderSettings; writeRenderSettings: typeof writeRenderSettings };
-	/** The graph-family format stamp's read guard (src/store/graph-format.ts). */
-	graphFormatStore: { assertGraphFormat: typeof assertGraphFormat };
+	/** The graph-family format stamp: its read guard and the stamp itself (src/store/graph-format.ts). */
+	graphFormatStore: { assertGraphFormat: typeof assertGraphFormat; readGraphFormat: typeof readGraphFormat };
 	/** Plugin agent/task records (src/store/plugin-*-records.ts). */
 	pluginRecordStores: {
 		createPluginAgentRecordStore: typeof createPluginAgentRecordStore;
@@ -88,7 +88,7 @@ export const desktopStores: Stores = {
 	customAuthStore: { readCustomAuth, writeCustomAuth },
 	fileAccessSettingsStore: { readFileAccessSettings },
 	renderSettingsStore: { readRenderSettings, writeRenderSettings },
-	graphFormatStore: { assertGraphFormat },
+	graphFormatStore: { assertGraphFormat, readGraphFormat },
 	pluginRecordStores: { createPluginAgentRecordStore, createPluginTaskRecordStore, readPluginTaskRecord, recoverPluginTaskRecords },
 };
 

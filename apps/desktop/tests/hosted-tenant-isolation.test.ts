@@ -71,7 +71,7 @@ function userStores(userId: string, owned: { chats?: string[]; jobs?: Record<str
 	});
 	out.graphStore = partial(`${userId}:graphStore`, { readSources: () => (owned.sources ?? []).map((id) => ({ id })) });
 	out.settingsStore = partial(`${userId}:settingsStore`, { readSettings: () => null });
-	out.graphFormatStore = partial(`${userId}:graphFormatStore`, { assertGraphFormat: () => {} });
+	out.graphFormatStore = partial(`${userId}:graphFormatStore`, { assertGraphFormat: () => {}, readGraphFormat: () => null });
 	return out;
 }
 

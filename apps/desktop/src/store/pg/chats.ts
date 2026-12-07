@@ -256,10 +256,7 @@ export function createPgChatStore(snapshot: ChatSnapshot, ctx: AdapterContext, u
 	};
 }
 
-export const pgChatModule: PgAdapterModule<Pick<Stores, "chatStore">, ChatSnapshot> & {
-	/** Async step between the read transaction and `create`: fetch image blobs. */
-	hydrate(snapshot: ChatSnapshot, blobs: BlobPort): Promise<ChatSnapshot>;
-} = {
+export const pgChatModule: Required<PgAdapterModule<Pick<Stores, "chatStore">, ChatSnapshot>> = {
 	load,
 	hydrate,
 	create(snapshot, ctx) {

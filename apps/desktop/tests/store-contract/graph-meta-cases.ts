@@ -61,6 +61,14 @@ export function graphMetaContract(h: GraphHarness): void {
 			assert.equal(await h.formatStamp(), 99, "the newer stamp survives untouched");
 		});
 
+		it("readGraphFormat: null before the first write, then the stamp (graph or meta write alike)", async () => {
+			assert.equal(h.stores().graphFormatStore.readGraphFormat(), null);
+			h.stores().graphStore.appendNode(node("n_read"));
+			assert.deepEqual(h.stores().graphFormatStore.readGraphFormat(), { version: CURRENT_GRAPH_FORMAT_VERSION });
+			await h.reload();
+			assert.deepEqual(h.stores().graphFormatStore.readGraphFormat(), { version: CURRENT_GRAPH_FORMAT_VERSION });
+		});
+
 		it("render-settings: its write stamps the family too", async () => {
 			const written = h.stores().renderSettingsStore.writeRenderSettings({ sizeUnits: "world", nodeSize: 3 });
 			assert.equal(written.nodeSize, 3);

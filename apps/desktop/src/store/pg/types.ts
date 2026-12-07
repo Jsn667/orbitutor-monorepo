@@ -44,6 +44,9 @@ export interface BlobPort {
 export interface PgAdapterModule<TStores, TSnapshot> {
 	/** Read the user's rows (inside an RLS-scoped transaction). */
 	load(client: pg.PoolClient, userId: string): Promise<TSnapshot>;
+	/** Optional async step after the read transaction and before `create`,
+	 * outside the transaction (chats: fetch image blobs). */
+	hydrate?(snapshot: TSnapshot, blobs: BlobPort): Promise<TSnapshot>;
 	/** Build the synchronous stores over the snapshot. */
 	create(snapshot: TSnapshot, ctx: AdapterContext): TStores;
 }

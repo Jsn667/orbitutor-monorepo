@@ -65,7 +65,7 @@ function readMetadata(name: "render-settings.json" | "format.json"): unknown {
 	if (isHosted()) {
 		// Hosted graph metadata lives in the user's stores, never on this disk.
 		if (name === "render-settings.json") return stores.renderSettingsStore.readRenderSettings();
-		throw new Error("format.json is not available to plugins in hosted mode");
+		return stores.graphFormatStore.readGraphFormat();
 	}
 	try { return JSON.parse(fs.readFileSync(name === "format.json" ? GRAPH_FORMAT_FILE : RENDER_SETTINGS_FILE, "utf8")); }
 	catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return null; throw error; }

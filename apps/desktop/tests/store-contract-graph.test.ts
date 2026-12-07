@@ -22,7 +22,7 @@ fs.cpSync(path.join(GOLDEN, "chats"), path.join(TMP, "chats"), { recursive: true
 
 const { GRAPH_FORMAT_FILE, LEDGER_FILES, PATHS } = await import("../config.ts");
 const { graphStore } = await import("../src/store/graph.ts");
-const { assertGraphFormat } = await import("../src/store/graph-format.ts");
+const { assertGraphFormat, readGraphFormat } = await import("../src/store/graph-format.ts");
 const { readRenderSettings, writeRenderSettings } = await import("../src/store/render-settings.ts");
 const { sourceOrganizationStore } = await import("../src/store/source-organization.ts");
 const { chatStore } = await import("../src/store/chats.ts");
@@ -46,7 +46,7 @@ const FS_LEDGER: Record<LedgerName, string> = {
 
 const fsStores = {
 	graphStore,
-	graphFormatStore: { assertGraphFormat },
+	graphFormatStore: { assertGraphFormat, readGraphFormat },
 	renderSettingsStore: { readRenderSettings, writeRenderSettings },
 	sourceOrganizationStore,
 };
