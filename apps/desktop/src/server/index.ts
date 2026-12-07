@@ -67,3 +67,5 @@ export { claudeCodeInstallationResponse } from "./claude-code.ts";
 // No import side effects; the boot sync lives in stores.ts.
 export * from "./custom-provider.ts";
 export { customProviderGet, customProviderMutation } from "./custom-provider-http.ts";
+// Hosted health check (WS3): no auth, no database, no user data.
+export { healthResponse } from "./hosted/shutdown.ts";
