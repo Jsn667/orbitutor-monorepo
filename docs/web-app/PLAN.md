@@ -188,3 +188,9 @@ Legend: **[CP]** critical path · **[D1]** can start day one · each stream list
    - desktop behaviour is unchanged with hosted mode off
    - no real model calls in tests
 5. Add `npm run hosted:dev-idp` (a standalone mock OIDC provider) so testing in a browser needs no Google setup, and document it.
+6. Open the pull request (user request): after the docs step and green checks, push `feat/web-app` to `origin` and open a PR into `main` (`Jsn667/orbitutor-monorepo`). Do not merge it or deploy. The PR body summarizes:
+   - the workstreams
+   - check and e2e results with performance numbers
+   - the user decisions
+   - open questions and infra prerequisites (`docs/web-app/DEPLOY.md`)
+   - what still needs staging (Chromium sandbox on Fly, fly-replay limits, real Google sign-in)
