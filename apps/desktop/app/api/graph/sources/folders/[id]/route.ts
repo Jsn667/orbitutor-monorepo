@@ -1,5 +1,5 @@
 import { withUser } from "@/src/server";
-import { deleteFolderWithSessions, readOrganizationAction, SourceDeletionError, SourceOrganizationInputError } from "@/src/server";
+import { deleteFolderWithSessions, foreignFolderRefusal, readOrganizationAction, SourceDeletionError, SourceOrganizationInputError } from "@/src/server";
 import { emit, type ChatDeleteMode } from "@orbitutor/core";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +13,9 @@ export const dynamic = "force-dynamic";
  */
 export const DELETE = withUser(async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
 	const { id } = await params;
+	// Hosted: a folder the user does not own is the route's own not_found, before mode/scope checks.
+	const foreign = foreignFolderRefusal(id, { error: "This folder no longer exists.", code: "not_found" });
+	if (foreign) return foreign;
 	const mode = new URL(request.url).searchParams.get("mode") as ChatDeleteMode;
 	try { return Response.json({ ok: true, ...(await deleteFolderWithSessions(id, mode, await readOrganizationAction(request))) }); }
 	catch (error) {

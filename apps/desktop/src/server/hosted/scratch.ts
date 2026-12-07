@@ -4,11 +4,14 @@
  *
  *   <ORBITUTOR_SCRATCH_DIR>/<userId>/uploads/<uploadId>/<name>   ← u/<id>/uploads/<uploadId>/<name>
  *   <ORBITUTOR_SCRATCH_DIR>/<userId>/plugins/<pluginId>/<path>   ↔ u/<id>/plugins/<pluginId>/<path>
+ *   <ORBITUTOR_SCRATCH_DIR>/<userId>/plugins-state.json          ↔ u/<id>/plugins-state.json
  *
  * Uploads are copied down on demand (finalize on the owner machine, or
  * `materializeReferencedUploads` before a turn reads them). Core plugin data
- * is restored when the user loads (`restorePluginData`) and mirrored back
- * after every plugin backend call and on eviction (`syncPluginData`).
+ * and the plugin enable/disable state (`plugins-state.json`, written by the
+ * plugin host beside the community directory) are restored when the user
+ * loads (`restorePluginData`) and mirrored back after every plugin backend
+ * call, enable/disable and refresh, and on eviction (`syncPluginData`).
  *
  * The learner file tools see `~/…` as the scratch dir (src/server/file-access.ts),
  * so an upload is referenced as `~/uploads/<uploadId>/<name>`.
@@ -25,6 +28,8 @@ import type { BlobPort } from "../../store/pg/types.ts";
 
 export const UPLOADS_DIR = "uploads";
 export const PLUGINS_DIR = "plugins";
+/** The plugin host's enable/disable state, at the scratch root (plugins.ts). */
+export const PLUGIN_STATE_FILE = "plugins-state.json";
 
 /** Upload ids: `u_` + 32 lowercase hex characters. */
 export const UPLOAD_ID = /^u_[0-9a-f]{32}$/;
@@ -63,6 +68,11 @@ async function writeAtomic(file: string, bytes: Uint8Array): Promise<void> {
 	const temp = `${file}.${randomBytes(6).toString("hex")}.part`;
 	await fs.writeFile(temp, bytes);
 	await fs.rename(temp, file);
+}
+
+async function isRegularFile(file: string): Promise<boolean> {
+	try { return (await fs.lstat(file)).isFile(); }
+	catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return false; throw error; }
 }
 
 async function exists(file: string): Promise<boolean> {
@@ -150,6 +160,7 @@ async function regularFiles(directory: string, prefix = ""): Promise<string[]> {
 }
 
 function validPluginKey(key: string): boolean {
+	if (key === PLUGIN_STATE_FILE) return true;
 	try { assertRelativeKey(key); } catch { return false; }
 	const [root, pluginId, ...rest] = key.split("/");
 	return root === PLUGINS_DIR && typeof pluginId === "string" && PLUGIN_ID_PATTERN.test(pluginId) && rest.length > 0;
@@ -163,9 +174,10 @@ export function restorePluginData(userId: string, options: { scratchDir?: string
 		const blobs = options.blobs ?? blobsFor(userId);
 		const root = pluginDataRoot(scratchDir);
 		await fs.rm(root, { recursive: true, force: true });
+		await fs.rm(path.join(/* turbopackIgnore: true */ scratchDir, PLUGIN_STATE_FILE), { force: true });
 		await fs.mkdir(root, { recursive: true });
 		const synced = new Map<string, string>();
-		for (const key of await blobs.list(`${PLUGINS_DIR}/`)) {
+		for (const key of [...await blobs.list(`${PLUGINS_DIR}/`), PLUGIN_STATE_FILE]) {
 			if (!validPluginKey(key)) continue;
 			const bytes = await blobs.get(key);
 			if (!bytes) continue;
@@ -188,15 +200,18 @@ export function syncPluginData(userId: string, options: { scratchDir?: string; b
 			// No restore on this machine yet: compare against R2's listing, so
 			// stale remote objects are still deleted.
 			known = new Map((await blobs.list(`${PLUGINS_DIR}/`)).filter(validPluginKey).map((key) => [key, ""]));
+			if (await blobs.get(PLUGIN_STATE_FILE)) known.set(PLUGIN_STATE_FILE, "");
 		}
 		const next = new Map<string, string>();
 		let uploaded = 0;
 		let deleted = 0;
-		for (const rel of await regularFiles(pluginDataRoot(scratchDir))) {
-			const key = `${PLUGINS_DIR}/${rel}`;
+		for (const key of [...(await regularFiles(pluginDataRoot(scratchDir))).map((rel) => `${PLUGINS_DIR}/${rel}`), PLUGIN_STATE_FILE]) {
 			if (!validPluginKey(key)) continue;
+			const file = path.join(/* turbopackIgnore: true */ scratchDir, ...key.split("/"));
+			// regularFiles skips symlinks under plugins/; the state file is checked here.
+			if (key === PLUGIN_STATE_FILE && !(await isRegularFile(file))) continue;
 			let bytes: Uint8Array;
-			try { bytes = new Uint8Array(await fs.readFile(path.join(/* turbopackIgnore: true */ scratchDir, ...key.split("/")))); }
+			try { bytes = new Uint8Array(await fs.readFile(file)); }
 			catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") continue; throw error; }
 			const hash = sha256(bytes);
 			if (known.get(key) !== hash) { await blobs.put(key, bytes, "application/octet-stream"); uploaded++; }

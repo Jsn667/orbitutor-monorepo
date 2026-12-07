@@ -5,8 +5,8 @@
  *
  *  - `withPageUser(read)`: desktop runs `read()` as before. Hosted: the
  *    session (no session ⇒ redirect to /sign-in), then `ensureOwnership`
- *    (claims the lease and loads the data; proxy.ts has already replayed a
- *    request whose user another machine owns), then `read()` as that user.
+ *    (proxy.ts has already replayed, or claimed and loaded, or answered 503),
+ *    then `read()` as that user.
  *  - `optionalPageUser()`: the same context, or null without a session, for
  *    the root layout, which also wraps /sign-in.
  *
@@ -26,8 +26,9 @@ const pageSession = cache(async () => {
 });
 
 /** The page request's user context, or null when there is no valid session.
- * Throws when this machine cannot serve the user (another owner after the
- * proxy's replay, a full machine, a drain): the page's error boundary shows. */
+ * proxy.ts has already run the ownership step and answered 503 + Retry-After
+ * when this machine cannot serve the user, so this is normally an in-memory
+ * hit; it still throws if the lease was lost in between (error boundary). */
 const pageUser = cache(async (): Promise<UserContext | null> => {
 	const { session, headers: requestHeaders } = await pageSession();
 	if (!session) return null;

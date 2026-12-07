@@ -86,7 +86,7 @@ async function presign(userId: string, body: Record<string, unknown>) {
 	return { status: response.status, body: await response.json() as { uploadId: string; url: string; key: string; headers: Record<string, string>; error?: string } };
 }
 async function put(url: string, bytes: Uint8Array, contentType: string) {
-	return handleFsUpload(new Request(url, { method: "PUT", body: new Uint8Array(bytes), headers: { "content-type": contentType } }), url.split("/").pop()!);
+	return handleFsUpload(new Request(url, { method: "PUT", body: new Uint8Array(bytes), headers: { "content-type": contentType } }));
 }
 async function finalize(userId: string, uploadId: string) {
 	const response = await as(userId, () => handleFinalize(post("/api/uploads/finalize", { uploadId })));

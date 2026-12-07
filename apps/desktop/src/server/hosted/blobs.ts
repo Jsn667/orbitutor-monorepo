@@ -136,7 +136,18 @@ export function createS3BlobStore(options: { client: S3Client | S3Like; bucket: 
 /** The same-origin route the filesystem driver's presigned PUTs go to. */
 export const FS_UPLOAD_ROUTE = "/api/uploads/fs";
 
-interface FsUploadGrant { k: string; n: number; t: string; e: number }
+// The filesystem driver's presigned PUT is shaped like an S3 SigV4 query
+// URL, and is refused the way S3 refuses one (403): the key is the path
+// after FS_UPLOAD_ROUTE, the query carries X-Amz-Date, X-Amz-Expires,
+// X-Amz-SignedHeaders and X-Amz-Signature, and the signature (HMAC-SHA256,
+// lowercase hex) covers the key, the date, the expiry, and the
+// content-length and content-type the PUT must send. Any change to the
+// path or query, an expired or not-yet-valid date, or other headers fails.
+
+const FS_SIGNED_HEADERS = "content-length;content-type";
+const AMZ_DATE = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/;
+/** S3's clock-skew allowance for a date in the future. */
+const MAX_FUTURE_SKEW_MS = 15 * 60_000;
 
 function fsSigningKey(): Buffer {
 	const holder = globalThis as typeof globalThis & { __lhFsBlobKey?: Buffer };
@@ -144,29 +155,59 @@ function fsSigningKey(): Buffer {
 	// Derived from the auth secret when set, so two local instances agree;
 	// otherwise random per process.
 	const secret = optionalEnv("BETTER_AUTH_SECRET");
-	holder.__lhFsBlobKey = secret ? createHmac("sha256", secret).update("orbitutor-fs-blob-upload-v1").digest() : randomBytes(32);
+	holder.__lhFsBlobKey = secret ? createHmac("sha256", secret).update("orbitutor-fs-blob-upload-v2").digest() : randomBytes(32);
 	return holder.__lhFsBlobKey;
 }
 
-function signGrant(grant: FsUploadGrant): string {
-	const body = Buffer.from(JSON.stringify(grant)).toString("base64url");
-	const mac = createHmac("sha256", fsSigningKey()).update(body).digest("base64url");
-	return `${body}.${mac}`;
+function fsSignature(key: string, date: string, expires: string, contentLength: number, contentType: string): Buffer {
+	return createHmac("sha256", fsSigningKey()).update(["PUT", key, date, expires, FS_SIGNED_HEADERS, String(contentLength), contentType].join("\n")).digest();
 }
 
-/** Verify a filesystem-driver upload token. Returns null when it is forged,
- * malformed or expired. */
-export function verifyFsUploadToken(token: string, now = Date.now()): { key: string; contentLength: number; contentType: string } | null {
-	const [body, mac, extra] = token.split(".");
-	if (!body || !mac || extra !== undefined) return null;
-	const expected = createHmac("sha256", fsSigningKey()).update(body).digest();
-	const given = Buffer.from(mac, "base64url");
-	if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
-	let grant: FsUploadGrant;
-	try { grant = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as FsUploadGrant; }
+const toAmzDate = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z").replace(/[-:]/g, "");
+
+function parseAmzDate(value: string): number | null {
+	const m = AMZ_DATE.exec(value);
+	if (!m) return null;
+	const ms = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6]));
+	return toAmzDate(ms) === value ? ms : null;
+}
+
+/** A filesystem-driver presigned PUT URL for `key`. */
+export function fsUploadUrl(key: string, options: { contentLength: number; contentType: string; expiresIn: number; origin: string }, now = Date.now()): string {
+	assertRelativeKey(key);
+	const date = toAmzDate(now);
+	const expires = String(Math.max(1, Math.min(Math.floor(options.expiresIn), PRESIGN_MAX_SECONDS)));
+	const url = new URL(`${FS_UPLOAD_ROUTE}/${key.split("/").map(encodeURIComponent).join("/")}`, options.origin);
+	url.searchParams.set("X-Amz-Date", date);
+	url.searchParams.set("X-Amz-Expires", expires);
+	url.searchParams.set("X-Amz-SignedHeaders", FS_SIGNED_HEADERS);
+	url.searchParams.set("X-Amz-Signature", fsSignature(key, date, expires, options.contentLength, options.contentType).toString("hex"));
+	return url.toString();
+}
+
+/** Verify a filesystem-driver PUT against its URL and the content-length and
+ * content-type it sends. Returns the object key, or null when the URL is
+ * malformed, tampered, expired or not yet valid, or the headers differ
+ * from the signed ones. The signature compare is timing-safe. */
+export function verifyFsUpload(url: URL, contentLength: number, contentType: string, now = Date.now()): { key: string } | null {
+	const prefix = `${FS_UPLOAD_ROUTE}/`;
+	if (!url.pathname.startsWith(prefix)) return null;
+	let key: string;
+	try { key = assertRelativeKey(url.pathname.slice(prefix.length).split("/").map((segment) => decodeURIComponent(segment)).join("/")); }
 	catch { return null; }
-	if (typeof grant.k !== "string" || !Number.isSafeInteger(grant.n) || grant.n < 0 || typeof grant.t !== "string" || typeof grant.e !== "number" || grant.e < now) return null;
-	return { key: grant.k, contentLength: grant.n, contentType: grant.t };
+	const q = url.searchParams;
+	const date = q.get("X-Amz-Date") ?? "";
+	const expires = q.get("X-Amz-Expires") ?? "";
+	const signature = q.get("X-Amz-Signature") ?? "";
+	if (q.get("X-Amz-SignedHeaders") !== FS_SIGNED_HEADERS || !/^[0-9a-f]{64}$/.test(signature)) return null;
+	if (!/^[1-9]\d{0,5}$/.test(expires) || Number(expires) > PRESIGN_MAX_SECONDS) return null;
+	if (!Number.isSafeInteger(contentLength) || contentLength < 0) return null;
+	const signedAt = parseAmzDate(date);
+	if (signedAt === null) return null;
+	const expected = fsSignature(key, date, expires, contentLength, contentType);
+	if (!timingSafeEqual(Buffer.from(signature, "hex"), expected)) return null;
+	if (now > signedAt + Number(expires) * 1000 || signedAt > now + MAX_FUTURE_SKEW_MS) return null;
+	return { key };
 }
 
 export function createFsBlobStore(root: string): BlobStore {
@@ -216,8 +257,7 @@ export function createFsBlobStore(root: string): BlobStore {
 		},
 		async presignPut(key, { contentLength, contentType, expiresIn, origin }) {
 			fileOf(key);
-			const token = signGrant({ k: key, n: contentLength, t: contentType, e: Date.now() + Math.min(expiresIn, PRESIGN_MAX_SECONDS) * 1000 });
-			return { url: new URL(`${FS_UPLOAD_ROUTE}/${token}`, origin).toString(), headers: { "content-type": contentType } };
+			return { url: fsUploadUrl(key, { contentLength, contentType, expiresIn, origin }), headers: { "content-type": contentType } };
 		},
 	};
 }
