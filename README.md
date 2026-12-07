@@ -55,7 +55,7 @@ Each app keeps its own rules in its `AGENTS.md` and its docs: `apps/desktop/docs
 
 ## Upstream LearnHarness
 
-The desktop app follows LearnHarness releases. Merge one with `npm run sync-upstream` (in the Nix shell). The script moves upstream's core files to `packages/core` and points their imports at `@orbitutor/core`; `apps/mobile/docs/UPSTREAM-SYNC.md` has the steps.
+The desktop app is based on LearnHarness. Upstream syncs are paused: the shared app layer moved into `packages/server` and `packages/ui` (2026-12-07), and `npm run sync-upstream` still uses the old path rules. Updating those rules is required before the next sync; `apps/mobile/docs/UPSTREAM-SYNC.md` describes the previous process.
 
 ## License
 

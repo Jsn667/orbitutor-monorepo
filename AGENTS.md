@@ -25,5 +25,5 @@ Read the `AGENTS.md` of the workspace you change; its rules apply there (the des
 - A change to `packages/core` must pass the checks of the desktop, the web app and the phone. A change to `packages/server` or `packages/ui` must pass the checks of the package, the desktop and the web app.
 - Run checks through Turborepo from the root (`npm run typecheck`, `npm run lint`, `npm test`, or `npx turbo run <task> --filter=<package>`). The package names are in the table above.
 - Only the workflows in the root `.github/workflows` run. `apps/desktop/.github/workflows` keeps upstream's files unchanged: the desktop tests read them, and upstream syncs merge into them. Mirror a relevant upstream change into the root workflows by hand.
-- Upstream LearnHarness syncs go through `npm run sync-upstream` (see `apps/mobile/docs/UPSTREAM-SYNC.md`).
+- Upstream LearnHarness syncs are paused (owner decision, 2026-12-07). `npm run sync-upstream` predates the split into `packages/server` and `packages/ui`: its path rules no longer match the layout. Do not run it; ask the owner before any upstream sync.
 - Commit subjects are Conventional Commits with the app as scope when it fits, for example `fix(mobile): …`, `feat(website): …`, `refactor(core): …`.
