@@ -15,7 +15,8 @@ import importPlugin from "eslint-plugin-import";
  *                    src/store (adapters implement core/ports.ts)
  *   src/agent/**   →  never imports src/server, src/store (dependencies —
  *                    the storage ports, the composition — arrive via
- *                    factories/closures from the chat-handler)
+ *                    factories/closures from the chat-handler), except the
+ *                    pure hosted policy (src/server/hosted/{mode,capabilities}.ts)
  *
  * tests/ and scripts/ are internal — unrestricted.
  */
@@ -50,6 +51,9 @@ export default defineConfig([
 						{
 							target: "./src/agent",
 							from: ["./src/server", "./src/store"],
+							// The pure hosted-mode policy (mode switch + capability table,
+							// docs/web-app/PLAN.md WS7) guards agent entry points too.
+							except: ["./hosted/mode.ts", "./hosted/capabilities.ts"],
 							message:
 								"The agent layer receives its dependencies (storage ports via factories/closures) — it never imports the server layer or store adapters (architecture: docs/architecture.md).",
 						},

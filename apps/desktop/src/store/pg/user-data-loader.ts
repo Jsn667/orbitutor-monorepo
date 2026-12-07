@@ -21,7 +21,6 @@ import type { Stores } from "../../server/hosted/active-stores.ts";
 import { getLoadedUserData, unregisterUserData, type UserData, type UserDataLoader } from "../../server/hosted/user-data.ts";
 import type { BlobPort, LeaseFence, PgAdapterModule } from "./types.ts";
 import { createWriteQueue } from "./write-queue.ts";
-import { unavailableModule } from "./unavailable.ts";
 import { pgChatModule } from "./chats.ts";
 import { pgJobModule } from "./jobs.ts";
 import { pgPluginRecordModule } from "./plugin-records.ts";
@@ -30,6 +29,7 @@ import { pgGraphMetaModule } from "./graph-meta.ts";
 import { pgSettingsModule } from "./settings.ts";
 import { pgThemesModule } from "./themes.ts";
 import { pgPromptOverridesModule } from "./prompt-overrides.ts";
+import { pgAuthModule } from "./auth.ts";
 
 /** An adapter module, optionally with an async step between the read
  * transaction and `create` (fetching blobs). */
@@ -48,8 +48,7 @@ export const USER_DATA_MODULES: readonly LoaderModule[] = [
 	pgSettingsModule as LoaderModule,
 	pgThemesModule as LoaderModule,
 	pgPromptOverridesModule as LoaderModule,
-	// The per-user key stores are WS4's (envelope-encrypted user_secrets).
-	unavailableModule(["authStore", "customAuthStore"], "WS4 pg AuthStore") as LoaderModule,
+	pgAuthModule as LoaderModule,
 ];
 
 export interface PgUserDataLoaderOptions {
