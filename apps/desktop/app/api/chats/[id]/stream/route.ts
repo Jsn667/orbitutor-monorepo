@@ -14,12 +14,13 @@
  * (turn-runs + ui-stream) directly.
  */
 import { withUser } from "@/src/server";
-import { getChat, runningTurn, piTurnResponse, settledTurnResponse } from "@/src/server";
+import { getChat, runningTurn, piTurnResponse, settledTurnResponse, turnStreamResponse } from "@/src/server";
 
 export const GET = withUser(async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
 	const { id } = await ctx.params;
 	if (!getChat(id)) return Response.json({ error: "Unknown chat" }, { status: 404 });
 	const handle = runningTurn(id);
 	if (!handle) return settledTurnResponse(id);
-	return piTurnResponse(handle);
+	// Hosted: 15 s pings and the drain's close (desktop: unchanged).
+	return turnStreamResponse(piTurnResponse(handle));
 });

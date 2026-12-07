@@ -281,11 +281,20 @@ export function installShutdownHandler(): void {
 	if (process.env.NEXT_MANUAL_SIG_HANDLE !== "1") {
 		console.error("[shutdown] NEXT_MANUAL_SIG_HANDLE is not 1: Next exits on SIGTERM before the drain finishes");
 	}
-	process.once("SIGTERM", () => {
+	// `on`, not `once`: a second SIGTERM (a process-group signal plus the one
+	// `next dev` forwards to its server) must not hit the default handler,
+	// which would kill the process mid-drain. Later signals are ignored.
+	let received = false;
+	process.on("SIGTERM", () => {
+		if (received) return;
+		received = true;
 		void (async () => {
 			try {
 				const { machineControl } = await import("./ownership.ts");
-				const report = await drainMachine(machineControl(), { turnWaitMs: turnWaitMs() });
+				const control = machineControl();
+				console.log(`[shutdown] SIGTERM: draining ${control.loadedUsers().length} loaded user(s)`);
+				const report = await drainMachine(control, { turnWaitMs: turnWaitMs() });
+				console.log(`[shutdown] drained: ${report.steps.join(" → ")}`);
 				if (report.turnsStillRunning.length) console.error(`[shutdown] ${report.turnsStillRunning.length} user(s) still had a turn running at the deadline`);
 				if (report.flushFailed.length) console.error(`[shutdown] flush failed for ${report.flushFailed.length} user(s)`);
 			} catch (error) {

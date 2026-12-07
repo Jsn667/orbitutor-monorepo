@@ -14,6 +14,7 @@ import { isHosted } from "./mode.ts";
 import { ensureOwnership, withOwnerHeaders } from "./ownership.ts";
 import { hostedCsrfRefusal, isMutatingMethod } from "./request-guards.ts";
 import { runAsUser, type RouteHandler } from "./user-context.ts";
+import { isUserDataDeleted } from "./user-data.ts";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -80,10 +81,11 @@ async function runHosted<C>(handler: RouteHandler<C>, request: Request, context:
 		response = await runAsUser(ctx, () => handler(request, context));
 	} catch (error) {
 		// Writes queued before the failure still go out; the handler's error wins.
-		if (mutating) await data.flush().catch(() => undefined);
+		if (mutating && !isUserDataDeleted(data)) await data.flush().catch(() => undefined);
 		throw error;
 	}
-	if (mutating) {
+	// A request that deleted the account has nothing left to flush.
+	if (mutating && !isUserDataDeleted(data)) {
 		try {
 			await data.flush();
 		} catch (error) {

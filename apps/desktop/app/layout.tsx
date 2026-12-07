@@ -10,7 +10,8 @@ import { AppearanceProvider } from "@/components/settings/appearance";
 import UpdateBanner from "@/components/update-banner";
 import { PluginsProvider } from "@/components/plugins";
 import { CapabilitiesProvider } from "@/components/capabilities";
-import { capabilityStates, readThemeBoot } from "@/src/server";
+import { HostedProvider } from "@/components/hosted/hosted-context";
+import { capabilityStates, defaultThemeBoot, hostedSessionUser, isHosted, optionalPageUser, readThemeBoot, withPageUser } from "@/src/server";
 
 // Chrome = JetBrains Mono, teaching prose = Source Sans 3, titles = CMU
 // Serif (the bundled lh-cmu @font-face in globals.css — no CDN).
@@ -18,9 +19,21 @@ const ui = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains" });
 const prose = Source_Sans_3({ subsets: ["latin"], variable: "--font-sans3" });
 
 export const metadata: Metadata = {
-	title: "Learning Harness",
+	title: "OrbiTutor",
 	description: "A teacher agent with a memory — sessions, quizzes, and a knowledge graph of what you know.",
 };
+
+/** What the layout reads on the server. Desktop: the record's theme.
+ * Hosted: the signed-in user's theme and display fields, read as that user;
+ * without a session (only /sign-in renders then: proxy.ts sends every other
+ * page there) the factory theme, reading no store. */
+async function boot() {
+	if (!isHosted()) return { hosted: false, signedIn: true, themeBoot: readThemeBoot(), user: undefined };
+	const ctx = await optionalPageUser();
+	if (!ctx) return { hosted: true, signedIn: false, themeBoot: defaultThemeBoot(), user: undefined };
+	const { themeBoot, user } = await withPageUser(async () => ({ themeBoot: readThemeBoot(), user: await hostedSessionUser() }));
+	return { hosted: true, signedIn: true, themeBoot, user };
+}
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
 	// The theme is server-rendered — its class AND its color variables —
@@ -28,7 +41,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 	// record and the theme files are per-machine disk state — without it a
 	// prerendered route (settings) would bake the BUILD machine's record.
 	await connection();
-	const { appearance, theme, vars } = readThemeBoot();
+	const { hosted, signedIn, themeBoot, user } = await boot();
+	const { appearance, theme, vars } = themeBoot;
 	return (
 		<html
 			lang="en"
@@ -41,6 +55,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 				 and pages all subscribe as the polls retire (push S3, 2026-10-02). */}
 			{/* Hosted capability gating (WS7): what this mode offers, read once. */}
 			<CapabilitiesProvider capabilities={capabilityStates()}>
+			<HostedProvider hosted={hosted} user={user}>
+			{signedIn ? (
 			<ServerEventsProvider>
 				<PluginsProvider>
 					<AppearanceProvider initialAppearance={appearance} initialTheme={theme}>
@@ -52,6 +68,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 					</AppearanceProvider>
 				</PluginsProvider>
 			</ServerEventsProvider>
+			) : (
+				// Hosted /sign-in: no user, so no event stream, plugins or
+				// activity (they read signed-in data); a bare page.
+				<AppearanceProvider initialAppearance={appearance} initialTheme={theme}>
+					<main className="min-w-0 flex-1">{children}</main>
+				</AppearanceProvider>
+			)}
+			</HostedProvider>
 			{/* Auto-update banner (Wave C): fixed card, Electron-only pushes. */}
 			<UpdateBanner />
 			</CapabilitiesProvider>

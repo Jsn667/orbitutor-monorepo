@@ -51,20 +51,29 @@ export function enqueueGraphMetaWrite(queue: WriteQueue, userId: string, key: st
 	});
 }
 
-/** The format stamp of one user's graph family: the read guard and the lazy
- *  write-side stamp. graph.ts and this module each hold one over the same
- *  row; the stamp only ever writes the current version (insert-if-absent),
- *  so the two never disagree on what the guard decides. */
+/** The format stamp of one user's graph family: the read guard, the lazy
+ *  write-side stamp and the stamp itself. graph.ts and this module both ask
+ *  for it with the AdapterContext of one load (the loader passes every
+ *  module the same object) and share one instance, so a stamp written
+ *  through either is seen by both. */
 export interface GraphFormat {
 	/** Throws when the data was stamped by a newer build. */
 	assert(): void;
 	/** Stamp the current version on the first write (no-op once stamped). */
 	ensure(): void;
+	/** The stamp as format.json would hold it (parsed), or null when absent
+	 *  or unreadable (the fs adapter's reading). */
+	read(): unknown;
 }
 
+const formats = new WeakMap<AdapterContext, GraphFormat>();
+
 export function createGraphFormat(stampJson: string | undefined, ctx: AdapterContext): GraphFormat {
-	let version = versionOf(stampJson);
-	return {
+	const shared = formats.get(ctx);
+	if (shared) return shared;
+	let text = stampJson;
+	let version = versionOf(text);
+	const format: GraphFormat = {
 		assert() {
 			if (version !== null && version > CURRENT_GRAPH_FORMAT_VERSION) {
 				throw new Error(
@@ -77,6 +86,7 @@ export function createGraphFormat(stampJson: string | undefined, ctx: AdapterCon
 			if (version !== null) return;
 			version = CURRENT_GRAPH_FORMAT_VERSION;
 			const json = JSON.stringify({ version: CURRENT_GRAPH_FORMAT_VERSION });
+			text = json;
 			ctx.queue.enqueue(async (client) => {
 				await client.query("INSERT INTO graph_meta (user_id, key, json) VALUES ($1, $2, $3::json) ON CONFLICT (user_id, key) DO NOTHING", [
 					ctx.userId,
@@ -85,7 +95,17 @@ export function createGraphFormat(stampJson: string | undefined, ctx: AdapterCon
 				]);
 			});
 		},
+		read() {
+			if (text === undefined) return null;
+			try {
+				return JSON.parse(text) as unknown;
+			} catch {
+				return null;
+			}
+		},
 	};
+	formats.set(ctx, format);
+	return format;
 }
 
 export interface GraphMetaSnapshot {
@@ -132,7 +152,7 @@ export const pgGraphMetaModule: PgAdapterModule<GraphMetaStores, GraphMetaSnapsh
 		}
 
 		return {
-			graphFormatStore: { assertGraphFormat: () => format.assert() },
+			graphFormatStore: { assertGraphFormat: () => format.assert(), readGraphFormat: () => format.read() },
 			renderSettingsStore: { readRenderSettings, writeRenderSettings },
 			sourceOrganizationStore: {
 				read() {

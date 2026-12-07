@@ -211,10 +211,11 @@ export function syncPluginData(userId: string, options: { scratchDir?: string; b
 }
 
 /** On eviction: mirror plugin data, then remove the user's scratch dir from
- * this machine. */
-export async function disposeUserScratch(userId: string, options: { scratchDir?: string; blobs?: BlobPort } = {}): Promise<void> {
+ * this machine. `sync: false` skips the mirror (the lease is lost: another
+ * machine owns the user's R2 data now, or the caller already synced). */
+export async function disposeUserScratch(userId: string, options: { scratchDir?: string; blobs?: BlobPort; sync?: boolean } = {}): Promise<void> {
 	const scratchDir = scratchDirOf(userId, options.scratchDir);
-	await syncPluginData(userId, { ...options, scratchDir });
+	if (options.sync !== false) await syncPluginData(userId, { scratchDir, ...(options.blobs ? { blobs: options.blobs } : {}) });
 	await serialize(userId, async () => {
 		await fs.rm(scratchDir, { recursive: true, force: true });
 		syncState.synced.delete(userId);

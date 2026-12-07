@@ -63,7 +63,9 @@ export async function openPgUserStores<Ms extends readonly AnyModule[]>(db: Test
 			for (const adapter of modules) out.push(await adapter.load(client, userId));
 			return out;
 		});
-		return Object.assign({}, ...modules.map((adapter, i) => adapter.create(snapshots[i], { userId, queue, blobs: noBlobs }))) as MergedStores<Ms>;
+		// One context per load, shared by every module, as the loader does.
+		const ctx = { userId, queue, blobs: noBlobs };
+		return Object.assign({}, ...modules.map((adapter, i) => adapter.create(snapshots[i], ctx))) as MergedStores<Ms>;
 	};
 	let stores = await build();
 	return {

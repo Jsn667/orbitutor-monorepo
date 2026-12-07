@@ -52,6 +52,13 @@ export function assertGraphFormat(): void {
 	}
 }
 
+/** The sidecar as JSON (what plugins read as format.json), or null when
+ *  there is none. A sidecar that is not JSON throws, as plugins saw before. */
+export function readGraphFormat(): unknown {
+	try { return JSON.parse(fs.readFileSync(GRAPH_FORMAT_FILE, "utf8")) as unknown; }
+	catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return null; throw error; }
+}
+
 /** WRITE-SIDE STAMP: creates the sidecar on the first graph-family write
  *  (lazy); afterwards a no-op existence-wise. Callers keep their own mkdir. */
 export function ensureGraphFormat(): void {

@@ -6,8 +6,8 @@
  *  1. Every adapter module's `load` runs in ONE read-only, repeatable-read
  *     transaction scoped by RLS (`set_config('app.user_id', …, true)`), so all
  *     stores start from the same consistent snapshot.
- *  2. Modules with a `hydrate` step (chats: image blobs) then fetch their
- *     blobs, outside the transaction.
+ *  2. Modules with a `hydrate` step (PgAdapterModule; chats: image blobs)
+ *     then fetch their blobs, outside the transaction.
  *  3. One ordered write queue (./write-queue.ts) is created at the user's
  *     lease epoch; every module's `create` builds its sync stores over its
  *     snapshot and that queue.
@@ -31,11 +31,9 @@ import { pgThemesModule } from "./themes.ts";
 import { pgPromptOverridesModule } from "./prompt-overrides.ts";
 import { pgAuthModule } from "./auth.ts";
 
-/** An adapter module, optionally with an async step between the read
- * transaction and `create` (fetching blobs). */
-export type LoaderModule = PgAdapterModule<Partial<Stores>, unknown> & {
-	hydrate?(snapshot: unknown, blobs: BlobPort): Promise<unknown>;
-};
+/** An adapter module as the loader sees it (its optional `hydrate` runs
+ * between the read transaction and `create`). */
+export type LoaderModule = PgAdapterModule<Partial<Stores>, unknown>;
 
 /** Every module the hosted Stores are built from. Each member of Stores must
  * come from exactly one module. */

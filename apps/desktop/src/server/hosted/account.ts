@@ -30,8 +30,8 @@
  * The lease is kept until the user row is gone: a lease claim needs the user
  * row (foreign key), so nobody can claim and reload the user after step 4.
  *
- * When WS14's lifecycle module (src/server/hosted/lifecycle.ts) lands, steps
- * 2, 3 and 5 should reuse its ordered teardown.
+ * Steps 2, 3 and 5 reuse WS14's lifecycle (src/server/hosted/lifecycle.ts:
+ * `stopDeletedUserWork`, then ownership's dispose with its unload hooks).
  */
 import { createHmac } from "node:crypto";
 import * as fs from "node:fs/promises";
@@ -40,11 +40,9 @@ import { blobStore, userPrefix, type BlobStore } from "./blobs.ts";
 import { optionalEnv, requireEnv } from "./env.ts";
 import { machineControl } from "./ownership.ts";
 import { SESSION_COOKIE_NAME } from "./request-guards.ts";
-import { releaseUserSecrets } from "./secrets.ts";
-import { closeSseClients } from "./shutdown.ts";
 import { requireUser } from "./user-context.ts";
-import { getLoadedUserData, type UserData } from "./user-data.ts";
-import { disposeUserRuntime } from "./user-runtime.ts";
+import { stopDeletedUserWork } from "./lifecycle.ts";
+import { getLoadedUserData, markUserDataDeleted, type UserData } from "./user-data.ts";
 import { zipStream, type ZipEntry } from "./zip.ts";
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -257,12 +255,16 @@ export async function deleteAccount(userId: string, options: { ipHash?: string |
 
 	await revokeAllSessions(userId);
 
-	closeSseClients(userId);
-	await disposeUserRuntime(userId).catch(logged("stopping the runtime"));
-	releaseUserSecrets(userId);
+	// Steps 2, 3 and 5 are lifecycle.ts's unload (WS14): stop the work now,
+	// keep the lease until the user row is gone, then ownership's dispose
+	// (teardown: secrets, scratch; unregister; close the queue).
+	await stopDeletedUserWork(userId);
 
 	// Commit what is queued and refuse later writes (aborted runs settling).
-	if (data) await data.dispose().catch(logged("closing the write queue"));
+	if (data) {
+		markUserDataDeleted(data);
+		await data.dispose().catch(logged("closing the write queue"));
+	}
 
 	try {
 		await asUser(userId, async (client) => {

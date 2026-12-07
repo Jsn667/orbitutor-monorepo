@@ -11,11 +11,13 @@
  * by the pipeline and leave coverage untouched — the button stays honest.
  */
 import { withUser } from "@/src/server";
-import { extraction, extractionStatuses } from "@/src/server";
+import { drainRefusal, extraction, extractionStatuses } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
 export const POST = withUser(async function POST(request: Request) {
+	const draining = drainRefusal();
+	if (draining) return draining;
 	let body: unknown;
 	try {
 		body = await request.json();

@@ -1,0 +1,67 @@
+/**
+ * Hosted SSE streams (WS14; spike docs/web-app/spikes/ws03-fly-replay.md):
+ * a `: ping` comment every 15 s keeps Fly's proxy from idling the socket
+ * out, and every open stream is registered with the drain (shutdown.ts
+ * `registerSseClient`) so a SIGTERM closes it and the client reconnects to
+ * the user's new owner. An open stream also keeps the user from idle
+ * eviction.
+ */
+import { isHosted } from "./mode.ts";
+import { registerSseClient } from "./shutdown.ts";
+import { requireUser } from "./user-context.ts";
+
+export const HOSTED_SSE_PING_MS = 15_000;
+const PING = new TextEncoder().encode(": ping\n\n");
+
+/** Wrap an SSE response for hosted mode: same status and headers, the same
+ * frames, plus pings, ended by the drain. Cancelling the wrapper cancels the
+ * source (for the turn stream that detaches the view; the turn runs on). */
+export function hostedSseResponse(userId: string, response: Response): Response {
+	const source = response.body;
+	if (!source) return response;
+	const reader = source.getReader();
+	let finish: (() => void) | undefined;
+	const stream = new ReadableStream<Uint8Array>({
+		start(controller) {
+			let ended = false;
+			const end = (closeOutput: boolean) => {
+				if (ended) return;
+				ended = true;
+				clearInterval(timer);
+				unregister();
+				reader.cancel().catch(() => undefined);
+				if (closeOutput) {
+					try { controller.close(); } catch { /* already closed or cancelled */ }
+				}
+			};
+			finish = () => end(false);
+			const unregister = registerSseClient(userId, () => end(true));
+			const timer = setInterval(() => {
+				try { controller.enqueue(PING); } catch { end(false); }
+			}, HOSTED_SSE_PING_MS);
+			timer.unref?.();
+			void (async () => {
+				try {
+					for (;;) {
+						const { done, value } = await reader.read();
+						if (done || ended) break;
+						controller.enqueue(value);
+					}
+				} catch {
+					/* the source failed or the reader went away */
+				}
+				end(true);
+			})();
+		},
+		cancel() {
+			finish?.();
+		},
+	});
+	return new Response(stream, { status: response.status, statusText: response.statusText, headers: response.headers });
+}
+
+/** The chat turn stream (GET /api/chats/[id]/stream): unchanged on desktop,
+ * wrapped for the current user when hosted. */
+export function turnStreamResponse(response: Response): Response {
+	return isHosted() ? hostedSseResponse(requireUser().userId, response) : response;
+}
