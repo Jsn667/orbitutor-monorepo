@@ -13,7 +13,7 @@
 		"start": "node .next/standalone/apps/web/server.js",
 		"test": "NODE_ENV=test tsx --test --import ./tests/helpers/app-basics.ts ${TEST_SHARD:+--test-shard=$TEST_SHARD} tests/*.test.ts tests/*.test.tsx",
 		"lint": "eslint .",
-		"typecheck": "next typegen && tsc --noEmit",
+		"typecheck": "next typegen && tsc --noEmit && tsc --noEmit -p e2e/tsconfig.json",
 		"db": "node scripts/db.mjs start",
 		"db:stop": "node scripts/db.mjs stop",
 		"migrate": "node scripts/migrate.mjs",
@@ -22,6 +22,8 @@
 		"plugins:build-core": "node ../../packages/server/scripts/build-core-plugins.mjs --app .",
 		"mount-routes": "node ../../packages/server/scripts/mount-routes.mjs .",
 		"mount-routes:check": "node ../../packages/server/scripts/mount-routes.mjs . --check",
+		"e2e": "npm run build:e2e && playwright test --config e2e/playwright.config.ts",
+		"e2e:harness": "playwright test --config e2e/playwright.config.ts --project harness",
 		"public:sync": "node ../../packages/ui/scripts/sync-public.mjs .",
 		"public:check": "node ../../packages/ui/scripts/sync-public.mjs . --check"
 	},
@@ -44,6 +46,7 @@
 	},
 	"devDependencies": {
 		"@next/eslint-plugin-next": "^16.4.6",
+		"@playwright/test": "^1.65.2",
 		"@tailwindcss/postcss": "^4.3.3",
 		"@types/node": "^24.0.0",
 		"@types/pg": "^8.23.1",

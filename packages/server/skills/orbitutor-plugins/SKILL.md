@@ -7,20 +7,20 @@ description: Build, inspect, or debug trusted-local OrbiTutor plugins using the 
 
 ## Read the matching contract
 
-Start with the [authoring guide and documentation map](../../docs/plugin-authoring.md),
-then use the [complete API reference](../../docs/plugin-api/README.md) for exact
+Start with the [authoring guide and documentation map](../../../../apps/desktop/docs/plugin-authoring.md),
+then use the [complete API reference](../../../../apps/desktop/docs/plugin-api/README.md) for exact
 signatures, members and linked data/event types. Read the feature contracts relevant
 to the task:
 
 | Area | Reference |
 | --- | --- |
-| Host boundaries and implementation map | [Architecture](../../docs/plugin-architecture.md) |
-| Teaching questions/editors/grading | [Question contract](../../docs/plugin-question-contract.md) |
-| Practice problems/editors/processing | [Problem contract](../../docs/plugin-problem-contract.md) |
-| Submission interception, images, surfaces | [Session extensions](../../docs/plugin-session-extension-contract.md) |
-| Read-only transcript/presentation/unsent drafts | [View context](../../docs/plugin-view-context.md) |
-| Controlled hierarchy presentation | [Tree contract](../../docs/plugin-tree-contract.md) |
-| Modal/menu/Escape/focus ownership | [Interaction contract](../../docs/dialog-overlay-contract.md) |
+| Host boundaries and implementation map | [Architecture](../../../../apps/desktop/docs/plugin-architecture.md) |
+| Teaching questions/editors/grading | [Question contract](../../../../apps/desktop/docs/plugin-question-contract.md) |
+| Practice problems/editors/processing | [Problem contract](../../../../apps/desktop/docs/plugin-problem-contract.md) |
+| Submission interception, images, surfaces | [Session extensions](../../../../apps/desktop/docs/plugin-session-extension-contract.md) |
+| Read-only transcript/presentation/unsent drafts | [View context](../../../../apps/desktop/docs/plugin-view-context.md) |
+| Controlled hierarchy presentation | [Tree contract](../../../../apps/desktop/docs/plugin-tree-contract.md) |
+| Modal/menu/Escape/focus ownership | [Interaction contract](../../../../apps/desktop/docs/dialog-overlay-contract.md) |
 
 In a checkout, public types are under `src/core/`: `plugins.ts`, `plugin-ui.ts`,
 `plugin-agents.ts`, `plugin-workers.ts`, `plugin-questions.ts`, `plugin-problems.ts`,
@@ -37,8 +37,8 @@ official source manifests remain unchanged. Older targets need capability verifi
 
 ## Choose a starting point
 
-Begin with [Hello](../../examples/plugins/hello-plugin/README.md) for the smallest
-view/settings plugin. The [example reading routes](../../docs/plugin-examples.md)
+Begin with [Hello](../../../../apps/desktop/examples/plugins/hello-plugin/README.md) for the smallest
+view/settings plugin. The [example reading routes](../../../../apps/desktop/docs/plugin-examples.md)
 lead to the canonical UI Showcase, Drawing Pad, Coding Questions, Flashcards and Rich
 Code Blocks source projects included in the skill. Use them as real-world public-API
 references, not private host APIs. Core project IDs are reserved: do not install unchanged
@@ -55,7 +55,7 @@ already the installed `dist/`; no copy step is needed. Find the directory in
 
 For an outside workspace, copy the skill's portable installer into the plugin project
 and wire `npm run install:local -- "<plugins-directory>"` as described in the
-[authoring guide](../../docs/plugin-authoring.md#develop-outside-the-plugins-directory).
+[authoring guide](../../../../apps/desktop/docs/plugin-authoring.md#develop-outside-the-plugins-directory).
 The command builds before replacing only installed `dist/`, preserving sibling `data/`.
 No destination autodiscovery, saved configuration, automatic enablement or restart.
 The included no-build examples can be copied directly; they do not need npm setup.

@@ -8,12 +8,31 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { describe, it } from "node:test";
+import os from "node:os";
+import { afterEach, describe, it } from "node:test";
+
+const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "lh-test-mode-"));
+process.env.LH_DATA_DIR = path.join(scratch, "data");
+process.env.ORBITUTOR_BLOB_DIR = path.join(scratch, "blobs");
 
 const { e2eBuildFlag } = await import("../next.config.ts");
 const { testBuildAllowed, testModeAllowed } = await import("../server/test-mode.ts");
 const { enabledProviders, testProvidersAllowed } = await import("../server/auth-providers.ts");
 const { e2eAllowedModelOrigin } = await import("../server/model-fetch.ts");
+const { createBlobStoreFromEnv } = await import("../server/blobs.ts");
+const { fsUploadRouteEnabled } = await import("../server/uploads-fs.ts");
+
+/** Run `fn` as a server of one build: NODE_ENV, the (here runtime) build flag
+ * and ORBITUTOR_E2E, with no S3 endpoint. */
+const SAVED = ["NODE_ENV", "ORBITUTOR_E2E", "ORBITUTOR_E2E_BUILD", "R2_ENDPOINT"].map((k) => [k, process.env[k]] as const);
+afterEach(() => { for (const [k, v] of SAVED) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } });
+function asServer(env: { NODE_ENV: string; ORBITUTOR_E2E?: string; build: boolean }) {
+	const target = process.env as Record<string, string | undefined>;
+	target.NODE_ENV = env.NODE_ENV;
+	if (env.ORBITUTOR_E2E === undefined) delete target.ORBITUTOR_E2E; else target.ORBITUTOR_E2E = env.ORBITUTOR_E2E;
+	if (env.build) target.ORBITUTOR_E2E_BUILD = "1"; else delete target.ORBITUTOR_E2E_BUILD;
+	delete target.R2_ENDPOINT;
+}
 
 const WEB = path.resolve(import.meta.dirname, "..");
 const PROD = { NODE_ENV: "production" } as const;
@@ -45,13 +64,38 @@ describe("a normal production build: mock sign-in is impossible", () => {
 		assert.throws(() => enabledProviders({ ...PROD, ORBITUTOR_E2E: "1", ...MOCK }), /test-only/);
 		assert.equal(e2eAllowedModelOrigin({ ...PROD, ORBITUTOR_E2E: "1", ORBITUTOR_E2E_ALLOWED_MODEL_ORIGIN: "http://127.0.0.1:2" }), undefined);
 	});
+
+	it("the filesystem blob driver and its upload route are refused, also with ORBITUTOR_E2E=1", () => {
+		asServer({ NODE_ENV: "production", ORBITUTOR_E2E: "1", build: false });
+		assert.throws(() => createBlobStoreFromEnv(), /not allowed in production/);
+		assert.equal(fsUploadRouteEnabled(), false);
+		assert.equal(e2eAllowedModelOrigin({ ...process.env, ORBITUTOR_E2E_ALLOWED_MODEL_ORIGIN: "http://127.0.0.1:2" }), undefined);
+		assert.throws(() => enabledProviders({ ...process.env, ...MOCK }), /test-only/);
+	});
 });
 
 describe("a build:e2e build: allowed only with ORBITUTOR_E2E=1", () => {
 	it("with ORBITUTOR_E2E=1: allowed", () => {
-		assert.equal(testBuildAllowed(PROD, true), true);
+		assert.equal(testBuildAllowed({ ...PROD, ORBITUTOR_E2E: "1" }, true), true);
+		assert.equal(testBuildAllowed(PROD, true), false);
 		assert.equal(testModeAllowed({ ...PROD, ORBITUTOR_E2E: "1" }, true), true);
 		assert.equal(testProvidersAllowed({ ...PROD, ORBITUTOR_E2E: "1" }, true), true);
+	});
+
+	it("the filesystem blob driver, its upload route, the model origin and mock-oidc run with ORBITUTOR_E2E=1", () => {
+		asServer({ NODE_ENV: "production", ORBITUTOR_E2E: "1", build: true });
+		assert.equal(createBlobStoreFromEnv().kind, "fs");
+		assert.equal(fsUploadRouteEnabled(), true);
+		assert.equal(e2eAllowedModelOrigin({ ...process.env, ORBITUTOR_E2E_ALLOWED_MODEL_ORIGIN: "http://127.0.0.1:2/v1" }), "http://127.0.0.1:2");
+		assert.equal(enabledProviders({ ...process.env, ...MOCK }).map((p) => p.id).join(), "mock-oidc");
+	});
+
+	it("each of them refused without ORBITUTOR_E2E=1", () => {
+		asServer({ NODE_ENV: "production", build: true });
+		assert.throws(() => createBlobStoreFromEnv(), /not allowed in production/);
+		assert.equal(fsUploadRouteEnabled(), false);
+		assert.equal(e2eAllowedModelOrigin({ ...process.env, ORBITUTOR_E2E_ALLOWED_MODEL_ORIGIN: "http://127.0.0.1:2" }), undefined);
+		assert.throws(() => enabledProviders({ ...process.env, ...MOCK }), /test-only/);
 	});
 
 	it("without it: refused", () => {
@@ -67,5 +111,11 @@ describe("next dev and the unit tests (NODE_ENV other than production)", () => {
 		assert.equal(testModeAllowed({ NODE_ENV: "development", ORBITUTOR_E2E: "1" }, false), true);
 		assert.equal(testModeAllowed({ NODE_ENV: "test" }, false), false);
 		assert.equal(enabledProviders({ NODE_ENV: "test", ORBITUTOR_E2E: "1", ...MOCK }).map((p) => p.id).join(), "mock-oidc");
+	});
+
+	it("the filesystem blob driver still serves local development without ORBITUTOR_E2E (no S3 endpoint)", () => {
+		asServer({ NODE_ENV: "development", build: false });
+		assert.equal(createBlobStoreFromEnv().kind, "fs");
+		assert.equal(fsUploadRouteEnabled(), true);
 	});
 });

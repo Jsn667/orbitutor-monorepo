@@ -4,7 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { it } from "node:test";
 import { execFileSync } from "node:child_process";
-import { AUTHORING_DOCS, AUTHORING_EXAMPLES, AUTHORING_PROJECTS, buildPluginAuthoring, createAuthoringZip } from "../scripts/build-plugin-authoring.mjs";
+import { AUTHORING_DOCS, AUTHORING_EXAMPLES, AUTHORING_PROJECTS, buildPluginAuthoring, bundledPluginReadme, createAuthoringZip } from "../scripts/build-plugin-authoring.mjs";
 import { markdownAnchors, markdownProse, seedAuthoringReferenceFixture } from "./helpers/plugin-authoring-fixture.ts";
 
 /** Independent bitwise CRC and ZIP reader, not the production encoder. */
@@ -91,7 +91,9 @@ it("produces the complete rooted skill, matching versions, current example layou
 		assert.ok(names.some(name => name.startsWith(prefix + "src/")), id);
 		for (const name of names) {
 			const relative = name.slice("orbitutor-plugins/".length);
-			assert.deepEqual(entries.get(name), fs.readFileSync(path.join(root, relative)), `Canonical source changed: ${relative}`);
+			const canonical = fs.readFileSync(path.join(root, relative));
+			// READMEs ship with their repo links pointed at the bundle's docs/.
+			assert.deepEqual(entries.get(name), relative.endsWith("/README.md") ? Buffer.from(bundledPluginReadme(canonical.toString())) : canonical, `Canonical source changed: ${relative}`);
 			assert.doesNotMatch(name.slice(prefix.length), /^(?:dist|data|node_modules|\.sdk|\.git)\//);
 		}
 	}

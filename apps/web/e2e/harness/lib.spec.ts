@@ -53,6 +53,6 @@ test("product gates name the stream and what is missing", () => {
 	const reason = pendingReason(["WS1"]);
 	if (missing("WS1").length) {
 		expect(reason).toContain("waits on WS1");
-		expect(reason).toContain("src/server/hosted/auth.ts");
+		expect(reason).toContain("**/auth.ts");
 	} else expect(reason).toBeUndefined();
 });

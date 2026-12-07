@@ -1,0 +1,45 @@
+# Build context filter for apps/web/Dockerfile (context: the monorepo root).
+# BuildKit reads <Dockerfile>.dockerignore next to the Dockerfile.
+# Allow-list: only what the image build reads. apps/desktop, apps/mobile and
+# apps/website send only their package.json (npm ci needs every workspace's).
+*
+!package.json
+!package-lock.json
+!.nvmrc
+!packages/core/
+!packages/server/
+!packages/ui/
+!packages/mobile-desktop-parity/package.json
+!apps/web/
+!apps/desktop/package.json
+!apps/mobile/package.json
+!apps/website/package.json
+
+# Never send installs, build output, local data or secrets.
+**/node_modules
+**/.next
+**/.next-*
+**/.turbo
+**/.git
+**/.DS_Store
+**/*.log
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+**/auth.json*
+**/chatgpt-credentials.json*
+**/github-copilot-credentials.json*
+**/xai-credentials.json*
+**/*.pem
+**/data
+**/.hosted-dev
+packages/server/core-plugins
+packages/server/.core-plugins-*
+packages/server/dist
+packages/server/plugins/*/dist
+packages/server/plugins/*/.sdk
+apps/web/e2e
+apps/web/public/fonts
+apps/web/public/plugin-loader.js
+apps/web/public/siwc
+apps/web/public/worklets

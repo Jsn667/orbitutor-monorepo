@@ -21,13 +21,15 @@ export function e2eBuild(): boolean {
 	return process.env.ORBITUTOR_E2E_BUILD === "1";
 }
 
-/** Not a production server, or an e2e build. */
+/** The local stand-ins (the filesystem blob driver and its upload route):
+ * outside production as before; in production only in an e2e build run
+ * with ORBITUTOR_E2E=1. */
 export function testBuildAllowed(env: Env = process.env, build: boolean = e2eBuild()): boolean {
-	return env.NODE_ENV !== "production" || build;
+	return env.NODE_ENV !== "production" || (build && env.ORBITUTOR_E2E === "1");
 }
 
 /** Test-only switches that need ORBITUTOR_E2E=1 (mock sign-in, the fake
  * model's origin): that flag, outside production or in an e2e build. */
 export function testModeAllowed(env: Env = process.env, build: boolean = e2eBuild()): boolean {
-	return env.ORBITUTOR_E2E === "1" && testBuildAllowed(env, build);
+	return env.ORBITUTOR_E2E === "1" && (env.NODE_ENV !== "production" || build);
 }

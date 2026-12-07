@@ -1,9 +1,9 @@
-# Fly.io config of the hosted OrbiTutor server (app.orbitutor.com).
+# Fly.io config of the OrbiTutor web app (apps/web, app.orbitutor.com).
 # Setup and secrets: docs/web-app/DEPLOY.md. Deploys run from the monorepo
-# root through .github/workflows/hosted.yml, which builds
-# apps/desktop/Dockerfile.hosted once, tests that image and deploys it:
+# root through .github/workflows/hosted.yml, which builds apps/web/Dockerfile
+# once, tests that image and deploys it:
 #
-#   flyctl deploy --config apps/desktop/fly.toml --image <tested image>
+#   flyctl deploy --config apps/web/fly.toml --image <tested image>
 #
 # PLACEHOLDERS (not decided yet, see DEPLOY.md "Open decisions"): the app
 # name, the region and the machine size. flyctl refuses to deploy while they
@@ -19,7 +19,7 @@ app = "replace-me-orbitutor-app"
 # them.
 primary_region = "replace-me-region"
 
-# Draining (WS3, src/server/hosted/shutdown.ts): on SIGTERM the server stops
+# Draining (WS3, the web app's shutdown hook): on SIGTERM the server stops
 # new turns, waits for running turns, flushes every loaded user to Postgres
 # and releases its leases. A model turn with tool calls can run for minutes,
 # so Fly must wait that long before it kills the machine. 300 s is Fly's
@@ -43,14 +43,13 @@ kill_timeout = 300
   # replaced. A failing migration stops the deploy. They connect with
   # DATABASE_MIGRATION_URL (the owner role).
   #
-  # In the repo the script is `npm run hosted:migrate -w orbitutor`. The
-  # image has no workspace root: its working directory is the payload's
-  # apps/desktop folder (package "orbitutor"), so the same script runs as a
-  # plain `npm run`.
-  release_command = "npm run hosted:migrate"
+  # In the repo the script is `npm run migrate -w @orbitutor/web`. The image
+  # has no workspace root: its working directory is the payload's apps/web
+  # folder (package "@orbitutor/web", apps/web/Dockerfile), so the same
+  # script runs as a plain `npm run`.
+  release_command = "npm run migrate"
 
 [env]
-  ORBITUTOR_HOSTED = "1"
   AUTH_PROVIDERS = "google"
   # Next's standalone server binds HOSTNAME. Set it explicitly so a
   # HOSTNAME from the platform (the machine name) never narrows the bind.
@@ -83,7 +82,7 @@ kill_timeout = 300
     # hard_limit = <decide>
 
   # Liveness of the server process. The route is WS3's
-  # (app/api/healthz/route.ts). A rolling deploy waits for this check to
+  # (apps/web/app/api/healthz/route.ts). A rolling deploy waits for this check to
   # pass on each new machine before it replaces the next one; a bluegreen
   # deploy would require it too.
   [[http_service.checks]]

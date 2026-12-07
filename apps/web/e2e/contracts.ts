@@ -81,7 +81,6 @@ export const MOCK_CLIENT_SECRET = "orbitutor-e2e-secret";
 
 export function hostedEnv(input: HostedEnvInput): Record<string, string> {
 	return {
-		ORBITUTOR_HOSTED: "1",
 		ORBITUTOR_E2E: "1",
 		FLY_MACHINE_ID: input.machineId,
 		DATABASE_URL: input.databaseUrl,
@@ -98,30 +97,22 @@ export function hostedEnv(input: HostedEnvInput): Record<string, string> {
 		ORBITUTOR_SCRATCH_DIR: input.scratchDir,
 		LH_DATA_DIR: input.dataDir,
 		ORBITUTOR_BLOB_DIR: input.blobDir,
-		// The SIGTERM drain (src/server/hosted/shutdown.ts) needs Next not to
-		// exit first, and `next dev` SIGKILLs its server 100 ms after SIGTERM
-		// unless told to wait (scripts/dev-hosted.mjs sets the same two).
+		// The SIGTERM drain needs Next not to exit first: the standalone
+		// server exits on SIGTERM unless NEXT_MANUAL_SIG_HANDLE is set (the
+		// image sets it too, apps/web/Dockerfile).
 		NEXT_MANUAL_SIG_HANDLE: "1",
 		NEXT_EXIT_TIMEOUT_MS: String(E2E_KILL_TIMEOUT_S * 1000),
 		ORBITUTOR_KILL_TIMEOUT_S: String(E2E_KILL_TIMEOUT_S),
-		// ASSUMED (WS4): hosted mode refuses loopback custom endpoints; the
-		// fake model is on 127.0.0.1, so e2e needs one allowed origin that is
-		// honoured only with ORBITUTOR_E2E=1 and NODE_ENV !== "production".
+		// Hosted mode refuses loopback custom endpoints; the fake model is on
+		// 127.0.0.1, so e2e needs one allowed origin that is honoured only with
+		// ORBITUTOR_E2E=1 in an e2e build (never in the production build).
 		ORBITUTOR_E2E_ALLOWED_MODEL_ORIGIN: new URL(input.modelBaseUrl).origin,
-		// ASSUMED (WS0/WS12): two `next dev` processes need separate dist
-		// dirs, because `next dev` locks `<distDir>/dev`. next.config.ts must
-		// read this variable (default ".next").
-		// The dirs live under the workspace's node_modules (Next allows a distDir
-		// anywhere inside the workspace root): inside apps/desktop each dev
-		// server's file watcher sees the other's build output and both keep
-		// rebuilding, which sends open pages into an HMR reload loop.
-		ORBITUTOR_NEXT_DIST_DIR: `../../node_modules/.cache/orbitutor-e2e/${input.machineId}`,
 	};
 }
 
-/** ASSUMED (WS0): the migration runner command (PLAN names only
- * `db/migrations/`). Run with DATABASE_MIGRATION_URL set. */
-export const MIGRATE_COMMAND = ["npm", "run", "hosted:migrate", "-w", "orbitutor"] as const;
+/** The migration runner (apps/web `migrate`), run from the repo root with
+ * DATABASE_MIGRATION_URL set. */
+export const MIGRATE_COMMAND = ["npm", "run", "migrate", "-w", "@orbitutor/web"] as const;
 
 /** Postgres roles the launcher creates. PLAN: migrations run as the owner
  * role; the app role lacks BYPASSRLS. ASSUMED (WS0): role names, and that

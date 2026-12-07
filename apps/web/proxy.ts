@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { unservedApiRefusal } from "./server/api-routes.ts";
 import { hostedRouteRefusal } from "./server/capabilities.ts";
 import { ensureOwnership, withOwnerHeaders } from "./server/ownership.ts";
 import { pageUnavailableResponse } from "./server/page-unavailable.ts";
@@ -15,7 +16,8 @@ const PUBLIC_API = ["/api/auth/", "/api/healthz"];
 const SIGN_IN = "/sign-in";
 
 /** The web app's proxy: capability gating of the out-of-scope parts of
- * mounted routes (WS7; out-of-scope routes are simply not mounted), the CSRF
+ * mounted routes (WS7), 404 for an /api path the app does not serve (out of
+ * scope or unmounted: not there, signed in or not), the CSRF
  * gate on mutating /api (403), then an optimistic session-cookie check (API
  * 401, pages → /sign-in), then WS3's ownership hook (fly-replay). API
  * sessions are validated by withUser; pages are validated here against the
@@ -26,6 +28,8 @@ export async function proxy(request: NextRequest): Promise<Response> {
 	if (capability) return capability;
 
 	if (isApi(pathname)) {
+		const unserved = unservedApiRefusal(pathname);
+		if (unserved) return unserved;
 		const csrf = hostedCsrfRefusal(request);
 		if (csrf) return NextResponse.json({ error: csrf }, { status: 403, headers: NO_STORE });
 		if (PUBLIC_API.some((p) => pathname === p || pathname.startsWith(p))) return NextResponse.next();

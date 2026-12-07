@@ -30,7 +30,7 @@ import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { startMockOidc, USER_A, type MockOidc } from "../tests/helpers/e2e-stack.ts";
 import { startFakeProvider, type FakeProvider } from "@orbitutor/server/testing/helpers/fake-openai-provider.ts";
-import { isolatedEnv } from "../tests/helpers/server-env.ts";
+import { isolatedEnv } from "../e2e/stack/ports.ts";
 
 const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = path.resolve(APP, "..", "..");

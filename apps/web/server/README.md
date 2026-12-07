@@ -1,29 +1,33 @@
-# Hosted mode: foundations (WS0)
+# The web app's server code
 
-`ORBITUTOR_HOSTED=1` turns this Next server into the multi-user web app
-(`docs/web-app/PLAN.md`). Unset, nothing here changes desktop behaviour.
-Keep hosted logic in this folder. The shared packages (`@orbitutor/server`,
-`@orbitutor/ui`) know nothing about hosted mode: this folder installs its
-behaviour through their hooks (`packages/server/HOOKS.md`) from `hooks.ts`,
-which `instrumentation.ts` imports first, before any package module loads.
+This folder is the multi-user web app's own server code
+(`docs/web-app/PLAN.md`). The shared packages (`@orbitutor/server`,
+`@orbitutor/ui`) know nothing about the web app: this folder installs its
+behaviour through their hooks (`packages/server/HOOKS.md`) — `app.ts`
+(identity, folders), then `hooks.ts` — which `instrumentation.ts` runs
+first, before any other package module loads. There is no mode switch: the
+web app always installs them, and the desktop never does.
 
 ## Contracts
 
 | Module | Exports |
 |---|---|
-| `mode.ts` | `isHosted()`: `process.env.ORBITUTOR_HOSTED === "1"`, read per call. |
+| `app.ts` (D2) | `installWebApp()`: the app's identity (its package.json version) and folders (`configureAppInfo`, `configureAppPaths`); loads nothing that reads them. |
+| `test-mode.ts` (D2) | `e2eBuild()` (the build-time `ORBITUTOR_E2E_BUILD`), `testModeAllowed(env)` (mock sign-in, the e2e model origin: `ORBITUTOR_E2E=1` and not production or an e2e build), `testBuildAllowed(env)` (the fs blob driver and its upload route: not production, or an e2e build with `ORBITUTOR_E2E=1`). |
+| `api-routes.ts` (D2) | `isServedApiPath`, `unservedApiRefusal`: the API this app serves (mounts.json `include` + `own`); proxy.ts answers 404 for any other /api path before the session check. |
+| `stt-key.ts` (D2) | `savedSttKeyMissing`: the dictation route's 409 when the user saved no Deepgram key. |
 | `user-context.ts` | `UserContext {userId, sessionId, epoch}`; `runAsUser(ctx, fn)`, `currentUser()`, `requireUser()` (throws with no context) on one `AsyncLocalStorage` anchored on `globalThis.__lhHostedUserContext`; `RouteHandler`. |
 | `user-data.ts` | `interface UserData { stores; scratchDir; flush(): Promise<void>; dispose(): Promise<void> }`; `UserDataLoader = (userId) => Promise<UserData>`; `configureUserDataLoader(loader)`; `registerUserData(userId, data)`, `unregisterUserData(userId)` (no flush/dispose), `getLoadedUserData(userId)` (throws when not loaded), `ensureUserData(userId)` (loads once through the loader; concurrent callers share the load; failures are not cached). Registry on `globalThis.__lhHostedUserData`. WS2/WS3 supply the loader. |
-| `hooks.ts` (D1) | `installHostedHooks()`: installs every hosted hook of the server package (stores, ownership gates, key source, models, model fetch, registries, streams, turn hooks, drain refusal, upload intake, file access, plugin runtimes, capabilities, API request policy, demo browser). Each implementation reads `isHosted()` per call and falls back to the package default. Tests: import `tests/helpers/hosted-hooks.ts` first. |
+| `hooks.ts` (D1) | `installHostedHooks()`: installs every hosted hook of the server package (stores, ownership gates, key source, models, model fetch, registries, streams, turn hooks, drain refusal, upload intake, file access, plugin runtimes, capabilities, API request policy, demo browser). Tests: import `tests/helpers/hosted-hooks.ts` first (after `tests/helpers/app-basics.ts`, `--import`). |
 | `index.ts` (D1) | The hosted surface `app/` may import (route wrapper, page reads, sign-in, uploads, account, health, capability map). |
-| `active-stores.ts` | `activeStores()` (hosted: the user's loaded stores) and `hostedStoreScope`; re-exports the package's `Stores`, `desktopStores` and delegating `stores` (`@orbitutor/server/server/active-stores.ts`). |
+| `active-stores.ts` | `activeStores()` (the user's loaded stores) and `hostedStoreScope`; re-exports the package's `Stores`, `desktopStores` and delegating `stores` (`@orbitutor/server/server/active-stores.ts`). |
 | `models.ts` (D1) | Per-user Models collections (`configureHostedModels`, `evictHostedModels`, `hostedModelsSourceHook`), moved out of the package's `agent/models.ts`. |
 | `file-access.ts`, `plugin-scope.ts`, `demo-checks.ts` (D1) | The hosted file-access policy, the per-user plugin scope and the demo-builder browser checks (moved from the package's `headless-hosted.ts`). |
-| `tenant.ts` | (WS5) `tenantGlobal(key, create)`: a registry's state, `globalThis[key]` on desktop, the current user's instance when hosted (no user throws); `tenantLocal(create)` for closure-held service state; `eachTenant(body)` re-enters every user with state (machine-wide callbacks); `tenantContext(userId)`, `dropTenantState(userId)`. `hostedRegistryScope` is the package's registry scope (`registryState`/`registryLocal`/`eachRegistryScope`). |
+| `tenant.ts` | (WS5) `tenantGlobal(key, create)`: a registry's state: the current user's instance (no user throws); `tenantLocal(create)` for closure-held service state; `eachTenant(body)` re-enters every user with state (machine-wide callbacks); `tenantContext(userId)`, `dropTenantState(userId)`. `hostedRegistryScope` is the package's registry scope (`registryState`/`registryLocal`/`eachRegistryScope`). |
 | `event-scope.ts` | (WS5) `ensureHostedEventScope()` installs `configureEventScope(() => currentUser()?.userId)` on the core bus; `deliverableTo(userId, event, meta)`; `MACHINE_WIDE_EVENTS` (empty: unscoped events reach no hosted client). |
 | `user-runtime.ts` | (WS5) Lifecycle hooks for the loader / WS3: `initializeUserRuntime(ctx)` (create + start the user's plugin runtime at load) and `disposeUserRuntime(userId)` (abort the user's turns, jobs and extraction runs, dispose their plugin runtime, drop their registry state; call before flushing and unregistering their data). |
-| `env.ts` | `HOSTED_ENV_VARS`, `HOSTED_TEST_ENV_VARS`, `requireEnv(name)`, `optionalEnv(name)`. The variables are documented in `apps/desktop/.env.hosted.example`. |
-| `with-user.ts` (WS1) | `withUser(handler)`: desktop pass-through; hosted: CSRF (403) → session row (401) → `ensureOwnership` (claims, loads) → `runAsUser` → handler → `flush()` for POST/PUT/PATCH/DELETE. Wraps every `app/api/**` handler except `app/api/auth/[...all]`. |
+| `env.ts` | `HOSTED_ENV_VARS`, `HOSTED_TEST_ENV_VARS`, `requireEnv(name)`, `optionalEnv(name)`. The variables are documented in `apps/web/.env.hosted.example`. |
+| `with-user.ts` (WS1) | `withUser(handler)`: CSRF (403) → session row (401) → `ensureOwnership` (claims, loads) → `runAsUser` → handler → `flush()` for POST/PUT/PATCH/DELETE. Wraps every `app/api/**` handler except `app/api/auth/[...all]`. |
 | `auth.ts` (WS1) | Better Auth instance (`getAuth()`, pg Pool on `DATABASE_URL`), `getSession(headers)` (database lookup on every call, no cookie cache), `requireSession()` for server components (redirects to `/sign-in`). |
 | `auth-providers.ts` (WS1) | Provider registry → Better Auth `socialProviders` / `genericOAuth`; `AUTH_PROVIDERS` enables entries; `mock-oidc` only with `ORBITUTOR_E2E=1` outside production (`assertHostedAuthConfig`, run at boot from `instrumentation.ts`). |
 | `request-guards.ts` (WS1) | `SESSION_COOKIE_NAME` (`__Secure-better-auth.session_token`), `hasSessionCookie`, `hostedCsrfRefusal` (mutations need `Origin` = `BETTER_AUTH_URL`'s origin). |
@@ -35,14 +39,14 @@ which `instrumentation.ts` imports first, before any package module loads.
 | `page-unavailable.ts` (WS15) | `pageUnavailableResponse(request, refusal)`: proxy.ts runs `ensureOwnership` for pages; a refusal is a 503 + `Retry-After`, and a navigation gets a minimal "OrbiTutor is busy. Retrying…" page with `<meta http-equiv="refresh">` (no client JS). Replays pass through. |
 | `page-user.ts` (WS14) | `withPageUser(read)` / `optionalPageUser()` / `hostedSessionUser()` for server components: session (else `/sign-in`), `ensureOwnership`, `runAsUser`, memoized per render with React `cache`. |
 | `sse.ts` (WS14) | `hostedSseResponse(userId, response)`: 15 s `: ping`, registered with the drain; `turnStreamResponse` for the chat stream route. |
-| `capabilities.ts` | `hostedRouteRefusal(pathname, method)`, called by `proxy.ts` in hosted mode. WS7 owns it (WS1 left a stub). |
+| `capabilities.ts` | `hostedRouteRefusal(pathname, method)`, called by `proxy.ts` for the out-of-scope parts of mounted routes (out-of-scope routes are not mounted). WS7 owns it (WS1 left a stub). |
 
 ## Stores
 
 `stores.<member>.<method>(…)` calls `activeStores()` on every call:
 
-- desktop: `desktopStores`, the singletons in `src/store/`, exactly as before;
-- hosted: `getLoadedUserData(requireUser().userId).stores`. No user context, or
+- the package default (the desktop's): `desktopStores`, the fs singletons;
+- this app (`hostedStoreScope`): `getLoadedUserData(requireUser().userId).stores`. No user context, or
   a user that is not loaded, throws. There is no fallback to the fs adapters.
 
 References captured at import time (`plugins.ts`, route modules) therefore stay
@@ -66,27 +70,27 @@ Tests: `tests/helpers/in-memory-user-data.ts` is a test-only loader.
 
 ## Database
 
-- `npm run hosted:db -w orbitutor`: Homebrew Postgres 18 cluster in
-  `apps/desktop/.hosted-dev/pgdata` on `127.0.0.1:54329` (never a system
+- `npm run db -w @orbitutor/web`: Homebrew Postgres 18 cluster in
+  `apps/web/.hosted-dev/pgdata` on `127.0.0.1:54329` (never a system
   service), roles `orbitutor_owner` (owns database `orbitutor`, runs
   migrations) and `orbitutor_app` (no BYPASSRLS; DML on the owner's tables by
   default privileges). Prints `DATABASE_URL` and `DATABASE_MIGRATION_URL`.
-  `npm run hosted:db:stop` stops it; delete `.hosted-dev/` to reset.
-- `npm run hosted:migrate -w orbitutor`: applies `apps/desktop/db/migrations/NNNN_name.sql`
+  `npm run db:stop -w @orbitutor/web` stops it; delete `.hosted-dev/` to reset.
+- `npm run migrate -w @orbitutor/web`: applies `apps/web/db/migrations/NNNN_name.sql`
   in order with `DATABASE_MIGRATION_URL`, one transaction each, recorded in
   `schema_migrations` (version, name, sha256 checksum). Editing an applied
   migration is refused: add a new file. `0000_init.sql` is a no-op.
-- `apps/desktop/docker-compose.hosted.yml`: Postgres 17 (same port and roles),
+- `apps/web/docker-compose.hosted.yml`: Postgres 17 (same port and roles),
   MinIO with bucket `orbitutor`, and the navikt mock OAuth2 server, for CI and
   Docker users.
-- `npm run dev:hosted -w orbitutor`: `next dev` with `ORBITUTOR_HOSTED=1`,
-  loading `apps/desktop/.env.hosted.local` (copy `.env.hosted.example`).
+- `npm run dev -w @orbitutor/web`: `next dev`, loading
+  `apps/web/.env.hosted.local` (copy `.env.hosted.example`).
 
 ## Authentication (WS1)
 
 - Routes: Better Auth under `/api/auth/*` (`/sign-in/social` with
   `{provider, callbackURL}`, `/callback/<providerId>`, `/get-session`,
-  `/sign-out`); the page `/sign-in`. Both 404 on the desktop.
+  `/sign-out`); the page `/sign-in`.
 - The sign-in buttons are plain HTML forms (they work before hydration):
   `POST /api/auth/sign-in/start` (`sign-in-start.ts`) with `provider` and
   `callbackURL` (relative only) calls Better Auth's `/sign-in/social`
@@ -94,9 +98,9 @@ Tests: `tests/helpers/in-memory-user-data.ts` is a test-only loader.
   answers 302 to the IdP. Same-origin only (403); failures go back to
   `/sign-in?error=…`, which shows the failure.
 - `proxy.ts` matches pages and `/api` (except `/api/uploads/*` and the
-  streamed plugin document route, which must not have bodies buffered). On
-  the desktop page requests pass through and `/api` keeps the desktop policy.
-  Hosted: `hostedRouteRefusal` → CSRF on mutating `/api` → API without a
+  streamed plugin document route, which must not have bodies buffered):
+  `hostedRouteRefusal` → 404 for an /api path the app does not serve
+  (`api-routes.ts`) → CSRF on mutating `/api` → API without a
   session cookie 401, pages without a valid session → `/sign-in` → the
   ownership step (`ensureOwnership`: replay, or claim and load, or 503).
 - Cookies are always `Secure` (`useSecureCookies`), also over

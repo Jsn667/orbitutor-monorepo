@@ -1,11 +1,12 @@
 /**
  * Tenant-isolation classification of every API route and method.
  *
- * The route list comes from the filesystem (lib/route-inventory.ts). The
- * harness self-test fails when a route or method has no case here, and when
- * a case names a route or method that does not exist (unless it is marked
- * `pending` for a stream that will add it). Adding a route therefore forces
- * a decision about how user A is kept out of user B's data.
+ * The route list comes from packages/server/routes.json, apps/web/mounts.json
+ * and apps/web's own route files (lib/route-inventory.ts). The harness
+ * self-test fails when a route or method has no case here, and when a case
+ * names a route or method that does not exist (unless it is marked `pending`
+ * for a stream that will add it, or `optional`). Adding or mounting a route
+ * therefore forces a decision about how user A is kept out of user B's data.
  *
  * Kinds:
  *   foreign-path   B's id in the URL → 403/404, no B data, B unchanged
@@ -16,7 +17,8 @@
  *                  route only acts on A's own data (e.g. source organization)
  *   stream         SSE: A cannot attach to B's stream nor receive B's events
  *   shared-static  same bytes for every signed-in user, no user data (still 401 without session)
- *   hosted-off     refused in hosted mode (WS7): 403/404 for everyone
+ *   hosted-off     refused on the web: 403/404 for everyone (gated off by WS7,
+ *                  or not served at all: unmounted and desktop-only routes)
  *   exempt         public, no session (sign-in, health); checked by auth-security instead
  */
 import type { HttpMethod } from "../lib/route-inventory.ts";
@@ -78,8 +80,11 @@ export type IsolationCase =
 	| (Base & { kind: "exempt"; reason: string });
 
 export interface RouteCases {
-	/** Set when the route does not exist yet; the stream adds it. */
+	/** Set when the route may not exist yet: the stream (gate) adds it. Its
+	 * absence is accepted while the gate is missing. */
 	pending?: GateName;
+	/** Set when the route may go away (why); its absence is accepted. */
+	optional?: string;
 	/** Per method; "*" covers any method the route exports. */
 	methods: Partial<Record<HttpMethod | "*", IsolationCase>>;
 }
@@ -194,20 +199,24 @@ export const ROUTE_CASES: Record<string, RouteCases> = {
 	"/api/themes": { methods: { GET: own("theme"), POST: own("theme") } },
 	"/api/themes/[id]": { methods: { DELETE: { kind: "foreign-path", resource: "theme", waitsOn: ["WS2"] } } },
 
-	// Hosted-only routes.
-	"/api/auth/[...all]": { methods: { "*": { kind: "exempt", resource: "auth", reason: "Better Auth: sign-in, callback, session; covered by auth-security" } } },
+	// The web app's own routes (apps/web/app/api). They arrive with restructure
+	// stream D2, which moves the hosted code into apps/web (the gates).
+	"/api/auth/[...all]": { pending: "WS1", methods: { "*": { kind: "exempt", resource: "auth", reason: "Better Auth: sign-in, callback, session; covered by auth-security" } } },
 	"/api/healthz": { methods: { "*": { kind: "exempt", resource: "health", reason: "Fly health check, no user data" } } },
 	"/api/runtime-check": { methods: { "*": { kind: "exempt", resource: "health", reason: "spike WS20: @orbitutor/server runtime-path check, no user data" } } },
-	"/api/uploads/presign": { methods: { GET: own("upload", ["WS6"], { note: "the upload policy, same for everyone" }), POST: own("upload", ["WS6"], { body: { name: "a.pdf", size: 64, mime: "application/pdf" } }) } },
-	"/api/uploads/finalize": { methods: { POST: { kind: "foreign-body", resource: "upload", waitsOn: ["WS6"], bodies: (ids) => [{ uploadId: ids.uploadId }] } } },
+	"/api/spike/auth-mode": { optional: "spike WS20 stand-in, replaced by the hosted sign-in (D2)", methods: { GET: { kind: "exempt", resource: "auth", reason: "spike WS20: reports whether the test sign-in is allowed, no user data" } } },
+	"/api/spike/sign-in": { optional: "spike WS20 stand-in, replaced by the hosted sign-in (D2)", methods: { POST: { kind: "exempt", resource: "auth", reason: "spike WS20: stand-in test sign-in, refused outside an e2e build" } } },
+	"/api/uploads/presign": { pending: "WS6", methods: { GET: own("upload", ["WS6"], { note: "the upload policy, same for everyone" }), POST: own("upload", ["WS6"], { body: { name: "a.pdf", size: 64, mime: "application/pdf" } }) } },
+	"/api/uploads/finalize": { pending: "WS6", methods: { POST: { kind: "foreign-body", resource: "upload", waitsOn: ["WS6"], bodies: (ids) => [{ uploadId: ids.uploadId }] } } },
 	"/api/uploads/fs/[...key]": {
+		pending: "WS6",
 		methods: {
 			PUT: { kind: "exempt", resource: "upload", reason: "the filesystem driver's stand-in for a presigned S3 PUT: the signed query (X-Amz-*) is the grant, no session; tampering and expiry are covered by tenant-isolation's presigned uploads" },
 		},
 	},
-	"/api/auth/sign-in/start": { methods: { POST: { kind: "exempt", resource: "auth", reason: "the sign-in page's form target (public, Origin-checked); covered by auth-security's login CSRF tests" } } },
-	"/api/account/export": { methods: { "*": own("account", ["WS11"]) } },
-	"/api/account/delete": { methods: { "*": own("account", ["WS11"], { note: "deletes A only; B's rows and objects untouched" }) } },
+	"/api/auth/sign-in/start": { pending: "WS1", methods: { POST: { kind: "exempt", resource: "auth", reason: "the sign-in page's form target (public, Origin-checked); covered by auth-security's login CSRF tests" } } },
+	"/api/account/export": { pending: "WS11", methods: { "*": own("account", ["WS11"]) } },
+	"/api/account/delete": { pending: "WS11", methods: { "*": own("account", ["WS11"], { note: "deletes A only; B's rows and objects untouched" }) } },
 };
 
 /** The case for one route + method, or undefined if unclassified. */

@@ -154,9 +154,9 @@ are not physical Electron-window, real-provider or human UX acceptance.
   not host API requirements.
 - [`scripts/build.mjs`](scripts/build.mjs) and [`tests/`](tests/): packaging guards and fixtures.
 
-See the [example map](../../docs/plugin-examples.md),
-[authoring guide](../../docs/plugin-authoring.md) and
-[API reference](../../docs/plugin-api/README.md).
+See the [example map](../../../../apps/desktop/docs/plugin-examples.md),
+[authoring guide](../../../../apps/desktop/docs/plugin-authoring.md) and
+[API reference](../../../../apps/desktop/docs/plugin-api/README.md).
 
 ## License
 

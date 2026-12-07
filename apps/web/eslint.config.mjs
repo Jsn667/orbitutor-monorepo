@@ -39,12 +39,6 @@ export default defineConfig([
 		},
 	},
 	{
-		// The temporary bridge to the e2e stack, until restructure stream E moves
-		// apps/desktop/e2e to apps/web/e2e (tests/helpers/e2e-stack.ts).
-		files: ["tests/helpers/e2e-stack.ts"],
-		rules: { "no-restricted-imports": "off" },
-	},
-	{
 		files: ["app/**/*.{js,mjs,ts,tsx}"],
 		rules: {
 			"no-restricted-imports": [

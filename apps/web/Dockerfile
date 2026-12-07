@@ -1,32 +1,35 @@
 # syntax=docker/dockerfile:1
 #
-# The hosted OrbiTutor server (app.orbitutor.com): the desktop's Next.js
-# server in hosted mode (ORBITUTOR_HOSTED=1), see docs/web-app/PLAN.md and
+# The OrbiTutor web app (app.orbitutor.com): apps/web's Next.js standalone
+# server, see docs/web-app/PLAN.md, docs/web-app/RESTRUCTURE.md and
 # docs/web-app/DEPLOY.md.
 #
 # Build from the MONOREPO ROOT (npm workspaces need the root lockfile):
 #
 #   docker buildx build --platform linux/amd64 \
-#     -f apps/desktop/Dockerfile.hosted -t orbitutor-hosted .
+#     -f apps/web/Dockerfile -t orbitutor-web .
 #
-# The build context filter is apps/desktop/Dockerfile.hosted.dockerignore
-# (BuildKit reads <Dockerfile>.dockerignore next to the Dockerfile).
+# The build context filter is apps/web/Dockerfile.dockerignore (BuildKit
+# reads <Dockerfile>.dockerignore next to the Dockerfile). The image builds
+# only apps/web and the packages it uses (packages/core, packages/server,
+# packages/ui); apps/desktop and its payload are not part of it.
 #
 # - No secrets are baked in: every key, URL and password comes from the
 #   machine's environment at run time (Fly secrets). The context filter keeps
-#   .env*, auth.json and the subscription credential files out of the build,
-#   and scripts/build-server.mjs refuses a payload that contains them.
-# - The image runs the standalone payload of scripts/build-server.mjs, the
-#   same one the Electron shell starts, with Chromium for puppeteer-core.
+#   .env*, auth.json and the subscription credential files out of the build.
+# - The image runs the standalone payload of `npm run build -w @orbitutor/web`
+#   (Next `output: "standalone"`, the monorepo layout: the app server is
+#   apps/web/server.js next to the traced node_modules), with Chromium for
+#   puppeteer-core.
 
 ARG NODE_IMAGE=node:26.14.0-trixie-slim
 
 # ---------------------------------------------------------------------------
-# Build: install the workspace, build the Core plugins and the Next
+# Build: install the workspace, set up the Core plugins and build the Next
 # standalone server payload.
 FROM ${NODE_IMAGE} AS build
 WORKDIR /repo
-# The server never runs Electron; skip its binary (as the CI website job).
+# The server never runs Electron; skip its binary (the desktop's devDependency).
 ENV NEXT_TELEMETRY_DISABLED=1 \
     ELECTRON_SKIP_BINARY_DOWNLOAD=1
 
@@ -35,6 +38,9 @@ ENV NEXT_TELEMETRY_DISABLED=1 \
 COPY package.json package-lock.json .nvmrc ./
 COPY packages/core/package.json packages/core/
 COPY packages/server/package.json packages/server/
+COPY packages/ui/package.json packages/ui/
+COPY packages/mobile-desktop-parity/package.json packages/mobile-desktop-parity/
+COPY apps/web/package.json apps/web/
 COPY apps/desktop/package.json apps/desktop/
 COPY apps/mobile/package.json apps/mobile/
 COPY apps/website/package.json apps/website/
@@ -42,32 +48,44 @@ RUN npm ci
 
 COPY packages/core packages/core
 COPY packages/server packages/server
-COPY apps/desktop apps/desktop
+COPY packages/ui packages/ui
+COPY apps/web apps/web
 
-# Same order as the desktop-standalone CI job (.github/workflows/ci.yml):
-# plugin dependencies, then `npm run build` (plugins:build-core,
-# plugins:build-authoring, next build), the offline provider runtime gate on
-# the fresh trace, then build-server.mjs (static files, Core plugins, payload
-# leak guards). npm ci on linux installs the linux-x64-gnu binaries of
-# @resvg/resvg-js and @napi-rs/canvas (pdf rendering); next.config.ts traces
-# them and Photon's WASM into the payload; the last RUN checks they are there.
-RUN npm run plugins:setup -w orbitutor
-RUN npm run build -w orbitutor
-WORKDIR /repo/apps/desktop
-RUN node scripts/smoke-provider-runtime.mjs && node scripts/build-server.mjs
-RUN test -d .next/standalone/node_modules/@resvg/resvg-js-linux-x64-gnu \
+# The Core plugins' dependencies, then the web build: `npm run build -w
+# @orbitutor/web` builds the Core plugins and makes the standalone payload
+# (static files, public/, the Core plugin packages). npm ci on linux
+# installs the linux-x64-gnu binaries of @resvg/resvg-js and @napi-rs/canvas
+# (pdf rendering); the shared Next config (@orbitutor/server/next-config)
+# traces them and Photon's WASM into the payload.
+RUN npm run plugins:setup -w @orbitutor/server
+RUN npm run build -w @orbitutor/web
+WORKDIR /repo/apps/web
+# The migration runner (`npm run migrate`, the fly.toml release_command) is
+# plain Node: its script and the SQL files ride next to the payload's
+# apps/web/package.json; `pg` comes from the payload's node_modules (the
+# Postgres stores import it).
+RUN cp -R scripts db .next/standalone/apps/web/
+# The payload must hold what the server opens at run time.
+RUN test -f .next/standalone/apps/web/server.js \
+ && test -d .next/standalone/apps/web/.next/static \
+ && test -d .next/standalone/node_modules/@resvg/resvg-js-linux-x64-gnu \
  && test -d .next/standalone/node_modules/@napi-rs/canvas-linux-x64-gnu \
- && test -d .next/standalone/node_modules/@silvia-odwyer/photon-node
+ && test -d .next/standalone/node_modules/@silvia-odwyer/photon-node \
+ && test -d .next/standalone/node_modules/pg \
+ && test -d .next/standalone/packages/server/core-plugins \
+ && test -f .next/standalone/packages/server/runtime/plugin-loader.cjs \
+ && node -e 'if (!require("./.next/standalone/apps/web/package.json").scripts?.migrate) { console.error("no migrate script in the payload"); process.exit(1); }'
+# Never ship a dev secret, a key or the repo's tests.
+RUN ! find .next/standalone -path '*/node_modules' -prune -o \( -name 'auth.json' -o -name '.env' -o -name '.env.*' -o -name '*.pem' -o -name '*-credentials.json*' \) -print | grep .
 
 # ---------------------------------------------------------------------------
 # Runtime: the payload, Chromium and nothing else from the build.
 FROM ${NODE_IMAGE} AS runtime
 
-# chromium: puppeteer-core's browser for the demo builder checks (WS9,
-# src/server/hosted/demo-checks.ts). The server starts the real binary,
-# /usr/lib/chromium/chromium, not Debian's /usr/bin/chromium wrapper, which
-# adds the flags in /etc/chromium.d (remote extensions, GPU rasterization)
-# out of the server's sight. Chromium runs as the server's user: a separate
+# chromium: puppeteer-core's browser for the demo builder checks (WS9). The
+# server starts the real binary, /usr/lib/chromium/chromium, not Debian's
+# /usr/bin/chromium wrapper, which adds the flags in /etc/chromium.d (remote
+# extensions, GPU rasterization) out of the server's sight. Chromium runs as the server's user: a separate
 # user would need sudo or a setuid launcher in the image.
 #
 # Sandbox: the server never passes --no-sandbox; when the sandbox cannot
@@ -101,7 +119,6 @@ RUN apt-get update \
 #   Durability).
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
-    ORBITUTOR_HOSTED=1 \
     NEXT_MANUAL_SIG_HANDLE=1 \
     HOSTNAME=0.0.0.0 \
     PORT=3000 \
@@ -112,15 +129,15 @@ ENV NODE_ENV=production \
 # The payload is owned by root and read-only for the server. Only the caches
 # and Next's .next/cache are writable by the unprivileged "node" user of the
 # official Node image.
-COPY --from=build /repo/apps/desktop/.next/standalone /app
-RUN mkdir -p /var/lib/orbitutor/scratch /var/lib/orbitutor/data /app/apps/desktop/.next/cache \
- && chown -R node:node /var/lib/orbitutor /app/apps/desktop/.next/cache
+COPY --from=build /repo/apps/web/.next/standalone /app
+RUN mkdir -p /var/lib/orbitutor/scratch /var/lib/orbitutor/data /app/apps/web/.next/cache \
+ && chown -R node:node /var/lib/orbitutor /app/apps/web/.next/cache
 
 USER node
 # The app folder of the monorepo payload. `node server.js` starts the app
-# server; `npm run hosted:migrate` (fly.toml release_command) resolves the
-# script from the payload's apps/desktop/package.json.
-WORKDIR /app/apps/desktop
+# server; `npm run migrate` (fly.toml release_command) resolves the script
+# from the payload's apps/web/package.json.
+WORKDIR /app/apps/web
 EXPOSE 3000
 ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["node", "server.js"]

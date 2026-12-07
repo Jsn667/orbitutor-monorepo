@@ -1,13 +1,13 @@
 # Deploying OrbiTutor on the web
 
-The hosted server is `apps/desktop` in hosted mode (`ORBITUTOR_HOSTED=1`), served at `https://app.orbitutor.com` from Fly.io machines, with Fly Managed Postgres and Cloudflare R2. The design is in `PLAN.md`.
+The web app is `apps/web` (`@orbitutor/web`), served at `https://app.orbitutor.com` from Fly.io machines, with Fly Managed Postgres and Cloudflare R2. The design is in `PLAN.md`; the workspace layout in `RESTRUCTURE.md`.
 
 Files:
 
-- `apps/desktop/Dockerfile.hosted` (and `Dockerfile.hosted.dockerignore`): the image, built from the monorepo root.
-- `apps/desktop/fly.toml`: the Fly app.
+- `apps/web/Dockerfile` (and `Dockerfile.dockerignore`): the image, built from the monorepo root. It builds only `apps/web` and the packages it uses.
+- `apps/web/fly.toml`: the Fly app.
 - `.github/workflows/hosted.yml`: build, migrate, test, then deploy after a manual approval.
-- `.github/workflows/ci.yml`, job `hosted-image`: builds the image on pull requests.
+- `.github/workflows/ci.yml`, job `web-image`: builds the image on pull requests that touch `apps/web`, `packages/*` or the root workspace files; job `web` runs the web app's checks and the e2e harness self-tests.
 
 ## Open decisions
 
@@ -30,7 +30,7 @@ Do these once per environment (staging first, then production). Use a staging ap
 
 - [ ] Create the app with the chosen name: `flyctl apps create <app>`. Put the name in `fly.toml` (`app`) and the region in `primary_region`.
 - [ ] Choose the machine size and uncomment `[[vm]]` in `fly.toml`.
-- [ ] After the first deploy, run at least 2 machines in the primary region: `flyctl scale count 2 --region <region> --config apps/desktop/fly.toml`. `fly.toml` keeps them always on (`auto_stop_machines = "off"`); when one is lost, the other takes over its users within the lease TTL (~30 s).
+- [ ] After the first deploy, run at least 2 machines in the primary region: `flyctl scale count 2 --region <region> --config apps/web/fly.toml`. `fly.toml` keeps them always on (`auto_stop_machines = "off"`); when one is lost, the other takes over its users within the lease TTL (~30 s).
 
 ### 2. Fly Managed Postgres (same region)
 
@@ -82,7 +82,7 @@ Do these once per environment (staging first, then production). Use a staging ap
 
 ### 5. Secrets
 
-Set them with `flyctl secrets set --config apps/desktop/fly.toml NAME=value …` (or `--stage` before the first deploy). Never commit them. `fly.toml` `[env]` already sets `ORBITUTOR_HOSTED=1`, `AUTH_PROVIDERS=google`, `HOSTNAME` and `PORT`; the image sets `NODE_ENV=production`, `PUPPETEER_EXECUTABLE_PATH`, `ORBITUTOR_SCRATCH_DIR` and `LH_DATA_DIR`.
+Set them with `flyctl secrets set --config apps/web/fly.toml NAME=value …` (or `--stage` before the first deploy). Never commit them. `fly.toml` `[env]` already sets `AUTH_PROVIDERS=google`, `HOSTNAME` and `PORT`; the image sets `NODE_ENV=production`, `PUPPETEER_EXECUTABLE_PATH`, `ORBITUTOR_SCRATCH_DIR` and `LH_DATA_DIR`.
 
 | Secret                                                                 | Value                                                   |
 | ---------------------------------------------------------------------- | ------------------------------------------------------- |
@@ -99,28 +99,28 @@ Never set `ORBITUTOR_E2E` or `MOCK_OIDC_ISSUER` (test only), a model provider ke
 
 ### 6. DNS and certificate
 
-- [ ] `flyctl certs add app.orbitutor.com --config apps/desktop/fly.toml`, then create the DNS records it prints in Cloudflare DNS for `orbitutor.com` (a CNAME to `<app>.fly.dev`, or the A/AAAA records). The record must be **DNS only** (grey cloud) so Fly can issue and serve the certificate.
+- [ ] `flyctl certs add app.orbitutor.com --config apps/web/fly.toml`, then create the DNS records it prints in Cloudflare DNS for `orbitutor.com` (a CNAME to `<app>.fly.dev`, or the A/AAAA records). The record must be **DNS only** (grey cloud) so Fly can issue and serve the certificate.
 - [ ] `flyctl certs check app.orbitutor.com` until the certificate is issued.
 
 ### 7. GitHub
 
 - [ ] Create the environment `hosted` (Settings → Environments) with a required reviewer, and allow only the `main` branch to deploy, as for `website`.
-- [ ] Add the environment secret `FLY_API_TOKEN`: a deploy token for this app only (`flyctl tokens create deploy --config apps/desktop/fly.toml`).
+- [ ] Add the environment secret `FLY_API_TOKEN`: a deploy token for this app only (`flyctl tokens create deploy --config apps/web/fly.toml`).
 
 ## How a deploy runs
 
 1. A push to `main` passes CI. `hosted.yml` checks out that exact commit.
-2. Job `image` builds `Dockerfile.hosted` once and runs `npm run hosted:migrate` from the image twice against an empty Postgres 17 service container.
-3. Job `e2e` runs `npm run e2e -w orbitutor` (the Playwright suite in `apps/desktop/e2e`, WS13).
+2. Job `image` builds `apps/web/Dockerfile` once and runs `npm run migrate` from the image twice against an empty Postgres 17 service container.
+3. Job `e2e` runs `npm run e2e -w @orbitutor/web` (the Playwright suite in `apps/web/e2e`, WS13): one e2e build, then the suites against several standalone servers of it.
 4. Job `deploy` waits for approval, pushes the same image to `registry.fly.io/<app>:<commit>` and runs `flyctl deploy --image`. Fly runs the migrations (`release_command`) once, then replaces the machines one at a time; each new machine must pass `/api/healthz` before the next is replaced. A machine being replaced gets `SIGTERM` and up to 300 s to drain.
 
 A manual deploy (for example the first one to staging) does the same from the repo root:
 
 ```sh
-docker buildx build --platform linux/amd64 -f apps/desktop/Dockerfile.hosted -t registry.fly.io/<app>:manual .
+docker buildx build --platform linux/amd64 -f apps/web/Dockerfile -t registry.fly.io/<app>:manual .
 flyctl auth docker
 docker push registry.fly.io/<app>:manual
-flyctl deploy --config apps/desktop/fly.toml --image registry.fly.io/<app>:manual
+flyctl deploy --config apps/web/fly.toml --image registry.fly.io/<app>:manual
 ```
 
 ## Open questions

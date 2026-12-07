@@ -4,7 +4,6 @@
  * sign-out, sign-in rate limit, session expiry, and 401 on every API route
  * without a session.
  */
-import fs from "node:fs";
 import path from "node:path";
 import { AUTH, AUTH_TABLES, FLY, hostedEnv, MOCK_PROVIDER_ID, PAGES, PG_ROLES, SESSION_COOKIE } from "../contracts.ts";
 import { expect, test, USER_A, USER_B } from "../fixtures.ts";
@@ -12,8 +11,8 @@ import { caseFor } from "../isolation/route-cases.ts";
 import { browserSignIn, CHAT_NEW_URL, pageFetch, sessionCookie, SIGN_IN_URL } from "../lib/browser.ts";
 import { ApiClient, authorizeAt, beginSignIn, signIn, signInLimitExhausted, signInSlot } from "../lib/http-client.ts";
 import { pendingReason, waitsOn, withStack } from "../lib/product-gates.ts";
-import { fillPattern, routeInventory, APP_ROOT } from "../lib/route-inventory.ts";
-import { createAppInstance } from "../stack/app-instance.ts";
+import { fillPattern, routeInventory } from "../lib/route-inventory.ts";
+import { createAppInstance, runBuild } from "../stack/app-instance.ts";
 import { freePort } from "../stack/ports.ts";
 
 const SAMPLE = { id: "x0", threadId: "t0", snapshotId: "s0", section: "appearance", segment: ["teacher"], file: ["index.js"], all: ["x"], key: ["u", "x", "uploads", "u_0", "x.pdf"] };
@@ -473,16 +472,17 @@ test.describe("sign-in rate limit", () => {
 
 test.describe("mock-oidc in a production build", () => {
 	const reason = pendingReason(withStack());
-	const built = fs.existsSync(path.join(APP_ROOT, ".next", "BUILD_ID"));
 	test.fixme(reason !== undefined, reason ?? "");
-	test.skip(reason === undefined && !built, "needs a production build: run `npm run build -w orbitutor` first");
 
-	test("next start with ORBITUTOR_E2E=1 refuses to boot or offers no mock-oidc provider", async ({ stack }) => {
-		test.setTimeout(240_000);
+	// The build that ships (`npm run build -w @orbitutor/web`, no
+	// ORBITUTOR_E2E_BUILD), made here so the check never runs on a stale one.
+	test("the production build with ORBITUTOR_E2E=1 refuses to boot or offers no mock-oidc provider", async ({ stack }) => {
+		test.setTimeout(900_000);
+		await runBuild("production");
 		const port = await freePort();
 		const home = path.join(stack.root, "prod-check");
 		const env = hostedEnv({ machineId: "e2e-prod-check", databaseUrl: stack.databaseUrl, migrationUrl: stack.migrationUrl, publicUrl: `http://127.0.0.1:${port}`, issuer: stack.oidc.issuer, scratchDir: path.join(home, "scratch"), dataDir: path.join(home, "data"), blobDir: path.join(home, "blobs"), modelBaseUrl: stack.model.baseUrl });
-		const prod = createAppInstance({ id: "e2e-prod-check", port, home, env, mode: "start", bootTimeoutMs: 60_000 });
+		const prod = createAppInstance({ id: "e2e-prod-check", port, home, env, build: "production", bootTimeoutMs: 60_000 });
 		try {
 			await prod.start();
 		} catch {

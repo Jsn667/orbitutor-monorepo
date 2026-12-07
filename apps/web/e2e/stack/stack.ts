@@ -1,10 +1,15 @@
 /**
  * The local e2e stack, without Docker:
  *
- *   browser / fetch ──> replay router (Fly stand-in) ──> instance A | instance B (ORBITUTOR_HOSTED=1)
+ *   browser / fetch ──> replay router (Fly stand-in) ──> instance A | B | … (standalone servers of
+ *                                                          │  ONE `build:e2e` build, own port and dirs)
  *                                                          │  └─ BYOK endpoint: scripted fake model
- *                                                          ├─ throwaway Postgres (initdb, temp dir)
+ *                                                          ├─ throwaway Postgres (initdb, temp dir),
+ *                                                          │  migrated by apps/web's `migrate` script
  *                                                          └─ mock OIDC (oauth2-mock-server)
+ *
+ * The build comes first (`npm run e2e -w @orbitutor/web` runs build:e2e);
+ * the stack never builds, it refuses to start apps without the build.
  *
  * CI note: GitHub Actions may run Postgres (and MinIO) as Docker service
  * containers instead. Point the stack at them with E2E_DATABASE_URL (a
@@ -19,18 +24,27 @@ import os from "node:os";
 import path from "node:path";
 import { startFakeProvider, type FakeProvider, type FakeScript } from "@orbitutor/server/testing/helpers/fake-openai-provider.ts";
 import { hostedEnv, MIGRATE_COMMAND, PG_ROLES } from "../contracts.ts";
-import { createAppInstance, type AppInstance, type AppMode } from "./app-instance.ts";
+import { createAppInstance, REPO_ROOT, type AppBuild, type AppInstance } from "./app-instance.ts";
 import { startMockOidc, type MockOidc, type MockUser } from "./mock-oidc.ts";
 import { freePort } from "./ports.ts";
 import { createAppDatabase, startPostgres, type PgCluster } from "./postgres.ts";
 import { startReplayRouter, type ReplayRouter } from "./replay-router.ts";
+import { missing } from "../lib/product-gates.ts";
 
 export const MACHINE_IDS = ["e2e-machine-a", "e2e-machine-b"] as const;
 
+/** Machine ids for `count` instances: MACHINE_IDS first, then e2e-machine-c, -d, … */
+export function machineIds(count: number): string[] {
+	return Array.from({ length: count }, (_, i) => MACHINE_IDS[i] ?? `e2e-machine-${String.fromCharCode(97 + i)}`);
+}
+
 export interface StackOptions {
-	/** Start the two hosted instances (needs the product streams). */
+	/** Start the app instances (needs the product streams and the build). */
 	apps?: boolean;
-	mode?: AppMode;
+	/** How many instances (default 2, MACHINE_IDS). */
+	instances?: number;
+	/** Which build the instances run (default "e2e"). */
+	build?: AppBuild;
 	users?: MockUser[];
 	script?: FakeScript;
 }
@@ -84,7 +98,7 @@ function runMigrations(env: Record<string, string>): Promise<void> {
 	const [cmd, ...args] = MIGRATE_COMMAND;
 	return new Promise((resolve, reject) => {
 		let out = "";
-		const child = spawn(cmd!, args, { cwd: path.resolve(import.meta.dirname, "..", "..", "..", ".."), env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"] });
+		const child = spawn(cmd!, args, { cwd: REPO_ROOT, env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"] });
 		child.stdout.on("data", (b: Buffer) => (out += b.toString()));
 		child.stderr.on("data", (b: Buffer) => (out += b.toString()));
 		child.on("exit", (code) => (code === 0 ? resolve() : reject(new Error(`migrations failed (${MIGRATE_COMMAND.join(" ")}, exit ${code}):\n${out.slice(-4000)}`))));
@@ -115,8 +129,10 @@ export async function startStack(options: StackOptions = {}): Promise<Stack> {
 		const instances: AppInstance[] = [];
 		if (options.apps) {
 			const extra = process.env.E2E_EXTRA_ENV ? (JSON.parse(process.env.E2E_EXTRA_ENV) as Record<string, string>) : {};
-			await runMigrations({ DATABASE_MIGRATION_URL: migrationUrl, DATABASE_URL: databaseUrl });
-			for (const id of MACHINE_IDS) {
+			// The migration runner arrives with the hosted code (gate WS0); the
+			// spike app has no database to migrate.
+			if (!missing("WS0").length) await runMigrations({ DATABASE_MIGRATION_URL: migrationUrl, DATABASE_URL: databaseUrl });
+			for (const id of machineIds(options.instances ?? MACHINE_IDS.length)) {
 				const home = path.join(root, id);
 				const env = hostedEnv({
 					machineId: id,
@@ -129,14 +145,14 @@ export async function startStack(options: StackOptions = {}): Promise<Stack> {
 					blobDir: path.join(root, "blobs"),
 					modelBaseUrl: model.baseUrl,
 				});
-				instances.push(createAppInstance({ id, port: await freePort(), home, env: { ...env, ...extra }, mode: options.mode }));
+				instances.push(createAppInstance({ id, port: await freePort(), home, env: { ...env, ...extra }, build: options.build }));
 			}
 			router.setTargets(instances.map((i) => ({ id: i.id, port: i.port })));
 			stops.push(async () => {
 				await Promise.all(instances.map((i) => i.stop(10_000)));
 			});
-			// Sequential: two cold `next dev` compiles at once double the boot time.
-			for (const instance of instances) await instance.start();
+			// Production servers boot in about a second: start them together.
+			await Promise.all(instances.map((i) => i.start()));
 		}
 
 		return {

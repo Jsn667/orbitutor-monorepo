@@ -1,6 +1,16 @@
 {
-	"$comment": "Which @orbitutor/server routes the web app mounts (packages/server/scripts/mount-routes.mjs). Every shared route is included or excluded with a reason. The wrapper (server/mount.ts) is withUser: each route runs as the signed-in user. Out-of-scope parts of mounted routes (the claudeCode settings section, the community plugins rescan) are refused by proxy.ts (server/capabilities.ts); the desktop-only routes (Claude Code, subscriptions) are the desktop's own files and are not in this app.",
+	"$comment": "Which @orbitutor/server routes the web app mounts (packages/server/scripts/mount-routes.mjs). Every shared route is included or excluded with a reason. The wrapper (server/mount.ts) is withUser: each route runs as the signed-in user. Out-of-scope parts of mounted routes (the claudeCode settings section, the community plugins rescan) are refused by proxy.ts (server/capabilities.ts); the desktop-only routes (Claude Code, subscriptions) are the desktop's own files and are not in this app. \"own\" lists the web app's own API routes (not from routes.json); with \"include\" it is the API proxy.ts serves: any other /api path answers 404, signed in or not (tests/api-routes.test.ts keeps it equal to app/api).",
 	"wrapper": "server/mount.ts",
+	"own": [
+		"/api/account/delete",
+		"/api/account/export",
+		"/api/auth/[...all]",
+		"/api/auth/sign-in/start",
+		"/api/healthz",
+		"/api/uploads/finalize",
+		"/api/uploads/fs/[...key]",
+		"/api/uploads/presign"
+	],
 	"include": [
 		"/api/activity",
 		"/api/activity/abort",

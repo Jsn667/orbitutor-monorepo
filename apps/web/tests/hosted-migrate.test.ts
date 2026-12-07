@@ -2,7 +2,7 @@
  * The hosted-mode migrations runner (scripts/hosted-migrate.mjs), against a
  * recording fake `pg` client: ordering, one transaction per migration,
  * bookkeeping, and refusal of edited or misnamed migrations. The real
- * Postgres path is `npm run hosted:db && npm run hosted:migrate`.
+ * Postgres path is `npm run db && npm run migrate` (-w @orbitutor/web).
  */
 
 import assert from "node:assert/strict";

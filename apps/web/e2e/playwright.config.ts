@@ -1,11 +1,16 @@
 /**
- * Playwright for OrbiTutor on the web (WS13). Run: `npm run e2e -w orbitutor`.
+ * Playwright for OrbiTutor on the web (WS13). Run from the repo root:
+ * `npm run e2e -w @orbitutor/web` (makes the e2e build, then runs both
+ * projects), or `npm run e2e:harness -w @orbitutor/web` (harness only).
  *
  *   harness  — self-tests of the e2e harness (Postgres launcher, mock IdP,
- *              replay router, route inventory). No app needed; run now.
+ *              replay router, route inventory, N instances of one build
+ *              that change no tracked file). Only the instances test needs
+ *              the e2e build.
  *   hosted   — the security, isolation, at-rest, failover and performance
- *              suites against the local stack (e2e/stack). Tests whose
- *              product streams have not landed are fixme (see
+ *              suites against the local stack (e2e/stack): N standalone
+ *              servers of ONE `build:e2e` build. Tests whose product
+ *              streams have not landed in apps/web are fixme (see
  *              lib/product-gates.ts). One worker: the stack is shared.
  */
 import { defineConfig, devices } from "@playwright/test";
