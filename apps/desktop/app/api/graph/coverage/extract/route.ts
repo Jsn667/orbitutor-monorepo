@@ -11,7 +11,7 @@
  * by the pipeline and leave coverage untouched — the button stays honest.
  */
 import { withUser } from "@/src/server";
-import { drainRefusal, extraction, extractionStatuses } from "@/src/server";
+import { drainRefusal, extraction, extractionStatuses, foreignChatRefusal } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +28,9 @@ export const POST = withUser(async function POST(request: Request) {
 	if (typeof chatId !== "string" || chatId === "") {
 		return Response.json({ error: 'Body must be {chatId: string}' }, { status: 400 });
 	}
+	// Hosted: another user's chat (or none) is 404, before the in-flight check.
+	const foreign = foreignChatRefusal(chatId);
+	if (foreign) return foreign;
 	if (extractionStatuses().some((run) => run.kind === "chat" && run.chatId === chatId)) {
 		return Response.json({ error: "An extraction run is already in flight for this session" }, { status: 409 });
 	}
