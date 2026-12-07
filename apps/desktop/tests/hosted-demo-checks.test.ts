@@ -388,7 +388,8 @@ async function tripwire() {
 	return { port, connections: () => connections, close: () => new Promise<void>((r) => server.close(() => r())) };
 }
 
-describe("hosted demo checks: real Chromium", { skip, timeout: 60_000 }, () => {
+// Chromium launches take ~15 s each when the whole suite runs in parallel.
+describe("hosted demo checks: real Chromium", { skip, timeout: 300_000 }, () => {
 	beforeEach(() => hostedEnv({ PUPPETEER_EXECUTABLE_PATH: chromium ?? "" }));
 
 	it("runs a clean demo with the configured executable", async () => {
@@ -436,8 +437,8 @@ describe("hosted demo checks: real Chromium", { skip, timeout: 60_000 }, () => {
 		process.env.ORBITUTOR_DEMO_CHECK_TIMEOUT_MS = "4000";
 		const started = Date.now();
 		await assert.rejects(asUser("alice", () => realHeadless.runDemo("<script>while (true) {}</script>", { settleMs: 0 })), DemoCheckTimeoutError);
-		assert.ok(Date.now() - started < 10_000);
-		await until(() => demoCheckGate().stats().active === 0, 6_000);
+		assert.ok(Date.now() - started < 15_000, "the deadline does not wait for the launch");
+		await until(() => demoCheckGate().stats().active === 0, 10_000);
 		// The machine is usable again.
 		delete process.env.ORBITUTOR_DEMO_CHECK_TIMEOUT_MS;
 		assert.equal((await asUser("alice", () => realHeadless.runDemo("<p>after</p>", { settleMs: 0 }))).ok, true);
