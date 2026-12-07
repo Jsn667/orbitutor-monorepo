@@ -180,7 +180,7 @@ async function browserProbe(puppeteer) {
 		// Import the actual production functions, not an independently implemented
 		// isolation recipe. Payload-only import tracing was checked separately.
 		const { tsImport } = await import("tsx/esm/api");
-		const { loadIsolatedPage, runDemoOnPage } = await tsImport("../src/agent/subagents/headless.ts", import.meta.url);
+		const { loadIsolatedPage, runDemoOnPage } = await tsImport("@orbitutor/server/agent/subagents/headless.ts", import.meta.url);
 		const cleanup = await loadIsolatedPage(page, '<!doctype html><meta charset="utf-8"><button id="increment">Increment</button><output id="count">0</output><script>document.querySelector("#increment").onclick = () => { document.querySelector("#count").textContent = "1"; };</script>');
 		assert.equal(await page.$eval("#count", (element) => element.textContent), "0");
 		await page.click("#increment");

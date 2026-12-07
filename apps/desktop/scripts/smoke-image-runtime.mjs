@@ -146,6 +146,13 @@ function assertResized(result) {
 	assert.equal(png.readUInt32BE(20), 1);
 }
 
+/** Where @orbitutor/server sits in the payload: its repo-relative folder in
+ * the monorepo layout (standalone/packages/server), else the payload root. */
+function serverPayload(root) {
+	const nested = path.join(root, "packages", "server");
+	return fs.existsSync(path.join(nested, "src", "agent", "image-processing")) ? nested : root;
+}
+
 async function probeWorker(root, inputBytes, options, responseType) {
 	const readyType = "lh:image-runtime-ready";
 	const worker = new Worker(`
@@ -160,7 +167,7 @@ async function probeWorker(root, inputBytes, options, responseType) {
 		void import(workerData.entry).then(() => post({ type: workerData.readyType }));
 	`, {
 		eval: true,
-		workerData: { root, responseType, readyType, entry: pathToFileURL(path.join(root, "src/agent/image-processing/resize-worker.mjs")).href },
+		workerData: { root, responseType, readyType, entry: pathToFileURL(path.join(serverPayload(root), "src/agent/image-processing/resize-worker.mjs")).href },
 	});
 	try {
 		return await new Promise((resolve, reject) => {
@@ -195,7 +202,7 @@ async function probe(standalone) {
 	const root = fs.realpathSync(standalone);
 	const guards = installGuards(createRequire(import.meta.url), root);
 	try {
-		const entry = pathToFileURL(path.join(root, "src/agent/image-processing/resize-core.mjs"));
+		const entry = pathToFileURL(path.join(serverPayload(root), "src/agent/image-processing/resize-core.mjs"));
 		const { resizeImageInProcess, IMAGE_RESIZE_WORKER_RESPONSE_TYPE } = await import(entry.href);
 		assert.equal(typeof resizeImageInProcess, "function");
 		assert.equal(IMAGE_RESIZE_WORKER_RESPONSE_TYPE, "pi:image-resize-response");
