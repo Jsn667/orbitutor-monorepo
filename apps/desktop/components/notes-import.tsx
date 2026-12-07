@@ -7,6 +7,7 @@ import { IMPORT_ACCEPT } from "@/lib/notes-import-limits.ts";
 import { useInteractionLayer, useInteractionLayers } from "@/components/interaction-layers";
 import { INTERACTION_LAYER_Z_BASE } from "@/components/host-dialog";
 import { createNotesImportQueue, EMPTY_IMPORT_QUEUE, notesPath } from "./notes-import-queue";
+import { hostedUploadsAvailable, uploadFile } from "@/lib/hosted-uploads";
 
 export { MAX_IMPORT_BYTES } from "@/lib/notes-import-limits.ts";
 export { notesPath } from "./notes-import-queue";
@@ -47,13 +48,29 @@ export function parseNotesImportResults(body: unknown, files: readonly File[]): 
 	return body.results as NotesImportResult[];
 }
 
-export async function postNotesImport(files: readonly File[]): Promise<NotesImportResult[]> {
-	const form = new FormData();
+/** Hosted (WS6): upload each file first, then import by upload id, so no
+ * large multipart body crosses the proxy. */
+async function hostedImportRequest(files: readonly File[]): Promise<RequestInit> {
+	const uploads: { uploadId: string; path: string }[] = [];
 	for (const file of files) {
-		form.append("files", file);
-		form.append("paths", notesPath(file));
+		try { uploads.push({ uploadId: (await uploadFile(file)).uploadId, path: notesPath(file) }); }
+		catch (error) { throw new Error(`Could not upload ${file.name}: ${error instanceof Error ? error.message : String(error)}`); }
 	}
-	const response = await fetch("/api/graph/import", { method: "POST", body: form });
+	return { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ uploads }) };
+}
+
+export async function postNotesImport(files: readonly File[]): Promise<NotesImportResult[]> {
+	let init: RequestInit;
+	if (hostedUploadsAvailable() && !window.lh) init = await hostedImportRequest(files);
+	else {
+		const form = new FormData();
+		for (const file of files) {
+			form.append("files", file);
+			form.append("paths", notesPath(file));
+		}
+		init = { method: "POST", body: form };
+	}
+	const response = await fetch("/api/graph/import", init);
 	let body: unknown;
 	try { body = await response.json(); }
 	catch { throw new Error("Invalid import response. Check the graph before retrying."); }
