@@ -9,7 +9,7 @@
  * The route must stay outside the proxy.ts matcher: Next truncates proxied
  * bodies above 10 MB (docs/web-app/spikes/ws03-fly-replay.md).
  */
-import { MAX_UPLOAD_BYTES } from "@orbitutor/server/lib/upload-types.ts";
+import { MAX_UPLOAD_BYTES } from "@orbitutor/core/upload-types";
 import { blobStore, usesFsBlobDriver, verifyFsUpload } from "./blobs.ts";
 import { isHosted } from "./mode.ts";
 

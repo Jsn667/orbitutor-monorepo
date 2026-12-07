@@ -8,17 +8,11 @@ import packageBoundaries from "../../scripts/eslint-package-boundaries.mjs";
  *
  *   src/**   →  "@orbitutor/core" (the pure core barrel) — the shell sees only
  *              the barrel, as components/ did in the desktop
- *   **       →  never an app; `@orbitutor/server` for types only, except the
- *              pure modules both sides share (allowServer below)
+ *   **       →  never an app; `@orbitutor/server` for types only (pure
+ *              modules both sides share live in @orbitutor/core)
  *
  * tests/ and scripts/ are internal: the core-barrel rule does not apply.
  */
-const SHARED_SERVER_MODULES = [
-	// Pure (no Node, no DOM) lists the client and the server both check
-	// against. Open question (stream B report): their final home.
-	"@orbitutor/server/lib/notes-import-limits.ts",
-	"@orbitutor/server/lib/upload-types.ts",
-];
 
 export default defineConfig([
 	globalIgnores(["node_modules/**", "public/**"]),
@@ -31,7 +25,7 @@ export default defineConfig([
 		plugins: { "@next/next": nextPlugin, "package-boundaries": packageBoundaries },
 		rules: {
 			...nextPlugin.configs.recommended.rules,
-			"package-boundaries/boundaries": ["error", { serverRuntime: "forbid", allowServer: SHARED_SERVER_MODULES }],
+			"package-boundaries/boundaries": ["error", { serverRuntime: "forbid" }],
 		},
 	},
 	{

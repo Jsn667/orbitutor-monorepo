@@ -122,3 +122,7 @@ export * from "./plugin-submissions.ts";
 export type * from "./plugin-ui.ts";
 export type * from "./plugin-tree.ts";
 export * from "./plugin-agents.ts";
+// Upload and notes-import limits: pure lists the client and the server both
+// check against (the picker's accept, the client check, the server check).
+export * from "./notes-import-limits.ts";
+export * from "./upload-types.ts";
