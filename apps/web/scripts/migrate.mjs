@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Hosted-mode SQL migrations (`npm run hosted:migrate`).
+ * The web app's SQL migrations (`npm run migrate -w @orbitutor/web`).
  *
  * Applies db/migrations/NNNN_name.sql in order, each in its own transaction,
  * recording it in `schema_migrations`. Connects with DATABASE_MIGRATION_URL

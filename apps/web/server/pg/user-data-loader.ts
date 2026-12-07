@@ -17,8 +17,8 @@
  * next request loads the committed state again, then calls `onQueueDead`.
  */
 import type pg from "pg";
-import type { Stores } from "../../server/hosted/active-stores.ts";
-import { getLoadedUserData, unregisterUserData, type UserData, type UserDataLoader } from "../../server/hosted/user-data.ts";
+import type { Stores } from "../active-stores.ts";
+import { getLoadedUserData, unregisterUserData, type UserData, type UserDataLoader } from "../user-data.ts";
 import type { BlobPort, LeaseFence, PgAdapterModule } from "./types.ts";
 import { createWriteQueue } from "./write-queue.ts";
 import { pgChatModule } from "./chats.ts";

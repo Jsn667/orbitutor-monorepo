@@ -7,7 +7,7 @@
  */
 import { isValidSegmentPath } from "@orbitutor/core/prompt-segments";
 import type { PromptOverrideStore } from "@orbitutor/core/ports";
-import type { Stores } from "../../server/hosted/active-stores.ts";
+import type { Stores } from "../active-stores.ts";
 import type { PgAdapterModule } from "./types.ts";
 
 export interface PromptOverridesSnapshot {

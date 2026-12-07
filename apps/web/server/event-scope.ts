@@ -9,7 +9,6 @@
  * The desktop never installs the resolver, so its events carry no scope.
  */
 import { configureEventScope, type EventMeta, type ServerEvent, type ServerEventType } from "@orbitutor/core/events";
-import { isHosted } from "./mode.ts";
 import { currentUser } from "./user-context.ts";
 
 /** Event types a hosted client may receive WITHOUT a scope: user-free,
@@ -19,7 +18,7 @@ import { currentUser } from "./user-context.ts";
  * only if it carries nothing about any user. */
 export const MACHINE_WIDE_EVENTS: ReadonlySet<ServerEventType> = new Set<ServerEventType>();
 
-const resolveUserScope = () => (isHosted() ? currentUser()?.userId : undefined);
+const resolveUserScope = () => currentUser()?.userId;
 
 /** Install the user resolver on the core bus (idempotent). Every hosted
  * subscriber calls it before attaching, so no subscriber can miss a stamp;

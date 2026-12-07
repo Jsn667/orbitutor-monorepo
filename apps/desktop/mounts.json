@@ -1,5 +1,5 @@
 {
-	"$comment": "Which @orbitutor/server routes the desktop mounts (packages/server/scripts/mount-routes.mjs): all of them. The wrapper (server/mount.ts) is withUser, as before the move. The hosted-only routes (account, auth, uploads, healthz) are still the desktop's own app/api files until they move to apps/web.",
+	"$comment": "Which @orbitutor/server routes the desktop mounts (packages/server/scripts/mount-routes.mjs): all of them. The wrapper (server/mount.ts) passes each handler through as it is; proxy.ts enforces the desktop API policy.",
 	"wrapper": "server/mount.ts",
 	"include": [
 		"/api/activity",

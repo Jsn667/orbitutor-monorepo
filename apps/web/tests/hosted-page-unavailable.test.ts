@@ -26,17 +26,17 @@ fs.mkdirSync(process.env.HOME, { recursive: true });
 fs.mkdirSync(process.env.LH_DATA_DIR, { recursive: true });
 fs.writeFileSync(process.env.LH_AUTH_FILE, "{}");
 
-await import("./helpers/hosted-hooks.ts"); // first: the server package hooks (src/server/hosted/hooks.ts)
+await import("./helpers/hosted-hooks.ts"); // first: the web app's hooks (server/hooks.ts)
 const { startTestDb } = await import("./helpers/hosted-pg.ts");
 const { startHostedSessions } = await import("./helpers/hosted-session.ts");
-const { USER_A, USER_B } = await import("../e2e/stack/mock-oidc.ts");
+const { USER_A, USER_B } = await import("./helpers/e2e-stack.ts");
 
 const { NextRequest } = await import("next/server");
 const { proxy } = await import("../proxy.ts");
-const ownership = await import("../src/server/hosted/ownership.ts");
-const userData = await import("../src/server/hosted/user-data.ts");
-const { claimLease } = await import("../src/server/hosted/lease.ts");
-const { registerSseClient, resetShutdownStateForTests } = await import("../src/server/hosted/shutdown.ts");
+const ownership = await import("../server/ownership.ts");
+const userData = await import("../server/user-data.ts");
+const { claimLease } = await import("../server/lease.ts");
+const { registerSseClient, resetShutdownStateForTests } = await import("../server/shutdown.ts");
 
 const shutdownState = (globalThis as unknown as { __lhHostedShutdown: { draining: boolean } }).__lhHostedShutdown;
 
@@ -49,7 +49,7 @@ describe("hosted pages when this machine cannot serve the user", () => {
 		db = await startTestDb();
 		process.env.DATABASE_URL = db.appUrl;
 		sessions = await startHostedSessions(db);
-		(await import("../src/server/hosted/boot.ts")).bootHosted();
+		(await import("../server/boot.ts")).bootHosted();
 		ownership.configureOwnershipForTests({ db: () => db.appPool });
 	});
 

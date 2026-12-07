@@ -1,10 +1,10 @@
 /**
- * Tenant isolation of the in-process registries (web app WS5). In hosted mode
- * user B must never reach user A's live state through an id: not A's events,
+ * Tenant isolation of the in-process registries (web app WS5). User B must
+ * never reach user A's live state through an id: not A's events,
  * turn stream, turn/job/extraction/plugin-worker aborts, steering, parked
  * dismissals, admission permits or plugin runtime. Work started as a user
- * keeps that user across queue hops. Desktop (ORBITUTOR_HOSTED unset) keeps
- * one shared registry on the same globalThis keys as before.
+ * keeps that user across queue hops. (The package default, one shared
+ * registry on globalThis, is tested in packages/server.)
  */
 
 import assert from "node:assert/strict";
@@ -17,21 +17,20 @@ const directory = fs.mkdtempSync(path.join(os.tmpdir(), "lh-hosted-tenant-"));
 process.env.HOME = path.join(directory, "home");
 process.env.LH_DATA_DIR = path.join(directory, "data");
 process.env.LH_AUTH_FILE = path.join(directory, "auth.json");
-delete process.env.ORBITUTOR_HOSTED;
 fs.mkdirSync(process.env.HOME, { recursive: true });
 fs.mkdirSync(process.env.LH_DATA_DIR, { recursive: true });
 fs.writeFileSync(process.env.LH_AUTH_FILE, "{}");
 
-await import("./helpers/hosted-hooks.ts"); // first: the server package hooks (src/server/hosted/hooks.ts)
+await import("./helpers/hosted-hooks.ts"); // first: the web app's hooks (server/hooks.ts)
 const { AssistantMessageEventStream } = await import("@earendil-works/pi-ai/utils/event-stream");
 const events = await import("@orbitutor/core/events");
 const { buildProbeHandoffSteer } = await import("@orbitutor/core/contracts");
-const { runAsUser, requireUser } = await import("../src/server/hosted/user-context.ts");
-const { registerUserData, unregisterUserData } = await import("../src/server/hosted/user-data.ts");
-const { desktopStores } = await import("../src/server/hosted/active-stores.ts");
-const { tenantGlobal, tenantLocal, eachTenant } = await import("../src/server/hosted/tenant.ts");
-const { deliverableTo, MACHINE_WIDE_EVENTS } = await import("../src/server/hosted/event-scope.ts");
-const { disposeUserRuntime } = await import("../src/server/hosted/user-runtime.ts");
+const { runAsUser, requireUser } = await import("../server/user-context.ts");
+const { registerUserData, unregisterUserData } = await import("../server/user-data.ts");
+const { desktopStores } = await import("../server/active-stores.ts");
+const { tenantGlobal, tenantLocal, eachTenant } = await import("../server/tenant.ts");
+const { deliverableTo, MACHINE_WIDE_EVENTS } = await import("../server/event-scope.ts");
+const { disposeUserRuntime } = await import("../server/user-runtime.ts");
 const { eventsResponse } = await import("@orbitutor/server/server/events-stream.ts");
 const { registerTurn, unregisterTurn, runningTurn, abortTurn } = await import("@orbitutor/server/server/turn-runs.ts");
 const { beginTurn, endTurn, isTurnRunning } = await import("@orbitutor/server/server/turn-liveness.ts");
@@ -44,9 +43,9 @@ const { configureWorkerRequestAdmission, workerRequestStream } = await import("@
 const jobs = await import("@orbitutor/server/server/jobs.ts");
 const { POST: abortRoute } = await import("../app/api/activity/abort/route.ts");
 const { GET: streamRoute } = await import("../app/api/chats/[id]/stream/route.ts");
-const { configureUserDataLoader } = await import("../src/server/hosted/user-data.ts");
-const { configureOwnershipForTests } = await import("../src/server/hosted/ownership.ts");
-const { USER_A, USER_B } = await import("../e2e/stack/mock-oidc.ts");
+const { configureUserDataLoader } = await import("../server/user-data.ts");
+const { configureOwnershipForTests } = await import("../server/ownership.ts");
+const { USER_A, USER_B } = await import("./helpers/e2e-stack.ts");
 const { startTestDb } = await import("./helpers/hosted-pg.ts");
 const { startHostedSessions } = await import("./helpers/hosted-session.ts");
 type TestDb = Awaited<ReturnType<typeof startTestDb>>;
@@ -98,9 +97,7 @@ function fakeHandle() {
 }
 
 afterEach(async () => {
-	process.env.ORBITUTOR_HOSTED = "1";
 	for (const userId of ["user-a", "user-b"]) await disposeUserRuntime(userId);
-	delete process.env.ORBITUTOR_HOSTED;
 	events.configureEventScope(undefined);
 	for (const userId of loaded) unregisterUserData(userId);
 	loaded.clear();
@@ -167,12 +164,10 @@ async function readFor(response: Response, ms: number): Promise<string> {
 
 describe("GET /api/events (hosted)", () => {
 	it("refuses with no user context", () => {
-		process.env.ORBITUTOR_HOSTED = "1";
 		assert.throws(() => eventsResponse(), /No user context/);
 	});
 
 	it("delivers only the signed-in user's events, never another user's or unscoped ones", async () => {
-		process.env.ORBITUTOR_HOSTED = "1";
 		const streamB = asB(() => eventsResponse());
 		const streamA = asA(() => eventsResponse());
 		asA(() => events.emit("record-changed", { chatId: "chat_of_a" }));
@@ -197,7 +192,6 @@ describe("GET /api/events (hosted)", () => {
 
 describe("registries keyed by chatId/jobId (hosted)", () => {
 	it("B cannot attach to or abort A's running turn, nor see it as running", () => {
-		process.env.ORBITUTOR_HOSTED = "1";
 		const handle = fakeHandle();
 		asA(() => { registerTurn("chat_x", handle); assert.equal(beginTurn("chat_x"), true); });
 		asB(() => {
@@ -215,7 +209,6 @@ describe("registries keyed by chatId/jobId (hosted)", () => {
 	});
 
 	it("B cannot fire A's job abort", () => {
-		process.env.ORBITUTOR_HOSTED = "1";
 		const controller = new AbortController();
 		asA(() => registerJobAbort("job_1", controller));
 		asB(() => {
@@ -227,7 +220,6 @@ describe("registries keyed by chatId/jobId (hosted)", () => {
 	});
 
 	it("B cannot steer A's live agent", () => {
-		process.env.ORBITUTOR_HOSTED = "1";
 		load("user-a", userStores("user-a", { chats: ["chat_x"] }));
 		load("user-b", userStores("user-b"));
 		const steered: unknown[] = [];
@@ -240,7 +232,6 @@ describe("registries keyed by chatId/jobId (hosted)", () => {
 	});
 
 	it("B cannot see or abort A's extraction runs", () => {
-		process.env.ORBITUTOR_HOSTED = "1";
 		const controller = new AbortController();
 		asA(() => {
 			const runs = tenantGlobal<{ running: Map<string, unknown> }>("__lhExtractionRuns", () => ({ running: new Map() }));
@@ -255,7 +246,6 @@ describe("registries keyed by chatId/jobId (hosted)", () => {
 	});
 
 	it("parked dismissals and compaction state stay with their user", () => {
-		process.env.ORBITUTOR_HOSTED = "1";
 		asA(() => {
 			parkDismissal("chat_x", { type: "dismiss", toolCallId: "c1" });
 			tenantGlobal<{ inFlight: Map<string, Promise<void>> }>("__lhCompaction", () => ({ inFlight: new Map() })).inFlight.set("chat_x", Promise.resolve());
@@ -271,7 +261,6 @@ describe("registries keyed by chatId/jobId (hosted)", () => {
 	});
 
 	it("B cannot list or end A's plugin workers", () => {
-		process.env.ORBITUTOR_HOSTED = "1";
 		const cancelled: string[] = [];
 		const signal = new AbortController();
 		asA(() => {
@@ -288,7 +277,6 @@ describe("registries keyed by chatId/jobId (hosted)", () => {
 	});
 
 	it("closure-held service state (tenantLocal) is per user; no user throws", () => {
-		process.env.ORBITUTOR_HOSTED = "1";
 		const runs = tenantLocal(() => new Map<string, string>());
 		asA(() => runs().set("k", "a"));
 		asB(() => assert.equal(runs().get("k"), undefined));
@@ -298,7 +286,6 @@ describe("registries keyed by chatId/jobId (hosted)", () => {
 	});
 
 	it("eachTenant re-enters every user with state, as that user", () => {
-		process.env.ORBITUTOR_HOSTED = "1";
 		asA(() => runningTurn("warm"));
 		asB(() => runningTurn("warm"));
 		const seen: string[] = [];
@@ -335,7 +322,6 @@ describe("routes through withUser (hosted)", () => {
 	it("POST /api/activity/abort answers 404 for every kind when the id is another user's, and leaves A's work running", async () => {
 		const alice = await sessions.signIn(USER_A);
 		const bob = await sessions.signIn(USER_B);
-		process.env.ORBITUTOR_HOSTED = "1";
 		const asAlice = <T>(fn: () => T) => runAsUser(ctx(alice.userId), fn);
 		prepared.set(alice.userId, userStores(alice.userId, { chats: ["chat_a"], jobs: { job_a: "chat_a" }, sources: ["src_a"] }));
 		prepared.set(bob.userId, userStores(bob.userId, { chats: ["chat_b"] }));
@@ -382,7 +368,6 @@ describe("routes through withUser (hosted)", () => {
 	it("GET /api/chats/[id]/stream: B cannot attach to A's running turn; A can", async () => {
 		const alice = await sessions.signIn(USER_A);
 		const bob = await sessions.signIn(USER_B);
-		process.env.ORBITUTOR_HOSTED = "1";
 		prepared.set(alice.userId, userStores(alice.userId, { chats: ["chat_a"] }));
 		prepared.set(bob.userId, userStores(bob.userId));
 		const handle = fakeHandle();
@@ -403,7 +388,6 @@ describe("routes through withUser (hosted)", () => {
 
 describe("context across queue hops (hosted)", () => {
 	it("a wake queued as A fires as A, after the pump's timers, while B's fires as B", async () => {
-		process.env.ORBITUTOR_HOSTED = "1";
 		load("user-a", userStores("user-a", { chats: ["chat_same"] }));
 		load("user-b", userStores("user-b", { chats: ["chat_same"] }));
 		const fired: string[] = [];
@@ -421,7 +405,6 @@ describe("context across queue hops (hosted)", () => {
 
 describe("worker request admission (hosted)", () => {
 	it("one user's saturated pool never holds another user's requests", async () => {
-		process.env.ORBITUTOR_HOSTED = "1";
 		const POOL_KEY = Symbol.for("lh.worker-request-admission.pool.v1");
 		const shared = globalThis as unknown as Record<symbol, unknown>;
 		const saved = shared[POOL_KEY];
@@ -454,12 +437,11 @@ describe("worker request admission (hosted)", () => {
 
 describe("plugin runtimes (hosted)", () => {
 	it("each user gets their own runtime under their scratch dir; eviction disposes only theirs", async () => {
-		process.env.ORBITUTOR_HOSTED = "1";
 		const withPlugins = (userId: string) => Object.assign(userStores(userId), { pluginRecordStores: desktopStores.pluginRecordStores });
 		load("user-a", withPlugins("user-a"));
 		load("user-b", withPlugins("user-b"));
 		const { getPluginHost } = await import("@orbitutor/server/server/plugins.ts");
-		const runtimes = () => (globalThis as { __lhHostedPlugins?: Map<string, unknown> }).__lhHostedPlugins;
+		const runtimes = () => (globalThis as { __lhScopedPlugins?: Map<string, unknown> }).__lhScopedPlugins;
 		const hostA = await asA(() => getPluginHost().catch((error: unknown) => error));
 		const hostB = await asB(() => getPluginHost().catch((error: unknown) => error));
 		assert.ok(runtimes()?.has("user-a") && runtimes()?.has("user-b"));
@@ -472,22 +454,5 @@ describe("plugin runtimes (hosted)", () => {
 		await disposeUserRuntime("user-a");
 		assert.equal(runtimes()!.has("user-a"), false);
 		assert.equal(runtimes()!.has("user-b"), true);
-	});
-});
-
-describe("desktop (ORBITUTOR_HOSTED unset)", () => {
-	it("keeps one registry on the same globalThis keys, with or without a user context", () => {
-		const handle = fakeHandle();
-		registerTurn("chat_desktop", handle);
-		const g = globalThis as { __lhTurnRuns?: Map<string, unknown> };
-		assert.equal(g.__lhTurnRuns?.get("chat_desktop"), handle);
-		assert.equal(asB(() => runningTurn("chat_desktop")), handle, "a stray context changes nothing on desktop");
-		unregisterTurn("chat_desktop");
-	});
-
-	it("the abort route keeps its outcomes (an unknown chat's turn is 409, extraction is 200)", async () => {
-		const post = (body: unknown) => abortRoute(new Request("http://localhost/api/activity/abort", { method: "POST", body: JSON.stringify(body) }));
-		assert.equal((await post({ kind: "turn", id: "chat_nowhere" })).status, 409);
-		assert.equal((await post({ kind: "extraction", id: "chat_nowhere" })).status, 200);
 	});
 });

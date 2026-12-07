@@ -1,5 +1,5 @@
 /**
- * Hosted smoke run (WS14): one real hosted server against the local
+ * The web app's smoke run (WS14): one real server against the local
  * Postgres cluster, a mock OIDC provider and the fake OpenAI-compatible
  * model, driven over HTTP like a browser would.
  *
@@ -7,11 +7,19 @@
  *   send a message → streamed reply → reload the chat page (history) →
  *   restart the server (SIGTERM drain) → history is still there (Postgres)
  *
- * Run from the repo root:  npm run hosted:smoke -w orbitutor
- * It starts `npm run hosted:db`, applies migrations, starts
- * `npm run dev:hosted` on a free port, and stops everything it started
- * (the server, the IdP, the fake model and the dev cluster) at the end,
- * also on failure. Temp dirs are removed. Never touches real data folders.
+ * Run from the repo root:
+ *   npm run smoke -w @orbitutor/web                  `npm run dev` (next dev)
+ *   npm run smoke -w @orbitutor/web -- --mode start  the standalone production
+ *     build made by `npm run build:e2e -w @orbitutor/web` (.next-e2e): the
+ *     mock sign-in runs only in that build. When the normal build exists
+ *     (.next, `npm run build -w @orbitutor/web`), it also checks that the
+ *     normal build refuses the mock sign-in.
+ *
+ * It starts `npm run db`, applies migrations, starts the server on a free
+ * port, and stops everything it started (the servers, the IdP, the fake
+ * model and the dev cluster) at the end, also on failure. Temp dirs are
+ * removed. Never touches real data folders. Fails when a tracked file
+ * changed while the servers ran.
  */
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
@@ -20,9 +28,9 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { startMockOidc, USER_A, type MockOidc } from "../e2e/stack/mock-oidc.ts";
+import { startMockOidc, USER_A, type MockOidc } from "../tests/helpers/e2e-stack.ts";
 import { startFakeProvider, type FakeProvider } from "@orbitutor/server/testing/helpers/fake-openai-provider.ts";
-import { isolatedEnv } from "../tests/helpers/next-dev-server.ts";
+import { isolatedEnv } from "../tests/helpers/server-env.ts";
 
 const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = path.resolve(APP, "..", "..");
@@ -31,6 +39,11 @@ const DATABASE_URL = "postgres://orbitutor_app:orbitutor_app_dev@127.0.0.1:54329
 const DATABASE_MIGRATION_URL = "postgres://orbitutor_owner:orbitutor_owner_dev@127.0.0.1:54329/orbitutor";
 const REPLY = "Hello from the fake tutor. Let us start with vectors.";
 const BOOT_TIMEOUT_MS = 240_000;
+const mode = process.argv.includes("--mode") ? process.argv[process.argv.indexOf("--mode") + 1] : "dev";
+if (mode !== "dev" && mode !== "start") throw new Error(`--mode must be dev or start (got ${mode})`);
+/** The standalone server of a build (`.next` = build, `.next-e2e` = build:e2e). */
+const standaloneServer = (distDir: string) => path.join(APP, distDir, "standalone", "apps", "web", "server.js");
+const tracked = () => execFileSync("git", ["status", "--porcelain", "--", "apps", "packages", "package.json", "package-lock.json"], { cwd: REPO, encoding: "utf8" });
 
 const step = (text: string) => console.log(`\n▶ ${text}`);
 const ok = (text: string) => console.log(`  ✓ ${text}`);
@@ -137,14 +150,24 @@ interface Server {
 	stop(graceMs?: number): Promise<number | null>;
 }
 
-async function startServer(port: number, env: Record<string, string | undefined>): Promise<Server> {
+/** `dev`: `npm run dev` (next dev). `start`/`refuse`: the standalone server
+ * of the build:e2e / normal build, as production runs it. */
+async function startServer(port: number, env: Record<string, string | undefined>, kind: "dev" | "start" | "refuse" = mode as "dev" | "start"): Promise<Server> {
 	let output = "";
-	const child = spawn("npm", ["run", "dev:hosted", "-w", "orbitutor", "--", "--port", String(port)], {
-		cwd: REPO,
-		env: env as NodeJS.ProcessEnv,
-		stdio: ["ignore", "pipe", "pipe"],
-		detached: true,
-	});
+	const entry = kind === "dev" ? undefined : standaloneServer(kind === "start" ? ".next-e2e" : ".next");
+	const child = entry
+		? spawn(process.execPath, [entry], {
+			cwd: path.dirname(entry),
+			env: { ...env, NODE_ENV: "production", PORT: String(port), HOSTNAME: "localhost", NEXT_MANUAL_SIG_HANDLE: "1", FLY_MACHINE_ID: "smoke-machine" } as NodeJS.ProcessEnv,
+			stdio: ["ignore", "pipe", "pipe"],
+			detached: true,
+		})
+		: spawn("npm", ["run", "dev", "-w", "@orbitutor/web", "--", "--port", String(port)], {
+			cwd: REPO,
+			env: env as NodeJS.ProcessEnv,
+			stdio: ["ignore", "pipe", "pipe"],
+			detached: true,
+		});
 	child.stdout!.on("data", (b: Buffer) => (output += b.toString()));
 	child.stderr!.on("data", (b: Buffer) => (output += b.toString()));
 	let exitCode: number | null | undefined;
@@ -168,7 +191,7 @@ async function startServer(port: number, env: Record<string, string | undefined>
 	};
 	const deadline = Date.now() + BOOT_TIMEOUT_MS;
 	while (Date.now() < deadline) {
-		if (exitCode !== undefined) throw new Error(`dev:hosted exited (${exitCode}) before it was ready:\n${output.slice(-6000)}`);
+		if (exitCode !== undefined) throw new Error(`the ${kind} server exited (${exitCode}) before it was ready:\n${output.slice(-6000)}`);
 		try {
 			const res = await fetch(`http://localhost:${port}/api/healthz`, { signal: AbortSignal.timeout(120_000) });
 			await res.arrayBuffer();
@@ -177,7 +200,7 @@ async function startServer(port: number, env: Record<string, string | undefined>
 		await new Promise((r) => setTimeout(r, 500));
 	}
 	await server.stop(5_000);
-	throw new Error(`dev:hosted not ready within ${BOOT_TIMEOUT_MS / 1000}s:\n${output.slice(-6000)}`);
+	throw new Error(`the ${kind} server was not ready within ${BOOT_TIMEOUT_MS / 1000}s:\n${output.slice(-6000)}`);
 }
 
 async function signIn(browser: Browser, oidc: MockOidc) {
@@ -198,15 +221,17 @@ async function signIn(browser: Browser, oidc: MockOidc) {
 }
 
 async function main() {
-	const root = fs.mkdtempSync(path.join(os.tmpdir(), "orbitutor-hosted-smoke-"));
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "orbitutor-web-smoke-"));
 	const cleanups: Array<() => Promise<unknown> | unknown> = [];
 	let server: Server | undefined;
 	let failed = false;
+	const before = tracked();
 	try {
+		if (mode === "start" && !fs.existsSync(standaloneServer(".next-e2e"))) throw new Error("No build:e2e build: run `npm run build:e2e -w @orbitutor/web` first.");
 		step("Postgres cluster and migrations");
-		execFileSync(process.execPath, [path.join(APP, "scripts", "hosted-db.mjs"), "start"], { stdio: "inherit" });
-		cleanups.push(() => execFileSync(process.execPath, [path.join(APP, "scripts", "hosted-db.mjs"), "stop"], { stdio: "inherit" }));
-		execFileSync(process.execPath, [path.join(APP, "scripts", "hosted-migrate.mjs")], { stdio: "inherit", env: { ...process.env, DATABASE_MIGRATION_URL } });
+		execFileSync(process.execPath, [path.join(APP, "scripts", "db.mjs"), "start"], { stdio: "inherit" });
+		cleanups.push(() => execFileSync(process.execPath, [path.join(APP, "scripts", "db.mjs"), "stop"], { stdio: "inherit" }));
+		execFileSync(process.execPath, [path.join(APP, "scripts", "migrate.mjs")], { stdio: "inherit", env: { ...process.env, DATABASE_MIGRATION_URL } });
 
 		step("Mock IdP and fake model");
 		const oidc = await startMockOidc();
@@ -221,7 +246,6 @@ async function main() {
 		fs.mkdirSync(home, { recursive: true });
 		const env = {
 			...isolatedEnv(process.env, home),
-			ORBITUTOR_HOSTED: "1",
 			ORBITUTOR_E2E: "1",
 			DATABASE_URL,
 			DATABASE_MIGRATION_URL,
@@ -240,7 +264,7 @@ async function main() {
 			LH_DATA_DIR: path.join(root, "data"),
 		};
 
-		step(`Start dev:hosted on ${base}`);
+		step(`Start the ${mode} server on ${base}`);
 		server = await startServer(port, env);
 		ok("healthz answers 200");
 
@@ -281,6 +305,12 @@ async function main() {
 		const configured = await browser.request("/chat/new");
 		const configuredHtml = await configured.text();
 		check(configured.status === 200 && !configuredHtml.includes('data-testid="hosted-onboarding"'), "with the slots filled, /chat/new renders without the onboarding");
+
+		step("Server runtime: native bindings, the Photon worker and the Core plugins");
+		const rc = await browser.json<{ resvg?: { bytes: number }; photonWorker?: { width: number; wasResized: boolean } | null; plugins?: { id: string; backend: string }[] }>("/api/runtime-check");
+		check(rc.status === 200 && (rc.body.resvg?.bytes ?? 0) > 0, `resvg renders (${rc.status})`);
+		check(rc.body.photonWorker?.wasResized && rc.body.photonWorker.width <= 16, `the Photon WASM worker resizes (${JSON.stringify(rc.body.photonWorker)})`);
+		check((rc.body.plugins?.length ?? 0) > 0 && rc.body.plugins!.every((p) => p.backend === "activatable"), `every Core plugin backend loads (${rc.body.plugins?.map((p) => `${p.id}:${p.backend}`).join(", ")})`);
 
 		step("Send a message and read the streamed reply");
 		const chat = await browser.json<{ id: string }>("/api/chats", { method: "POST", json: { title: "Smoke chat" } });
@@ -325,6 +355,31 @@ async function main() {
 		check(after.status === 200 && afterHtml.includes("Teach me vectors") && afterHtml.includes("fake tutor"), `/chat/${chatId} after restart shows the history (${after.status})`);
 		const list = await browser.json<{ id: string }[] | { chats: { id: string }[] }>("/api/chats");
 		check(list.status === 200 && JSON.stringify(list.body).includes(chatId), "the chat is in the sidebar list after restart");
+
+		if (mode === "start" && fs.existsSync(standaloneServer(".next"))) {
+			step("The normal production build refuses the mock sign-in (same environment, ORBITUTOR_E2E=1)");
+			const port2 = await freePort();
+			let refused: string;
+			try {
+				const normal = await startServer(port2, { ...env, BETTER_AUTH_URL: `http://localhost:${port2}` }, "refuse");
+				try {
+					const page = await fetch(`http://localhost:${port2}/sign-in`);
+					const html = await page.text();
+					const start = await fetch(`http://localhost:${port2}/api/auth/sign-in/start`, { method: "POST", redirect: "manual", headers: { origin: `http://localhost:${port2}`, "content-type": "application/x-www-form-urlencoded", "sec-fetch-site": "same-origin" }, body: "provider=mock-oidc&callbackURL=%2Fchat%2Fnew" });
+					await start.arrayBuffer();
+					refused = !html.includes('data-provider="mock-oidc"') && !(start.headers.get("location") ?? "").startsWith(oidc.issuer) ? `served, without the mock provider (/sign-in ${page.status}, start ${start.status})` : "";
+				} finally {
+					await normal.stop(30_000);
+				}
+			} catch (error) {
+				const message = error instanceof Error ? error.message : String(error);
+				refused = /mock-oidc/.test(message) ? "refused to start: AUTH_PROVIDERS names the test-only mock-oidc provider" : "";
+				if (!refused) throw error;
+			}
+			check(refused, `the normal build refuses the mock sign-in: ${refused}`);
+		}
+
+		check(tracked() === before, "no tracked file changed while the servers ran");
 
 		console.log("\nSMOKE PASSED");
 	} catch (error) {

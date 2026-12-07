@@ -1,9 +1,9 @@
 "use client";
 /**
- * Hosted mode on the client (WS10). The root layout (WS14) wraps the app in
- * `<HostedProvider hosted={isHosted()}>`, outside `SidebarProvider`. Without
- * the provider (the desktop, every existing render test) `useHosted()` is
- * false and no hosted UI mounts: desktop behaviour is unchanged.
+ * The web app on the client (WS10). The root layout (WS14) wraps the app in
+ * `<HostedProvider>`, outside `SidebarProvider`: busy 503s retry
+ * automatically, and the signed-in user's display fields reach the account
+ * menu.
  *
  * `user` is optional: when the layout already read the session it can pass
  * the signed-in user's display fields; otherwise the account menu reads
@@ -20,20 +20,15 @@ export interface HostedUser {
 }
 
 interface HostedValue {
-	hosted: boolean;
 	user?: HostedUser;
 }
 
-const Context = createContext<HostedValue>({ hosted: false });
+const Context = createContext<HostedValue>({});
 
-export function HostedProvider({ hosted, user, children }: { hosted: boolean; user?: HostedUser; children: React.ReactNode }) {
+export function HostedProvider({ user, children }: { user?: HostedUser; children: React.ReactNode }) {
 	// Before any child effect fetches: busy 503s retry automatically (idempotent).
-	if (hosted && typeof window !== "undefined") installBusyRetry(window);
-	return <Context.Provider value={{ hosted, user }}>{children}</Context.Provider>;
-}
-
-export function useHosted(): boolean {
-	return useContext(Context).hosted;
+	if (typeof window !== "undefined") installBusyRetry(window);
+	return <Context.Provider value={{ user }}>{children}</Context.Provider>;
 }
 
 /** The session user handed down by the layout, when it passed one. */

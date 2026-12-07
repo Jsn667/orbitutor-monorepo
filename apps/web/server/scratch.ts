@@ -24,7 +24,7 @@ import { PLUGIN_ID_PATTERN } from "@orbitutor/core/plugins";
 import { assertRelativeKey, assertUserId, blobsFor } from "./blobs.ts";
 import { requireEnv } from "./env.ts";
 import { getLoadedUserData } from "./user-data.ts";
-import type { BlobPort } from "../../store/pg/types.ts";
+import type { BlobPort } from "./pg/types.ts";
 
 export const UPLOADS_DIR = "uploads";
 export const PLUGINS_DIR = "plugins";

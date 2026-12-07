@@ -18,8 +18,8 @@ import type pg from "pg";
 import type { AuthStore } from "@orbitutor/core/ports";
 import { CUSTOM_PROVIDER } from "@orbitutor/core/auth-keys";
 import { CUSTOM_AUTH_BINDING, parseCustomAuthBinding, type CustomAuthBinding } from "@orbitutor/core/custom-provider-auth";
-import { createDek, decryptSecret, encryptSecret, loadKekRing, unwrapDek, wrapDek, type KekRing } from "../../server/hosted/crypto.ts";
-import type { Stores } from "../../server/hosted/active-stores.ts";
+import { createDek, decryptSecret, encryptSecret, loadKekRing, unwrapDek, wrapDek, type KekRing } from "../crypto.ts";
+import type { Stores } from "../active-stores.ts";
 import type { AdapterContext, PgAdapterModule } from "./types.ts";
 
 /** What this module provides of the user's `Stores`. */

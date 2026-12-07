@@ -10,8 +10,7 @@ import importPlugin from "eslint-plugin-import";
  *
  *   app/**         →  "@orbitutor/core" + "@orbitutor/server/server/index.ts"
  *                    (the server barrel) + "@orbitutor/server/routes/*" (the
- *                    generated route mounts) + src/server/hosted/index.ts
- *                    (the hosted surface, until restructure D2) — ONLY
+ *                    generated route mounts) — ONLY
  *                    (+ "@orbitutor/ui/…", the shared React layer, which has
  *                    its own law in packages/ui/eslint.config.mjs)
  *   packages/core  →  a separate workspace package with no dependency on
@@ -45,18 +44,16 @@ export default defineConfig([
 						{
 							target: "./app",
 							from: "./src",
-							// The desktop barrel, and the hosted surface (until restructure D2 moves it to apps/web).
-							except: ["./server/index.ts", "./server/hosted/index.ts"],
+							// The desktop barrel.
+							except: ["./server/index.ts"],
 							message:
 								"app/ (transport + server components) imports ONLY the barrels: `@orbitutor/core`, `@orbitutor/server/server/index.ts` and the desktop's own `@/src/server/index.ts` (architecture: docs/architecture.md).",
 						},
 						{
 							// The desktop-only agent code (the Claude Code CLI provider) keeps
-							// the shared agent law: dependencies arrive by injection. The pure
-							// hosted-mode policy guards its entry points too (until restructure D2).
+							// the shared agent law: dependencies arrive by injection.
 							target: "./src/agent",
 							from: ["./src/server", "./src/store"],
-							except: ["./hosted/mode.ts", "./hosted/capabilities.ts"],
 							message:
 								"The agent layer receives its dependencies (storage ports via factories/closures) — it never imports the server layer or store adapters (architecture: docs/architecture.md).",
 						},

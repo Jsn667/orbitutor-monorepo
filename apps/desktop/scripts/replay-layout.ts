@@ -12,6 +12,8 @@
  * --depth regenerates the ledger WITH inference-depth anchoring (the
  * playground mode baked into the rest state); omit it for the free layout.
  */
+// First: the desktop's folders (the stores read them while they load).
+import "../src/server/app-paths.ts";
 import { graphStore } from "@orbitutor/server/store/graph.ts";
 // --depth=vertical|radial: bake the playground depth mode into the ledger.
 const depthArg = process.argv.find((a) => a.startsWith("--depth="));

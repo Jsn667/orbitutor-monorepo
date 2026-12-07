@@ -1,16 +1,13 @@
 /**
- * `withUser(handler)`: every `app/api/**` route handler is wrapped with it.
+ * `withUser(handler)`: every `app/api/**` route handler is wrapped with it
+ * (the generated mounts through `mount.ts`, and the web app's own routes).
  *
- * Desktop (`ORBITUTOR_HOSTED` unset): a pass-through. The handler runs with
- * the same arguments and its result is returned untouched.
- *
- * Hosted: CSRF check on mutating methods (403) → session row validated (401
+ * CSRF check on mutating methods (403) → session row validated (401
  * when missing, forged, expired or revoked) → `ensureOwnership` (WS3's lease;
  * may answer instead, e.g. fly-replay; loads the user's data on claim) → the handler runs
  * inside `runAsUser` → mutating methods await `flush()` before the response
- * is returned. Auth code is imported lazily so the desktop never loads it.
+ * is returned. Better Auth is imported on the first request.
  */
-import { isHosted } from "./mode.ts";
 import { ensureOwnership, withOwnerHeaders } from "./ownership.ts";
 import { hostedCsrfRefusal, isMutatingMethod } from "./request-guards.ts";
 import { runAsUser, type RouteHandler } from "./user-context.ts";
@@ -27,11 +24,11 @@ export const UNAUTHORIZED_MESSAGE = "Sign-in required.";
 /** Any route handler shape: `()`, `(request)`, `(request, context)`. */
 type AnyRouteHandler = (...args: any[]) => Response | Promise<Response>;
 
-/** Wrap a route handler so, in hosted mode, it runs as the signed-in user.
+/** Wrap a route handler so it runs as the signed-in user.
  * The wrapper has the handler's own type, so route signatures (and Next's
  * route type checks) are unchanged. */
 export function withUser<H extends AnyRouteHandler>(handler: H): H {
-	const wrapped = (request: Request, context: unknown) => (isHosted() ? runHosted(handler as RouteHandler<unknown>, request, context) : handler(request, context));
+	const wrapped = (request: Request, context: unknown) => runHosted(handler as RouteHandler<unknown>, request, context);
 	return wrapped as unknown as H;
 }
 

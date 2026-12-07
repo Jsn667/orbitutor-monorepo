@@ -1,0 +1,71 @@
+/**
+ * The build-time gate of the test-only switches (server/test-mode.ts; user
+ * decision 2026-12-07: e2e runs production builds). A normal `next build`
+ * inlines ORBITUTOR_E2E_BUILD="" (next.config.ts), so mock sign-in is
+ * impossible in it whatever the runtime environment says; a `build:e2e`
+ * build inlines "1", and then the switches still need ORBITUTOR_E2E=1.
+ */
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { describe, it } from "node:test";
+
+const { e2eBuildFlag } = await import("../next.config.ts");
+const { testBuildAllowed, testModeAllowed } = await import("../server/test-mode.ts");
+const { enabledProviders, testProvidersAllowed } = await import("../server/auth-providers.ts");
+const { e2eAllowedModelOrigin } = await import("../server/model-fetch.ts");
+
+const WEB = path.resolve(import.meta.dirname, "..");
+const PROD = { NODE_ENV: "production" } as const;
+const MOCK = { AUTH_PROVIDERS: "mock-oidc", MOCK_OIDC_ISSUER: "http://127.0.0.1:1/issuer", MOCK_OIDC_CLIENT_ID: "id", MOCK_OIDC_CLIENT_SECRET: "secret" };
+
+describe("next.config.ts bakes the e2e flag in at build time", () => {
+	it("a normal build: \"\" (ORBITUTOR_E2E_BUILD unset or anything but 1)", () => {
+		for (const value of [undefined, "", "0", "true", "yes"]) assert.equal(e2eBuildFlag({ ORBITUTOR_E2E_BUILD: value }), "", String(value));
+	});
+
+	it("build:e2e: \"1\"", () => {
+		assert.equal(e2eBuildFlag({ ORBITUTOR_E2E_BUILD: "1" }), "1");
+		const pkg = JSON.parse(fs.readFileSync(path.join(WEB, "package.json"), "utf8")) as { scripts: Record<string, string> };
+		assert.match(pkg.scripts["build:e2e"]!, /ORBITUTOR_E2E_BUILD=1 ORBITUTOR_WEB_DIST_DIR=\.next-e2e next build/);
+		assert.doesNotMatch(pkg.scripts.build!, /ORBITUTOR_E2E_BUILD/);
+	});
+
+	it("the gate reads the literal Next inlines", () => {
+		const source = fs.readFileSync(path.join(WEB, "server/test-mode.ts"), "utf8");
+		assert.match(source, /return process\.env\.ORBITUTOR_E2E_BUILD === "1";/);
+	});
+});
+
+describe("a normal production build: mock sign-in is impossible", () => {
+	it("refuses every test-only switch, also with ORBITUTOR_E2E=1", () => {
+		assert.equal(testBuildAllowed(PROD, false), false);
+		assert.equal(testModeAllowed({ ...PROD, ORBITUTOR_E2E: "1" }, false), false);
+		assert.equal(testProvidersAllowed({ ...PROD, ORBITUTOR_E2E: "1" }, false), false);
+		assert.throws(() => enabledProviders({ ...PROD, ORBITUTOR_E2E: "1", ...MOCK }), /test-only/);
+		assert.equal(e2eAllowedModelOrigin({ ...PROD, ORBITUTOR_E2E: "1", ORBITUTOR_E2E_ALLOWED_MODEL_ORIGIN: "http://127.0.0.1:2" }), undefined);
+	});
+});
+
+describe("a build:e2e build: allowed only with ORBITUTOR_E2E=1", () => {
+	it("with ORBITUTOR_E2E=1: allowed", () => {
+		assert.equal(testBuildAllowed(PROD, true), true);
+		assert.equal(testModeAllowed({ ...PROD, ORBITUTOR_E2E: "1" }, true), true);
+		assert.equal(testProvidersAllowed({ ...PROD, ORBITUTOR_E2E: "1" }, true), true);
+	});
+
+	it("without it: refused", () => {
+		for (const flag of [undefined, "", "0", "true"]) {
+			assert.equal(testModeAllowed({ ...PROD, ORBITUTOR_E2E: flag }, true), false, String(flag));
+			assert.equal(testProvidersAllowed({ ...PROD, ORBITUTOR_E2E: flag }, true), false, String(flag));
+		}
+	});
+});
+
+describe("next dev and the unit tests (NODE_ENV other than production)", () => {
+	it("as before: ORBITUTOR_E2E=1 turns the test-only switches on", () => {
+		assert.equal(testModeAllowed({ NODE_ENV: "development", ORBITUTOR_E2E: "1" }, false), true);
+		assert.equal(testModeAllowed({ NODE_ENV: "test" }, false), false);
+		assert.equal(enabledProviders({ NODE_ENV: "test", ORBITUTOR_E2E: "1", ...MOCK }).map((p) => p.id).join(), "mock-oidc");
+	});
+});

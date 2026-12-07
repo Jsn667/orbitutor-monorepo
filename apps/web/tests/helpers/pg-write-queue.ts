@@ -4,7 +4,7 @@
  * own RLS-scoped transaction as the app role, with no lease fence.
  */
 import type { TestDb } from "./hosted-pg.ts";
-import type { BlobPort, PgWrite, WriteQueue } from "../../src/store/pg/types.ts";
+import type { BlobPort, PgWrite, WriteQueue } from "../../server/pg/types.ts";
 
 export function testWriteQueue(db: TestDb, userId: string): WriteQueue & { writes: number } {
 	let chain: Promise<void> = Promise.resolve();

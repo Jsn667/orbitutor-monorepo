@@ -30,14 +30,14 @@ delete process.env.BETTER_AUTH_URL;
 fs.mkdirSync(process.env.HOME, { recursive: true });
 fs.mkdirSync(process.env.LH_DATA_DIR, { recursive: true });
 
-await import("./helpers/hosted-hooks.ts"); // first: the server package hooks (src/server/hosted/hooks.ts)
-const { configureUploadsPool, handleFinalize, handlePresign } = await import("../src/server/hosted/uploads.ts");
-const { handleFsUpload } = await import("../src/server/hosted/uploads-fs.ts");
-const { blobStore, configureBlobStore } = await import("../src/server/hosted/blobs.ts");
-const { materializeReferencedUploads, userScratchDir } = await import("../src/server/hosted/scratch.ts");
-const { runAsUser } = await import("../src/server/hosted/user-context.ts");
-const { registerUserData, unregisterUserData } = await import("../src/server/hosted/user-data.ts");
-const { desktopStores } = await import("../src/server/hosted/active-stores.ts");
+await import("./helpers/hosted-hooks.ts"); // first: the web app's hooks (server/hooks.ts)
+const { configureUploadsPool, handleFinalize, handlePresign } = await import("../server/uploads.ts");
+const { handleFsUpload } = await import("../server/uploads-fs.ts");
+const { blobStore, configureBlobStore } = await import("../server/blobs.ts");
+const { materializeReferencedUploads, userScratchDir } = await import("../server/scratch.ts");
+const { runAsUser } = await import("../server/user-context.ts");
+const { registerUserData, unregisterUserData } = await import("../server/user-data.ts");
+const { desktopStores } = await import("../server/active-stores.ts");
 const { setFileAccessPolicy } = await import("@orbitutor/server/agent/tools/file-access.ts");
 const { resolveSourcePath } = await import("@orbitutor/server/agent/tools/fs-shared.ts");
 const { fileAccessPolicy } = await import("@orbitutor/server/server/file-access.ts");
@@ -45,9 +45,9 @@ const { pdfExtract, pdfInfo } = await import("@orbitutor/server/agent/subagents/
 // Imported before hosted mode turns on: the server barrel's boot reads settings.
 const { POST } = await import("../app/api/graph/import/route.ts");
 const { extraction } = await import("@orbitutor/server/server/index.ts");
-const { configureUserDataLoader } = await import("../src/server/hosted/user-data.ts");
-const { configureOwnershipForTests } = await import("../src/server/hosted/ownership.ts");
-const { USER_A, USER_B } = await import("../e2e/stack/mock-oidc.ts");
+const { configureUserDataLoader } = await import("../server/user-data.ts");
+const { configureOwnershipForTests } = await import("../server/ownership.ts");
+const { USER_A, USER_B } = await import("./helpers/e2e-stack.ts");
 const { startHostedSessions } = await import("./helpers/hosted-session.ts");
 type HostedSessions = Awaited<ReturnType<typeof startHostedSessions>>;
 
@@ -61,14 +61,12 @@ before(async () => {
 	await db.createUser("user-a");
 	await db.createUser("user-b");
 	configureUploadsPool(db.appPool);
-	process.env.ORBITUTOR_HOSTED = "1";
 	setFileAccessPolicy(fileAccessPolicy);
 });
 afterEach(() => { unregisterUserData("user-a"); unregisterUserData("user-b"); });
 after(async () => {
 	configureUploadsPool(undefined);
 	configureBlobStore(undefined);
-	delete process.env.ORBITUTOR_HOSTED;
 	await db?.stop();
 	fs.rmSync(directory, { recursive: true, force: true });
 });

@@ -5,6 +5,8 @@
  *
  *   npx tsx --env-file=.env.local scripts/backfill-graph.ts
  */
+// First: the desktop's folders (the stores read them while they load).
+import "../src/server/app-paths.ts";
 import { chatStore } from "@orbitutor/server/store/chats.ts";
 import { graphStore } from "@orbitutor/server/store/graph.ts";
 import { createExtractionPipeline } from "@orbitutor/server/agent/subagents/extraction.ts";

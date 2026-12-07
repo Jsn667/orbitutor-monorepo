@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Throwaway Postgres for hosted-mode development, without Docker
- * (`npm run hosted:db` / `npm run hosted:db:stop`).
+ * Throwaway Postgres for web app development, without Docker
+ * (`npm run db -w @orbitutor/web` / `npm run db:stop -w @orbitutor/web`).
  *
  * Runs Homebrew Postgres 18's own binaries on a private cluster in
  * .hosted-dev/pgdata (port 54329, 127.0.0.1 only, socket inside .hosted-dev).

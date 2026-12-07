@@ -8,7 +8,7 @@ import type pg from "pg";
 import { emit } from "@orbitutor/core/events";
 import type { JobStore } from "@orbitutor/core/ports";
 import type { JobRecord } from "@orbitutor/core/contracts";
-import type { Stores } from "../../server/hosted/active-stores.ts";
+import type { Stores } from "../active-stores.ts";
 import type { AdapterContext, PgAdapterModule } from "./types.ts";
 
 export interface JobRow {

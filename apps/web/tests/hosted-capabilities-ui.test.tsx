@@ -1,3 +1,9 @@
+/**
+ * The web app's settings UI: the shared screens with the web app's facts,
+ * slots (hosted-app-facts.tsx) and capability map (server/capabilities.ts),
+ * as its root layout renders them. The same gating with the desktop's slots
+ * present is apps/desktop/tests/capabilities-ui.test.tsx.
+ */
 import React, { act } from "react";
 (globalThis as Record<string, unknown>).React = React;
 import assert from "node:assert/strict";
@@ -11,12 +17,10 @@ import { KeysSection } from "@orbitutor/ui/components/settings/keys-section.tsx"
 import { SetupKeysBody } from "@orbitutor/ui/components/setup-dialog.tsx";
 import { InteractionLayersProvider } from "@orbitutor/ui/components/interaction-layers.tsx";
 import { installModalDom } from "@orbitutor/ui/testing/modal-dom.ts";
-import { capabilityStates } from "../src/server/hosted/capabilities.ts";
-import { DesktopSlots } from "../components/desktop-slots.tsx";
+import { capabilityStates } from "../server/capabilities.ts";
+import { HostedAppFacts } from "../components/hosted-app-facts.tsx";
 
-process.env.ORBITUTOR_HOSTED = "1";
-const HOSTED: Capabilities = capabilityStates();
-delete process.env.ORBITUTOR_HOSTED;
+const WEB: Capabilities = capabilityStates();
 
 const dom = parseHTML("<html><body></body></html>");
 Object.assign(globalThis, { window: dom.window, document: dom.document, Element: dom.window.Element, HTMLElement: dom.window.HTMLElement, CustomEvent: dom.window.CustomEvent, IS_REACT_ACT_ENVIRONMENT: true, localStorage: { getItem: () => null, setItem() {} } });
@@ -29,43 +33,41 @@ function serve() {
 		const url = String(input);
 		requested.push(url);
 		if (url === "/api/keys") return Response.json({ providers: [{ id: "openai", envVar: "OPENAI_API_KEY", label: "OpenAI" }], keys: [] });
-		if (url === "/api/claude-code") return Response.json({ state: "not-found", version: null, minimumVersion: "2.1.259" });
 		if (url === "/api/settings") return Response.json({ settings: { version: 1 } });
-		if (url === "/api/subscriptions") return Response.json({ chatgpt: { available: false, pending: false, allowBackgroundUse: true, activeId: null, accounts: [], error: null }, native: [] });
 		return Response.json({});
 	};
 }
-async function mount(children: React.ReactNode, capabilities?: Capabilities) {
+/** The layout's wrapping: the capability map, then the web app's facts and slots. */
+const web = (node: React.ReactNode) => <CapabilitiesProvider capabilities={WEB}><HostedAppFacts>{node}</HostedAppFacts></CapabilitiesProvider>;
+async function mount(children: React.ReactNode) {
 	serve();
 	host = document.createElement("div"); document.body.append(host); root = createRoot(host);
-	const tree = <InteractionLayersProvider>{children}</InteractionLayersProvider>;
-	await act(async () => root!.render(<DesktopSlots>{capabilities ? <CapabilitiesProvider capabilities={capabilities}>{tree}</CapabilitiesProvider> : tree}</DesktopSlots>));
+	await act(async () => root!.render(web(<InteractionLayersProvider>{children}</InteractionLayersProvider>)));
 }
 const byTest = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
 const navIds = (html: string) => [...html.matchAll(/data-testid="settings-nav-([^"]+)"/g)].map((m) => m[1]);
 afterEach(async () => { await act(async () => root?.unmount()); host?.remove(); root = undefined; host = undefined; requested.length = 0; globalThis.fetch = originalFetch; });
 
-test("hosted Settings has no Community plugins section; Core plugins closes the management group", () => {
-	const html = renderToStaticMarkup(<CapabilitiesProvider capabilities={HOSTED}><SettingsDialogBody onClose={() => {}} /></CapabilitiesProvider>);
-	assert.deepEqual(navIds(html), ["keys", "agent", "appearance", "graph", "keyboard", "general", "core-plugins"]);
+test("Settings has no General (nothing of the web app's there) and no Community plugins; Core plugins closes the management group", () => {
+	const html = renderToStaticMarkup(web(<SettingsDialogBody onClose={() => {}} />));
+	assert.deepEqual(navIds(html), ["keys", "agent", "appearance", "graph", "keyboard", "core-plugins"]);
 	const nav = parseHTML(html).document.querySelector('[data-testid="settings-nav"]')!;
 	assert.equal(nav.querySelectorAll("hr").length, 2, "one rule before the plugin group, one after it");
 	assert(nav.querySelector('[data-testid="settings-nav-core-plugins"]')!.parentElement!.querySelector("hr:last-child"));
 });
 
-test("control: desktop Settings keeps Community plugins", () => {
-	assert.deepEqual(navIds(renderToStaticMarkup(<SettingsDialogBody onClose={() => {}} />)).slice(-2), ["core-plugins", "plugins"]);
-});
-
-test("hosted deep link to Community plugins lands on Core plugins", () => {
-	const html = renderToStaticMarkup(<CapabilitiesProvider capabilities={HOSTED}><SettingsDialogBody onClose={() => {}} initialSection="plugins" /></CapabilitiesProvider>);
+test("a deep link to Community plugins lands on Core plugins; one to General lands on Providers", () => {
+	const html = renderToStaticMarkup(web(<SettingsDialogBody onClose={() => {}} initialSection="plugins" />));
 	assert.match(html, /data-testid="section-core-plugins"/);
 	assert.doesNotMatch(html, /section-plugins"|plugin-directory|plugin-install-help/);
 	assert.match(html, /settings-nav-core-plugins[^>]*aria-current="true"/);
+	const general = renderToStaticMarkup(web(<SettingsDialogBody onClose={() => {}} initialSection="general" />));
+	assert.match(general, /settings-nav-keys[^>]*aria-current="true"/);
+	assert.doesNotMatch(general, /settings-nav-general|section-general/);
 });
 
-test("hosted Providers: no External CLI, no Copilot/Grok; ChatGPT is a 'Coming soon' row without a control", async () => {
-	await mount(<KeysSection />, HOSTED);
+test("Providers: no External CLI, no Copilot/Grok; ChatGPT is a 'Coming soon' row without a control", async () => {
+	await mount(<KeysSection />);
 	const headings = [...document.querySelectorAll('[data-testid^="group-"] > p')].map((el) => el.textContent);
 	assert.deepEqual(headings, ["Model API keys", "Subscriptions", "Dictation", "Search"]);
 	assert(!byTest("claude-code-installation"));
@@ -78,24 +80,14 @@ test("hosted Providers: no External CLI, no Copilot/Grok; ChatGPT is a 'Coming s
 	assert(!requested.includes("/api/claude-code"), "never probes Claude Code");
 });
 
-test("control: desktop Providers keeps every subscription and External CLI", async () => {
-	await mount(<KeysSection />);
-	assert(byTest("claude-code-installation")?.closest('[data-testid="group-external-cli"]'));
-	assert(byTest("chatgpt-connection") && byTest("github-copilot-connection") && byTest("xai-connection"));
-	assert(!byTest("chatgpt-coming-soon"));
-});
-
-test("hosted Settings host never polls the subscription routes; desktop web does", async () => {
-	await mount(<SettingsDialogProvider><span /></SettingsDialogProvider>, HOSTED);
-	assert(!requested.includes("/api/subscriptions"));
-	await act(async () => root?.unmount()); host?.remove(); requested.length = 0;
+test("the Settings host never polls the subscription routes", async () => {
 	await mount(<SettingsDialogProvider><span /></SettingsDialogProvider>);
-	assert(requested.includes("/api/subscriptions"), "control: the web bridge polls on desktop-shaped web");
+	assert(!requested.includes("/api/subscriptions"));
 });
 
-test("hosted setup dialog offers ChatGPT as 'Coming soon' only", () => {
+test("the setup dialog offers ChatGPT as 'Coming soon' only", () => {
 	const props = { providers: [], provider: null, value: "", saving: false, error: null, menuOpen: false, onToggleMenu() {}, onPick() {}, onValue() {}, onSave() {}, menuAnchor: { current: null } };
-	const html = renderToStaticMarkup(<DesktopSlots><CapabilitiesProvider capabilities={HOSTED}><SetupKeysBody {...props} /></CapabilitiesProvider></DesktopSlots>);
+	const html = renderToStaticMarkup(web(<SetupKeysBody {...props} />));
 	assert.match(html, /data-testid="chatgpt-coming-soon"/);
 	assert.doesNotMatch(html, /chatgpt-login|github-copilot-connection|xai-connection/);
 });

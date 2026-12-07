@@ -13,13 +13,12 @@
 import path from "node:path";
 import type { PluginScope } from "@orbitutor/server/server/plugin-scope.ts";
 import { ensureHostedEventScope } from "./event-scope.ts";
-import { isHosted } from "./mode.ts";
 import { pluginDataRoot, syncPluginData } from "./scratch.ts";
 import { requireUser } from "./user-context.ts";
 import { getLoadedUserData } from "./user-data.ts";
 
 export const hostedPluginScope: PluginScope = {
-	scoped: isHosted,
+	scoped: () => true,
 	current() {
 		const { userId } = requireUser();
 		ensureHostedEventScope(); // the runtime's subscriptions filter on the stamp

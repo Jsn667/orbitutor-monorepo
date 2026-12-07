@@ -7,27 +7,25 @@
  * - `capabilityStates()`: the serializable map the root layout hands to the
  *   client (`components/capabilities.tsx`), so the UI hides or marks the
  *   matching entry points;
- * - `hostedRouteRefusal(pathname, method)`: the 404 for out-of-scope API
- *   routes, called by `proxy.ts` (WS1) before any route code runs;
+ * - `hostedRouteRefusal(pathname, method)`: the 404 for the out-of-scope
+ *   parts of mounted API routes, called by `proxy.ts` (WS1) before any route
+ *   code runs (an out-of-scope route of its own is simply not mounted:
+ *   mounts.json);
  * - `assertHostedCapability(id)` / `hostedCapabilityOn(id)`: the guards at
  *   the entry functions behind those features (defence in depth: agent tools
  *   and other routes cannot reach them either).
- *
- * On the desktop (`ORBITUTOR_HOSTED` unset) every capability is "on" and
- * nothing is refused: desktop behaviour is unchanged.
  *
  * Pure: no `node:` import, no store access, so `proxy.ts` and the client
  * (types only) can import it.
  */
 import type { CapabilityGate } from "@orbitutor/server/capabilities.ts";
-import { isHosted } from "./mode.ts";
 
 /** "on": offered. "off": absent from the web app (hidden, routes 404).
  *  "coming-soon": absent today, shown disabled with "Coming soon". */
 export type CapabilityState = "on" | "off" | "coming-soon";
 
 export interface CapabilitySpec {
-	/** State in hosted mode. The desktop is always "on". */
+	/** State in the web app. */
 	hosted: CapabilityState;
 	/** The PLAN line that settles it. */
 	why: string;
@@ -52,16 +50,11 @@ export type CapabilityStates = Record<CapabilityId, CapabilityState>;
 
 const IDS = Object.keys(HOSTED_CAPABILITIES) as CapabilityId[];
 
-/** The desktop map: every capability on. Also the client's default. */
-export const DESKTOP_CAPABILITIES: CapabilityStates = Object.freeze(
-	Object.fromEntries(IDS.map((id) => [id, "on"])) as CapabilityStates,
-);
-
 export function capabilityState(id: CapabilityId): CapabilityState {
-	return isHosted() ? HOSTED_CAPABILITIES[id].hosted : "on";
+	return HOSTED_CAPABILITIES[id].hosted;
 }
 
-/** The current mode's map, plain JSON for a server → client prop. */
+/** The web app's map, plain JSON for a server → client prop. */
 export function capabilityStates(): CapabilityStates {
 	return Object.fromEntries(IDS.map((id) => [id, capabilityState(id)])) as CapabilityStates;
 }
@@ -84,7 +77,7 @@ export function isHostedCapabilityError(error: unknown): error is HostedCapabili
 	return typeof error === "object" && error !== null && (error as Record<symbol, unknown>)[ERROR_BRAND] === true;
 }
 
-/** Entry-function guard: throws when hosted and the capability is not on. */
+/** Entry-function guard: throws when the capability is not on. */
 export function assertHostedCapability(id: CapabilityId): void {
 	if (!hostedCapabilityOn(id)) throw new HostedCapabilityError(id);
 }
@@ -99,9 +92,11 @@ export const hostedCapabilityGate: CapabilityGate = {
 	refusal: (id) => new HostedCapabilityError(id as CapabilityId),
 };
 
-/** One out-of-scope API route. `file` is the route module that serves it
- *  (tests fail when it disappears); `methods` absent = every method. A
- *  route is refused while none of its capabilities is on. */
+/** The out-of-scope part of a mounted API route. `file` is the route module
+ *  that serves it (tests fail when it disappears); `methods` absent = every
+ *  method. A route is refused while none of its capabilities is on. Routes
+ *  that are out of scope as a whole (the desktop's Claude Code and
+ *  subscription routes) are not in this app at all. */
 export interface HostedRouteGate {
 	pathname: string;
 	file: string;
@@ -110,13 +105,8 @@ export interface HostedRouteGate {
 	why: string;
 }
 
-const SUBSCRIPTIONS = ["chatgptSubscription", "copilotSubscription", "xaiSubscription"] as const satisfies readonly CapabilityId[];
-
 export const HOSTED_ROUTE_GATES: readonly HostedRouteGate[] = [
-	{ pathname: "/api/claude-code", file: "app/api/claude-code/route.ts", capabilities: ["claudeCode"], why: "Claude Code installation probe" },
 	{ pathname: "/api/settings/claudeCode", file: "app/api/settings/[section]/route.ts", capabilities: ["claudeCode"], why: "Claude Code opt-in switch (the claudeCode settings section)" },
-	{ pathname: "/api/subscriptions", file: "app/api/subscriptions/route.ts", capabilities: SUBSCRIPTIONS, why: "ChatGPT, Copilot and xAI sign-in controls (the machine-local file owner)" },
-	{ pathname: "/api/subscriptions/browser", file: "app/api/subscriptions/browser/route.ts", capabilities: SUBSCRIPTIONS, why: "Subscription sign-in browser hand-off" },
 	{ pathname: "/api/plugins", file: "app/api/plugins/route.ts", methods: ["POST"], capabilities: ["communityPlugins"], why: "Rescan of the community plugins directory (GET keeps listing core plugins)" },
 ];
 
@@ -142,10 +132,8 @@ export function hostedRouteGate(pathname: string, method: string): HostedRouteGa
 
 const REFUSAL_HEADERS = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
 
-/** 404 JSON for an out-of-scope API route in hosted mode; null otherwise
- *  (always null on the desktop). */
+/** 404 JSON for an out-of-scope API route; null otherwise. */
 export function hostedRouteRefusal(pathname: string, method: string): Response | null {
-	if (!isHosted()) return null;
 	const gate = hostedRouteGate(pathname, method);
 	if (!gate || gate.capabilities.some(hostedCapabilityOn)) return null;
 	return Response.json({ error: "Not available in the web app." }, { status: 404, headers: REFUSAL_HEADERS });

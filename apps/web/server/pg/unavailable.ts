@@ -3,7 +3,7 @@
  * this build: every method call throws, so hosted mode never falls back to
  * shared or empty state.
  */
-import type { Stores } from "../../server/hosted/active-stores.ts";
+import type { Stores } from "../active-stores.ts";
 import type { PgAdapterModule } from "./types.ts";
 
 export function unavailableStores<K extends keyof Stores>(members: readonly K[], owner: string): Pick<Stores, K> {

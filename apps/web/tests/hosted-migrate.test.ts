@@ -10,7 +10,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, describe, it } from "node:test";
-import { listMigrations, migrate, MIGRATIONS_DIR } from "../scripts/hosted-migrate.mjs";
+import { listMigrations, migrate, MIGRATIONS_DIR } from "../scripts/migrate.mjs";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "lh-hosted-migrate-"));
 after(() => fs.rmSync(root, { recursive: true, force: true }));

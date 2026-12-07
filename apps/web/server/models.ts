@@ -9,8 +9,7 @@
 import { builtinProviders } from "@earendil-works/pi-ai/providers/all";
 import { createModels, type MutableModels } from "@earendil-works/pi-ai";
 import { AUTH_PROVIDER_ENV_VARS, AUTH_PROVIDER_KEYS } from "@orbitutor/core/auth-keys";
-import { appIdentity, desktopModelsSource, type ModelsSource, type ModelsTools } from "@orbitutor/server/agent/models.ts";
-import { isHosted } from "./mode.ts";
+import { appIdentity, type ModelsSource, type ModelsTools } from "@orbitutor/server/agent/models.ts";
 
 export interface HostedModelsSource {
 	/** The current user's id. Throws when there is none (hosted fails closed). */
@@ -82,14 +81,12 @@ function hostedModels(tools: ModelsTools): MutableModels {
 	return models;
 }
 
-/** The models source hooks.ts installs: per user when hosted, the package
- * default otherwise. */
+/** The models source hooks.ts installs: one collection per user. */
 export const hostedModelsSourceHook: ModelsSource = {
-	models: (tools) => (isHosted() ? hostedModels(tools) : desktopModelsSource.models(tools)),
+	models: hostedModels,
 	openRouterApiKey() {
-		if (!isHosted()) return desktopModelsSource.openRouterApiKey();
 		const source = hostedSource();
 		return source.credential(source.requireUserId(), "OPENROUTER_API_KEY") || undefined;
 	},
-	collections: () => [...(desktopModelsSource.collections?.() ?? []), ...hosted().collections.values()],
+	collections: () => hosted().collections.values(),
 };

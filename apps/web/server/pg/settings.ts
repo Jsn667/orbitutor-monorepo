@@ -11,7 +11,7 @@
 import { sanitizeUserSettings, type UserSettings } from "@orbitutor/core/settings";
 import type { FileAccessSettingsResult } from "@orbitutor/core/file-access";
 import type { SettingsStore } from "@orbitutor/core/ports";
-import type { Stores } from "../../server/hosted/active-stores.ts";
+import type { Stores } from "../active-stores.ts";
 import { fileAccessFromRecord } from "@orbitutor/server/store/settings.ts";
 import type { PgAdapterModule } from "./types.ts";
 

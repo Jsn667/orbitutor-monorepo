@@ -23,7 +23,7 @@ import type { PluginTaskRecord } from "@orbitutor/core/plugin-workers";
 import { assertPluginAgentId, validatePluginAgentRecord } from "@orbitutor/server/store/plugin-agent-records.ts";
 import { safePluginTaskId, serializePluginTaskRecord, validatePluginTaskRecord } from "@orbitutor/server/store/plugin-task-records.ts";
 import type { CorePluginDataLocation } from "@orbitutor/server/store/plugin-data-paths.ts";
-import type { Stores } from "../../server/hosted/active-stores.ts";
+import type { Stores } from "../active-stores.ts";
 import type { AdapterContext, PgAdapterModule } from "./types.ts";
 
 type Kind = "agent" | "task";

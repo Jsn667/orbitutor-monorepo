@@ -7,8 +7,8 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { Stores } from "../../src/server/hosted/active-stores.ts";
-import type { UserData, UserDataLoader } from "../../src/server/hosted/user-data.ts";
+import type { Stores } from "../../server/active-stores.ts";
+import type { UserData, UserDataLoader } from "../../server/user-data.ts";
 
 export interface InMemoryUserData extends UserData {
 	flushes: number;

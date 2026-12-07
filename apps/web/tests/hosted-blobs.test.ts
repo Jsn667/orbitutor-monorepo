@@ -14,13 +14,13 @@ const directory = fs.mkdtempSync(path.join(os.tmpdir(), "lh-hosted-blobs-"));
 process.env.LH_DATA_DIR = path.join(directory, "data");
 const {
 	blobsFor, configureBlobStore, createBlobStoreFromEnv, createFsBlobStore, createS3BlobStore, exportKey, fsUploadUrl, userKey, verifyFsUpload,
-} = await import("../src/server/hosted/blobs.ts");
-await import("./helpers/hosted-hooks.ts"); // first: the server package hooks (src/server/hosted/hooks.ts)
-const { handleFsUpload } = await import("../src/server/hosted/uploads-fs.ts");
+} = await import("../server/blobs.ts");
+await import("./helpers/hosted-hooks.ts"); // first: the web app's hooks (server/hooks.ts)
+const { handleFsUpload } = await import("../server/uploads-fs.ts");
 
 const savedEnv = { ...process.env };
 afterEach(() => {
-	for (const name of ["NODE_ENV", "R2_ENDPOINT", "R2_BUCKET", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "ORBITUTOR_HOSTED", "ORBITUTOR_BLOB_DIR"]) {
+	for (const name of ["NODE_ENV", "R2_ENDPOINT", "R2_BUCKET", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "ORBITUTOR_BLOB_DIR"]) {
 		if (savedEnv[name] === undefined) delete process.env[name];
 		else process.env[name] = savedEnv[name];
 	}
@@ -106,7 +106,6 @@ describe("filesystem driver", () => {
 		const future = new URL(fsUploadUrl(key, { contentLength: 5, contentType: "text/plain", expiresIn: 60, origin: "http://localhost:3000" }, Date.now() + 20 * 60_000));
 		assert.equal(verifyFsUpload(future, 5, "text/plain"), null, "not yet valid");
 
-		process.env.ORBITUTOR_HOSTED = "1";
 		const put = (bytes: string, init: { type?: string; url?: URL | string; length?: boolean } = {}) => {
 			const h: Record<string, string> = { "content-type": init.type ?? headers["content-type"]! };
 			if (init.length) h["content-length"] = String(Buffer.byteLength(bytes));
@@ -129,8 +128,6 @@ describe("filesystem driver", () => {
 		process.env.R2_ENDPOINT = "http://127.0.0.1:9";
 		assert.equal((await put("hello")).status, 404, "never served when S3 is configured");
 		delete process.env.R2_ENDPOINT;
-		delete process.env.ORBITUTOR_HOSTED;
-		assert.equal((await put("hello")).status, 404, "never served on the desktop");
 	});
 });
 

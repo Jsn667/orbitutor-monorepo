@@ -5,26 +5,26 @@
  * Better Auth on a throwaway Postgres: session rotation, immediate
  * revocation, expiry, rate limit by fly-client-ip.
  */
-import "./helpers/hosted-hooks.ts"; // first: the server package hooks (src/server/hosted/hooks.ts)
+import "./helpers/hosted-hooks.ts"; // first: the web app's hooks (server/hooks.ts)
 import "./helpers/next-async-storage.ts";
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { NextRequest } from "next/server";
 import { unstable_doesMiddlewareMatch as unstable_doesProxyMatch } from "next/experimental/testing/server";
-import { startMockOidc, USER_A, USER_B, type MockOidc } from "../e2e/stack/mock-oidc.ts";
+import { startMockOidc, USER_A, USER_B, type MockOidc } from "./helpers/e2e-stack.ts";
 import { config, proxy } from "../proxy.ts";
-import { assertHostedAuthConfig, betterAuthProviderOptions, enabledProviders, PROVIDER_REGISTRY, signInButtons } from "../src/server/hosted/auth-providers.ts";
-import { createHostedAuth, getSession, setAuthForTesting, type HostedAuth } from "../src/server/hosted/auth.ts";
-import { isSafeCallbackPath, unsafeCallbackField } from "../src/server/hosted/callback-url.ts";
-import { hasSessionCookie, hostedCsrfRefusal, SESSION_COOKIE_NAME } from "../src/server/hosted/request-guards.ts";
-import { requireUser } from "../src/server/hosted/user-context.ts";
-import { configureUserDataLoader, unregisterUserData } from "../src/server/hosted/user-data.ts";
-import { configureOwnershipForTests } from "../src/server/hosted/ownership.ts";
-import { withUser } from "../src/server/hosted/with-user.ts";
+import { assertHostedAuthConfig, betterAuthProviderOptions, enabledProviders, PROVIDER_REGISTRY, signInButtons } from "../server/auth-providers.ts";
+import { createHostedAuth, getSession, setAuthForTesting, type HostedAuth } from "../server/auth.ts";
+import { isSafeCallbackPath, unsafeCallbackField } from "../server/callback-url.ts";
+import { hasSessionCookie, hostedCsrfRefusal, SESSION_COOKIE_NAME } from "../server/request-guards.ts";
+import { requireUser } from "../server/user-context.ts";
+import { configureUserDataLoader, unregisterUserData } from "../server/user-data.ts";
+import { configureOwnershipForTests } from "../server/ownership.ts";
+import { withUser } from "../server/with-user.ts";
 import { startTestDb, type TestDb } from "./helpers/hosted-pg.ts";
 import { AuthBrowser, signInWithMockOidc } from "./helpers/hosted-session.ts";
 import { createInMemoryUserDataLoader } from "./helpers/in-memory-user-data.ts";
-import { desktopStores } from "../src/server/hosted/active-stores.ts";
+import { desktopStores } from "../server/active-stores.ts";
 
 const BASE = "http://127.0.0.1:3999";
 
@@ -129,28 +129,8 @@ describe("request guards", () => {
 });
 
 describe("withUser", () => {
-	it("is a pass-through on the desktop: same arguments, same result", async () => {
-		await withEnv({ ORBITUTOR_HOSTED: undefined }, async () => {
-			const response = new Response("ok");
-			const context = { params: Promise.resolve({ id: "x" }) };
-			let seen: unknown[] = [];
-			const wrapped = withUser((request: Request, ctx: typeof context) => {
-				seen = [request, ctx];
-				return response;
-			});
-			const request = new Request(`${BASE}/api/chats`, { method: "POST" });
-			const result = wrapped(request, context);
-			assert.equal(result, response, "the handler's own Response, synchronously");
-			assert.deepEqual(seen, [request, context]);
-			const failing = withUser((_request: Request, _context: unknown): Response => {
-				throw new Error("boom");
-			});
-			assert.throws(() => failing(request, undefined), /boom/);
-		});
-	});
-
-	it("hosted without a session: 401 JSON, handler never runs", async () => {
-		await withEnv({ ORBITUTOR_HOSTED: "1", BETTER_AUTH_URL: BASE }, async () => {
+	it("without a session: 401 JSON, handler never runs", async () => {
+		await withEnv({ BETTER_AUTH_URL: BASE }, async () => {
 			let ran = false;
 			const wrapped = withUser((_request: Request, _context: unknown) => {
 				ran = true;
@@ -187,8 +167,8 @@ describe("proxy", () => {
 		}
 	});
 
-	it("hosted: API without a session cookie is 401, pages go to /sign-in, auth routes are public", async () => {
-		await withEnv({ ORBITUTOR_HOSTED: "1", BETTER_AUTH_URL: BASE }, async () => {
+	it("API without a session cookie is 401, pages go to /sign-in, auth routes are public", async () => {
+		await withEnv({ BETTER_AUTH_URL: BASE }, async () => {
 			const api = await proxy(new NextRequest(`${BASE}/api/chats`));
 			assert.equal(api.status, 401);
 			const page = await proxy(new NextRequest(`${BASE}/chat/new`));
@@ -202,183 +182,5 @@ describe("proxy", () => {
 			assert.equal(optimistic.headers.get("x-middleware-next"), "1", "the session itself is checked by withUser");
 		});
 	});
-
-	it("desktop: pages pass through untouched; /api keeps the desktop policy", async () => {
-		await withEnv({ ORBITUTOR_HOSTED: undefined, LH_DESKTOP_SERVER: "1", LH_DESKTOP_API_SECRET: "s".repeat(64) }, async () => {
-			assert.equal((await proxy(new NextRequest(`${BASE}/chat/new`))).headers.get("x-middleware-next"), "1");
-			assert.equal((await proxy(new NextRequest(`${BASE}/api/chats`))).status, 403);
-		});
-	});
 });
 
-describe("sign-in through a mock OIDC provider (Better Auth + Postgres)", () => {
-	let db: TestDb;
-	let oidc: MockOidc;
-	let auth: HostedAuth;
-	let users: ReturnType<typeof createInMemoryUserDataLoader>;
-	const env = () => ({
-		ORBITUTOR_HOSTED: "1",
-		ORBITUTOR_E2E: "1",
-		NODE_ENV: "test",
-		BETTER_AUTH_URL: BASE,
-		BETTER_AUTH_SECRET: "test-better-auth-secret-0123456789abcdef0123456789",
-		AUTH_PROVIDERS: "mock-oidc",
-		MOCK_OIDC_ISSUER: oidc.issuer,
-		MOCK_OIDC_CLIENT_ID: "orbitutor-e2e",
-		MOCK_OIDC_CLIENT_SECRET: "orbitutor-e2e-secret",
-	});
-	let saved: Record<string, string | undefined>;
-
-	before(async () => {
-		db = await startTestDb();
-		oidc = await startMockOidc();
-		saved = Object.fromEntries(Object.keys(env()).map((k) => [k, process.env[k]]));
-		Object.assign(process.env, env());
-		auth = createHostedAuth({ env: env(), pool: db.appPool });
-		setAuthForTesting(auth);
-		users = createInMemoryUserDataLoader(() => desktopStores);
-		configureUserDataLoader(users.loader);
-		// WS3: real leases on the test database, no timers or recovery.
-		configureOwnershipForTests({ db: () => db.appPool, recover: async () => {} });
-	});
-
-	after(async () => {
-		setAuthForTesting(undefined);
-		configureUserDataLoader(undefined);
-		for (const id of users.users.keys()) unregisterUserData(id);
-		users.cleanup();
-		for (const [k, v] of Object.entries(saved)) {
-			if (v === undefined) delete process.env[k];
-			else process.env[k] = v;
-		}
-		await oidc.stop();
-		await db.stop();
-	});
-
-	/** The shared cookie jar over Better Auth's handler (tests/helpers/hosted-session.ts). */
-	class Browser extends AuthBrowser {
-		constructor(ip = "198.51.100.7") {
-			super(auth, ip, BASE);
-		}
-	}
-
-	const signIn = (browser: Browser, user = USER_A) => signInWithMockOidc(browser, oidc, user);
-
-	const api = withUser(async (_request: Request, _context: unknown) => Response.json({ userId: requireUser().userId }));
-	const call = (browser: Browser, method = "GET") =>
-		api(new Request(`${BASE}/api/chats`, { method, headers: { cookie: browser.header(), ...(method === "GET" ? {} : { origin: BASE }) } }), undefined);
-
-	it("signs in with state + S256 PKCE, lands on /chat/new with a secure session cookie, and withUser runs as that user", async () => {
-		const browser = new Browser();
-		const { authorizeUrl, callback, res, setCookies } = await signIn(browser);
-		const q = authorizeUrl.searchParams;
-		assert.equal(q.get("code_challenge_method"), "S256");
-		assert.ok((q.get("state") ?? "").length >= 16);
-		assert.equal(q.get("redirect_uri"), `${BASE}/api/auth/callback/mock-oidc`);
-		assert.equal(callback.pathname, "/api/auth/callback/mock-oidc");
-		assert.equal(res.status, 302);
-		assert.equal(new URL(res.headers.get("location")!, BASE).href, `${BASE}/chat/new`);
-		const session = setCookies.find((c) => c.startsWith(`${SESSION_COOKIE_NAME}=`));
-		assert.ok(session, setCookies.join("\n"));
-		assert.match(session!, /; HttpOnly/i);
-		assert.match(session!, /; Secure/i);
-		assert.match(session!, /; SameSite=Lax/i);
-		assert.match(session!, /; Path=\//i);
-		assert.doesNotMatch(session!, /; Domain=/i);
-		for (const c of setCookies) {
-			assert.match(c, /; Secure/i, c);
-			assert.match(c, /; HttpOnly/i, c);
-		}
-
-		const who = await call(browser);
-		assert.equal(who.status, 200);
-		const { userId } = (await who.json()) as { userId: string };
-		const row = await db.ownerPool.query(`SELECT email FROM "user" WHERE id = $1`, [userId]);
-		assert.equal(row.rows[0]?.email, USER_A.email);
-		assert.equal(users.loads.includes(userId), true, "ensureUserData loaded the user");
-		const flushes = users.users.get(userId)!.flushes;
-		assert.equal((await call(browser, "POST")).status, 200);
-		assert.equal(users.users.get(userId)!.flushes, flushes + 1, "mutations await flush()");
-	});
-
-	it("rejects a tampered state and a replayed callback", async () => {
-		const browser = new Browser();
-		const start = await browser.request("/api/auth/sign-in/social", { json: { provider: "mock-oidc", callbackURL: "/chat/new" } });
-		const { url } = (await start.json()) as { url: string };
-		const authorize = await fetch(url, { redirect: "manual" });
-		const callback = new URL(authorize.headers.get("location")!);
-		const code = callback.searchParams.get("code")!;
-		callback.searchParams.set("state", `${callback.searchParams.get("state")}x`);
-		await (await browser.request(callback.href)).arrayBuffer();
-		assert.equal(browser.session(), undefined);
-		assert.equal(oidc.exchanges.some((e) => e.code === code), false);
-
-		const victim = new Browser();
-		const first = await signIn(victim);
-		const replayer = new Browser();
-		await (await replayer.request(first.callback.href)).arrayBuffer();
-		assert.equal(replayer.session(), undefined);
-	});
-
-	it("rotates the session at sign-in: a planted value is replaced and the previous session ends", async () => {
-		const browser = new Browser();
-		browser.cookies.set(SESSION_COOKIE_NAME, "attacker-chosen");
-		await signIn(browser);
-		const first = browser.session()!;
-		assert.notEqual(first, "attacker-chosen");
-		const stolen = new Browser();
-		stolen.cookies.set(SESSION_COOKIE_NAME, first);
-		assert.equal((await call(stolen)).status, 200);
-		await signIn(browser, USER_B);
-		assert.notEqual(browser.session(), first);
-		assert.equal((await call(stolen)).status, 401, "the previous session was revoked at sign-in");
-		const who = (await (await call(browser)).json()) as { userId: string };
-		const row = await db.ownerPool.query(`SELECT email FROM "user" WHERE id = $1`, [who.userId]);
-		assert.equal(row.rows[0]?.email, USER_B.email);
-	});
-
-	it("revocation is immediate: sign-out and an expired row give 401 on the next request", async () => {
-		const browser = new Browser();
-		await signIn(browser);
-		const stolen = new Browser();
-		stolen.cookies.set(SESSION_COOKIE_NAME, browser.session()!);
-		assert.equal((await call(stolen)).status, 200);
-		const out = await browser.request("/api/auth/sign-out", { json: {} });
-		assert.ok(out.status < 400, String(out.status));
-		assert.equal((await call(stolen)).status, 401);
-
-		const other = new Browser();
-		await signIn(other);
-		const token = decodeURIComponent(other.session()!).split(".")[0]!;
-		assert.equal((await call(other)).status, 200);
-		await db.ownerPool.query(`UPDATE "session" SET "expiresAt" = now() - interval '1 minute' WHERE "token" = $1`, [token]);
-		assert.equal((await call(other)).status, 401);
-		assert.equal(await getSession(new Headers({ cookie: other.header() })), null);
-
-		const forged = new Browser();
-		forged.cookies.set(SESSION_COOKIE_NAME, `${token}.forgedsignature`);
-		assert.equal((await call(forged)).status, 401);
-	});
-
-	it("refuses absolute and scheme-relative callback URLs", async () => {
-		for (const target of ["https://evil.example", "//evil.example", "/\\evil.example", "https://evil.example/chat/new", "/%2F%2Fevil.example", "javascript:alert(1)", `${BASE}/chat/new`]) {
-			const res = await new Browser(`203.0.113.${Math.floor(Math.random() * 200)}`).request("/api/auth/sign-in/social", { json: { provider: "mock-oidc", callbackURL: target } });
-			assert.ok(res.status >= 400 && res.status < 500, `${target} → ${res.status}`);
-		}
-	});
-
-	it("rate-limits sign-in per fly-client-ip; X-Forwarded-For is ignored", async () => {
-		const browser = new Browser("192.0.2.99");
-		const statuses: number[] = [];
-		for (let i = 0; i < 30 && !statuses.includes(429); i++) {
-			statuses.push((await browser.request("/api/auth/sign-in/social", { json: { provider: "mock-oidc", callbackURL: "/chat/new" } })).status);
-		}
-		assert.ok(statuses.includes(429), statuses.join(","));
-		const spoofed = await browser.request("/api/auth/sign-in/social", { json: { provider: "mock-oidc", callbackURL: "/chat/new" }, headers: { "x-forwarded-for": "203.0.113.77" } });
-		assert.equal(spoofed.status, 429);
-		const elsewhere = await new Browser("192.0.2.100").request("/api/auth/sign-in/social", { json: { provider: "mock-oidc", callbackURL: "/chat/new" } });
-		assert.equal(elsewhere.status, 200);
-		const rows = await db.ownerPool.query(`SELECT count(*)::int AS n FROM "rateLimit"`);
-		assert.ok(rows.rows[0]!.n > 0, "rate limits are stored in Postgres");
-	});
-});

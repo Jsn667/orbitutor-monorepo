@@ -6,7 +6,7 @@ import { getCloneableBody } from "next/dist/server/body-streams.js";
 import { NextRequest } from "next/server";
 // Installed Next retains this name for its Proxy matcher test helper.
 import { unstable_doesMiddlewareMatch as unstable_doesProxyMatch } from "next/experimental/testing/server";
-import { config, desktopProxy as proxy } from "../proxy.ts";
+import { config, proxy } from "../proxy.ts";
 import { createPluginDocumentConverter, MAX_DOCUMENT_BODY_BYTES } from "@orbitutor/server/server/plugin-documents.ts";
 import { createPluginDocumentRoute, createPluginTransport } from "@orbitutor/server/server/plugin-transport.ts";
 
@@ -39,8 +39,8 @@ it("Proxy retains API roots, siblings, endpoint lookalikes and all other API rou
 		"/api/plugins/document-one/other/documents/markdown", "/api/plugins/documents/markdown",
 		"/api/graph/import", "/api/events", "/api/chat", "/api/settings/models", "/api/chats/scratch/markdown",
 	]) assert.equal(proxyMatches(path), true, path);
-	// Pages are matched for hosted mode (sign-in redirect); on the desktop the
-	// proxy passes them straight through, unguarded as before.
+	// Pages are not matched; the proxy passes them straight through, unguarded
+	// as before.
 	for (const path of ["/", "/chat/new", "/apix", "/api-other/plugins/document-one/documents/markdown"]) {
 		assert.equal(proxy(new NextRequest(new URL(path, origin), { method: "POST" })).headers.get("x-middleware-next"), "1", path);
 	}

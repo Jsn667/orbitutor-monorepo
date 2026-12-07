@@ -20,7 +20,6 @@ const directory = fs.mkdtempSync(path.join(os.tmpdir(), "lh-hosted-secrets-"));
 process.env.HOME = path.join(directory, "home");
 process.env.LH_DATA_DIR = path.join(directory, "data");
 process.env.LH_AUTH_FILE = path.join(directory, "auth.json");
-delete process.env.ORBITUTOR_HOSTED;
 delete process.env.ORBITUTOR_E2E;
 delete process.env.ORBITUTOR_E2E_ALLOWED_MODEL_ORIGIN;
 // This process only: the hosted boot guard refuses provider keys and proxies.
@@ -29,22 +28,19 @@ fs.mkdirSync(process.env.HOME, { recursive: true });
 fs.mkdirSync(process.env.LH_DATA_DIR, { recursive: true });
 fs.writeFileSync(process.env.LH_AUTH_FILE, "{}");
 
-await import("./helpers/hosted-hooks.ts"); // first: the server package hooks (src/server/hosted/hooks.ts)
-// The desktop boot registers the Claude Code provider (after LH_DATA_DIR is set).
-const { bootDesktop } = await import("../src/server/boot.ts");
-bootDesktop();
+await import("./helpers/hosted-hooks.ts"); // first: the web app's hooks (server/hooks.ts)
 const keys = await import("@orbitutor/server/server/keys.ts");
 const { piModels, piEngineForSpec, openRouterApiKey } = await import("@orbitutor/server/agent/models.ts");
-const { configureHostedModels } = await import("../src/server/hosted/models.ts");
-const { assertHostedBootEnv, installHostedSecrets, releaseUserSecrets, HostedBootEnvError } = await import("../src/server/hosted/secrets.ts");
-const { runAsUser } = await import("../src/server/hosted/user-context.ts");
-const { registerUserData, unregisterUserData } = await import("../src/server/hosted/user-data.ts");
-const { desktopStores } = await import("../src/server/hosted/active-stores.ts");
+const { configureHostedModels } = await import("../server/models.ts");
+const { assertHostedBootEnv, installHostedSecrets, releaseUserSecrets, HostedBootEnvError } = await import("../server/secrets.ts");
+const { runAsUser } = await import("../server/user-context.ts");
+const { registerUserData, unregisterUserData } = await import("../server/user-data.ts");
+const { desktopStores } = await import("../server/active-stores.ts");
 const { customProviderMutation } = await import("@orbitutor/server/server/custom-provider-http.ts");
 const { discoverModels } = await import("@orbitutor/server/server/custom-provider.ts");
-const { BlockedModelAddressError, createHostedModelFetch, e2eAllowedModelOrigin, hostedModelFetch } = await import("../src/server/hosted/model-fetch.ts");
-const { KekRing } = await import("../src/server/hosted/crypto.ts");
-const { createPgAuthModule } = await import("../src/store/pg/auth.ts");
+const { BlockedModelAddressError, createHostedModelFetch, e2eAllowedModelOrigin, hostedModelFetch } = await import("../server/model-fetch.ts");
+const { KekRing } = await import("../server/crypto.ts");
+const { createPgAuthModule } = await import("../server/pg/auth.ts");
 const { inMemoryStores } = await import("./helpers/in-memory-user-data.ts");
 const { startTestDb } = await import("./helpers/hosted-pg.ts");
 const { noBlobs, testWriteQueue } = await import("./helpers/pg-write-queue.ts");
@@ -138,7 +134,6 @@ after(async () => {
 });
 afterEach(() => {
 	for (const userId of loaded.splice(0)) { unregisterUserData(userId); releaseUserSecrets(userId); }
-	delete process.env.ORBITUTOR_HOSTED;
 	delete process.env.ORBITUTOR_E2E;
 	delete process.env.ORBITUTOR_E2E_ALLOWED_MODEL_ORIGIN;
 	configureHostedModels(undefined);
@@ -156,7 +151,7 @@ describe("hosted boot guard", () => {
 			});
 		}
 		assert.throws(() => assertHostedBootEnv({ GEMINI_API_KEY: "" }), /GEMINI_API_KEY/, "set-but-empty still counts");
-		assert.doesNotThrow(() => assertHostedBootEnv({ ORBITUTOR_HOSTED: "1", DEEPGRAM_API_KEY: undefined, NO_PROXY: "x" }));
+		assert.doesNotThrow(() => assertHostedBootEnv({ ORBITUTOR_KILL_TIMEOUT_S: "300", DEEPGRAM_API_KEY: undefined, NO_PROXY: "x" }));
 	});
 
 	it("installHostedSecrets runs the guard against process.env", () => {
@@ -172,7 +167,6 @@ describe("hosted boot guard", () => {
 
 describe("hosted keys (src/server/keys.ts)", () => {
 	it("reads and writes only the current user's store, never process.env, and returns masked values", async () => {
-		process.env.ORBITUTOR_HOSTED = "1";
 		installHostedSecrets();
 		await loadUser("k-alice");
 		await loadUser("k-bob");
@@ -212,7 +206,6 @@ describe("hosted keys (src/server/keys.ts)", () => {
 
 describe("hosted per-user models (src/agent/models.ts)", () => {
 	it("gives each user their own collection whose auth reads only their keys", async () => {
-		process.env.ORBITUTOR_HOSTED = "1";
 		installHostedSecrets();
 		const alice = await loadUser("m-alice");
 		const bob = await loadUser("m-bob");
@@ -234,7 +227,6 @@ describe("hosted per-user models (src/agent/models.ts)", () => {
 	});
 
 	it("registers only plain-key providers: no ambient-credential, subscription or CLI providers", async () => {
-		process.env.ORBITUTOR_HOSTED = "1";
 		installHostedSecrets();
 		await loadUser("m-carol");
 		const ids = asUser("m-carol", () => piModels().getProviders().map((p) => p.id));
@@ -243,7 +235,6 @@ describe("hosted per-user models (src/agent/models.ts)", () => {
 	});
 
 	it("fails closed: no user, an unloaded user, or an unconfigured source all throw", async () => {
-		process.env.ORBITUTOR_HOSTED = "1";
 		assert.throws(() => piModels(), /Hosted models are not configured/);
 		installHostedSecrets();
 		assert.throws(() => piModels(), /No user context/);
@@ -251,7 +242,6 @@ describe("hosted per-user models (src/agent/models.ts)", () => {
 	});
 
 	it("a collection never answers for another user's context", async () => {
-		process.env.ORBITUTOR_HOSTED = "1";
 		installHostedSecrets();
 		const alice = await loadUser("m-dave");
 		await loadUser("m-erin");
@@ -261,7 +251,6 @@ describe("hosted per-user models (src/agent/models.ts)", () => {
 	});
 
 	it("evicts a user's collection", async () => {
-		process.env.ORBITUTOR_HOSTED = "1";
 		installHostedSecrets();
 		await loadUser("m-frank");
 		const first = asUser("m-frank", () => piModels());
@@ -275,7 +264,6 @@ describe("two users interleaving turns through one fake endpoint", () => {
 	it("each request carries its own user's key, never the other's", async () => {
 		const echo = await startEcho();
 		try {
-			process.env.ORBITUTOR_HOSTED = "1";
 			process.env.ORBITUTOR_E2E = "1";
 			process.env.ORBITUTOR_E2E_ALLOWED_MODEL_ORIGIN = echo.origin;
 			installHostedSecrets();
@@ -337,7 +325,6 @@ describe("hosted custom endpoint SSRF", () => {
 	it("the connect route refuses a loopback endpoint, even with manual model ids", async () => {
 		const echo = await startEcho();
 		try {
-			process.env.ORBITUTOR_HOSTED = "1";
 			installHostedSecrets();
 			await loadUser("s-alice");
 			const found = await asUser("s-alice", () => discoverModels(echo.baseUrl, "k"));
@@ -375,21 +362,6 @@ describe("hosted custom endpoint SSRF", () => {
 			await assert.rejects(prod(`${echo.baseUrl}/models`), BlockedModelAddressError);
 		} finally {
 			await Promise.all([echo.close(), other.close()]);
-		}
-	});
-});
-
-describe("desktop behaviour is unchanged", () => {
-	it("one shared collection, env-backed OpenRouter key, no user context needed", () => {
-		assert.equal(process.env.ORBITUTOR_HOSTED, undefined);
-		assert.equal(piModels(), piModels());
-		assert.ok(piModels().getProvider("claude-code"), "desktop keeps the Claude Code provider");
-		process.env.OPENROUTER_API_KEY = "sk-desktop-env";
-		try {
-			assert.equal(openRouterApiKey(), "sk-desktop-env");
-			assert.equal(keys.keyValue("OPENROUTER_API_KEY"), "sk-desktop-env");
-		} finally {
-			delete process.env.OPENROUTER_API_KEY;
 		}
 	});
 });

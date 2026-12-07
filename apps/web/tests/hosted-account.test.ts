@@ -33,24 +33,24 @@ fs.mkdirSync(process.env.LH_DATA_DIR, { recursive: true });
 
 // Route modules first, before hosted mode turns on (the server barrel's boot
 // reads desktop settings).
-await import("./helpers/hosted-hooks.ts"); // first: the server package hooks (src/server/hosted/hooks.ts)
+await import("./helpers/hosted-hooks.ts"); // first: the web app's hooks (server/hooks.ts)
 const exportRoute = await import("../app/api/account/export/route.ts");
 const deleteRoute = await import("../app/api/account/delete/route.ts");
 const { startTestDb } = await import("./helpers/hosted-pg.ts");
-const { startMockOidc, USER_A, USER_B } = await import("../e2e/stack/mock-oidc.ts");
-const { createHostedAuth, setAuthForTesting } = await import("../src/server/hosted/auth.ts");
-const { SESSION_COOKIE_NAME } = await import("../src/server/hosted/request-guards.ts");
-const { configureUserDataLoader, getLoadedUserData, unregisterUserData } = await import("../src/server/hosted/user-data.ts");
-const { configureOwnershipForTests, heldEpoch, leaseTable } = await import("../src/server/hosted/ownership.ts");
-const { leaseFence } = await import("../src/server/hosted/lease.ts");
-const { blobsFor, configureBlobStore, createFsBlobStore } = await import("../src/server/hosted/blobs.ts");
-const { userScratchDir } = await import("../src/server/hosted/scratch.ts");
-const { stores } = await import("../src/server/hosted/active-stores.ts");
-const { withUser } = await import("../src/server/hosted/with-user.ts");
-const { requireUser } = await import("../src/server/hosted/user-context.ts");
-const { createPgUserDataLoader } = await import("../src/store/pg/user-data-loader.ts");
-const account = await import("../src/server/hosted/account.ts");
-const { zipChunks } = await import("../src/server/hosted/zip.ts");
+const { startMockOidc, USER_A, USER_B } = await import("./helpers/e2e-stack.ts");
+const { createHostedAuth, setAuthForTesting } = await import("../server/auth.ts");
+const { SESSION_COOKIE_NAME } = await import("../server/request-guards.ts");
+const { configureUserDataLoader, getLoadedUserData, unregisterUserData } = await import("../server/user-data.ts");
+const { configureOwnershipForTests, heldEpoch, leaseTable } = await import("../server/ownership.ts");
+const { leaseFence } = await import("../server/lease.ts");
+const { blobsFor, configureBlobStore, createFsBlobStore } = await import("../server/blobs.ts");
+const { userScratchDir } = await import("../server/scratch.ts");
+const { stores } = await import("../server/active-stores.ts");
+const { withUser } = await import("../server/with-user.ts");
+const { requireUser } = await import("../server/user-context.ts");
+const { createPgUserDataLoader } = await import("../server/pg/user-data-loader.ts");
+const account = await import("../server/account.ts");
+const { zipChunks } = await import("../server/zip.ts");
 type TestDb = Awaited<ReturnType<typeof startTestDb>>;
 type BlobStore = ReturnType<typeof createFsBlobStore>;
 
@@ -62,7 +62,6 @@ const GOLDEN = GOLDEN_DATA_DIR;
 const PNG = Buffer.from("89504e470d0a1a0a-not-really-a-png", "utf8");
 
 const env = (issuer: string) => ({
-	ORBITUTOR_HOSTED: "1",
 	ORBITUTOR_E2E: "1",
 	NODE_ENV: "test",
 	BETTER_AUTH_URL: BASE,
@@ -203,7 +202,7 @@ describe("account export and delete (hosted)", () => {
 			const headers: Record<string, string> = { "fly-client-ip": IP };
 			if (this.cookies.size) headers.cookie = this.header();
 			if (json !== undefined) Object.assign(headers, { origin: BASE, "content-type": "application/json" });
-			const { getAuth } = await import("../src/server/hosted/auth.ts");
+			const { getAuth } = await import("../server/auth.ts");
 			const res = await getAuth().handler(new Request(pathname.startsWith("http") ? pathname : `${BASE}${pathname}`, { method: json === undefined ? "GET" : "POST", headers, body: json === undefined ? undefined : JSON.stringify(json) }));
 			this.absorb(res);
 			return res;
@@ -306,16 +305,6 @@ describe("account export and delete (hosted)", () => {
 		for (const { table } of await userTables()) assert.ok(exported.has(table) || excluded.has(table), `${table} is not classified for the export`);
 	});
 
-	it("desktop: both routes are not found", async () => {
-		const savedHosted = process.env.ORBITUTOR_HOSTED;
-		delete process.env.ORBITUTOR_HOSTED;
-		try {
-			assert.equal((await exportRoute.GET(new Request(`${BASE}/api/account/export`), undefined)).status, 404);
-			assert.equal((await deleteRoute.POST(new Request(`${BASE}/api/account/delete`, { method: "POST", body: "{}" }), undefined)).status, 404);
-		} finally {
-			process.env.ORBITUTOR_HOSTED = savedHosted;
-		}
-	});
 
 	it("export: a ZIP of every store and the user's blobs, key names only, nothing of another user", async () => {
 		const a = await signIn(USER_A);

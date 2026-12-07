@@ -7,8 +7,8 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import type pg from "pg";
 import { startTestDb, type TestDb } from "./helpers/hosted-pg.ts";
-import { createWriteQueue } from "../src/store/pg/write-queue.ts";
-import { LeaseLostError, type LeaseFence, type PgWrite } from "../src/store/pg/types.ts";
+import { createWriteQueue } from "../server/pg/write-queue.ts";
+import { LeaseLostError, type LeaseFence, type PgWrite } from "../server/pg/types.ts";
 
 let db: TestDb;
 before(async () => {

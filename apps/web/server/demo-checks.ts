@@ -4,15 +4,14 @@ import * as os from "node:os";
 import * as path from "node:path";
 import type { Browser, Page, Target } from "puppeteer-core";
 import { registryState } from "@orbitutor/server/agent/registry-scope.ts";
-import { desktopDemoBrowser, runDemoOnPage, type DemoBrowser } from "@orbitutor/server/agent/subagents/headless.ts";
+import { runDemoOnPage, type DemoBrowser } from "@orbitutor/server/agent/subagents/headless.ts";
 import { hostedCapabilityOn } from "./capabilities.ts";
-import { isHosted } from "./mode.ts";
 
 /**
  * The hosted (web app) path of the demo-builder browser checks (WS9,
  * docs/web-app/PLAN.md), installed as the server package's demo browser
  * (`configureDemoBrowser` in headless.ts, packages/server/HOOKS.md) by
- * hooks.ts. Only used when ORBITUTOR_HOSTED=1; the desktop never reaches it.
+ * hooks.ts.
  *
  * - Browser: the Chromium at PUPPETEER_EXECUTABLE_PATH (the image installs
  *   Debian's package). Never the Electron browser service, CHROME_PATH or a
@@ -415,10 +414,9 @@ export async function withHostedDemoPage<T>(fn: (page: Page) => Promise<T>): Pro
 	}
 }
 
-/** The demo browser hooks.ts installs: hosted demo checks when hosted, the
- * package default otherwise. */
+/** The demo browser hooks.ts installs. */
 export const hostedDemoBrowser: DemoBrowser = {
-	available: () => (isHosted() ? hostedUnavailableReason() === null : desktopDemoBrowser.available()),
-	unavailableReason: () => (isHosted() ? hostedUnavailableReason() : desktopDemoBrowser.unavailableReason()),
-	runDemo: (html, opts) => (isHosted() ? withHostedDemoPage(page => runDemoOnPage(page, html, opts, isHostedPageRequestAllowed)) : desktopDemoBrowser.runDemo(html, opts)),
+	available: () => hostedUnavailableReason() === null,
+	unavailableReason: hostedUnavailableReason,
+	runDemo: (html, opts) => withHostedDemoPage(page => runDemoOnPage(page, html, opts, isHostedPageRequestAllowed)),
 };

@@ -17,7 +17,7 @@ import {
 	loadKekRing,
 	unwrapDek,
 	wrapDek,
-} from "../src/server/hosted/crypto.ts";
+} from "../server/crypto.ts";
 import { type DekRepository, type QueryClient, type StoredDek, pgDekRepository, rewrapDeks } from "../scripts/rewrap-deks.ts";
 
 const k1 = randomBytes(32);

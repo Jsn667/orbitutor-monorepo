@@ -17,7 +17,6 @@ import pg from "pg";
 import { bytesMatchMime, isAcceptedUpload, MAX_UPLOAD_BYTES, UPLOAD_TYPES, validUploadName } from "@orbitutor/core/upload-types";
 import type { UploadedFile, UploadIntake } from "@orbitutor/server/server/upload-intake.ts";
 import { blobStore, PRESIGN_MAX_SECONDS, userKey } from "./blobs.ts";
-import { isHosted } from "./mode.ts";
 import { optionalEnv, requireEnv } from "./env.ts";
 import { UPLOAD_ID, uploadBlobKey, uploadReferencePath, writeUploadToScratch } from "./scratch.ts";
 import { requireUser } from "./user-context.ts";
@@ -191,5 +190,5 @@ async function readReadyUploadFiles(uploadIds: readonly string[], maxTotalBytes:
  * (`configureUploadIntake`, packages/server/HOOKS.md): hosted notes imports
  * name ready uploads by id. Desktop: none (multipart bodies). */
 export const hostedUploadIntake: UploadIntake = {
-	reader: () => (isHosted() ? readReadyUploadFiles : undefined),
+	reader: () => readReadyUploadFiles,
 };

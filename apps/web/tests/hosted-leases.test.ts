@@ -9,7 +9,7 @@
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { startTestDb, type TestDb } from "./helpers/hosted-pg.ts";
-import { LeaseLostError } from "../src/store/pg/types.ts";
+import { LeaseLostError } from "../server/pg/types.ts";
 import {
 	claimLease,
 	createLeaseFence,
@@ -18,12 +18,12 @@ import {
 	releaseLeases,
 	renewLeases,
 	type LeaseIdentity,
-} from "../src/server/hosted/lease.ts";
-import { configureOwnershipForTests, ensureOwnership, handleLeaseLost, heldEpoch, leaseTable, onLeaseLost, routeToOwner, withOwnerHeaders } from "../src/server/hosted/ownership.ts";
-import { drainMachine, resetShutdownStateForTests, type MachineControl } from "../src/server/hosted/shutdown.ts";
-import { configureUserDataLoader, getLoadedUserData, unregisterUserData, type UserData } from "../src/server/hosted/user-data.ts";
-import { currentUser, type UserContext } from "../src/server/hosted/user-context.ts";
-import type { Stores } from "../src/server/hosted/active-stores.ts";
+} from "../server/lease.ts";
+import { configureOwnershipForTests, ensureOwnership, handleLeaseLost, heldEpoch, leaseTable, onLeaseLost, routeToOwner, withOwnerHeaders } from "../server/ownership.ts";
+import { drainMachine, resetShutdownStateForTests, type MachineControl } from "../server/shutdown.ts";
+import { configureUserDataLoader, getLoadedUserData, unregisterUserData, type UserData } from "../server/user-data.ts";
+import { currentUser, type UserContext } from "../server/user-context.ts";
+import type { Stores } from "../server/active-stores.ts";
 
 const A: LeaseIdentity = { machineId: "machine-a", bootId: "boot-a1" };
 const B: LeaseIdentity = { machineId: "machine-b", bootId: "boot-b1" };

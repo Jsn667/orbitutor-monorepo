@@ -12,9 +12,9 @@
  * `startHostedSessions` sets the hosted auth env and installs the auth
  * instance (setAuthForTesting); `stop` restores both.
  */
-import { startMockOidc, USER_A, type MockOidc, type MockUser } from "../../e2e/stack/mock-oidc.ts";
-import { createHostedAuth, getSession, setAuthForTesting, type HostedAuth } from "../../src/server/hosted/auth.ts";
-import { SESSION_COOKIE_NAME } from "../../src/server/hosted/request-guards.ts";
+import { startMockOidc, USER_A, type MockOidc, type MockUser } from "./e2e-stack.ts";
+import { createHostedAuth, getSession, setAuthForTesting, type HostedAuth } from "../../server/auth.ts";
+import { SESSION_COOKIE_NAME } from "../../server/request-guards.ts";
 import type { TestDb } from "./hosted-pg.ts";
 
 export const SESSION_BASE = "http://127.0.0.1:3999";
@@ -69,7 +69,6 @@ export async function signInWithMockOidc(browser: AuthBrowser, oidc: MockOidc, u
 /** Env for Better Auth with the mock IdP (ORBITUTOR_E2E, never production). */
 export function hostedAuthEnv(issuer: string, base = SESSION_BASE): Record<string, string> {
 	return {
-		ORBITUTOR_HOSTED: "1",
 		ORBITUTOR_E2E: "1",
 		NODE_ENV: "test",
 		BETTER_AUTH_URL: base,

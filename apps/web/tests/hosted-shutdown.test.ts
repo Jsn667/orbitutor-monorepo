@@ -15,7 +15,6 @@ const directory = fs.mkdtempSync(path.join(os.tmpdir(), "lh-hosted-shutdown-"));
 process.env.HOME = path.join(directory, "home");
 process.env.LH_DATA_DIR = path.join(directory, "data");
 process.env.LH_AUTH_FILE = path.join(directory, "auth.json");
-delete process.env.ORBITUTOR_HOSTED;
 fs.mkdirSync(process.env.HOME, { recursive: true });
 fs.mkdirSync(process.env.LH_DATA_DIR, { recursive: true });
 fs.writeFileSync(process.env.LH_AUTH_FILE, "{}");
@@ -33,7 +32,8 @@ import {
 	touchUser,
 	turnWaitMs,
 	type MachineControl,
-} from "../src/server/hosted/shutdown.ts";
+} from "../server/shutdown.ts";
+import { FLY_TOML } from "./helpers/e2e-stack.ts";
 
 interface Fake extends MachineControl {
 	log: string[];
@@ -74,7 +74,6 @@ function fakeMachine(users: string[]): Fake {
 afterEach(() => {
 	resetShutdownStateForTests();
 	delete process.env.ORBITUTOR_KILL_TIMEOUT_S;
-	delete process.env.ORBITUTOR_HOSTED;
 });
 
 describe("SIGTERM drain", () => {
@@ -124,7 +123,7 @@ describe("SIGTERM drain", () => {
 
 	it("waits kill_timeout minus the margin", () => {
 		// The fallback matches fly.toml's kill_timeout and the env example.
-		const flyKillTimeout = Number(/^kill_timeout\s*=\s*(\d+)/m.exec(fs.readFileSync(new URL("../fly.toml", import.meta.url), "utf8"))?.[1]);
+		const flyKillTimeout = Number(/^kill_timeout\s*=\s*(\d+)/m.exec(fs.readFileSync(FLY_TOML, "utf8"))?.[1]);
 		assert.equal(DEFAULT_KILL_TIMEOUT_S, 300);
 		assert.equal(DEFAULT_KILL_TIMEOUT_S, flyKillTimeout);
 		assert.match(fs.readFileSync(new URL("../.env.hosted.example", import.meta.url), "utf8"), new RegExp(`^ORBITUTOR_KILL_TIMEOUT_S=${DEFAULT_KILL_TIMEOUT_S}$`, "m"));
@@ -159,10 +158,8 @@ describe("idle eviction", () => {
 });
 
 describe("GET /api/healthz", () => {
-	it("answers 200 without auth when hosted, 503 while draining, 404 on desktop", async () => {
+	it("answers 200 without auth, 503 while draining", async () => {
 		const { GET } = await import("../app/api/healthz/route.ts");
-		assert.equal(GET().status, 404);
-		process.env.ORBITUTOR_HOSTED = "1";
 		const ok = GET();
 		assert.equal(ok.status, 200);
 		assert.deepEqual(await ok.json(), { status: "ok" });
@@ -174,7 +171,7 @@ describe("GET /api/healthz", () => {
 
 describe("per-user recovery hook", () => {
 	it("runs the configured recovery with the user's context and never throws", async () => {
-		const { configureUserRecovery, recoverUserAfterLoad } = await import("../src/server/hosted/recovery.ts");
+		const { configureUserRecovery, recoverUserAfterLoad } = await import("../server/recovery.ts");
 		const seen: string[] = [];
 		configureUserRecovery(async (ctx) => { seen.push(ctx.userId); throw new Error("boom"); });
 		const log = console.error;

@@ -2,16 +2,11 @@
  * Per-user state for the in-process registries (web app WS5).
  *
  * The turn, wake, job-abort, extraction, compaction, dismissal and plugin
- * registries hold live state keyed by chatId/jobId on globalThis. Hosted mode
- * serves many users from one process, so each registry resolves its state
- * through `tenantGlobal(key, create)`:
- *
- *  - desktop (ORBITUTOR_HOSTED unset): `globalThis[key]`, created once, exactly
- *    the object the registry used before (tests that read or replace
- *    `globalThis.__lhTurnRuns` & co. keep working);
- *  - hosted: the current user's own instance (`requireUser()`): another
- *    user's chatId/jobId is simply absent, so every lookup fails closed. No
- *    user context throws, like every other hosted access.
+ * registries hold live state keyed by chatId/jobId. The web app serves many
+ * users from one process, so each registry resolves its state through
+ * `tenantGlobal(key, create)`: the current user's own instance
+ * (`requireUser()`). Another user's chatId/jobId is simply absent, so every
+ * lookup fails closed. No user context throws, like every other access.
  *
  * AsyncLocalStorage follows promises, timers, immediates and microtasks, so
  * work a request starts keeps its user. Callbacks fired by machine-wide
@@ -21,8 +16,7 @@
  * Anchored on globalThis: Next compiles route modules separately.
  * Installed in the server package by hooks.ts (`hostedRegistryScope`).
  */
-import { globalRegistryState, type RegistryScope } from "@orbitutor/server/agent/registry-scope.ts";
-import { isHosted } from "./mode.ts";
+import type { RegistryScope } from "@orbitutor/server/agent/registry-scope.ts";
 import { requireUser, runAsUser, type UserContext } from "./user-context.ts";
 
 type SlotKey = string | symbol | object;
@@ -45,29 +39,21 @@ function userSlot<T>(key: SlotKey, create: () => T): T {
 	return slots.get(key) as T;
 }
 
-/** A globalThis-anchored registry's state: `globalThis[key]` on desktop, the
- * current user's instance when hosted. */
+/** A registry's state: the current user's instance. */
 export function tenantGlobal<T>(key: string | symbol, create: () => T): T {
-	if (isHosted()) return userSlot(key, create);
-	return globalRegistryState(key, create);
+	return userSlot(key, create);
 }
 
 /** Closure-held per-user state for one service instance (for example the
- * side-chat service's run map): one instance on desktop, one per user when
- * hosted. */
+ * side-chat service's run map): one per user. */
 export function tenantLocal<T>(create: () => T): () => T {
 	const token = {};
-	let desktop: T | undefined;
-	return () => (isHosted() ? userSlot(token, create) : (desktop ??= create()));
+	return () => userSlot(token, create);
 }
 
-/** Run `body` once per user that has registry state (hosted), as that user;
- * once with no user on desktop. One user's failure does not stop the others. */
+/** Run `body` once per user that has registry state, as that user. One
+ * user's failure does not stop the others. */
 export function eachTenant(body: () => void): void {
-	if (!isHosted()) {
-		body();
-		return;
-	}
 	for (const ctx of [...registry.contexts.values()]) {
 		try {
 			runAsUser(ctx, body);
@@ -94,7 +80,7 @@ export function dropTenantState(userId: string): void {
  * agent registry resolves through the per-user state above. */
 export const hostedRegistryScope: RegistryScope = {
 	state: tenantGlobal,
-	scoped: isHosted,
+	scoped: () => true,
 	local: (token, create) => userSlot(token, create),
 	each: eachTenant,
 };

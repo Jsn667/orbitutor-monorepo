@@ -6,9 +6,12 @@
  * (kind "oidc", OpenID Connect discovery).
  *
  * `mock-oidc` is the e2e identity provider. It is refused unless
- * `ORBITUTOR_E2E=1` and `NODE_ENV !== "production"`; `assertHostedAuthConfig`
- * runs at boot (instrumentation.ts) and again when the auth instance is built.
+ * `ORBITUTOR_E2E=1` and the server is not production or is an e2e build
+ * (test-mode.ts); `assertHostedAuthConfig` runs at boot (boot.ts) and again
+ * when the auth instance is built.
  */
+
+import { e2eBuild, testModeAllowed } from "./test-mode.ts";
 
 export type ProviderKind = "google" | "apple" | "facebook" | "oidc";
 
@@ -22,7 +25,7 @@ export interface ProviderEntry {
 	scopes: string[];
 	/** OIDC only: the env variable holding the issuer URL (discovery). */
 	issuerEnv?: string;
-	/** Test-only providers: allowed only with ORBITUTOR_E2E=1 outside production. */
+	/** Test-only providers: allowed only in test mode (test-mode.ts). */
 	testOnly?: boolean;
 }
 
@@ -52,9 +55,10 @@ export interface EnabledProvider extends ProviderEntry {
 
 type Env = Record<string, string | undefined>;
 
-/** True when test-only providers may run: ORBITUTOR_E2E=1 outside production. */
-export function testProvidersAllowed(env: Env = process.env): boolean {
-	return env.ORBITUTOR_E2E === "1" && env.NODE_ENV !== "production";
+/** True when test-only providers may run: ORBITUTOR_E2E=1, outside
+ * production or in an e2e build (test-mode.ts). `e2eBuild` is for tests. */
+export function testProvidersAllowed(env: Env = process.env, build: boolean = e2eBuild()): boolean {
+	return testModeAllowed(env, build);
 }
 
 function listed(env: Env): string[] {
@@ -77,7 +81,7 @@ export function enabledProviders(env: Env = process.env): EnabledProvider[] {
 		const entry = PROVIDER_REGISTRY.find((p) => p.id === id);
 		if (!entry) throw new Error(`AUTH_PROVIDERS names an unknown provider: ${id}`);
 		if (entry.testOnly && !testProvidersAllowed(env)) {
-			throw new Error(`The ${id} provider is test-only: it needs ORBITUTOR_E2E=1 and NODE_ENV other than production`);
+			throw new Error(`The ${id} provider is test-only: it needs ORBITUTOR_E2E=1 and NODE_ENV other than production (or a build:e2e build)`);
 		}
 		const clientId = value(env, entry.clientIdEnv);
 		const clientSecret = value(env, entry.clientSecretEnv);
@@ -96,7 +100,7 @@ export function enabledProviders(env: Env = process.env): EnabledProvider[] {
 /** Boot check: the provider configuration is valid. Throws otherwise. */
 export function assertHostedAuthConfig(env: Env = process.env): void {
 	if (listed(env).includes(MOCK_OIDC_ID) && !testProvidersAllowed(env)) {
-		throw new Error(`Refusing to start: AUTH_PROVIDERS includes ${MOCK_OIDC_ID}, which needs ORBITUTOR_E2E=1 and NODE_ENV other than production`);
+		throw new Error(`Refusing to start: AUTH_PROVIDERS includes ${MOCK_OIDC_ID}, which needs ORBITUTOR_E2E=1 and NODE_ENV other than production (or a build:e2e build)`);
 	}
 	if (enabledProviders(env).length === 0) throw new Error("AUTH_PROVIDERS enables no sign-in provider");
 }

@@ -6,7 +6,7 @@
  * database. WS2a ships the real queue (epoch fencing, batching); this one
  * only keeps the contract: ordered writes, flush() rejects after a failure.
  */
-import type { BlobPort, PgAdapterModule, WriteQueue } from "../../src/store/pg/types.ts";
+import type { BlobPort, PgAdapterModule, WriteQueue } from "../../server/pg/types.ts";
 import type { TestDb } from "./hosted-pg.ts";
 
 export function serialWriteQueue(db: TestDb, userId: string): WriteQueue {

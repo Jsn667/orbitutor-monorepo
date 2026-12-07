@@ -1,7 +1,7 @@
 /**
- * Hosted-mode foundations (web app WS0): the user context, the loaded-user
- * registry and the delegating stores. Desktop (ORBITUTOR_HOSTED unset) must
- * reach the fs adapters exactly as before; hosted must fail closed.
+ * The web app's foundations (WS0): the user context, the loaded-user
+ * registry and the delegating stores, which fail closed. (The package's
+ * desktop default, the fs adapters, is tested in packages/server.)
  */
 
 import assert from "node:assert/strict";
@@ -14,20 +14,16 @@ const directory = fs.mkdtempSync(path.join(os.tmpdir(), "lh-hosted-foundations-"
 process.env.HOME = path.join(directory, "home");
 process.env.LH_DATA_DIR = path.join(directory, "data");
 process.env.LH_AUTH_FILE = path.join(directory, "auth.json");
-delete process.env.ORBITUTOR_HOSTED;
 fs.mkdirSync(process.env.HOME, { recursive: true });
 fs.mkdirSync(process.env.LH_DATA_DIR, { recursive: true });
 fs.writeFileSync(process.env.LH_AUTH_FILE, "{}");
 
-await import("./helpers/hosted-hooks.ts"); // first: the server package hooks (src/server/hosted/hooks.ts)
-const { SETTINGS_FILE } = await import("@orbitutor/server/config.ts");
-const { isHosted } = await import("../src/server/hosted/mode.ts");
-const { runAsUser, currentUser, requireUser } = await import("../src/server/hosted/user-context.ts");
-const { configureUserDataLoader, ensureUserData, getLoadedUserData, registerUserData, unregisterUserData } = await import("../src/server/hosted/user-data.ts");
-const { stores, activeStores, desktopStores } = await import("../src/server/hosted/active-stores.ts");
+await import("./helpers/hosted-hooks.ts"); // first: the web app's hooks (server/hooks.ts)
+const { runAsUser, currentUser, requireUser } = await import("../server/user-context.ts");
+const { configureUserDataLoader, ensureUserData, getLoadedUserData, registerUserData, unregisterUserData } = await import("../server/user-data.ts");
+const { stores, activeStores, desktopStores } = await import("../server/active-stores.ts");
 const server = await import("@orbitutor/server/server/stores.ts");
 const { authStore } = await import("@orbitutor/server/store/auth.ts");
-const { settingsStore } = await import("@orbitutor/server/store/settings.ts");
 const { createInMemoryUserDataLoader, inMemoryStores } = await import("./helpers/in-memory-user-data.ts");
 
 const ctx = (userId: string) => ({ userId, sessionId: `session-${userId}`, epoch: 1 });
@@ -41,21 +37,10 @@ function load(userId: string) {
 }
 
 afterEach(() => {
-	delete process.env.ORBITUTOR_HOSTED;
 	configureUserDataLoader(undefined);
 	for (const userId of loaded.splice(0)) unregisterUserData(userId);
 });
 after(() => fs.rmSync(directory, { recursive: true, force: true }));
-
-describe("hosted mode switch", () => {
-	it("is on only for ORBITUTOR_HOSTED=1, read per call", () => {
-		assert.equal(isHosted(), false);
-		process.env.ORBITUTOR_HOSTED = "true";
-		assert.equal(isHosted(), false);
-		process.env.ORBITUTOR_HOSTED = "1";
-		assert.equal(isHosted(), true);
-	});
-});
 
 describe("user context", () => {
 	it("is absent outside runAsUser, and requireUser throws", () => {
@@ -100,43 +85,19 @@ describe("user context", () => {
 	});
 });
 
-describe("desktop stores (ORBITUTOR_HOSTED unset)", () => {
-	it("resolve to the fs adapters, with or without a user context", () => {
-		assert.equal(activeStores(), desktopStores);
-		assert.equal(runAsUser(ctx("a"), () => activeStores()), desktopStores);
-		assert.equal(desktopStores.authStore, authStore);
-		assert.equal(desktopStores.settingsStore, settingsStore);
-		assert.equal(server.stores, stores);
-		assert.equal(server.activeStores(), desktopStores, "the package resolves through the installed store scope");
-	});
-
+describe("the delegating stores", () => {
 	it("delegate every adapter method", () => {
 		assert.deepEqual(Object.keys(stores), Object.keys(desktopStores));
 		for (const member of Object.keys(desktopStores) as (keyof typeof desktopStores)[]) {
 			assert.deepEqual(Object.keys(stores[member]), Object.keys(desktopStores[member]), member);
 			for (const method of Object.values(stores[member] as object)) assert.equal(typeof method, "function", member);
 		}
-	});
-
-	it("write and read the same files as the adapters", () => {
-		stores.settingsStore.writeSettings({ version: 1, appearance: { theme: "light" } });
-		assert.equal(JSON.parse(fs.readFileSync(SETTINGS_FILE, "utf8")).appearance.theme, "light");
-		assert.deepEqual(stores.settingsStore.readSettings(), settingsStore.readSettings());
-		stores.authStore.setAuthVar("EXA_API_KEY", "desktop-key");
-		assert.equal(JSON.parse(fs.readFileSync(process.env.LH_AUTH_FILE!, "utf8")).EXA_API_KEY, "desktop-key");
-		stores.authStore.deleteAuthVar("EXA_API_KEY");
-		assert.deepEqual(authStore.authVars(), {});
-	});
-
-	it("resolve the adapter on every call, so later patches are seen", (t) => {
-		t.mock.method(authStore, "authVars", () => ({ PATCHED: "yes" }));
-		assert.deepEqual(stores.authStore.authVars(), { PATCHED: "yes" });
+		assert.equal(server.stores, stores);
 	});
 });
 
-describe("hosted stores (ORBITUTOR_HOSTED=1)", () => {
+describe("the user's stores", () => {
 	it("throw with no user context, never falling back to the fs adapters", () => {
-		process.env.ORBITUTOR_HOSTED = "1";
 		assert.throws(() => activeStores(), /No user context/);
 		assert.throws(() => stores.authStore.authVars(), /No user context/);
 		assert.throws(() => stores.settingsStore.readSettings(), /No user context/);
@@ -145,14 +106,12 @@ describe("hosted stores (ORBITUTOR_HOSTED=1)", () => {
 	});
 
 	it("reach rerouted modules too: keys.ts imports cleanly, then fails closed", async () => {
-		process.env.ORBITUTOR_HOSTED = "1";
-		const keys = await import("@orbitutor/server/server/keys.ts"); // first import: no boot env reflection when hosted
+		const keys = await import("@orbitutor/server/server/keys.ts"); // first import: no boot env reflection (keys from the stores only)
 		assert.throws(() => keys.keyStatuses(), /No user context/);
 		assert.throws(() => keys.keyValue("LH_TEST_UNSET_KEY"), /No user context/);
 	});
 
 	it("throw for a user whose data is not loaded", () => {
-		process.env.ORBITUTOR_HOSTED = "1";
 		runAsUser(ctx("unloaded"), () => {
 			assert.throws(() => stores.authStore.authVars(), /not loaded/);
 		});
@@ -162,7 +121,6 @@ describe("hosted stores (ORBITUTOR_HOSTED=1)", () => {
 		const captured = stores.authStore; // like plugins.ts / route modules at import
 		const a = load("a");
 		const b = load("b");
-		process.env.ORBITUTOR_HOSTED = "1";
 		await Promise.all([
 			runAsUser(ctx("a"), async () => { await tick(); captured.setAuthVar("OPENAI_API_KEY", "key-a"); }),
 			runAsUser(ctx("b"), async () => { captured.setAuthVar("OPENAI_API_KEY", "key-b"); await tick(); }),
@@ -171,7 +129,6 @@ describe("hosted stores (ORBITUTOR_HOSTED=1)", () => {
 		assert.deepEqual(b.stores.authVars, { OPENAI_API_KEY: "key-b" });
 		assert.equal(runAsUser(ctx("a"), () => captured.authVars().OPENAI_API_KEY), "key-a");
 		assert.equal(runAsUser(ctx("a"), () => activeStores()), a.stores);
-		delete process.env.ORBITUTOR_HOSTED;
 		assert.deepEqual(authStore.authVars(), {}, "the desktop auth file is untouched");
 	});
 });

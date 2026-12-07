@@ -1,11 +1,8 @@
 /**
- * The hosted surface app/ may import (the routes and server components of
- * the web app that this workspace still carries until restructure D2 moves
- * them to apps/web). Moved out of the server package's barrel by D1: the
- * package knows nothing about hosted mode.
+ * The server surface app/ imports: the route wrapper, the page reads, the
+ * sign-in pieces, uploads, account, health and the capability map.
  */
 export { capabilityStates } from "./capabilities.ts";
-export { isHosted } from "./mode.ts";
 // The route wrapper, the sign-in page's provider list and the Better Auth
 // route handler (WS1).
 export { withUser } from "./with-user.ts";

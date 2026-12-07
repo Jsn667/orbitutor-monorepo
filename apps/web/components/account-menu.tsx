@@ -2,7 +2,8 @@
 /**
  * The hosted account menu (WS10), at the bottom of the sidebar: the signed-in
  * user's avatar, name and email, plus Export my data, Sign out and Delete
- * account (typed confirmation). Rendered only when `useHosted()` is true.
+ * account (typed confirmation). The shared sidebar renders it through the
+ * AccountMenu slot (hosted-app-facts.tsx).
  *
  * - Session: the layout's `HostedProvider user`, else Better Auth's
  *   `GET /api/auth/get-session` (no app API of our own).

@@ -1,9 +1,9 @@
-# Hosted-mode backing services for CI and for developers with Docker.
-# (Without Docker: `npm run hosted:db -w orbitutor` runs Postgres locally.)
+# The web app's backing services for CI and for developers with Docker.
+# (Without Docker: `npm run db -w @orbitutor/web` runs Postgres locally.)
 #
-#   docker compose -f apps/desktop/docker-compose.hosted.yml up -d
+#   docker compose -f apps/web/docker-compose.hosted.yml up -d
 #
-# Postgres listens on the same port, with the same roles, as hosted:db, so the
+# Postgres listens on the same port, with the same roles, as `npm run db`, so the
 # URLs in .env.hosted.example work with either. Dev credentials only.
 services:
   postgres:

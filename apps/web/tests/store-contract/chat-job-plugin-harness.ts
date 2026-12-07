@@ -15,9 +15,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { ChatStore, JobStore } from "@orbitutor/core/ports";
-import type { Stores } from "../../src/server/hosted/active-stores.ts";
-import type { UserData } from "../../src/server/hosted/user-data.ts";
-import type { BlobPort } from "../../src/store/pg/types.ts";
+import type { Stores } from "../../server/active-stores.ts";
+import type { UserData } from "../../server/user-data.ts";
+import type { BlobPort } from "../../server/pg/types.ts";
 import type { CorePluginDataLocation } from "@orbitutor/server/store/plugin-data-paths.ts";
 import type { TestDb } from "../helpers/hosted-pg.ts";
 
@@ -60,7 +60,7 @@ function pluginFolders() {
 }
 
 export async function fsContractAdapter(): Promise<ContractAdapter> {
-	const { desktopStores } = await import("../../src/server/hosted/active-stores.ts");
+	const { desktopStores } = await import("../../server/active-stores.ts");
 	const roots: string[] = [];
 	return {
 		name: "fs",
@@ -85,11 +85,11 @@ export async function fsContractAdapter(): Promise<ContractAdapter> {
 
 export async function pgContractAdapter(): Promise<ContractAdapter & { db: TestDb }> {
 	const { startTestDb } = await import("../helpers/hosted-pg.ts");
-	const { createPgUserDataLoader } = await import("../../src/store/pg/user-data-loader.ts");
-	const { pgChatModule } = await import("../../src/store/pg/chats.ts");
-	const { pgJobModule } = await import("../../src/store/pg/jobs.ts");
-	const { pgPluginRecordModule } = await import("../../src/store/pg/plugin-records.ts");
-	const { unavailableModule } = await import("../../src/store/pg/unavailable.ts");
+	const { createPgUserDataLoader } = await import("../../server/pg/user-data-loader.ts");
+	const { pgChatModule } = await import("../../server/pg/chats.ts");
+	const { pgJobModule } = await import("../../server/pg/jobs.ts");
+	const { pgPluginRecordModule } = await import("../../server/pg/plugin-records.ts");
+	const { unavailableModule } = await import("../../server/pg/unavailable.ts");
 	const db = await startTestDb();
 	const roots: string[] = [];
 	let users = 0;

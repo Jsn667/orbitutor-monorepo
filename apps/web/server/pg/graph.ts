@@ -30,7 +30,7 @@ import type {
 	SessionCheckpoint,
 } from "@orbitutor/core/contracts";
 import type { GraphStore } from "@orbitutor/core/ports";
-import type { Stores } from "../../server/hosted/active-stores.ts";
+import type { Stores } from "../active-stores.ts";
 import { createGraphFormat, GRAPH_META_KEYS, loadGraphMetaRow } from "./graph-meta.ts";
 import type { PgAdapterModule } from "./types.ts";
 

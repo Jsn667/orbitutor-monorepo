@@ -25,7 +25,7 @@
 import { randomUUID } from "node:crypto";
 import os from "node:os";
 import pg from "pg";
-import { LeaseLostError, type LeaseFence } from "../../store/pg/types.ts";
+import { LeaseLostError, type LeaseFence } from "./pg/types.ts";
 
 export const LEASE_TTL_MS = 30_000;
 export const LEASE_RENEW_INTERVAL_MS = 10_000;

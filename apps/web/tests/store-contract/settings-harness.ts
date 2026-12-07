@@ -4,7 +4,7 @@
  * adapter. tests/store-contract-settings.test.ts builds one over the fs
  * adapters and one over the Postgres adapters.
  */
-import type { Stores } from "../../src/server/hosted/active-stores.ts";
+import type { Stores } from "../../server/active-stores.ts";
 
 export type SettingsFamilyStores = Pick<Stores, "settingsStore" | "fileAccessSettingsStore" | "themeStore" | "promptOverrideStore">;
 

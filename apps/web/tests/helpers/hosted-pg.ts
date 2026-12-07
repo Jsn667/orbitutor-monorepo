@@ -8,8 +8,8 @@
  * Tests insert users with `createUser(id)`.
  */
 import pg from "pg";
-import { createAppDatabase, startPostgres, type PgCluster } from "../../e2e/stack/postgres.ts";
-import { migrate } from "../../scripts/hosted-migrate.mjs";
+import { createAppDatabase, startPostgres, type PgCluster } from "./e2e-stack.ts";
+import { migrate } from "../../scripts/migrate.mjs";
 
 const ROLES = { owner: "orbitutor_owner", app: "orbitutor_app", database: "orbitutor" };
 const PASSWORDS = { owner: "owner-test", app: "app-test" };

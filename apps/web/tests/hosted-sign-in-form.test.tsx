@@ -18,12 +18,12 @@ process.env.LH_DATA_DIR = path.join(directory, "data");
 fs.mkdirSync(process.env.HOME, { recursive: true });
 fs.mkdirSync(process.env.LH_DATA_DIR, { recursive: true });
 
-await import("./helpers/hosted-hooks.ts"); // first: the server package hooks (src/server/hosted/hooks.ts)
+await import("./helpers/hosted-hooks.ts"); // first: the web app's hooks (server/hooks.ts)
 const { startTestDb } = await import("./helpers/hosted-pg.ts");
 const { AuthBrowser, startHostedSessions } = await import("./helpers/hosted-session.ts");
-const { USER_A } = await import("../e2e/stack/mock-oidc.ts");
-const { handleSignInStart } = await import("../src/server/hosted/sign-in-start.ts");
-const { getSession } = await import("../src/server/hosted/auth.ts");
+const { USER_A } = await import("./helpers/e2e-stack.ts");
+const { handleSignInStart } = await import("../server/sign-in-start.ts");
+const { getSession } = await import("../server/auth.ts");
 const { default: SignInPage } = await import("../app/sign-in/page.tsx");
 
 describe("sign-in with a plain form (no client JS)", () => {
@@ -106,13 +106,4 @@ describe("sign-in with a plain form (no client JS)", () => {
 		assert.ok(new URL(res.headers.get("location")!).searchParams.get("state"));
 	});
 
-	it("desktop: 404", async () => {
-		const saved = process.env.ORBITUTOR_HOSTED;
-		delete process.env.ORBITUTOR_HOSTED;
-		try {
-			assert.equal((await handleSignInStart(form({ provider: "mock-oidc" }))).status, 404);
-		} finally {
-			process.env.ORBITUTOR_HOSTED = saved;
-		}
-	});
 });

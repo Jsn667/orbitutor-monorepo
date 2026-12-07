@@ -16,7 +16,7 @@
  * `loadKekRing(process.env)` and a `pg.Client` on `DATABASE_MIGRATION_URL`,
  * calls `rewrapDeks`, and exits non-zero when `failed` is not empty.
  */
-import { type KekRing, unwrapDek, wrapDek, zeroize } from "../src/server/hosted/crypto.ts";
+import { type KekRing, unwrapDek, wrapDek, zeroize } from "../server/crypto.ts";
 
 export type StoredDek = { userId: string; kekVersion: number; wrappedDek: Uint8Array };
 

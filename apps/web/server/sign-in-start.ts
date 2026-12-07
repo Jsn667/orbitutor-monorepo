@@ -7,7 +7,7 @@
  * 302 to that URL with Better Auth's cookies. One round trip fewer than the
  * old fetch-then-navigate button.
  *
- * Refusals: desktop 404; cross-site (Origin ≠ BETTER_AUTH_URL) 403; a body
+ * Refusals: cross-site (Origin ≠ BETTER_AUTH_URL) 403; a body
  * that is not a small urlencoded form, an unknown provider or a callbackURL
  * that is not a relative path 400; Better Auth's rate limit passes through
  * as 429. Any other failure goes back to /sign-in?error=… (the page shows
@@ -15,7 +15,6 @@
  */
 import { signInButtons } from "./auth-providers.ts";
 import { isSafeCallbackPath } from "./callback-url.ts";
-import { isHosted } from "./mode.ts";
 import { appOrigin, hostedCsrfRefusal } from "./request-guards.ts";
 
 export const SIGN_IN_START_PATH = "/api/auth/sign-in/start";
@@ -36,7 +35,6 @@ async function readForm(request: Request): Promise<URLSearchParams | null> {
 }
 
 export async function handleSignInStart(request: Request): Promise<Response> {
-	if (!isHosted()) return new Response(null, { status: 404 });
 	const csrf = hostedCsrfRefusal(request);
 	if (csrf) return refuse(403, csrf);
 	const origin = appOrigin();

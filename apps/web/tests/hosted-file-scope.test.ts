@@ -23,16 +23,16 @@ const outside = path.join(directory, "outside");
 fs.mkdirSync(outside);
 fs.writeFileSync(path.join(outside, "secret.txt"), "outside the scratch dir");
 
-await import("./helpers/hosted-hooks.ts"); // first: the server package hooks (src/server/hosted/hooks.ts)
+await import("./helpers/hosted-hooks.ts"); // first: the web app's hooks (server/hooks.ts)
 const { setFileAccessPolicy } = await import("@orbitutor/server/agent/tools/file-access.ts");
 const { resolveSourcePath } = await import("@orbitutor/server/agent/tools/fs-shared.ts");
 const { readTool } = await import("@orbitutor/server/agent/tools/read.ts");
 const { lsTool } = await import("@orbitutor/server/agent/tools/ls.ts");
 const { grepTool } = await import("@orbitutor/server/agent/tools/grep.ts");
 const { fileAccessPolicy } = await import("@orbitutor/server/server/file-access.ts");
-const { runAsUser } = await import("../src/server/hosted/user-context.ts");
-const { registerUserData, unregisterUserData } = await import("../src/server/hosted/user-data.ts");
-const { desktopStores } = await import("../src/server/hosted/active-stores.ts");
+const { runAsUser } = await import("../server/user-context.ts");
+const { registerUserData, unregisterUserData } = await import("../server/user-data.ts");
+const { desktopStores } = await import("../server/active-stores.ts");
 
 const scratch = path.join(directory, "scratch", "user-a");
 const ctx = { userId: "user-a", sessionId: "s-a", epoch: 1 };
@@ -52,13 +52,11 @@ before(() => {
 	setFileAccessPolicy(fileAccessPolicy);
 });
 afterEach(() => {
-	delete process.env.ORBITUTOR_HOSTED;
 	unregisterUserData("user-a");
 });
 after(() => fs.rmSync(directory, { recursive: true, force: true }));
 
 function hosted() {
-	process.env.ORBITUTOR_HOSTED = "1";
 	registerUserData("user-a", { stores: desktopStores, scratchDir: scratch, flush: async () => {}, dispose: async () => {} });
 }
 
@@ -116,13 +114,6 @@ describe("hosted file scope", () => {
 		setFileAccessPolicy(() => ({ restricted: false, folders: [] }));
 		try {
 			assert.throws(() => resolveSourcePath(path.join(process.env.HOME!, "home-secret.txt")), /no file scope/);
-		} finally { setFileAccessPolicy(fileAccessPolicy); }
-	});
-
-	it("leaves desktop resolution home-relative when hosted mode is off", () => {
-		setFileAccessPolicy(() => ({ restricted: false, folders: [] }));
-		try {
-			assert.equal(resolveSourcePath("home-secret.txt"), path.join(fs.realpathSync(process.env.HOME!), "home-secret.txt"));
 		} finally { setFileAccessPolicy(fileAccessPolicy); }
 	});
 });

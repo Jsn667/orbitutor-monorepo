@@ -11,15 +11,16 @@
  *  3. every connection's actual peer is checked again before request bytes
  *     are sent, which also covers redirects and DNS rebinding.
  *
- * E2E only: with `ORBITUTOR_E2E=1` and `NODE_ENV !== "production"`,
+ * E2E only: in test mode (`ORBITUTOR_E2E=1`, outside production or in an
+ * e2e build: test-mode.ts),
  * `ORBITUTOR_E2E_ALLOWED_MODEL_ORIGIN` names one origin (the fake model on
  * 127.0.0.1) that may be reached, with redirects refused.
  */
 import dns from "node:dns";
 import { isIP, type LookupFunction } from "node:net";
 import { BlockedAddressError, createAddressCheckedAgent, isPublicAddress, safeFetch } from "@orbitutor/server/agent/tools/safe-fetch.ts";
-import { desktopModelFetch, type ModelFetchPolicy } from "@orbitutor/server/server/model-fetch.ts";
-import { isHosted } from "./mode.ts";
+import type { ModelFetchPolicy } from "@orbitutor/server/server/model-fetch.ts";
+import { testModeAllowed } from "./test-mode.ts";
 
 /** A request to a non-public address was refused before it was sent. */
 export class BlockedModelAddressError extends Error {
@@ -34,9 +35,10 @@ const BLOCKED = /^refusing to connect to a private or local address/;
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-/** The one origin e2e may reach, or undefined (always undefined in production). */
+/** The one origin e2e may reach, or undefined (always undefined in a normal
+ * production build). */
 export function e2eAllowedModelOrigin(env: Env = process.env): string | undefined {
-	if (env.ORBITUTOR_E2E !== "1" || env.NODE_ENV === "production") return undefined;
+	if (!testModeAllowed(env)) return undefined;
 	const raw = env.ORBITUTOR_E2E_ALLOWED_MODEL_ORIGIN;
 	if (!raw) return undefined;
 	try {
@@ -111,9 +113,8 @@ const fetchGlobal = globalThis as typeof globalThis & { __lhHostedModelFetch?: t
 export const hostedModelFetch: typeof globalThis.fetch = (input, init) =>
 	(fetchGlobal.__lhHostedModelFetch ??= createHostedModelFetch())(input, init);
 
-/** The model fetch policy hooks.ts installs: the public-address-only fetch
- * when hosted, the package default (no forced fetch) otherwise. */
+/** The model fetch policy hooks.ts installs: the public-address-only fetch. */
 export const hostedModelFetchPolicy: ModelFetchPolicy = {
-	fetch: () => (isHosted() ? hostedModelFetch : desktopModelFetch.fetch()),
-	refused: (error) => (isHosted() ? error instanceof BlockedModelAddressError : desktopModelFetch.refused(error)),
+	fetch: () => hostedModelFetch,
+	refused: (error) => error instanceof BlockedModelAddressError,
 };

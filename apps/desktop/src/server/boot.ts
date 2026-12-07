@@ -3,7 +3,7 @@
  * into the shared packages so they behave as the desktop app. Idempotent; run
  * by instrumentation.ts in every server process (and by the CLI scripts and
  * the tests that use a desktop-only provider or subscription), after
- * installDesktopBasics() (and, in hosted mode, the hosted hooks). Loading it
+ * installDesktopBasics(). Loading it
  * loads the stores, which read the data-folder environment and the hooks
  * once: set LH_DATA_DIR first.
  */

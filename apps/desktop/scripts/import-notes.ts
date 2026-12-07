@@ -12,6 +12,8 @@
  * status chips do NOT see them (registry is per-process) — the dev server
  * sees runs triggered through /api/graph/import.
  */
+// First: the desktop's folders (the stores read them while they load).
+import "../src/server/app-paths.ts";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { createExtractionPipeline } from "@orbitutor/server/agent/subagents/extraction.ts";

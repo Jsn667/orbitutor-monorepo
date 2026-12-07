@@ -28,11 +28,11 @@ for (const name of [...AUTH_PROVIDER_ENV_VARS, "HTTP_PROXY", "HTTPS_PROXY", "ALL
 fs.mkdirSync(process.env.HOME, { recursive: true });
 fs.mkdirSync(process.env.LH_DATA_DIR, { recursive: true });
 
-await import("./helpers/hosted-hooks.ts"); // first: the server package hooks (src/server/hosted/hooks.ts)
+await import("./helpers/hosted-hooks.ts"); // first: the web app's hooks (server/hooks.ts)
 const { startTestDb } = await import("./helpers/hosted-pg.ts");
 const { startHostedSessions } = await import("./helpers/hosted-session.ts");
 const { startFakeProvider } = await import("@orbitutor/server/testing/helpers/fake-openai-provider.ts");
-const { USER_A, USER_B } = await import("../e2e/stack/mock-oidc.ts");
+const { USER_A, USER_B } = await import("./helpers/e2e-stack.ts");
 
 const REPLY = "Vectors have a size and a direction.";
 
@@ -52,9 +52,9 @@ describe("hosted integration: pg loader + leases + session + withUser", () => {
 			settings: await import("../app/api/settings/[section]/route.ts"),
 			plugins: await import("../app/api/plugins/route.ts"),
 			plugin: await import("../app/api/plugins/[id]/route.ts"),
-			ownership: await import("../src/server/hosted/ownership.ts"),
-			userData: await import("../src/server/hosted/user-data.ts"),
-			boot: await import("../src/server/hosted/boot.ts"),
+			ownership: await import("../server/ownership.ts"),
+			userData: await import("../server/user-data.ts"),
+			boot: await import("../server/boot.ts"),
 		};
 	}
 
@@ -63,7 +63,7 @@ describe("hosted integration: pg loader + leases + session + withUser", () => {
 		process.env.DATABASE_URL = db.appUrl;
 		model = await startFakeProvider({ script: { prober: [{ text: REPLY, chunkSize: 6, chunkDelayMs: 30 }], teacher: [{ text: REPLY, chunkSize: 6, chunkDelayMs: 30 }] } });
 		process.env.ORBITUTOR_E2E_ALLOWED_MODEL_ORIGIN = new URL(model.baseUrl).origin;
-		sessions = await startHostedSessions(db); // sets ORBITUTOR_HOSTED=1, ORBITUTOR_E2E=1, NODE_ENV=test
+		sessions = await startHostedSessions(db); // sets ORBITUTOR_E2E=1, NODE_ENV=test
 		routes = await loadRoutes();
 		routes.boot.bootHosted();
 		// The real lease table on the test database; no timers in a test.

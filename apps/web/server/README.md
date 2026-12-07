@@ -118,7 +118,7 @@ aborts, extraction runs and the audit lock, compaction, parked dismissals,
 side-chat runs, plugin worker activity and worker-request admission pools.
 In hosted mode another user's id is simply absent (404 at the routes, no
 existence leak). Plugin runtimes are `Map<userId, Runtime>` on
-`globalThis.__lhHostedPlugins`, with their package, state and data
+`globalThis.__lhScopedPlugins`, with their package, state and data
 directories under the user's `scratchDir`.
 
 Machine-wide by design (no user data): the model catalog snapshot and

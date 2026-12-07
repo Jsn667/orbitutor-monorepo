@@ -1,9 +1,9 @@
 /**
- * TEST-ONLY: install the hosted hooks of the server package
- * (src/server/hosted/hooks.ts) before any package module loads. Import it
- * FIRST in a test that runs package code with ORBITUTOR_HOSTED=1; the hooks
- * read the mode per call, so desktop cases in the same file are unchanged.
+ * TEST-ONLY: install every hook of the web app (server/hooks.ts) before any
+ * package module loads. Import it FIRST in a test that runs package code
+ * (after setting LH_DATA_DIR and friends). The app's identity and test
+ * folders come from app-basics.ts (`--import` in the test script).
  */
-import { installHostedHooks } from "../../src/server/hosted/hooks.ts";
+import { installHostedHooks } from "../../server/hooks.ts";
 
 installHostedHooks();

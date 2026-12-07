@@ -12,17 +12,14 @@ import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { parseHTML } from "linkedom";
 import { RECOMMENDED_MODELS, type ModelCatalogEntry, type ModelsSettings } from "@orbitutor/core";
-import { HostedOnboarding, ONBOARDING_COPY, featuredProviders, onboardingError, runOnboardingKey } from "../components/hosted/onboarding.tsx";
-import { HostedProvider, useHosted } from "../components/hosted/hosted-context.tsx";
+import { HostedOnboarding, ONBOARDING_COPY, featuredProviders, onboardingError, runOnboardingKey } from "../components/onboarding.tsx";
 import { CapabilitiesProvider, type Capabilities } from "@orbitutor/ui/components/capabilities.tsx";
 import { InteractionLayersProvider } from "@orbitutor/ui/components/interaction-layers.tsx";
 import { onSettingsSaved, type SettingsSection } from "@orbitutor/ui/components/settings-signal.ts";
 import { installModalDom } from "@orbitutor/ui/testing/modal-dom.ts";
-import { capabilityStates } from "../src/server/hosted/capabilities.ts";
+import { capabilityStates } from "../server/capabilities.ts";
 
-process.env.ORBITUTOR_HOSTED = "1";
 const HOSTED: Capabilities = capabilityStates();
-delete process.env.ORBITUTOR_HOSTED;
 
 const dom = parseHTML("<html><body></body></html>");
 Object.assign(globalThis, {
@@ -248,14 +245,5 @@ describe("HostedOnboarding screen", () => {
 		off();
 		assert.deepEqual(signals, ["keys"]);
 		assert.ok(byTest("setup-dialog"), "the ordinary model pickers open");
-	});
-});
-
-describe("desktop untouched", () => {
-	function Probe() { return <span data-testid="hosted-probe">{String(useHosted())}</span>; }
-	it("useHosted is false without the provider and true inside it", () => {
-		assert.match(renderToStaticMarkup(<Probe />), />false</);
-		assert.match(renderToStaticMarkup(<HostedProvider hosted><Probe /></HostedProvider>), />true</);
-		assert.match(renderToStaticMarkup(<HostedProvider hosted={false}><Probe /></HostedProvider>), />false</);
 	});
 });

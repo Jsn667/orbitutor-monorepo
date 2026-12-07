@@ -8,8 +8,8 @@ import { randomBytes } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { CUSTOM_PROVIDER } from "@orbitutor/core/auth-keys";
 import { CUSTOM_AUTH_BINDING } from "@orbitutor/core/custom-provider-auth";
-import { KekRing } from "../src/server/hosted/crypto.ts";
-import { createPgAuthModule, pgAuthModule } from "../src/store/pg/auth.ts";
+import { KekRing } from "../server/crypto.ts";
+import { createPgAuthModule, pgAuthModule } from "../server/pg/auth.ts";
 import { startTestDb, type TestDb } from "./helpers/hosted-pg.ts";
 import { noBlobs, testWriteQueue } from "./helpers/pg-write-queue.ts";
 

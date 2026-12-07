@@ -1,5 +1,4 @@
-import { notFound } from "next/navigation";
-import { isHosted, signInButtons } from "../../src/server/hosted/index.ts";
+import { signInButtons } from "../../server/index.ts";
 import { LhMark } from "@orbitutor/ui/components/lh-mark.tsx";
 import { SignInButton } from "./sign-in-button";
 
@@ -17,9 +16,8 @@ const SIGN_IN_COPY = {
 /** Hosted sign-in (WS1 logic, WS10 visuals): one server-rendered button per
  * enabled provider (AUTH_PROVIDERS), in a centered card that follows the
  * theme tokens (light and dark). The buttons are plain forms: they work
- * before hydration. The desktop has no sign-in page. */
+ * before hydration. */
 export default async function SignInPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-	if (!isHosted()) notFound();
 	const providers = signInButtons();
 	// Better Auth's errorCallbackURL and the form route's failure add ?error=….
 	const failed = (await searchParams).error !== undefined;

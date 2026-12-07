@@ -1,8 +1,9 @@
 /**
  * Object storage of hosted mode (WS6): Cloudflare R2 in production, MinIO in
  * CI, both through the S3 API. Locally, when no `R2_ENDPOINT` is configured
- * and NODE_ENV is not "production", a filesystem driver stands in (local dev
- * and tests); production without an endpoint refuses to start the store.
+ * and NODE_ENV is not "production" (or the server is an e2e build,
+ * test-mode.ts), a filesystem driver stands in (local dev and tests);
+ * production without an endpoint refuses to start the store.
  *
  * Key layout (docs/web-app/PLAN.md, "Postgres schema" and the decisions log):
  *   u/<userId>/img/<sha256>, u/<userId>/uploads/<id>/<name>,
@@ -18,8 +19,9 @@ import * as path from "node:path";
 import { DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { PATHS } from "@orbitutor/server/config.ts";
-import type { BlobPort } from "../../store/pg/types.ts";
+import type { BlobPort } from "./pg/types.ts";
 import { optionalEnv, requireEnv } from "./env.ts";
+import { testBuildAllowed } from "./test-mode.ts";
 
 /** Presigned URLs live at most this long (WS6 brief: ≤ 5 min). */
 export const PRESIGN_MAX_SECONDS = 300;
@@ -277,11 +279,11 @@ export function usesFsBlobDriver(): boolean {
 }
 
 /** Build the store the environment selects. Throws in production without an
- * S3 endpoint: the filesystem driver never serves production. */
+ * S3 endpoint: the filesystem driver never serves a normal production build. */
 export function createBlobStoreFromEnv(): BlobStore {
 	const endpoint = optionalEnv("R2_ENDPOINT");
 	if (!endpoint) {
-		if (process.env.NODE_ENV === "production") throw new Error("R2_ENDPOINT is not set: the filesystem blob driver is not allowed in production");
+		if (!testBuildAllowed()) throw new Error("R2_ENDPOINT is not set: the filesystem blob driver is not allowed in production");
 		return createFsBlobStore(fsBlobRoot());
 	}
 	const client = new S3Client({

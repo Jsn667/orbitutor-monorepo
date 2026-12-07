@@ -14,9 +14,9 @@ import { after, describe, it } from "node:test";
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), "lh-hosted-plugins-"));
 process.env.LH_DATA_DIR = path.join(directory, "data");
 
-await import("./helpers/hosted-hooks.ts"); // first: the server package hooks (src/server/hosted/hooks.ts)
-const { blobsFor, createFsBlobStore } = await import("../src/server/hosted/blobs.ts");
-const { disposeUserScratch, pluginDataRoot, restorePluginData, syncPluginData } = await import("../src/server/hosted/scratch.ts");
+await import("./helpers/hosted-hooks.ts"); // first: the web app's hooks (server/hooks.ts)
+const { blobsFor, createFsBlobStore } = await import("../server/blobs.ts");
+const { disposeUserScratch, pluginDataRoot, restorePluginData, syncPluginData } = await import("../server/scratch.ts");
 const { safePluginDataDirectory } = await import("@orbitutor/server/store/plugin-data-paths.ts");
 const require = createRequire(import.meta.url);
 const { openStore } = require("../../../packages/server/plugins/flashcards/src/store.cjs") as { openStore(directory: string): { get(): { decks: { id: string; name: string }[]; revision: number }; change(update: (state: { decks: { id: string; name: string }[] }) => void): void } };

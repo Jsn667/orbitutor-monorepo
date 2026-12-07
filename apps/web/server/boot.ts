@@ -1,8 +1,7 @@
 /**
- * Hosted boot (WS14): the one place that configures every hosted seam.
- * instrumentation.ts calls `bootHosted()` once per server process when
- * ORBITUTOR_HOSTED=1, after installing the server package's hooks
- * (hooks.ts); the desktop never imports this module.
+ * The web app's boot (WS14): the one place that configures every seam.
+ * instrumentation.ts calls `bootHosted()` once per server process, after
+ * installing the server package's hooks (hooks.ts).
  *
  *  1. Refuse a bad environment: machine-wide model keys or proxies (WS4), a
  *     test-only sign-in provider in production (WS1), no scratch root (WS6).
@@ -19,7 +18,7 @@
  * user's runtime starts when their data loads (lifecycle.ts).
  */
 import pg from "pg";
-import { createPgUserDataLoader } from "../../store/pg/user-data-loader.ts";
+import { createPgUserDataLoader } from "./pg/user-data-loader.ts";
 import { configureAccountPool, startPurgeSweeper } from "./account.ts";
 import { assertHostedAuthConfig } from "./auth-providers.ts";
 import { blobsFor } from "./blobs.ts";

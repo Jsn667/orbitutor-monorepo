@@ -3,19 +3,20 @@
  * dev and tests only. The URL is S3-shaped (blobs.ts `fsUploadUrl`): the
  * key in the path, X-Amz-* query parameters, an HMAC signature over the key,
  * date, expiry, content-length and content-type. Like S3, a tampered,
- * expired or mismatched PUT is a 403. Refused in production, outside hosted
- * mode and whenever an S3 endpoint is configured.
+ * expired or mismatched PUT is a 403. Refused in a normal production build
+ * and whenever an S3 endpoint is configured.
  *
  * The route must stay outside the proxy.ts matcher: Next truncates proxied
  * bodies above 10 MB (docs/web-app/spikes/ws03-fly-replay.md).
  */
 import { MAX_UPLOAD_BYTES } from "@orbitutor/core/upload-types";
 import { blobStore, usesFsBlobDriver, verifyFsUpload } from "./blobs.ts";
-import { isHosted } from "./mode.ts";
+import { testBuildAllowed } from "./test-mode.ts";
 
-/** The fs driver's PUT is allowed only in non-production hosted mode without S3. */
+/** The fs driver's PUT is allowed only outside production (or in an e2e
+ * build) without S3. */
 export function fsUploadRouteEnabled(): boolean {
-	return isHosted() && process.env.NODE_ENV !== "production" && usesFsBlobDriver();
+	return testBuildAllowed() && usesFsBlobDriver();
 }
 
 async function readAtMost(request: Request, limit: number): Promise<Uint8Array | null> {

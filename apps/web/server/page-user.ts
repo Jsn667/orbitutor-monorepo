@@ -1,10 +1,10 @@
 /**
- * Server components in hosted mode (WS14). Pages and the root layout read the
- * signed-in user's stores, which only resolve inside `runAsUser` with the
- * user's data loaded on this machine.
+ * Server components (WS14). Pages and the root layout read the signed-in
+ * user's stores, which only resolve inside `runAsUser` with the user's data
+ * loaded on this machine.
  *
- *  - `withPageUser(read)`: desktop runs `read()` as before. Hosted: the
- *    session (no session ⇒ redirect to /sign-in), then `ensureOwnership`
+ *  - `withPageUser(read)`: the session (no session ⇒ redirect to /sign-in),
+ *    then `ensureOwnership`
  *    (proxy.ts has already replayed, or claimed and loaded, or answered 503),
  *    then `read()` as that user.
  *  - `optionalPageUser()`: the same context, or null without a session, for
@@ -14,7 +14,6 @@
  * page share one session lookup and one ownership step.
  */
 import { cache } from "react";
-import { isHosted } from "./mode.ts";
 import { ensureOwnership } from "./ownership.ts";
 import { runAsUser, type UserContext } from "./user-context.ts";
 
@@ -40,24 +39,22 @@ const pageUser = cache(async (): Promise<UserContext | null> => {
 });
 
 /** The signed-in user's display fields (name, email, image) for the hosted
- * UI (apps/desktop/components/hosted/hosted-context.tsx), or undefined. */
+ * UI (components/hosted-context.tsx), or undefined. */
 export async function hostedSessionUser(): Promise<{ name: string | null; email: string | null; image: string | null } | undefined> {
-	if (!isHosted()) return undefined;
 	const { session } = await pageSession();
 	if (!session) return undefined;
 	const text = (value: string | null | undefined) => (typeof value === "string" && value.trim() ? value : null);
 	return { name: text(session.user.name), email: text(session.user.email), image: text(session.user.image) };
 }
 
-/** Hosted: the signed-in user's context, or null. Desktop: null. */
+/** The signed-in user's context, or null. */
 export async function optionalPageUser(): Promise<UserContext | null> {
-	return isHosted() ? pageUser() : null;
+	return pageUser();
 }
 
-/** Run a page's data reads as the signed-in user (hosted), or directly
- * (desktop). Hosted without a session redirects to /sign-in. */
+/** Run a page's data reads as the signed-in user. Without a session it
+ * redirects to /sign-in. */
 export async function withPageUser<T>(read: () => T | Promise<T>): Promise<T> {
-	if (!isHosted()) return read();
 	const ctx = await pageUser();
 	if (!ctx) {
 		const [{ redirect }, { SIGN_IN_PATH }] = await Promise.all([import("next/navigation"), import("./auth.ts")]);

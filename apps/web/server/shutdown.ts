@@ -21,7 +21,6 @@
  * real one) so tests drive it with fakes and a fake clock.
  */
 import type { Clock } from "./lease.ts";
-import { isHosted } from "./mode.ts";
 import { runAsUser } from "./user-context.ts";
 import { getLoadedUserData } from "./user-data.ts";
 
@@ -114,9 +113,8 @@ export function drainRefusal(): Response | null {
 }
 
 /** GET /api/healthz: no auth, no database, no user data. 200 while serving,
- * 503 once the machine drains; 404 on desktop (not a desktop route). */
+ * 503 once the machine drains. */
 export function healthResponse(): Response {
-	if (!isHosted()) return new Response(null, { status: 404 });
 	return Response.json({ status: state.draining ? "draining" : "ok" }, { status: state.draining ? 503 : 200, headers: { "Cache-Control": "no-store" } });
 }
 

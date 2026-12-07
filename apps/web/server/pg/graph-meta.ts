@@ -15,7 +15,7 @@ import { CURRENT_GRAPH_FORMAT_VERSION } from "@orbitutor/core/contracts/graph";
 import { sanitizeRenderSettings, type GraphRenderSettings } from "@orbitutor/core/render-settings";
 import { emptySourceOrganization, parseSourceOrganization } from "@orbitutor/core/source-organization";
 import { emit } from "@orbitutor/core/events";
-import type { Stores } from "../../server/hosted/active-stores.ts";
+import type { Stores } from "../active-stores.ts";
 import type { AdapterContext, PgAdapterModule, WriteQueue } from "./types.ts";
 
 export const GRAPH_META_KEYS = {

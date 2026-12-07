@@ -16,17 +16,14 @@ process.env.LH_DATA_DIR = path.join(directory, "data");
 fs.mkdirSync(process.env.HOME, { recursive: true });
 fs.mkdirSync(process.env.LH_DATA_DIR, { recursive: true });
 
-await import("./helpers/hosted-hooks.ts"); // first: the server package hooks (src/server/hosted/hooks.ts)
-const { hostedSseResponse, turnStreamResponse, RECONNECT_FRAME } = await import("../src/server/hosted/sse.ts");
-const { closeSseClients, hasSseClients, resetShutdownStateForTests } = await import("../src/server/hosted/shutdown.ts");
-const { runAsUser } = await import("../src/server/hosted/user-context.ts");
+await import("./helpers/hosted-hooks.ts"); // first: the web app's hooks (server/hooks.ts)
+const { hostedSseResponse, turnStreamResponse, RECONNECT_FRAME } = await import("../server/sse.ts");
+const { closeSseClients, hasSseClients, resetShutdownStateForTests } = await import("../server/shutdown.ts");
+const { runAsUser } = await import("../server/user-context.ts");
 const { eventsResponse } = await import("@orbitutor/server/server/events-stream.ts");
 
-const saved = process.env.ORBITUTOR_HOSTED;
 afterEach(() => {
 	resetShutdownStateForTests();
-	if (saved === undefined) delete process.env.ORBITUTOR_HOSTED;
-	else process.env.ORBITUTOR_HOSTED = saved;
 });
 after(() => fs.rmSync(directory, { recursive: true, force: true }));
 
@@ -76,7 +73,6 @@ describe("hosted SSE drain", () => {
 	});
 
 	it("GET /api/events (eventsResponse) is registered with the drain and gets the reconnect event", async () => {
-		process.env.ORBITUTOR_HOSTED = "1";
 		const response = asUser("u3", () => eventsResponse());
 		const text = readAll(response);
 		await new Promise((r) => setTimeout(r, 5));
@@ -86,7 +82,6 @@ describe("hosted SSE drain", () => {
 	});
 
 	it("GET /api/chats/[id]/stream (turnStreamResponse) is registered with the drain and gets the reconnect event", async () => {
-		process.env.ORBITUTOR_HOSTED = "1";
 		const src = source();
 		const response = asUser("u4", () => turnStreamResponse(src.response));
 		const text = readAll(response);
@@ -96,9 +91,4 @@ describe("hosted SSE drain", () => {
 		assert.ok((await text).endsWith(RECONNECT_FRAME));
 	});
 
-	it("desktop: turnStreamResponse returns the source untouched", () => {
-		delete process.env.ORBITUTOR_HOSTED;
-		const src = source();
-		assert.equal(turnStreamResponse(src.response), src.response);
-	});
 });

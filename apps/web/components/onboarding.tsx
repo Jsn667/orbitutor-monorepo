@@ -4,8 +4,9 @@
  * choose a provider → paste its key → Strong/Cheap/Vision filled with that
  * provider's recommended models, editable later in Settings → land in
  * /chat/new). Shown INSTEAD of the desktop's first-run gate (the setup CTA +
- * SetupDialog in new-session.tsx / home.tsx) only when `useHosted()` is true
- * and the model slots are not configured. The desktop never renders it.
+ * SetupDialog in new-session.tsx / home.tsx) through the shared UI's
+ * Onboarding slot (hosted-app-facts.tsx), while the model slots are not
+ * configured. The desktop never renders it.
  *
  * The flow (runOnboardingKey, pure over an injected fetch):
  *   1. paste hygiene on the client (the provider-key shape gate the server

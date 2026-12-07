@@ -6,7 +6,7 @@
  */
 import type { ThemeStore } from "@orbitutor/core/ports";
 import { isBuiltinThemeId, isThemeId, sanitizeThemeFile, type Theme, type ThemeFile } from "@orbitutor/core/themes";
-import type { Stores } from "../../server/hosted/active-stores.ts";
+import type { Stores } from "../active-stores.ts";
 import type { PgAdapterModule } from "./types.ts";
 
 export interface ThemesSnapshot {

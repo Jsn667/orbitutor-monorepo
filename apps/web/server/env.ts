@@ -1,11 +1,10 @@
 /**
  * The hosted-mode environment variables (docs/web-app/PLAN.md, "Env";
- * documented in apps/desktop/.env.hosted.example). Names only, plus a reader
+ * documented in apps/web/.env.hosted.example). Names only, plus a reader
  * that refuses a missing value. Format checks belong to the stream that uses
  * the variable.
  */
 export const HOSTED_ENV_VARS = [
-	"ORBITUTOR_HOSTED",
 	"DATABASE_URL",
 	"DATABASE_MIGRATION_URL",
 	"BETTER_AUTH_SECRET",

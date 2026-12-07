@@ -19,7 +19,7 @@ import * as path from "node:path";
 import { setImmediate } from "node:timers/promises";
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import puppeteer from "puppeteer-core";
-import "./helpers/hosted-hooks.ts"; // first: the server package hooks (src/server/hosted/hooks.ts)
+import "./helpers/hosted-hooks.ts"; // first: the web app's hooks (server/hooks.ts)
 import { configureRegistryScope } from "@orbitutor/server/agent/registry-scope.ts";
 import { realHeadless } from "@orbitutor/server/agent/subagents/headless.ts";
 import {
@@ -35,7 +35,7 @@ import {
 	hostedChromiumArgs,
 	hostedChromiumEnv,
 	isHostedPageRequestAllowed,
-} from "../src/server/hosted/demo-checks.ts";
+} from "../server/demo-checks.ts";
 
 // ─── A per-user registry scope (as src/server/hosted/tenant.ts installs) ─────
 
@@ -55,7 +55,6 @@ configureRegistryScope({
 const asUser = <T>(user: string, fn: () => T): T => userStore.run(user, fn);
 
 const ENV_KEYS = [
-	"ORBITUTOR_HOSTED",
 	"PUPPETEER_EXECUTABLE_PATH",
 	"PUPPETEER_DANGEROUS_NO_SANDBOX",
 	"CHROME_PATH",
@@ -84,7 +83,6 @@ const fakeChromium = path.join(scratch, "chromium");
 fs.writeFileSync(fakeChromium, "#!/bin/sh\nexit 1\n", { mode: 0o755 });
 
 function hostedEnv(extra: Record<string, string> = {}) {
-	process.env.ORBITUTOR_HOSTED = "1";
 	process.env.PUPPETEER_EXECUTABLE_PATH = fakeChromium;
 	for (const [k, v] of Object.entries(extra)) process.env[k] = v;
 }
@@ -212,7 +210,6 @@ describe("hosted demo checks: policy", () => {
 
 describe("hosted demo checks: availability", () => {
 	it("hosted uses PUPPETEER_EXECUTABLE_PATH only", () => {
-		process.env.ORBITUTOR_HOSTED = "1";
 		delete process.env.PUPPETEER_EXECUTABLE_PATH;
 		process.env.CHROME_PATH = fakeChromium; // the desktop's Chrome search is not used
 		assert.equal(realHeadless.available(), false);
@@ -222,34 +219,6 @@ describe("hosted demo checks: availability", () => {
 		process.env.PUPPETEER_EXECUTABLE_PATH = fakeChromium;
 		assert.equal(realHeadless.available(), true);
 		assert.equal(realHeadless.unavailableReason(), null);
-	});
-
-	it("desktop availability ignores PUPPETEER_EXECUTABLE_PATH (unchanged)", () => {
-		delete process.env.ORBITUTOR_HOSTED;
-		delete process.env.PUPPETEER_EXECUTABLE_PATH;
-		const before = [realHeadless.available(), realHeadless.unavailableReason()];
-		process.env.PUPPETEER_EXECUTABLE_PATH = path.join(scratch, "missing");
-		assert.deepEqual([realHeadless.available(), realHeadless.unavailableReason()], before);
-	});
-
-	it("desktop runDemo never takes the hosted launch", async () => {
-		delete process.env.ORBITUTOR_HOSTED;
-		process.env.PUPPETEER_EXECUTABLE_PATH = fakeChromium;
-		const launched: unknown[] = [];
-		// Desktop: the browser service is spawned first; fail it so the Chrome
-		// fallback runs, and record what that fallback launches.
-		mock.method(childProcess, "spawn", () => {
-			const proc = Object.assign(new EventEmitter(), { exitCode: null, stdout: new EventEmitter(), stderr: new EventEmitter(), kill() { return true; } });
-			setTimeout(() => proc.emit("exit", 1), 0);
-			return proc;
-		});
-		syncBuiltinESMExports();
-		mock.method(puppeteer, "launch", async (o: unknown) => { launched.push(o); throw new Error("stop"); });
-		await assert.rejects(realHeadless.runDemo("<p>x</p>", { settleMs: 0 }));
-		assert.equal(launched.length, 1);
-		const options = launched[0] as { executablePath?: string; args: string[]; pipe?: boolean };
-		assert.notEqual(options.executablePath, fakeChromium, "desktop does not read PUPPETEER_EXECUTABLE_PATH");
-		assert.deepEqual(options.args, ["--disable-gpu", "--no-sandbox", "--disable-dev-shm-usage"], "desktop Chrome fallback flags unchanged");
 	});
 });
 
