@@ -179,7 +179,7 @@ export const ROUTE_CASES: Record<string, RouteCases> = {
 	"/api/themes/[id]": { methods: { DELETE: { kind: "foreign-path", resource: "theme", waitsOn: ["WS2"] } } },
 
 	// Routes the product streams will add (PLAN). Classified ahead of time.
-	"/api/auth/[...all]": { pending: "WS1", methods: { "*": { kind: "exempt", resource: "auth", reason: "Better Auth: sign-in, callback, session; covered by auth-security" } } },
+	"/api/auth/[...all]": { methods: { "*": { kind: "exempt", resource: "auth", reason: "Better Auth: sign-in, callback, session; covered by auth-security" } } },
 	"/api/healthz": { pending: "WS3", methods: { "*": { kind: "exempt", resource: "health", reason: "Fly health check, no user data" } } },
 	"/api/uploads/presign": { pending: "WS6", methods: { "*": own("upload", ["WS6"]) } },
 	"/api/uploads/finalize": { pending: "WS6", methods: { "*": { kind: "foreign-body", resource: "upload", waitsOn: ["WS6"], bodies: (ids) => [{ uploadId: ids.uploadId }] } } },

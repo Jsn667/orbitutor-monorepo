@@ -125,7 +125,7 @@ export interface SignInTrace {
 
 /** Start a sign-in: returns the IdP authorize URL (state + PKCE inside). */
 export async function beginSignIn(client: ApiClient, callbackURL: string = PAGES.chatNew): Promise<{ status: number; authorizeUrl?: URL; body: unknown }> {
-	const { status, body } = await client.json<{ url?: string }>(AUTH.signIn, { method: "POST", json: { providerId: MOCK_PROVIDER_ID, callbackURL } });
+	const { status, body } = await client.json<{ url?: string }>(AUTH.signIn, { method: "POST", json: { provider: MOCK_PROVIDER_ID, callbackURL } });
 	const url = body && typeof body === "object" && typeof (body as { url?: unknown }).url === "string" ? new URL((body as { url: string }).url) : undefined;
 	return { status, authorizeUrl: url, body };
 }

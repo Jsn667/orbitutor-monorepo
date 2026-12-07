@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { NextRequest } from "next/server";
-import { proxy } from "../proxy.ts";
+import { desktopProxy as proxy } from "../proxy.ts";
 import { createPluginDocumentRoute } from "../src/server/plugin-transport.ts";
 
 it("streamed document route shares browser policy before params, plugin work or multipart body access", async t => {

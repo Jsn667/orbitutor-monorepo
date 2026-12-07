@@ -68,3 +68,9 @@ export { claudeCodeInstallationResponse } from "./claude-code.ts";
 // No import side effects; the boot sync lives in stores.ts.
 export * from "./custom-provider.ts";
 export { customProviderGet, customProviderMutation } from "./custom-provider-http.ts";
+// Hosted mode (web app, WS1): the route wrapper, the sign-in page's provider
+// list and the Better Auth route handler. Auth code loads only when hosted.
+export { withUser } from "./hosted/with-user.ts";
+export { isHosted } from "./hosted/mode.ts";
+export { signInButtons } from "./hosted/auth-providers.ts";
+export { hostedAuthHandler } from "./hosted/auth-handler.ts";

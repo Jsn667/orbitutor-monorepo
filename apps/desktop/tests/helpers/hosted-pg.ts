@@ -4,9 +4,8 @@
  * service), the owner/app role split (app role is NOBYPASSRLS, so RLS is
  * exercised), and every migration in db/migrations applied as the owner.
  *
- * Until WS1's Better Auth migration lands, a stub `"user"(id)` table is
- * created first so data tables can reference it. Tests insert users with
- * `createUser(id)`.
+ * Better Auth's `"user"` table comes from the migrations (0010_better_auth).
+ * Tests insert users with `createUser(id)`.
  */
 import pg from "pg";
 import { createAppDatabase, startPostgres, type PgCluster } from "../../e2e/stack/postgres.ts";
@@ -23,7 +22,7 @@ export interface TestDb {
 	appPool: pg.Pool;
 	/** A pooled connection as the owner role (bypasses RLS as table owner). */
 	ownerPool: pg.Pool;
-	/** Insert a row into "user" (stub or Better Auth table). */
+	/** Insert a row into Better Auth's "user" table. */
 	createUser(id: string): Promise<void>;
 	/** Run `fn` in a transaction as the app role with `app.user_id` set. */
 	asUser<T>(userId: string, fn: (client: pg.PoolClient) => Promise<T>): Promise<T>;
@@ -39,8 +38,6 @@ export async function startTestDb(): Promise<TestDb> {
 	await ownerPool.query(`ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ${ROLES.app}`);
 	await ownerPool.query(`ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO ${ROLES.app}`);
 	await ownerPool.query(`GRANT USAGE ON SCHEMA public TO ${ROLES.app}`);
-	const hasUser = await ownerPool.query(`SELECT 1 FROM pg_tables WHERE schemaname = 'public' AND tablename = 'user'`);
-	if (hasUser.rows.length === 0) await ownerPool.query(`CREATE TABLE "user" (id text PRIMARY KEY)`);
 	await migrate(ownerPool, { log: () => {} });
 	const appPool = new pg.Pool({ connectionString: appUrl, max: 8 });
 	return {

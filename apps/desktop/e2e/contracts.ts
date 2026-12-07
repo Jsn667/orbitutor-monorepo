@@ -18,10 +18,10 @@ export const MOCK_PROVIDER_ID = "mock-oidc";
 /** Auth routes. ASSUMED (WS1): Better Auth's default paths under
  * `app/api/auth/[...all]` (PLAN) with the genericOAuth plugin. */
 export const AUTH = {
-	/** POST {providerId, callbackURL} → {url} (the IdP authorize URL). */
-	signIn: "/api/auth/sign-in/oauth2",
+	/** POST {provider, callbackURL} → {url} (the IdP authorize URL). */
+	signIn: "/api/auth/sign-in/social",
 	/** GET ?code&state — the IdP redirects here. */
-	callback: `/api/auth/oauth2/callback/${MOCK_PROVIDER_ID}`,
+	callback: `/api/auth/callback/${MOCK_PROVIDER_ID}`,
 	signOut: "/api/auth/sign-out",
 	getSession: "/api/auth/get-session",
 } as const;

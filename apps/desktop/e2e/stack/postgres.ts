@@ -94,4 +94,8 @@ export async function createAppDatabase(pg: PgCluster, roles: { owner: string; a
 	await pg.sql(`CREATE ROLE ${roles.app} LOGIN PASSWORD ${quote(passwords.app)} NOSUPERUSER NOBYPASSRLS`);
 	await pg.sql(`CREATE DATABASE ${roles.database} OWNER ${roles.owner}`);
 	await pg.sql(`GRANT CONNECT ON DATABASE ${roles.database} TO ${roles.app}`);
+	// Tables the owner creates (migrations) are usable by the app role; RLS still applies.
+	await pg.sql(`GRANT USAGE ON SCHEMA public TO ${roles.app}`, roles.database);
+	await pg.sql(`ALTER DEFAULT PRIVILEGES FOR ROLE ${roles.owner} IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ${roles.app}`, roles.database);
+	await pg.sql(`ALTER DEFAULT PRIVILEGES FOR ROLE ${roles.owner} IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO ${roles.app}`, roles.database);
 }

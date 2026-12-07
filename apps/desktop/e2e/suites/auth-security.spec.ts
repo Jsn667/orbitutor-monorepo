@@ -196,7 +196,7 @@ test.describe("CSRF on mutating /api", () => {
 	});
 
 	test("Better Auth refuses a sign-in started from another origin", async ({ anon }) => {
-		const res = await anon.request(AUTH.signIn, { method: "POST", json: { providerId: MOCK_PROVIDER_ID, callbackURL: PAGES.chatNew }, origin: "https://evil.example" });
+		const res = await anon.request(AUTH.signIn, { method: "POST", json: { provider: MOCK_PROVIDER_ID, callbackURL: PAGES.chatNew }, origin: "https://evil.example" });
 		expect(res.status).toBe(403);
 	});
 });
@@ -233,7 +233,7 @@ test.describe("sign-in rate limit", () => {
 		const statuses: number[] = [];
 		for (let i = 0; i < 30 && !statuses.includes(429); i++) statuses.push((await beginSignIn(anon)).status);
 		expect(statuses).toContain(429);
-		const spoofed = await anon.request(AUTH.signIn, { method: "POST", json: { providerId: MOCK_PROVIDER_ID, callbackURL: PAGES.chatNew }, headers: { "x-forwarded-for": "203.0.113.77" } });
+		const spoofed = await anon.request(AUTH.signIn, { method: "POST", json: { provider: MOCK_PROVIDER_ID, callbackURL: PAGES.chatNew }, headers: { "x-forwarded-for": "203.0.113.77" } });
 		expect(spoofed.status).toBe(429);
 	});
 
@@ -262,7 +262,7 @@ test.describe("mock-oidc in a production build", () => {
 			return;
 		}
 		try {
-			const res = await new ApiClient(prod.url).request(AUTH.signIn, { method: "POST", json: { providerId: MOCK_PROVIDER_ID, callbackURL: PAGES.chatNew } });
+			const res = await new ApiClient(prod.url).request(AUTH.signIn, { method: "POST", json: { provider: MOCK_PROVIDER_ID, callbackURL: PAGES.chatNew } });
 			expect(res.status).toBeGreaterThanOrEqual(400);
 		} finally {
 			await prod.kill();

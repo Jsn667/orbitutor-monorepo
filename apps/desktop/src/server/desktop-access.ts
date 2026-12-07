@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
+import { hostedCsrfRefusal } from "./hosted/request-guards.ts";
 
 /** Browser-only mode: `next dev` / `next start` without the desktop shell's
  * per-launch secret. */
@@ -55,8 +56,11 @@ export function browserHostAllowed(host: string | null, env: Record<string, stri
 }
 
 /** Shared by Proxy and the streamed document route that deliberately bypasses
- * Proxy's truncated body clone. Check before any route-specific work. */
+ * Proxy's truncated body clone. Check before any route-specific work. Hosted
+ * mode (the web app) has no desktop capability or Host allowlist: only its
+ * CSRF gate applies; sessions are checked by withUser. */
 export function apiRequestRefusal(request: Request, env: Record<string, string | undefined> = process.env): string | undefined {
+	if (env.ORBITUTOR_HOSTED === "1") return hostedCsrfRefusal(request, env);
 	if (browserOnlyMode(env)) return browserAPIRefusal(request, env);
 	if (!desktopAPIAuthorized(request.headers, env)) return "Desktop API access requires the trusted OrbiTutor window.";
 }

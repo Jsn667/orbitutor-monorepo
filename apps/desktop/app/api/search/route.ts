@@ -9,10 +9,11 @@
  * pinned-engine-key-missing case).
  */
 
+import { withUser } from "@/src/server";
 import { searchStatus } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export const GET = withUser(async function GET() {
 	return Response.json(searchStatus());
-}
+});
