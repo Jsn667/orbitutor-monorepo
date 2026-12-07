@@ -36,6 +36,15 @@ export function appIdentity() {
 	return identity.value;
 }
 
+/** The identity of the process-wide collection, read per request: the
+ *  collection can be built while a module loads (stores.ts syncs the custom
+ *  endpoint on import), before the app configured its info — for example
+ *  when Next collects page data at build time without instrumentation. */
+const collectionIdentity = Object.freeze({
+	get userAgent() { return appIdentity().userAgent; },
+	get attribution() { return appIdentity().attribution; },
+});
+
 /**
  * The one engine factory every agent's model comes from (the pi-ai swap,
  * docs/archive/pi-engine-swap.md). BYOK ALL THE WAY DOWN (owner, 2026-09-22):
@@ -141,7 +150,7 @@ export interface ModelsSource {
 export const desktopModelsSource: ModelsSource = {
 	models(tools) {
 		if (!collection) {
-			collection = createModels({ identity: appIdentity() });
+			collection = createModels({ identity: collectionIdentity });
 			for (const provider of builtinProviders()) {
 				// Keep the native Bedrock implementation reachable by standalone tracing.
 				// Pi's default Node-only loader hides this import from bundlers. Only
