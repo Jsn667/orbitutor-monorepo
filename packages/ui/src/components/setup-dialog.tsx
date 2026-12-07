@@ -50,7 +50,7 @@ import { savedSlotsConfigured } from "#ui/components/setup-cta.tsx";
 import { Hint } from "#ui/components/ui/hint.tsx";
 import { type ProviderKeyInfo, CUSTOM_PROVIDER_INFO, CustomEndpointSetup } from "#ui/components/settings/keys-section.tsx";
 import { ProviderMenuList } from "#ui/components/settings/model-menu.tsx";
-import { SubscriptionBackgroundAccess } from "#ui/components/app-slots.tsx";
+import { SubscriptionBackgroundAccess } from "#ui/components/settings/subscription-connections.tsx";
 import { SubscriptionConnections, useSubscriptionRowsVisible } from "#ui/components/settings/subscription-connections.tsx";
 import { defaultOrderLevel, populateLevel, THINKING_LABEL } from "#ui/components/thinking-default.ts";
 import { ThinkingMenuList } from "#ui/components/settings/model-menu.tsx";

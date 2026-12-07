@@ -7,8 +7,8 @@ import packageBoundaries from "../../scripts/eslint-package-boundaries.mjs";
  * The import law of the shared Node layer (docs/web-app/RESTRUCTURE.md,
  * apps/desktop/docs/architecture.md). Not a style linter.
  *
- *   - the package never imports an app — except, until restructure D1/D2
- *     move them out, the desktop's hosted modules (allowApp below);
+ *   - the package never imports an app; app-specific behaviour arrives
+ *     through the hooks in HOOKS.md instead;
  *   - src/agent/** never imports src/server, src/store (dependencies — the
  *     storage ports, the composition — arrive via factories/closures from
  *     the chat-handler).
@@ -31,10 +31,6 @@ export default defineConfig([
 		rules: {
 			"package-boundaries/boundaries": ["error", {
 				serverRuntime: "allow",
-				allowApp: [
-					// Temporary bridge (restructure stream A): removed by D1 (hooks) and D2 (hosted → apps/web).
-					"^(\\.\\./)+apps/desktop/src/server/hosted/[\\w-]+\\.ts$",
-				],
 			}],
 			"import/no-restricted-paths": [
 				"error",

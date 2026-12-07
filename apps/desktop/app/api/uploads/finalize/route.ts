@@ -4,7 +4,7 @@
  * object's size, magic bytes and sha256 check out. Not found outside hosted mode.
  */
 
-import { handleFinalize, isHosted, withUser } from "@orbitutor/server/server/index.ts";
+import { handleFinalize, isHosted, withUser } from "../../../../src/server/hosted/index.ts";
 
 export const dynamic = "force-dynamic";
 

@@ -22,6 +22,7 @@ fs.mkdirSync(process.env.HOME, { recursive: true });
 fs.mkdirSync(process.env.LH_DATA_DIR, { recursive: true });
 fs.writeFileSync(process.env.LH_AUTH_FILE, "{}");
 
+await import("./helpers/hosted-hooks.ts"); // first: the server package hooks (src/server/hosted/hooks.ts)
 const { AssistantMessageEventStream } = await import("@earendil-works/pi-ai/utils/event-stream");
 const events = await import("@orbitutor/core/events");
 const { buildProbeHandoffSteer } = await import("@orbitutor/core/contracts");

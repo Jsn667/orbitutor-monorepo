@@ -13,11 +13,11 @@ import { emit } from "@orbitutor/core/events";
 import type { ChatGPTStatus } from "@orbitutor/core/contracts/chatgpt";
 import type { NativeSubscriptionSnapshot } from "@orbitutor/core/contracts/subscriptions";
 import { configureWebSubscriptionRuntime, publishWebSubscriptionPacket, webSubscriptionsEnabled, type SubscriptionRuntimeChannel as Channel, type SubscriptionRuntimePacket as Packet } from "../agent/subscription-runtime.ts";
-import { assertHostedCapability, type CapabilityId } from "./hosted/capabilities.ts";
+import { assertCapability } from "@orbitutor/server/capabilities.ts";
 export { webSubscriptionsEnabled } from "../agent/subscription-runtime.ts";
-/** Each provider's hosted capability (WS7): the owner refuses per provider
- * even if the runtime switch is ever enabled for another one. */
-function subscriptionCapability(providerId: string): CapabilityId {
+/** Each provider's capability (capabilities.ts): the owner refuses per
+ * provider even if the runtime switch is ever enabled for another one. */
+function subscriptionCapability(providerId: string): string {
 	return providerId === "chatgpt" ? "chatgptSubscription" : providerId === "xai" ? "xaiSubscription" : "copilotSubscription";
 }
 interface BrowserAction { target: string; origin: string; scope: string; expires: number; current(): Promise<boolean> }
@@ -70,7 +70,7 @@ export function createWebSubscriptionOwner(options: {
 	return {
 		chatgpt, native,
 		async control(providerId: string, command: Record<string, unknown>, origin: string) {
-			assertHostedCapability(subscriptionCapability(providerId));
+			assertCapability(subscriptionCapability(providerId));
 			const targets: string[] = [];
 			const value = await launches.run(targets, () => providerId === "chatgpt"
 				? chatGPTControl(command, chatgpt)
@@ -113,8 +113,8 @@ export function webSubscriptionOwner() {
 export async function webSubscriptionRequest<T>(channel: Channel, op: string, fields: Record<string, unknown>): Promise<T> {
 	const owner = webSubscriptionOwner();
 	let value: unknown;
-	if (channel === "lh:chatgpt") assertHostedCapability("chatgptSubscription");
-	else if (typeof fields.scope === "object" && fields.scope !== null) assertHostedCapability(subscriptionCapability(String((fields.scope as { providerId?: unknown }).providerId)));
+	if (channel === "lh:chatgpt") assertCapability("chatgptSubscription");
+	else if (typeof fields.scope === "object" && fields.scope !== null) assertCapability(subscriptionCapability(String((fields.scope as { providerId?: unknown }).providerId)));
 	if (channel === "lh:chatgpt") {
 		if (op === "status") value = { status: await owner.chatgpt.status(), ...owner.chatgpt.stamp() };
 		else if (op === "models") value = await owner.chatgpt.models();

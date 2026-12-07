@@ -17,9 +17,11 @@ import * as path from "node:path";
 import { createExtractionPipeline } from "@orbitutor/server/agent/subagents/extraction.ts";
 import { getGraph } from "@orbitutor/core/graph";
 import { effectiveSettings, stores } from "@orbitutor/server/server/stores.ts";
+import { installDesktopBasics } from "../src/server/basics.ts";
 import { bootDesktop } from "../src/server/boot.ts";
 
 // The desktop's registrations into the shared packages (app info, providers).
+installDesktopBasics();
 bootDesktop();
 
 async function main() {

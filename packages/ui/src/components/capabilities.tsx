@@ -1,9 +1,9 @@
 "use client";
 /**
- * Hosted capability gating, client side (WS7). The root layout reads the
- * server's table (src/server/hosted/capabilities.ts) once per request and
- * passes it here as a prop: no extra request, and the first server-rendered
- * frame already hides what the web app does not offer.
+ * Capability gating, client side (WS7). The app's root layout reads its
+ * capability table once per request and passes it here as a prop: no extra
+ * request, and the first server-rendered frame already hides what the app
+ * does not offer.
  *
  * The default (no provider) is the desktop: every capability on, so the
  * desktop and every existing render test behave exactly as before.

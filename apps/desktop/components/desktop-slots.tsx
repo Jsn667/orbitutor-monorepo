@@ -1,12 +1,12 @@
 "use client";
 import type { ReactNode } from "react";
-import { AppSlotsProvider, type AppSlots } from "@orbitutor/ui/components/app-slots.tsx";
+import { AppFactsProvider, useAppFacts, useAppSlots, type AppSlots } from "@orbitutor/ui/providers";
 import { ChatGPTBackgroundAccess, ChatGPTConnection, ChatGPTUIProvider } from "./settings/chatgpt-connection.tsx";
 import { NativeSubscriptionBackgroundAccess, NativeSubscriptionConnection, NativeSubscriptionUIProvider } from "./settings/subscription-connections.tsx";
 import { ClaudeCodeInstallationStatus } from "./settings/claude-code-status.tsx";
 import { UpdateSettings } from "./settings/update-settings.tsx";
 
-/** The desktop's UI in the shared screens' slots (@orbitutor/ui AppSlots). */
+/** The desktop's UI in the shared screens' slots (@orbitutor/ui providers.tsx AppSlots). */
 export const DESKTOP_SLOTS: AppSlots = {
 	SubscriptionProviders: ({ children }) => <ChatGPTUIProvider><NativeSubscriptionUIProvider>{children}</NativeSubscriptionUIProvider></ChatGPTUIProvider>,
 	ChatGPTConnection,
@@ -16,6 +16,9 @@ export const DESKTOP_SLOTS: AppSlots = {
 	UpdateSettings,
 };
 
+/** Adds the desktop slots to the facts and slots already provided above (the
+ * hosted ones while hosted mode runs from this app, restructure D2). */
 export function DesktopSlots({ children }: { children: ReactNode }) {
-	return <AppSlotsProvider slots={DESKTOP_SLOTS}>{children}</AppSlotsProvider>;
+	const facts = useAppFacts(), slots = useAppSlots();
+	return <AppFactsProvider facts={facts} slots={{ ...slots, ...DESKTOP_SLOTS }}>{children}</AppFactsProvider>;
 }

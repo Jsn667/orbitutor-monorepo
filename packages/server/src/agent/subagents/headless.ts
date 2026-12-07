@@ -5,8 +5,7 @@ import { DESKTOP_APP_ROOT } from "#server/config.ts";
 import type { PDFPageProxy } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { standardFontsDir } from "./pdf-ops";
 import { svgImageSource } from "@orbitutor/core/svg-image-source";
-import { isHosted } from "../../../../../apps/desktop/src/server/hosted/mode.ts";
-import { hostedUnavailableReason, isHostedPageRequestAllowed, withHostedDemoPage } from "./headless-hosted.ts";
+import { hook } from "#server/lib/hook.ts";
 
 /**
  * Verification engines for sub-agents: demos use the app's own Electron
@@ -18,10 +17,10 @@ import { hostedUnavailableReason, isHostedPageRequestAllowed, withHostedDemoPage
  * Windows and Linux install paths. `available()` is a cheap executable
  * check; the helper must still prove it can launch/connect at job time.
  *
- * Hosted (ORBITUTOR_HOSTED=1, the web app): demos run only in the server's
- * Chromium (PUPPETEER_EXECUTABLE_PATH), sandboxed and network-isolated, under
- * a per-machine cap and timeout — see headless-hosted.ts. Neither the browser
- * service nor the Chrome search is used there.
+ * An app can replace the demo browser at boot (`configureDemoBrowser`,
+ * HOOKS.md, group 8): for example a sandboxed, network-isolated server
+ * Chromium under per-machine limits. Neither the browser service nor the
+ * Chrome search is used then.
  *
  * Test seam: `headlessOverride.current` replaces the whole API (tests inject
  * a fake; nothing here touches a real browser). Builders call `getHeadless()`.
@@ -378,9 +377,37 @@ export async function loadIsolatedPage(
 
 // ─── Demo execution ──────────────────────────────────────────────────────────
 
+/** Where demos run (see the header). */
+export interface DemoBrowser {
+	/** Cheap availability check: nothing is launched. */
+	available(): boolean;
+	/** Why demos cannot run, or null. */
+	unavailableReason(): string | null;
+	runDemo(html: string, opts: RunDemoOptions): Promise<DemoRunResult>;
+}
+
+/** The default: the app's Electron browser service, else a system Chrome. */
+export const desktopDemoBrowser: DemoBrowser = {
+	available() {
+		// The helper binary exists by construction in the packaged app; in dev
+		// it resolves via the electron package. System Chrome widens coverage.
+		return browserServiceBinary() !== null || resolveChromeExecutablePath() !== null;
+	},
+	unavailableReason() {
+		return browserServiceBinary() === null && resolveChromeExecutablePath() === null ? NO_CHROME_MESSAGE : null;
+	},
+	runDemo: (html, opts) => withBrowserPage(page => runDemoOnPage(page, html, opts)),
+};
+
+const demoBrowser = hook<DemoBrowser>("demo-browser", desktopDemoBrowser);
+
+/** Install (or with `undefined` remove) the app's demo browser. */
+export function configureDemoBrowser(value: DemoBrowser | undefined): void {
+	demoBrowser.set(value);
+}
+
 async function runDemo(html: string, opts: RunDemoOptions = {}): Promise<DemoRunResult> {
-	if (isHosted()) return withHostedDemoPage(page => runDemoOnPage(page, html, opts, isHostedPageRequestAllowed));
-	return withBrowserPage(page => runDemoOnPage(page, html, opts));
+	return demoBrowser.get().runDemo(html, opts);
 }
 
 /** Production execution on an owned page; the packaged gate uses this same
@@ -694,16 +721,8 @@ async function renderPdfPages(
 // ─── the real API ────────────────────────────────────────────────────────────
 
 export const realHeadless: HeadlessApi = {
-	available() {
-		if (isHosted()) return hostedUnavailableReason() === null;
-		// The helper binary exists by construction in the packaged app; in dev
-		// it resolves via the electron package. System Chrome widens coverage.
-		return browserServiceBinary() !== null || resolveChromeExecutablePath() !== null;
-	},
-	unavailableReason() {
-		if (isHosted()) return hostedUnavailableReason();
-		return browserServiceBinary() === null && resolveChromeExecutablePath() === null ? NO_CHROME_MESSAGE : null;
-	},
+	available: () => demoBrowser.get().available(),
+	unavailableReason: () => demoBrowser.get().unavailableReason(),
 	runDemo,
 	renderSvg,
 	renderPdfPages,

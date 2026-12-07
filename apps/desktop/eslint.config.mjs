@@ -10,7 +10,8 @@ import importPlugin from "eslint-plugin-import";
  *
  *   app/**         →  "@orbitutor/core" + "@orbitutor/server/server/index.ts"
  *                    (the server barrel) + "@orbitutor/server/routes/*" (the
- *                    generated route mounts) — ONLY
+ *                    generated route mounts) + src/server/hosted/index.ts
+ *                    (the hosted surface, until restructure D2) — ONLY
  *                    (+ "@orbitutor/ui/…", the shared React layer, which has
  *                    its own law in packages/ui/eslint.config.mjs)
  *   packages/core  →  a separate workspace package with no dependency on
@@ -44,7 +45,8 @@ export default defineConfig([
 						{
 							target: "./app",
 							from: "./src",
-							except: ["./server/index.ts"],
+							// The desktop barrel, and the hosted surface (until restructure D2 moves it to apps/web).
+							except: ["./server/index.ts", "./server/hosted/index.ts"],
 							message:
 								"app/ (transport + server components) imports ONLY the barrels: `@orbitutor/core`, `@orbitutor/server/server/index.ts` and the desktop's own `@/src/server/index.ts` (architecture: docs/architecture.md).",
 						},

@@ -8,13 +8,12 @@
 import { createProvider, type Api, type FetchFunction, type Model, type MutableModels, type Provider, type ProviderStreams } from "@earendil-works/pi-ai";
 import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completions.lazy";
 import { configureProviderSource, piModels } from "../agent/models.ts";
-import { stores } from "../../../../apps/desktop/src/server/hosted/active-stores.ts";
+import { stores } from "./active-stores.ts";
 import { CustomBodyLimitError, readBoundedJson } from "./custom-provider-body.ts";
 import { CUSTOM_PROVIDER } from "@orbitutor/core/auth-keys";
 import { customBindingMatches } from "@orbitutor/core/custom-provider-auth";
 import { customAuthState, customKeyAuthorized } from "./custom-provider-auth.ts";
-import { isHosted } from "../../../../apps/desktop/src/server/hosted/mode.ts";
-import { BlockedModelAddressError, hostedModelFetch } from "../../../../apps/desktop/src/server/hosted/model-fetch.ts";
+import { modelFetchPolicy } from "./model-fetch.ts";
 import {
 	CUSTOM_MODEL_DEFAULT_CONTEXT_WINDOW,
 	CUSTOM_MODEL_DEFAULT_MAX_TOKENS,
@@ -36,7 +35,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  * Publication captures a consistent snapshot; an already-started operation
  * cannot acquire a later endpoint's key. No file configuration source exists. */
 export function installCustomProviderSource(readAuth = customAuthState): void {
-	// One fingerprint per collection: hosted mode has one collection per user.
+	// One fingerprint per collection: a models source may hold one per user.
 	const fingerprints = new WeakMap<MutableModels, string>();
 	configureProviderSource({
 		isCustom: (id) => id === CUSTOM_PROVIDER.id,
@@ -49,8 +48,9 @@ export function installCustomProviderSource(readAuth = customAuthState): void {
 			const ready = customProviderUsable(cp) && auth.readable && customBindingMatches(cp, auth.binding) && (cp.authMode === "keyless" || customKeyAuthorized(cp, auth));
 			const next = JSON.stringify([cp, auth]); // Private in-memory fingerprint, never a public revision.
 			if (next === fingerprints.get(models)) return;
-			// Hosted: every request goes through the public-address-only fetch.
-			if (ready) models.setProvider(buildOpenAiCompatibleProvider({ ...cp, baseUrl: cp.baseUrl, models: cp.models ?? [], apiKey: key, ...(isHosted() ? { fetch: hostedModelFetch } : {}) }));
+			// An installed model fetch (model-fetch.ts) carries every request.
+			const forced = modelFetchPolicy().fetch();
+			if (ready) models.setProvider(buildOpenAiCompatibleProvider({ ...cp, baseUrl: cp.baseUrl, models: cp.models ?? [], apiKey: key, ...(forced ? { fetch: forced } : {}) }));
 			else models.deleteProvider(CUSTOM_PROVIDER.id);
 			fingerprints.set(models, next);
 		},
@@ -99,7 +99,7 @@ export function buildOpenAiCompatibleProvider(input: {
 	overrides?: Record<string, CustomModelOverride>;
 	/** Already resolved for this publication; absent means explicit keyless. */
 	apiKey?: string;
-	/** Forced on every request of this provider (hosted: hostedModelFetch). */
+	/** Forced on every request of this provider (model-fetch.ts). */
 	fetch?: FetchFunction;
 }): Provider<Api> {
 	const overrides = input.overrides ?? {};
@@ -150,8 +150,9 @@ export async function discoverModels(baseUrl: string, apiKey?: string): Promise<
 	const key = apiKey?.trim();
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), 15_000);
-	// Hosted: discovery goes through the same public-address-only fetch.
-	const request = isHosted() ? hostedModelFetch : fetch;
+	// Discovery goes through the same installed model fetch (model-fetch.ts).
+	const policy = modelFetchPolicy();
+	const request = policy.fetch() ?? fetch;
 	try {
 		const res = await request(`${base}/models`, {
 			headers: key ? { authorization: `Bearer ${key}` } : {},
@@ -169,7 +170,7 @@ export async function discoverModels(baseUrl: string, apiKey?: string): Promise<
 		return { ok: true, models: list };
 	} catch (err) {
 		// A refused address is fatal: manual model ids cannot bypass it.
-		if (err instanceof BlockedModelAddressError) return { ok: false, error: err.message, fatal: true };
+		if (policy.refused(err)) return { ok: false, error: err instanceof Error ? err.message : String(err), fatal: true };
 		return { ok: false, error: err instanceof CustomBodyLimitError ? err.message : controller.signal.aborted ? "Endpoint timed out" : "Discovery request failed", fatal: err instanceof CustomBodyLimitError };
 	} finally {
 		clearTimeout(timer);

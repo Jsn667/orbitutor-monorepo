@@ -15,6 +15,7 @@ process.env.LH_DATA_DIR = path.join(directory, "data");
 const {
 	blobsFor, configureBlobStore, createBlobStoreFromEnv, createFsBlobStore, createS3BlobStore, exportKey, fsUploadUrl, userKey, verifyFsUpload,
 } = await import("../src/server/hosted/blobs.ts");
+await import("./helpers/hosted-hooks.ts"); // first: the server package hooks (src/server/hosted/hooks.ts)
 const { handleFsUpload } = await import("../src/server/hosted/uploads-fs.ts");
 
 const savedEnv = { ...process.env };

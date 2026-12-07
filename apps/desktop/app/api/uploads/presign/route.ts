@@ -6,7 +6,7 @@
  * Not found outside hosted mode.
  */
 
-import { handlePresign, handleUploadPolicy, isHosted, withUser } from "@orbitutor/server/server/index.ts";
+import { handlePresign, handleUploadPolicy, isHosted, withUser } from "../../../../src/server/hosted/index.ts";
 
 export const dynamic = "force-dynamic";
 

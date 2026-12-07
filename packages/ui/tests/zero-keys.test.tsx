@@ -13,6 +13,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { hasProviderKey, strongKeyless, ZeroKeysPill } from "../src/components/setup-cta.tsx";
 import type { ModelCatalogResponse } from "@orbitutor/core";
 import { SetupKeysBody } from "../src/components/setup-dialog.tsx";
+import { AppFactsProvider } from "../src/providers.tsx";
 import { DICTATION_KEYLESS, DEEPGRAM_KEY_ID } from "../src/components/dictation.tsx";
 import type { AuthKeyStatus } from "@orbitutor/core/auth-keys";
 import type { ProviderKeyInfo } from "../src/components/settings/keys-section.tsx";
@@ -73,8 +74,10 @@ describe("SetupKeysBody — stage 1's self-contained first-key screen", () => {
 	};
 
 	it("before a pick: the provider trigger, no key input yet", () => {
+		// The app's ChatGPT row (a slot; the desktop's real one is tested in apps/desktop).
+		const ChatGPTConnection = () => createElement("button", { "data-testid": "chatgpt-login" }, "Connect");
 		const html = renderToStaticMarkup(
-			createElement(SetupKeysBody, { ...base, providers: PROVIDERS, provider: null }),
+			createElement(AppFactsProvider, { facts: {}, slots: { ChatGPTConnection }, children: createElement(SetupKeysBody, { ...base, providers: PROVIDERS, provider: null }) }),
 		);
 		assert.ok(html.indexOf('data-testid="setup-key-provider"') < html.indexOf('data-testid="chatgpt-login"'), "API keys remain primary, ChatGPT is secondary");
 		assert.doesNotMatch(html, /chatgpt-privacy-notice|OpenAI privacy|Manage usage/);

@@ -16,9 +16,10 @@
  * On the desktop (`ORBITUTOR_HOSTED` unset) every capability is "on" and
  * nothing is refused: desktop behaviour is unchanged.
  *
- * Pure: no `node:` import, no store access, so `proxy.ts`, the agent layer
- * and the client (types only) can all import it.
+ * Pure: no `node:` import, no store access, so `proxy.ts` and the client
+ * (types only) can import it.
  */
+import type { CapabilityGate } from "@orbitutor/server/capabilities.ts";
 import { isHosted } from "./mode.ts";
 
 /** "on": offered. "off": absent from the web app (hidden, routes 404).
@@ -87,6 +88,16 @@ export function isHostedCapabilityError(error: unknown): error is HostedCapabili
 export function assertHostedCapability(id: CapabilityId): void {
 	if (!hostedCapabilityOn(id)) throw new HostedCapabilityError(id);
 }
+
+const isCapabilityId = (id: string): id is CapabilityId => Object.hasOwn(HOSTED_CAPABILITIES, id);
+
+/** The capability gate hooks.ts installs in the server package
+ * (`configureCapabilityGate`, packages/server/HOOKS.md): the package's entry
+ * functions ask this table. An id outside it is on. */
+export const hostedCapabilityGate: CapabilityGate = {
+	isOn: (id) => !isCapabilityId(id) || hostedCapabilityOn(id),
+	refusal: (id) => new HostedCapabilityError(id as CapabilityId),
+};
 
 /** One out-of-scope API route. `file` is the route module that serves it
  *  (tests fail when it disappears); `methods` absent = every method. A

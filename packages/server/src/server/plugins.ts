@@ -19,11 +19,7 @@ import type { AgentBuildOptions } from "../agent/teacher-agent.ts";
 import { stores } from "./stores.ts";
 import { isTurnRunning } from "./turn-liveness.ts";
 import { compactionInFlight } from "./compaction.ts";
-import { isHosted } from "../../../../apps/desktop/src/server/hosted/mode.ts";
-import { ensureHostedEventScope } from "../../../../apps/desktop/src/server/hosted/event-scope.ts";
-import { requireUser } from "../../../../apps/desktop/src/server/hosted/user-context.ts";
-import { getLoadedUserData } from "../../../../apps/desktop/src/server/hosted/user-data.ts";
-import { pluginDataRoot, syncPluginData } from "../../../../apps/desktop/src/server/hosted/scratch.ts";
+import { pluginScope, type PluginPaths, type PluginScopeInstance } from "./plugin-scope.ts";
 import type { PluginTransportHost } from "./plugin-transport.ts";
 
 export const pluginDirectory = path.join(/* turbopackIgnore: true */ PATHS.data, "plugins");
@@ -37,53 +33,34 @@ type Host = ReturnType<typeof createPluginHost>;
 interface Runtime { host: Host; ready: Promise<void> }
 interface PluginGlobal {
 	__lhPlugins?: Runtime;
-	/** Hosted mode: one runtime per loaded user (userId → runtime). */
+	/** Scoped runtimes (plugin-scope.ts): scope id → runtime. */
 	__lhHostedPlugins?: Map<string, Runtime>;
 }
-interface PluginPaths {
-	/** Community packages; plugins-state.json sits beside it. */
-	directory: string;
-	/** Core plugin data. */
-	dataDirectory: string;
-	/** The learning-data facade's directory. */
-	learningDirectory: string;
-	/** Hosted: the user's scratch dir (plugin data is mirrored from it to R2). */
-	scratchDir?: string;
-}
 
-/** Desktop: the data dir, as before. Hosted: the current user's scratch
- * directory on this machine (hosted/user-data.ts), so no plugin state,
- * enablement or data is shared between users. Core plugin data lives at
- * `<scratch>/plugins/<pluginId>/` (hosted/scratch.ts mirrors it to R2), so
- * the community package directory is `<scratch>/community` and
- * plugins-state.json sits at `<scratch>/plugins-state.json`. */
+/** The process-wide runtime's paths: the data dir, as before. A scoped
+ * runtime's come from the installed plugin scope (plugin-scope.ts), so no
+ * plugin state, enablement or data is shared between scopes. */
 function pluginPaths(): PluginPaths {
-	if (!isHosted()) return { directory: pluginDirectory, dataDirectory: core.dataDirectory, learningDirectory: PATHS.data };
-	const { scratchDir } = getLoadedUserData(requireUser().userId);
-	return {
-		directory: path.join(/* turbopackIgnore: true */ scratchDir, "community"),
-		dataDirectory: pluginDataRoot(scratchDir),
-		learningDirectory: scratchDir,
-		scratchDir,
-	};
+	if (!pluginScope().scoped()) return { directory: pluginDirectory, dataDirectory: core.dataDirectory, learningDirectory: PATHS.data };
+	return pluginScope().current().paths();
 }
 
-/** Hosted: mirror the user's plugin data to R2 after a plugin backend call
- * (awaited, like a flush). Desktop: nothing. */
+/** Scoped: the scope's sync after a plugin backend call (awaited, like a
+ * flush). Process-wide: nothing. */
 async function syncAfterPluginCall<T>(work: () => Promise<T>): Promise<T> {
-	if (!isHosted()) return work();
-	const { userId } = requireUser();
+	if (!pluginScope().scoped()) return work();
+	const instance = pluginScope().current();
 	try {
 		return await work();
 	} finally {
-		await syncPluginData(userId, { scratchDir: getLoadedUserData(userId).scratchDir });
+		await instance.syncAfterCall();
 	}
 }
 
 function readMetadata(name: "render-settings.json" | "format.json"): unknown {
 	stores.graphFormatStore.assertGraphFormat();
-	if (isHosted()) {
-		// Hosted graph metadata lives in the user's stores, never on this disk.
+	if (pluginScope().scoped()) {
+		// A scoped runtime's graph metadata lives in the stores, never on this disk.
 		if (name === "render-settings.json") return stores.renderSettingsStore.readRenderSettings();
 		return stores.graphFormatStore.readGraphFormat();
 	}
@@ -91,14 +68,12 @@ function readMetadata(name: "render-settings.json" | "format.json"): unknown {
 	catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return null; throw error; }
 }
 
-/** Build one plugin runtime over `paths`. `userId` (hosted) limits the
- * plugins' event subscriptions to that user's events. */
-function createRuntime(paths: PluginPaths, userId?: string): Runtime {
-	// Hosted: background plugin work (agents, workers) mirrors the user's
-	// plugin data to R2 when it changes state; not awaited by anyone.
-	const backgroundSync = userId === undefined || paths.scratchDir === undefined ? () => {} : () => {
-		void syncPluginData(userId, { scratchDir: paths.scratchDir }).catch((error: unknown) => console.error("[plugins] syncing plugin data failed:", error));
-	};
+/** Build one plugin runtime over `paths`. A scoped runtime (`instance`)
+ * receives only the events stamped with its scope id. */
+function createRuntime(paths: PluginPaths, instance?: PluginScopeInstance): Runtime {
+	// Scoped: background plugin work (agents, workers) runs the scope's sync
+	// when it changes state; not awaited by anyone.
+	const backgroundSync = instance === undefined ? () => {} : () => instance.syncInBackground();
 	const coreForUser = { ...core, dataDirectory: paths.dataDirectory };
 	const coreData = { directory: paths.dataDirectory, ids: core.ids };
 	const learning = createPluginLearningData({
@@ -140,14 +115,14 @@ function createRuntime(paths: PluginPaths, userId?: string): Runtime {
 				},
 			};
 		},
-		// Hosted: only this user's events (the emitter's stamped scope).
-		subscribeEvents: userId === undefined ? subscribe : listener => subscribe(listener, { scope: scope => scope === userId }),
+		// Scoped: only this scope's events (the emitter's stamped scope).
+		subscribeEvents: instance === undefined ? subscribe : listener => subscribe(listener, { scope: scope => scope === instance.id }),
 		onChange: () => emit("plugins-changed", {}),
 		onNotification: (notification) => emit("plugin-message", notification),
 	});
 	// Defer recovery/activation until the runtime holder is published.
 	const ready = Promise.resolve().then(async () => {
-		// Process-wide seam; it resolves the current user's paths per call.
+		// Process-wide seam; it resolves the current scope's paths per call.
 		setPluginJobRecovery(job => recoverPluginBackgroundJob(job, {
 			jobStore: stores.jobStore, deliver: deliverJobResult,
 			readTask: (pluginId, taskId, requestId) => {
@@ -168,26 +143,25 @@ function createRuntime(paths: PluginPaths, userId?: string): Runtime {
 
 /** Single composition for every Next entry. Importing this module does not load
  * plugin code or touch plugin storage; instrumentation (or a route) initializes it.
- * Hosted: the current user's runtime, created on first use (or by
- * `initializePlugins()` at user load) and disposed by `disposeUserPlugins`. */
+ * Scoped (plugin-scope.ts): the current scope's runtime, created on first use
+ * (or by `initializePlugins()` at user load) and disposed by `disposeUserPlugins`. */
 function runtime(): Runtime {
 	const global = globalThis as typeof globalThis & PluginGlobal;
-	if (!isHosted()) {
+	if (!pluginScope().scoped()) {
 		if (global.__lhPlugins) return global.__lhPlugins;
 		global.__lhPlugins = createRuntime(pluginPaths());
 		return global.__lhPlugins;
 	}
-	const { userId } = requireUser();
-	ensureHostedEventScope(); // the runtime's subscriptions filter on the stamp
+	const instance = pluginScope().current(); // throws without a request context
 	const runtimes = global.__lhHostedPlugins ??= new Map();
-	let existing = runtimes.get(userId);
-	if (!existing) runtimes.set(userId, existing = createRuntime(pluginPaths(), userId));
+	let existing = runtimes.get(instance.id);
+	if (!existing) runtimes.set(instance.id, existing = createRuntime(instance.paths(), instance));
 	return existing;
 }
 
-/** Hosted eviction hook: dispose `userId`'s plugin runtime (aborting its
- * activations, agents and workers) and forget it. Resolves at once when the
- * user has none. Desktop never calls it. */
+/** Eviction hook of a scoped app: dispose scope `userId`'s plugin runtime
+ * (aborting its activations, agents and workers) and forget it. Resolves at
+ * once when it has none. The desktop never calls it. */
 export async function disposeUserPlugins(userId: string): Promise<void> {
 	const runtimes = (globalThis as typeof globalThis & PluginGlobal).__lhHostedPlugins;
 	const existing = runtimes?.get(userId);
@@ -204,11 +178,10 @@ export async function getPluginHost(): Promise<Host> {
 	return host;
 }
 /** Await startup once; actual factories run synchronously during per-turn Agent construction.
- * Hosted: each plugin tool call mirrors the user's plugin data to R2 before
- * its result returns. */
+ * Scoped: each plugin tool call runs the scope's sync before its result returns. */
 export async function getPluginAgentContributions(): Promise<NonNullable<AgentBuildOptions["pluginContributions"]>> {
 	const contributions = (await getPluginHost()).agentContributions;
-	if (!isHosted()) return contributions;
+	if (!pluginScope().scoped()) return contributions;
 	return (context, reservedToolNames) => {
 		const result = contributions(context, reservedToolNames);
 		return {
@@ -225,12 +198,11 @@ export async function getPluginAgentContributions(): Promise<NonNullable<AgentBu
 export async function getPluginQuestionTypeResolver(): Promise<Host["resolveQuestionType"]> {
 	return (await getPluginHost()).resolveQuestionType;
 }
-/** The transport's host. Hosted: every backend call (operations, enable,
- * refresh, document conversion) mirrors plugin data to R2 before the
- * response. */
+/** The transport's host. Scoped: every backend call (operations, enable,
+ * refresh, document conversion) runs the scope's sync before the response. */
 async function getTransportHost(): Promise<PluginTransportHost> {
 	const host = await getPluginHost();
-	if (!isHosted()) return host;
+	if (!pluginScope().scoped()) return host;
 	return {
 		list: () => host.list(),
 		conflicts: () => host.conflicts(),
@@ -241,4 +213,4 @@ async function getTransportHost(): Promise<PluginTransportHost> {
 		convertDocument: (id, request) => syncAfterPluginCall(() => host.convertDocument(id, request)),
 	};
 }
-export const pluginTransport = createPluginTransport({ getHost: getTransportHost, directory: pluginDirectory, hideDirectory: isHosted });
+export const pluginTransport = createPluginTransport({ getHost: getTransportHost, directory: pluginDirectory, hideDirectory: () => pluginScope().scoped() });

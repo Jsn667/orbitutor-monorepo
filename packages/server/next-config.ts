@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import type { NextConfig } from "next";
-import { MAX_IMPORT_BODY_BYTES } from "./src/lib/notes-import-limits.ts";
+import { MAX_IMPORT_BODY_BYTES } from "@orbitutor/core/notes-import-limits";
 
 /**
  * The Next config every app that serves @orbitutor/server's routes needs

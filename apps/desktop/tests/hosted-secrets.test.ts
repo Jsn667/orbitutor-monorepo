@@ -29,11 +29,13 @@ fs.mkdirSync(process.env.HOME, { recursive: true });
 fs.mkdirSync(process.env.LH_DATA_DIR, { recursive: true });
 fs.writeFileSync(process.env.LH_AUTH_FILE, "{}");
 
+await import("./helpers/hosted-hooks.ts"); // first: the server package hooks (src/server/hosted/hooks.ts)
 // The desktop boot registers the Claude Code provider (after LH_DATA_DIR is set).
 const { bootDesktop } = await import("../src/server/boot.ts");
 bootDesktop();
 const keys = await import("@orbitutor/server/server/keys.ts");
-const { piModels, piEngineForSpec, openRouterApiKey, configureHostedModels } = await import("@orbitutor/server/agent/models.ts");
+const { piModels, piEngineForSpec, openRouterApiKey } = await import("@orbitutor/server/agent/models.ts");
+const { configureHostedModels } = await import("../src/server/hosted/models.ts");
 const { assertHostedBootEnv, installHostedSecrets, releaseUserSecrets, HostedBootEnvError } = await import("../src/server/hosted/secrets.ts");
 const { runAsUser } = await import("../src/server/hosted/user-context.ts");
 const { registerUserData, unregisterUserData } = await import("../src/server/hosted/user-data.ts");

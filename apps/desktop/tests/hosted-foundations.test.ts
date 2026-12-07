@@ -19,6 +19,7 @@ fs.mkdirSync(process.env.HOME, { recursive: true });
 fs.mkdirSync(process.env.LH_DATA_DIR, { recursive: true });
 fs.writeFileSync(process.env.LH_AUTH_FILE, "{}");
 
+await import("./helpers/hosted-hooks.ts"); // first: the server package hooks (src/server/hosted/hooks.ts)
 const { SETTINGS_FILE } = await import("@orbitutor/server/config.ts");
 const { isHosted } = await import("../src/server/hosted/mode.ts");
 const { runAsUser, currentUser, requireUser } = await import("../src/server/hosted/user-context.ts");
@@ -106,7 +107,7 @@ describe("desktop stores (ORBITUTOR_HOSTED unset)", () => {
 		assert.equal(desktopStores.authStore, authStore);
 		assert.equal(desktopStores.settingsStore, settingsStore);
 		assert.equal(server.stores, stores);
-		assert.equal(server.activeStores, activeStores);
+		assert.equal(server.activeStores(), desktopStores, "the package resolves through the installed store scope");
 	});
 
 	it("delegate every adapter method", () => {

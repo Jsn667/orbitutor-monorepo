@@ -56,7 +56,7 @@ import { KeyboardSection } from "./keyboard-section.tsx";
 import { PluginsSection } from "./plugins-section.tsx";
 import { PluginSettingsPage } from "./plugin-settings-page.tsx";
 import { usePlugins } from "#ui/components/plugins.tsx";
-import { useAppSlots } from "#ui/components/app-slots.tsx";
+import { useAppSlots } from "#ui/providers.tsx";
 import { subscriptionsAvailable, useCapabilities } from "#ui/components/capabilities.tsx";
 
 /** Owner (2026-09-20): hints earn their place — mechanics-explaining

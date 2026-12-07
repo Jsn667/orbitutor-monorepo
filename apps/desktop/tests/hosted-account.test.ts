@@ -33,6 +33,7 @@ fs.mkdirSync(process.env.LH_DATA_DIR, { recursive: true });
 
 // Route modules first, before hosted mode turns on (the server barrel's boot
 // reads desktop settings).
+await import("./helpers/hosted-hooks.ts"); // first: the server package hooks (src/server/hosted/hooks.ts)
 const exportRoute = await import("../app/api/account/export/route.ts");
 const deleteRoute = await import("../app/api/account/delete/route.ts");
 const { startTestDb } = await import("./helpers/hosted-pg.ts");

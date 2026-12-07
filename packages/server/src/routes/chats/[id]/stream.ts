@@ -20,6 +20,6 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
 	if (!getChat(id)) return Response.json({ error: "Unknown chat" }, { status: 404 });
 	const handle = runningTurn(id);
 	if (!handle) return settledTurnResponse(id);
-	// Hosted: 15 s pings and the drain's close (desktop: unchanged).
+	// The installed stream scope may wrap it (stream-scope.ts; default: unchanged).
 	return turnStreamResponse(piTurnResponse(handle));
 }

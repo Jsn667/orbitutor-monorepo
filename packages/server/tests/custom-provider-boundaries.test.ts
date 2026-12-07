@@ -149,13 +149,13 @@ test("empty DELETE streams normalize consistently without accepting malformed JS
 });
 test("an app's trusted client replaces the Origin rule (the API request policy hook)", async () => {
 	// The desktop's own policy (its window capability) is tested in apps/desktop.
-	const { configureApiRequestPolicy } = await import("../src/server/api-request-policy.ts");
-	configureApiRequestPolicy({ refusal: () => undefined, trustedClient: (request) => request.headers.get("x-trusted-client") === "yes" });
+	const { configureApiTrustedClient } = await import("../src/server/api-request-policy.ts");
+	configureApiTrustedClient((request) => request.headers.get("x-trusted-client") === "yes");
 	try {
 		assert.equal((await mutate({}, "DELETE")).status, 403);
 		assert.equal((await mutate(undefined, "DELETE", { origin: "null", "x-trusted-client": "yes" })).status, 200);
 	} finally {
-		configureApiRequestPolicy(undefined);
+		configureApiTrustedClient(undefined);
 	}
 });
 test("forbidden URL components are rejected before probing", async () => {

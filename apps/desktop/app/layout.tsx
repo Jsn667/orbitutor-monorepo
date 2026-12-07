@@ -11,8 +11,10 @@ import UpdateBanner from "@/components/update-banner.tsx";
 import { DesktopSlots } from "@/components/desktop-slots.tsx";
 import { PluginsProvider } from "@orbitutor/ui/components/plugins.tsx";
 import { CapabilitiesProvider } from "@orbitutor/ui/components/capabilities.tsx";
-import { HostedProvider } from "@orbitutor/ui/components/hosted/hosted-context.tsx";
-import { capabilityStates, defaultThemeBoot, hostedSessionUser, isHosted, optionalPageUser, readThemeBoot, withPageUser } from "@orbitutor/server/server/index.ts";
+import { HostedProvider } from "../components/hosted/hosted-context.tsx";
+import { HostedAppFacts } from "../components/hosted/hosted-app-facts.tsx";
+import { defaultThemeBoot, readThemeBoot } from "@orbitutor/server/server/index.ts";
+import { capabilityStates, hostedSessionUser, isHosted, optionalPageUser, withPageUser } from "../src/server/hosted/index.ts";
 
 // Chrome = JetBrains Mono, teaching prose = Source Sans 3, titles = CMU
 // Serif (the bundled lh-cmu @font-face in globals.css — no CDN).
@@ -56,9 +58,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 				 and pages all subscribe as the polls retire (push S3, 2026-10-02). */}
 			{/* Hosted capability gating (WS7): what this mode offers, read once. */}
 			<CapabilitiesProvider capabilities={capabilityStates()}>
-			{/* The desktop's own UI in the shared screens' slots. */}
-			<DesktopSlots>
 			<HostedProvider hosted={hosted} user={user}>
+			<HostedAppFacts hosted={hosted}>
+			{/* The desktop's own UI in the shared screens' slots (added to the hosted ones). */}
+			<DesktopSlots>
 			{signedIn ? (
 			<ServerEventsProvider>
 				<PluginsProvider>
@@ -78,8 +81,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 					<main className="min-w-0 flex-1">{children}</main>
 				</AppearanceProvider>
 			)}
-			</HostedProvider>
 			</DesktopSlots>
+			</HostedAppFacts>
+			</HostedProvider>
 			{/* Auto-update banner (Wave C): fixed card, Electron-only pushes. */}
 			<UpdateBanner />
 			</CapabilitiesProvider>

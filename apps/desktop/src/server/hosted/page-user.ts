@@ -40,7 +40,7 @@ const pageUser = cache(async (): Promise<UserContext | null> => {
 });
 
 /** The signed-in user's display fields (name, email, image) for the hosted
- * UI (components/hosted/hosted-context.tsx), or undefined. */
+ * UI (apps/desktop/components/hosted/hosted-context.tsx), or undefined. */
 export async function hostedSessionUser(): Promise<{ name: string | null; email: string | null; image: string | null } | undefined> {
 	if (!isHosted()) return undefined;
 	const { session } = await pageSession();

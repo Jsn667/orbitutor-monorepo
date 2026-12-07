@@ -26,6 +26,7 @@ import { KEYBOARD_ACTIONS } from "@orbitutor/core";
 import { DictationLanguageSetting } from "../src/components/dictation-language.tsx";
 import { SettingsMenuTrigger } from "../src/components/settings/controls.tsx";
 import { SubscriptionConnections } from "../src/components/settings/subscription-connections.tsx";
+import { AppFactsProvider } from "../src/providers.tsx";
 
 function renderToStaticMarkup(node: React.ReactNode) {
 	return renderStatic(<InteractionLayersProvider>{node}</InteractionLayersProvider>);
@@ -107,7 +108,7 @@ describe("SettingsDialog (the designed surface, SSR)", () => {
 describe("the shared settings dropdown trigger", () => {
 	it("Agent, Appearance and dictation use the same compact dark mono trigger", () => {
 		const surfaces = [
-			[renderToStaticMarkup(<AgentSection agent={undefined} models={undefined} graph={undefined} onSectionChange={() => true} onModelsChange={() => {}} />), "slot-model-strong"],
+			[renderToStaticMarkup(<AgentSection agent={undefined} models={undefined} graph={undefined} onSectionChange={() => true} onModelsChange={() => {}} compaction={undefined} onCompactionChange={() => true} />), "slot-model-strong"],
 			[renderToStaticMarkup(<AppearanceSection appearance={undefined} onSectionChange={() => true} />), "font-trigger"],
 			[renderToStaticMarkup(<DictationLanguageSetting />), "dictation-language"],
 		] as const;
@@ -138,15 +139,13 @@ describe("Providers settings-label typography", () => {
 		assert.ok(tagOf(html, "dictation-language").includes("font-ui text-xs"));
 	});
 
-	it("only Providers subscription labels use sans; setup labels retain their compact mono styling", () => {
-		const settings = renderToStaticMarkup(<SubscriptionConnections />);
-		const setup = renderToStaticMarkup(<SubscriptionConnections setup />);
-		for (const label of ["ChatGPT", "GitHub Copilot", "Grok"]) {
-			assert.ok(settings.includes(`<span class="font-prose text-(length:--lh-prose-size) text-foreground">${label}</span>`), `${label}: settings sans label`);
-			assert.ok(setup.includes(`<span class="font-ui text-xs text-foreground">${label}</span>`), `${label}: unchanged setup label`);
-		}
-		assert.equal((settings.match(/>Connect<\/button>/g) ?? []).length, 3);
-		assert.equal((setup.match(/>Connect<\/button>/g) ?? []).length, 3);
+	it("Subscriptions rows pass the settings sans label class to the app's rows; setup passes none (compact mono)", () => {
+		const Row = ({ labelClassName }: { labelClassName?: string }) => <span data-testid="row" className={labelClassName ?? "compact"} />;
+		const slots = { ChatGPTConnection: Row, NativeSubscriptionConnection: Row };
+		const settings = renderToStaticMarkup(<AppFactsProvider facts={{}} slots={slots}><SubscriptionConnections /></AppFactsProvider>);
+		const setup = renderToStaticMarkup(<AppFactsProvider facts={{}} slots={slots}><SubscriptionConnections setup /></AppFactsProvider>);
+		assert.equal((settings.match(/class="font-prose text-\(length:--lh-prose-size\) text-foreground"/g) ?? []).length, 3);
+		assert.equal((setup.match(/class="compact"/g) ?? []).length, 3);
 	});
 });
 
@@ -156,7 +155,7 @@ describe("AgentSection (thin SSR)", () => {
 			const html = renderToStaticMarkup(<AgentSection
 				agent={undefined} models={undefined} graph={undefined}
 				compaction={includeReasoning === undefined ? undefined : { thresholdTokens: 120_000, includeReasoning }}
-				onSectionChange={() => {}} onModelsChange={() => {}} onCompactionChange={() => {}}
+				onSectionChange={() => true} onModelsChange={() => {}} onCompactionChange={() => true}
 			/>);
 			const context = html.split('data-testid="group-context"')[1]?.split('data-testid="group-prompts"')[0] ?? "";
 			const toggle = tagOf(context, "toggle-include-reasoning-in-token-estimates-openai-responses-only-");
@@ -184,7 +183,7 @@ describe("AgentSection (thin SSR)", () => {
 	});
 
 	it("renders the three model SLOT rows (slots-only, fix wave: unpicked reads —, no Default option)", () => {
-		const html = renderToStaticMarkup(<AgentSection agent={undefined} models={undefined} graph={undefined} onSectionChange={() => true} onModelsChange={() => {}} />);
+		const html = renderToStaticMarkup(<AgentSection agent={undefined} models={undefined} graph={undefined} onSectionChange={() => true} onModelsChange={() => {}} compaction={undefined} onCompactionChange={() => true} />);
 		for (const slot of ["strong", "cheap", "vision"]) {
 			assert.ok(html.includes(`data-testid="slot-row-${slot}"`), slot);
 			// The shared model-picker dropdown as the opened menu (owner,
@@ -210,26 +209,26 @@ describe("AgentSection (thin SSR)", () => {
 	});
 
 	it("the search-engine row renders with its live reason (search wave 2026-09-20)", () => {
-		const html = renderToStaticMarkup(<AgentSection agent={undefined} models={undefined} graph={undefined} onSectionChange={() => true} onModelsChange={() => {}} />);
+		const html = renderToStaticMarkup(<AgentSection agent={undefined} models={undefined} graph={undefined} onSectionChange={() => true} onModelsChange={() => {}} compaction={undefined} onCompactionChange={() => true} />);
 		assert.ok(html.includes('data-testid="search-engine-row"'), "the row");
 		assert.ok(html.includes('data-testid="search-engine-trigger"'), "the trigger");
 		// SSR: /api/search never fired → no reason line yet, trigger reads Automatic
 		assert.ok(html.includes("Automatic"), "unset engine reads Automatic");
 		// the explicit preference shows the chosen engine in the trigger
 		const html2 = renderToStaticMarkup(
-			<AgentSection agent={{ search: { engine: "tavily" } }} models={undefined} graph={undefined} onSectionChange={() => true} onModelsChange={() => {}} />,
+			<AgentSection agent={{ search: { engine: "tavily" } }} models={undefined} graph={undefined} onSectionChange={() => true} onModelsChange={() => {}} compaction={undefined} onCompactionChange={() => true} />,
 		);
 		assert.ok(html2.includes("Tavily"), "pinned engine visible in the trigger");
 		const exa = renderToStaticMarkup(
-			<AgentSection agent={{ search: { engine: "exa" } }} models={undefined} graph={undefined} onSectionChange={() => {}} onModelsChange={() => {}} />,
+			<AgentSection agent={{ search: { engine: "exa" } }} models={undefined} graph={undefined} onSectionChange={() => true} onModelsChange={() => {}} compaction={undefined} onCompactionChange={() => true} />,
 		);
 		assert.ok(exa.includes("Exa"), "an Exa pin retains its label in the trigger");
 		const html3 = renderToStaticMarkup(
-			<AgentSection agent={{ search: { engine: "firecrawl" } }} models={undefined} graph={undefined} onSectionChange={() => {}} onModelsChange={() => {}} />,
+			<AgentSection agent={{ search: { engine: "firecrawl" } }} models={undefined} graph={undefined} onSectionChange={() => true} onModelsChange={() => {}} compaction={undefined} onCompactionChange={() => true} />,
 		);
 		assert.ok(html3.includes("Firecrawl"), "a Firecrawl pin reads by its label");
 		const ollama = renderToStaticMarkup(
-			<AgentSection agent={{ search: { engine: "ollama" } }} models={undefined} graph={undefined} onSectionChange={() => {}} onModelsChange={() => {}} />,
+			<AgentSection agent={{ search: { engine: "ollama" } }} models={undefined} graph={undefined} onSectionChange={() => true} onModelsChange={() => {}} compaction={undefined} onCompactionChange={() => true} />,
 		);
 		assert.ok(ollama.includes("Ollama"), "an Ollama pin reads by its label");
 	});
@@ -237,7 +236,7 @@ describe("AgentSection (thin SSR)", () => {
 	it("the prober graph-tools row: FIRST in the Tools group, default ON, its own key (wave 7)", () => {
 		// Default state: graph on, graphTools absent → ON, the describing
 		// hint rides (the search-row hint discipline).
-		const html = renderToStaticMarkup(<AgentSection agent={undefined} models={undefined} graph={undefined} onSectionChange={() => true} onModelsChange={() => {}} />);
+		const html = renderToStaticMarkup(<AgentSection agent={undefined} models={undefined} graph={undefined} onSectionChange={() => true} onModelsChange={() => {}} compaction={undefined} onCompactionChange={() => true} />);
 		const toolsGroup = html.split('data-testid="group-tools"')[1] ?? "";
 		const rows = [...toolsGroup.matchAll(/data-testid="(graph-tools-row|tool-row-\w+)"/g)].map((m) => m[1]);
 		assert.equal(rows[0], "graph-tools-row", "graph tools is the FIRST row of the Tools group");
@@ -250,7 +249,7 @@ describe("AgentSection (thin SSR)", () => {
 
 	it("graph disabled dims the graph-tools row with the honest hint (the predicate composes)", () => {
 		const html = renderToStaticMarkup(
-			<AgentSection agent={undefined} models={undefined} graph={{ enabled: false }} onSectionChange={() => true} onModelsChange={() => {}} />,
+			<AgentSection agent={undefined} models={undefined} graph={{ enabled: false }} onSectionChange={() => true} onModelsChange={() => {}} compaction={undefined} onCompactionChange={() => true} />,
 		);
 		const row = html.split('data-testid="graph-tools-row"')[1]?.split('data-testid="tool-row-')[0] ?? "";
 		assert.ok(row.includes("opacity-40"), "row dims when the graph is off");
@@ -260,7 +259,7 @@ describe("AgentSection (thin SSR)", () => {
 
 	it("an explicit graphTools off shows stored-off (the record never lies)", () => {
 		const html = renderToStaticMarkup(
-			<AgentSection agent={{ graphTools: { enabled: false } }} models={undefined} graph={undefined} onSectionChange={() => true} onModelsChange={() => {}} />,
+			<AgentSection agent={{ graphTools: { enabled: false } }} models={undefined} graph={undefined} onSectionChange={() => true} onModelsChange={() => {}} compaction={undefined} onCompactionChange={() => true} />,
 		);
 		const row = html.split('data-testid="graph-tools-row"')[1] ?? "";
 		assert.ok(row.includes('aria-checked="false"'), "stored-off renders off");
@@ -268,12 +267,12 @@ describe("AgentSection (thin SSR)", () => {
 
 	it("renders the owner's FINAL tool list — research, demo, visual, pdf", () => {
 		assert.deepEqual([...TOGGLE_TOOLS], ["research", "demo", "visual", "pdf"]);
-		const html = renderToStaticMarkup(<AgentSection agent={undefined} models={undefined} graph={undefined} onSectionChange={() => true} onModelsChange={() => {}} />);
+		const html = renderToStaticMarkup(<AgentSection agent={undefined} models={undefined} graph={undefined} onSectionChange={() => true} onModelsChange={() => {}} compaction={undefined} onCompactionChange={() => true} />);
 		for (const id of TOGGLE_TOOLS) assert.ok(html.includes(`data-testid="tool-row-${id}"`), id);
 	});
 
 	it("tools default ON (absent key = enabled)", () => {
-		const html = renderToStaticMarkup(<AgentSection agent={undefined} models={undefined} graph={undefined} onSectionChange={() => true} onModelsChange={() => {}} />);
+		const html = renderToStaticMarkup(<AgentSection agent={undefined} models={undefined} graph={undefined} onSectionChange={() => true} onModelsChange={() => {}} compaction={undefined} onCompactionChange={() => true} />);
 		for (const id of TOGGLE_TOOLS) {
 			assert.ok(tagOf(html, `toggle-tool-${id}`).includes('aria-checked="true"'), `${id} defaults on`);
 		}
@@ -284,8 +283,11 @@ describe("AgentSection (thin SSR)", () => {
 			<AgentSection
 				agent={{ tools: { demo: false } }}
 				models={{ strong: { model: { provider: "zai", id: "glm-4.7-flash" } } }}
+				graph={undefined}
+				compaction={undefined}
 				onSectionChange={() => true}
 				onModelsChange={() => {}}
+				onCompactionChange={() => true}
 			/>,
 		);
 		// The trigger shows the stored id even with no catalog loaded (a
@@ -296,7 +298,7 @@ describe("AgentSection (thin SSR)", () => {
 	});
 
 	it("prompts show the loading state under SSR (effects never fire)", () => {
-		const html = renderToStaticMarkup(<AgentSection agent={undefined} models={undefined} graph={undefined} onSectionChange={() => true} onModelsChange={() => {}} />);
+		const html = renderToStaticMarkup(<AgentSection agent={undefined} models={undefined} graph={undefined} onSectionChange={() => true} onModelsChange={() => {}} compaction={undefined} onCompactionChange={() => true} />);
 		assert.ok(html.includes("Loading prompt segments"));
 	});
 });
@@ -365,7 +367,7 @@ function renderAppearance(appearance: AppearanceSettings | undefined, customs: T
 	const theme = resolveTheme(appearance?.theme, customs);
 	return renderToStaticMarkup(
 		<AppearanceProvider initialAppearance={appearance} initialTheme={theme}>
-			<AppearanceSection appearance={appearance} onSectionChange={() => {}} />
+			<AppearanceSection appearance={appearance} onSectionChange={() => true} />
 		</AppearanceProvider>,
 	);
 }

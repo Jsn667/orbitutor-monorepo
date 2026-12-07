@@ -13,19 +13,20 @@
  * /auth/grant (their docs, token-based auth FAQ) — plain read/transcribe
  * keys return FORBIDDEN here.
  */
-import { isHosted, keyValue } from "#server/server/index.ts";
+import { keyValue, processEnvKeys } from "#server/server/index.ts";
 import { PROVIDER_KEY_MISSING_CODE } from "@orbitutor/core";
 
-/** Hosted: the user has not saved a Deepgram key. A 409 in the app's
- *  provider-key envelope (code provider_key_missing; the wording matches
- *  isProviderKeyRefusal), never the desktop's file-path advice. */
-const HOSTED_NO_KEY = "No Deepgram key is set — add one in Settings → Keys";
+/** Keys from the stores only (key-source.ts, e.g. per-user keys): the user
+ *  has not saved a Deepgram key. A 409 in the app's provider-key envelope
+ *  (code provider_key_missing; the wording matches isProviderKeyRefusal),
+ *  never the desktop's file-path advice. */
+const SAVED_KEY_MISSING = "No Deepgram key is set — add one in Settings → Keys";
 
 export async function GET() {
 	const key = keyValue("DEEPGRAM_API_KEY");
 	if (!key) {
-		if (isHosted()) {
-			return Response.json({ error: HOSTED_NO_KEY, message: HOSTED_NO_KEY, code: PROVIDER_KEY_MISSING_CODE }, { status: 409 });
+		if (!processEnvKeys()) {
+			return Response.json({ error: SAVED_KEY_MISSING, message: SAVED_KEY_MISSING, code: PROVIDER_KEY_MISSING_CODE }, { status: 409 });
 		}
 		return Response.json(
 			{ message: "No DEEPGRAM_API_KEY — add it to auth.json (desktop) or .env.local (dev)." },

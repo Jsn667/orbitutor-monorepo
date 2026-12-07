@@ -80,7 +80,7 @@ import { prettyModel } from "#ui/components/usage-format.ts";
 import { cn } from "#ui/lib/utils.ts";
 import { SettingsGroup, SettingsRow, SettingsMenuTrigger, SettingsSegmentedControl, Toggle, CommitInput } from "./controls.tsx";
 import { ModelMenuList, ThinkingMenuList } from "./model-menu";
-import { SubscriptionBackgroundAccess } from "#ui/components/app-slots.tsx";
+import { SubscriptionBackgroundAccess } from "#ui/components/settings/subscription-connections.tsx";
 
 /** One slot's display identity — the tier's roster as the row hint rides
  *  with the resolved default (owner: the hint ALWAYS names the default). */

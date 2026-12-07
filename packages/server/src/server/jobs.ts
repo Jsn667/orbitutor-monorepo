@@ -75,7 +75,7 @@ import { resolveConversationSpec } from "@orbitutor/core/settings-resolution";
 import { connectionBackgroundAllowed, isSubscriptionProvider, onSubscriptionChange } from "../agent/subscription-providers.ts";
 import { isTurnRunning } from "./turn-liveness.ts";
 import type { Agent } from "@earendil-works/pi-agent-core";
-import { eachTenant, tenantGlobal } from "../../../../apps/desktop/src/server/hosted/tenant.ts";
+import { eachRegistryScope, registryState } from "../agent/registry-scope.ts";
 
 /** Fires one server-side teacher turn: (chatId, input) → HTTP-ish status.
  *  Wave C: the input is the IDLE WAKE — every queued marker as the turn's
@@ -151,10 +151,10 @@ function wiring(): WakeState {
 }
 
 /** The delivery registries. Desktop: the same object as wiring(). Hosted:
- *  the current user's own (hosted/tenant.ts), so another user's chatId
+ *  the current user's own (agent/registry-scope.ts), so another user's chatId
  *  never reaches a queue, a steer or a live agent. */
 function state(): WakeState {
-	return tenantGlobal("__lhWakePipeline", freshState);
+	return registryState("__lhWakePipeline", freshState);
 }
 
 /** chat-handler wires this at module init: its adapter around handleChatRequest. */
@@ -647,9 +647,9 @@ async function pump(chatId: string): Promise<void> {
 
 // Connection changes are the only wake for consent-deferred automatic work.
 // No retry timer, inference, or API-key fallback is started while consent is off.
-// Hosted: re-enter every user that has delivery state (hosted/tenant.ts).
+// Scoped registries: re-enter every scope that has delivery state (agent/registry-scope.ts).
 wiring().stopConnectionWatch?.();
-wiring().stopConnectionWatch = onSubscriptionChange(() => eachTenant(() => {
+wiring().stopConnectionWatch = onSubscriptionChange(() => eachRegistryScope(() => {
 	const s = state();
 	for (const [chatId, agent] of s.liveAgents) {
 		if (!isSubscriptionProvider(agent.state?.model?.provider) || automaticFollowUpAllowed(chatId, agent)) continue;

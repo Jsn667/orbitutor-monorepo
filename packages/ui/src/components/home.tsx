@@ -20,8 +20,7 @@ import { PathInput } from "#ui/components/path-input.tsx";
 import { AttachFilesButton } from "#ui/components/attach-files-button.tsx";
 import { SessionStarter } from "#ui/components/start-session.ts";
 import type { TurnUsage } from "@orbitutor/core";
-import { useHosted } from "#ui/components/hosted/hosted-context.tsx";
-import { HostedOnboarding } from "#ui/components/hosted/onboarding.tsx";
+import { useAppSlots } from "#ui/providers.tsx";
 
 /**
  * Home — the knowledge graph is the main view, full-bleed edge to edge
@@ -168,10 +167,10 @@ export function Home({
 		}
 	};
 
-	// Hosted first run (WS10): onboarding instead of the setup gate; the
-	// hosted home is /chat/new, so finishing lands there.
-	const hosted = useHosted();
-	if (hosted && !configured) return <HostedOnboarding onDone={() => router.push("/chat/new")} />;
+	// The app's first-run slot (WS10): onboarding instead of the setup gate;
+	// finishing lands in a new chat.
+	const { Onboarding } = useAppSlots();
+	if (Onboarding && !configured) return <Onboarding onDone={() => router.push("/chat/new")} />;
 
 	return (
 		<div className="relative h-dvh">

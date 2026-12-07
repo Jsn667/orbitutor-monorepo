@@ -8,7 +8,7 @@
  */
 
 import { effectiveColors, isBuiltinThemeId, resolveTheme, themeVars, type AppearanceSettings, type Theme } from "@orbitutor/core";
-import { stores } from "../../../../apps/desktop/src/server/hosted/active-stores.ts";
+import { stores } from "./active-stores.ts";
 
 /** Everything the layout needs for a flash-free first paint. */
 export interface ThemeBoot {

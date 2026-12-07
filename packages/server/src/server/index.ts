@@ -31,7 +31,7 @@ export const {
 } = delegatingStores;
 export const { readSettings: readSettingsRecord, writeSettings: writeSettingsRecord } = delegatingStores.settingsStore;
 export { defaultThemeBoot, readThemeBoot, type ThemeBoot } from "./theme-boot.ts";
-export { capabilityStates } from "../../../../apps/desktop/src/server/hosted/capabilities.ts";
+export { assertCapability, capabilityOn, configureCapabilityGate, type CapabilityGate } from "../capabilities.ts";
 export { isValidSegmentPath } from "@orbitutor/core/prompt-segments";
 // The canonical segment discovery/resolution lives in the agent layer
 // (composition is an agent concern); the barrel re-exports it for the
@@ -43,6 +43,7 @@ export { effectivePromptSegments, allSegmentPaths, readPromptOverride } from "..
 // Importing this module runs the idempotent boot fill-gap — every consumer
 // keeps its plain process.env reads (that seam is the point).
 export * from "./keys.ts";
+export { configureKeySource, processEnvKeys, type KeySource } from "./key-source.ts";
 export * from "./search.ts";
 export const { authStore } = delegatingStores;
 export * from "./settings-body.ts";
@@ -66,22 +67,8 @@ export { pluginQuestionAvailabilityOf, reconcilePluginQuestionCompatibility, pre
 // No import side effects; the boot sync lives in stores.ts.
 export * from "./custom-provider.ts";
 export { customProviderGet, customProviderMutation } from "./custom-provider-http.ts";
-// Hosted mode (web app, WS1): the route wrapper, the sign-in page's provider
-// list and the Better Auth route handler. Auth code loads only when hosted.
-export { withUser } from "../../../../apps/desktop/src/server/hosted/with-user.ts";
-// Hosted server components (WS14): page reads as the signed-in user.
-export { hostedSessionUser, optionalPageUser, withPageUser } from "../../../../apps/desktop/src/server/hosted/page-user.ts";
-export { turnStreamResponse } from "../../../../apps/desktop/src/server/hosted/sse.ts";
-export { isHosted } from "../../../../apps/desktop/src/server/hosted/mode.ts";
-// Hosted 404 for ids the signed-in user does not own (no existence leak).
-export { foreignChatRefusal, foreignFolderRefusal } from "../../../../apps/desktop/src/server/hosted/foreign-ids.ts";
-export { signInButtons } from "../../../../apps/desktop/src/server/hosted/auth-providers.ts";
-export { hostedAuthHandler } from "../../../../apps/desktop/src/server/hosted/auth-handler.ts";
-export { handleSignInStart, SIGN_IN_START_PATH } from "../../../../apps/desktop/src/server/hosted/sign-in-start.ts";
-// Hosted uploads (web app, WS6): route-facing handlers.
-export { handleFinalize, handlePresign, handleUploadPolicy, readReadyUploads } from "../../../../apps/desktop/src/server/hosted/uploads.ts";
-export { handleFsUpload } from "../../../../apps/desktop/src/server/hosted/uploads-fs.ts";
-// Hosted account export and deletion (web app, WS11).
-export { handleAccountDelete, handleAccountExport } from "../../../../apps/desktop/src/server/hosted/account.ts";
-// Hosted health check (WS3): no auth, no database, no user data.
-export { drainRefusal, healthResponse } from "../../../../apps/desktop/src/server/hosted/shutdown.ts";
+// The app hooks (packages/server/HOOKS.md) the route handlers consult.
+export { turnStreamResponse, configureStreamScope, type StreamScope, type EventSubscriber } from "./stream-scope.ts";
+export { foreignChatRefusal, foreignFolderRefusal, configureOwnershipGates, type OwnershipGates } from "./ownership-gates.ts";
+export { drainRefusal, configureDrainRefusal, configureTurnHooks, type TurnHooks } from "./turn-hooks.ts";
+export { uploadReader, configureUploadIntake, type UploadIntake, type UploadReader, type UploadedFile } from "./upload-intake.ts";

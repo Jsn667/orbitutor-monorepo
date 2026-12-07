@@ -4,7 +4,7 @@ import path from "node:path";
  * Seam (spike WS20): where the chat records of the current request live.
  * Default (desktop): LH_DATA_DIR/chats, or ./data/chats. An app replaces it
  * at boot (the web app: the signed-in user's folder). This is the pattern
- * for every `isHosted()` branch: a desktop default in the shared package,
+ * of every hook in HOOKS.md: a desktop default in the shared package,
  * replaced by the app that needs something else, never a mode check.
  */
 type Resolver = () => string;

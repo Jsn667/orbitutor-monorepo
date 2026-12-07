@@ -15,6 +15,7 @@ import { UpdateSettings, updateStatusText, MANUAL_UPDATE_HINT, AUTO_UPDATE_HINT,
 import UpdateBanner from "../components/update-banner.tsx";
 import { SettingsDialogBody, SettingsDialogProvider } from "@orbitutor/ui/components/settings/settings-dialog.tsx";
 import nextConfig from "../next.config.ts";
+import { DesktopSlots } from "../components/desktop-slots.tsx";
 
 const dom = parseHTML("<html><body></body></html>");
 Object.assign(globalThis, { window: dom.window, document: dom.document, Element: dom.window.Element,
@@ -58,7 +59,7 @@ function bridge(initial = state(), snapshot = Promise.resolve(initial)) {
 async function mount(element: React.ReactElement) {
 	const host = document.createElement("div"); document.body.append(host);
 	const root = createRoot(host); roots.push({ root, host });
-	await act(async () => { root.render(<InteractionLayersProvider>{element}</InteractionLayersProvider>); });
+	await act(async () => { root.render(<DesktopSlots><InteractionLayersProvider>{element}</InteractionLayersProvider></DesktopSlots>); });
 	return host;
 }
 

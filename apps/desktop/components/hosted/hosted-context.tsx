@@ -10,7 +10,7 @@
  * Better Auth's `GET /api/auth/get-session` itself.
  */
 import { createContext, useContext } from "react";
-import { installBusyRetry } from "#ui/lib/busy-retry.ts";
+import { installBusyRetry } from "@orbitutor/ui/lib/busy-retry.ts";
 
 /** The display fields of Better Auth's user row the UI shows. */
 export interface HostedUser {

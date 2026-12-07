@@ -37,7 +37,7 @@ import {
 import { SettingsGroup } from "./controls.tsx";
 import { SubscriptionConnections, useSubscriptionRowsVisible } from "./subscription-connections.tsx";
 import { useCapabilities } from "#ui/components/capabilities.tsx";
-import { useAppSlots } from "#ui/components/app-slots.tsx";
+import { useAppSlots } from "#ui/providers.tsx";
 import { ProviderMenuList } from "./model-menu.tsx";
 import { useInteractionLayer, useInteractionLayers, useOptionalInteractionLayers } from "#ui/components/interaction-layers.tsx";
 import { isInteractionScopeEligible } from "#ui/components/plugin-input-focus.ts";

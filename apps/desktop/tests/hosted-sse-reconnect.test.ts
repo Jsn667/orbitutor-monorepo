@@ -16,6 +16,7 @@ process.env.LH_DATA_DIR = path.join(directory, "data");
 fs.mkdirSync(process.env.HOME, { recursive: true });
 fs.mkdirSync(process.env.LH_DATA_DIR, { recursive: true });
 
+await import("./helpers/hosted-hooks.ts"); // first: the server package hooks (src/server/hosted/hooks.ts)
 const { hostedSseResponse, turnStreamResponse, RECONNECT_FRAME } = await import("../src/server/hosted/sse.ts");
 const { closeSseClients, hasSseClients, resetShutdownStateForTests } = await import("../src/server/hosted/shutdown.ts");
 const { runAsUser } = await import("../src/server/hosted/user-context.ts");

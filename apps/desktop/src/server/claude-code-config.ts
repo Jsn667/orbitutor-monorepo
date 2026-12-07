@@ -1,11 +1,11 @@
 import { getClaudeBinary } from "../agent/claude-code/binary.ts";
-import { stores } from "./hosted/active-stores.ts";
-import { hostedCapabilityOn } from "./hosted/capabilities.ts";
+import { stores } from "@orbitutor/server/server/active-stores.ts";
+import { capabilityOn } from "@orbitutor/server/capabilities.ts";
 
 /** Fresh admission state, not a process-wide cache. Existing runs retain
  * their engines; only new chat/job/extraction/compaction admissions consult it. */
 export function claudeCodeEnabled(): boolean {
-	if (!hostedCapabilityOn("claudeCode")) return false; // Out of web v1 (WS7).
+	if (!capabilityOn("claudeCode")) return false; // Turned off by the app (capabilities.ts).
 	return stores.settingsStore.readSettings()?.claudeCode?.enabled === true;
 }
 
