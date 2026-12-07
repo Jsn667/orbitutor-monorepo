@@ -45,6 +45,7 @@
 		"@modelcontextprotocol/sdk": "1.32.1",
 		"@mozilla/readability": "^0.6.0",
 		"@orbitutor/core": "*",
+		"@orbitutor/server": "*",
 		"@radix-ui/react-focus-scope": "1.1.16",
 		"@radix-ui/react-popper": "1.3.7",
 		"@radix-ui/react-presence": "1.1.10",
