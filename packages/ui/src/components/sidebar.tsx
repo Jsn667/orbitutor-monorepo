@@ -33,8 +33,7 @@ import { HostContentRootContext, HostRouteLifetimeProvider } from "#ui/component
 import { isInteractionScopeEligible } from "#ui/components/plugin-input-focus.ts";
 import { InteractionLayersProvider, useInteractionLayers, useOptionalInteractionLayers } from "#ui/components/interaction-layers.tsx";
 import { StartupMessage, type StartupMessageOffer } from "#ui/components/startup-message.tsx";
-import { useHosted } from "#ui/components/hosted/hosted-context.tsx";
-import { AccountMenu } from "#ui/components/hosted/account-menu.tsx";
+import { useAppFacts, useAppSlots } from "#ui/providers.tsx";
 
 /**
  * Toggleable sidebar — NOT a modal drawer: no backdrop, no focus theft. It
@@ -105,13 +104,13 @@ declare global {
 }
 
 /*
- * Phone-width web app (WS10, hosted only): below HOSTED_DRAWER_BELOW the
+ * Phone widths (the app fact `sidebarDrawer`, WS10): below DRAWER_BELOW the
  * sidebar is an overlay drawer over the content instead of an inline column
  * (a 288px column would leave a phone almost nothing). The drawer starts
  * closed, does not touch the persisted preference, and closes on navigation.
- * The desktop (hosted unset) never enters this mode.
+ * Without the fact (the desktop) the sidebar never enters this mode.
  */
-export const HOSTED_DRAWER_BELOW = 768;
+export const DRAWER_BELOW = 768;
 
 const SidebarContext = createContext<{ open: boolean; toggle: () => void; drawer?: boolean }>({
 	open: false,
@@ -176,18 +175,18 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
 		return () => window.removeEventListener("resize", onResize);
 	}, []);
 
-	// Hosted phone-width drawer (see HOSTED_DRAWER_BELOW).
-	const hosted = useHosted();
+	// Phone-width drawer (see DRAWER_BELOW), when the app asks for it.
+	const drawerAllowed = useAppFacts().sidebarDrawer === true;
 	const pathname = usePathname();
 	const [drawer, setDrawer] = useState(false);
 	const [drawerOpen, setDrawerOpen] = useState(false);
 	useEffect(() => {
-		if (!hosted) return;
-		const onResize = () => setDrawer(window.innerWidth < HOSTED_DRAWER_BELOW);
+		if (!drawerAllowed) return;
+		const onResize = () => setDrawer(window.innerWidth < DRAWER_BELOW);
 		onResize();
 		window.addEventListener("resize", onResize);
 		return () => window.removeEventListener("resize", onResize);
-	}, [hosted]);
+	}, [drawerAllowed]);
 	useEffect(() => { setDrawerOpen(false); }, [pathname, drawer]);
 
 	const toggle = useCallback(() => {
@@ -447,7 +446,7 @@ function SessionsSidebar() {
 	const { appearance: { compactSessionList } } = useAppearance();
 	const interactions = useInteractionLayers();
 	const { open, toggle, drawer } = useSidebar();
-	const hosted = useHosted();
+	const { AccountMenu } = useAppSlots();
 	const [chats, setChats] = useState<ChatListItem[] | null>(null);
 	const [query, setQuery] = useState("");
 	const [kindFilter, setKindFilter] = useState<SessionKindFilter>("all");
@@ -851,7 +850,7 @@ function SessionsSidebar() {
 
 	return (
 		<>
-		{/* The phone-width drawer's backdrop (hosted only): a tap outside closes it. */}
+		{/* The phone-width drawer's backdrop: a tap outside closes it. */}
 		{drawer && open && (
 			<button type="button" aria-label="Close sidebar" data-testid="sidebar-drawer-backdrop" onClick={toggle}
 				className="fixed inset-0 z-40 bg-background/60" />
@@ -1094,8 +1093,8 @@ function SessionsSidebar() {
 							</button>
 						</Hint>
 					</div>
-					{/* The account menu (WS10): the web app only. */}
-					{hosted && <AccountMenu />}
+					{/* The app's account menu slot (WS10), when it supplies one. */}
+					{AccountMenu && <AccountMenu />}
 				</div>
 
 				{/* The context menu (wave 6 + the extraction-UX redesign): the
@@ -1233,10 +1232,10 @@ function SessionsSidebar() {
 export function AppShell({ children }: { children: React.ReactNode }) {
 	const [contentRoot, setContentRoot] = useState<HTMLElement | null>(null);
 	const pathname = usePathname();
-	const hosted = useHosted();
-	// The web app's sign-in page (WS10) is a bare page: no sidebar, plugin
+	const { barePaths } = useAppFacts();
+	// A bare page of the app (WS10, e.g. a sign-in page): no sidebar, plugin
 	// widgets or shortcuts, which all read signed-in data.
-	if (hosted && pathname === "/sign-in") return <main className="min-w-0 flex-1">{children}</main>;
+	if (barePaths?.includes(pathname)) return <main className="min-w-0 flex-1">{children}</main>;
 	return (
 		<HostRouteLifetimeProvider pathname={pathname}>
 		<HostContentRootContext.Provider value={contentRoot}>

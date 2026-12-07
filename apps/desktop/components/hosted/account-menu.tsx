@@ -17,9 +17,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { DownloadIcon, LogOutIcon, Trash2Icon } from "lucide-react";
-import { MenuShell } from "#ui/components/menu-shell.tsx";
-import { HostDialog } from "#ui/components/host-dialog.tsx";
-import { cn } from "#ui/lib/utils.ts";
+import { MenuShell } from "@orbitutor/ui/components/menu-shell.tsx";
+import { HostDialog } from "@orbitutor/ui/components/host-dialog.tsx";
+import { cn } from "@orbitutor/ui/lib/utils.ts";
 import { sessionUserFromBody, useHostedSessionUser, type HostedUser } from "./hosted-context";
 
 /** PROVISIONAL copy (WS10 report, open question). */

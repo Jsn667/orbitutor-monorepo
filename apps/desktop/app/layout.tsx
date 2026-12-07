@@ -10,8 +10,10 @@ import { AppearanceProvider } from "@orbitutor/ui/components/settings/appearance
 import UpdateBanner from "@orbitutor/ui/components/update-banner.tsx";
 import { PluginsProvider } from "@orbitutor/ui/components/plugins.tsx";
 import { CapabilitiesProvider } from "@orbitutor/ui/components/capabilities.tsx";
-import { HostedProvider } from "@orbitutor/ui/components/hosted/hosted-context.tsx";
-import { capabilityStates, defaultThemeBoot, hostedSessionUser, isHosted, optionalPageUser, readThemeBoot, withPageUser } from "@orbitutor/server/server/index.ts";
+import { HostedProvider } from "../components/hosted/hosted-context.tsx";
+import { HostedAppFacts } from "../components/hosted/hosted-app-facts.tsx";
+import { defaultThemeBoot, readThemeBoot } from "@orbitutor/server/server/index.ts";
+import { capabilityStates, hostedSessionUser, isHosted, optionalPageUser, withPageUser } from "../src/server/hosted/index.ts";
 
 // Chrome = JetBrains Mono, teaching prose = Source Sans 3, titles = CMU
 // Serif (the bundled lh-cmu @font-face in globals.css — no CDN).
@@ -56,6 +58,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 			{/* Hosted capability gating (WS7): what this mode offers, read once. */}
 			<CapabilitiesProvider capabilities={capabilityStates()}>
 			<HostedProvider hosted={hosted} user={user}>
+			<HostedAppFacts hosted={hosted}>
 			{signedIn ? (
 			<ServerEventsProvider>
 				<PluginsProvider>
@@ -75,6 +78,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 					<main className="min-w-0 flex-1">{children}</main>
 				</AppearanceProvider>
 			)}
+			</HostedAppFacts>
 			</HostedProvider>
 			{/* Auto-update banner (Wave C): fixed card, Electron-only pushes. */}
 			<UpdateBanner />
