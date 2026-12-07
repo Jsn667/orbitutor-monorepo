@@ -7,18 +7,21 @@ import test, { after, type TestContext } from "node:test";
 const testData = mkdtempSync(join(tmpdir(), "lh-cli-opt-in-data-"));
 process.env.LH_DATA_DIR = testData;
 after(() => rmSync(testData, { recursive: true, force: true }));
-const { SETTINGS_FILE } = await import("#server/config.ts");
-const { PUT } = await import("#server/routes/settings/[section].ts");
+// The desktop boot registers the Claude Code provider (after LH_DATA_DIR is set).
+const { bootDesktop } = await import("../src/server/boot.ts");
+bootDesktop();
+const { SETTINGS_FILE } = await import("@orbitutor/server/config.ts");
+const { PUT } = await import("@orbitutor/server/routes/settings/[section].ts");
 const { sanitizeUserSettings, providerKeyMissing } = await import("@orbitutor/core/settings");
-const { parseClaudeCodeSettingsBody } = await import("../src/server/settings-body.ts");
+const { parseClaudeCodeSettingsBody } = await import("@orbitutor/server/server/settings-body.ts");
 const { claudeCodeAvailable, claudeCodeEnabled } = await import("../src/server/claude-code-config.ts");
 const { claudeCodeInstallationResponse } = await import("../src/server/claude-code.ts");
-const { modelCatalog, validateModelsSettings } = await import("../src/server/model-catalog.ts");
-const { providerKeyPresent } = await import("../src/server/keys.ts");
-const { readSettings, writeSettings } = await import("../src/store/settings.ts");
-const { chatStore } = await import("../src/store/chats.ts");
-const { jobStore } = await import("../src/store/jobs.ts");
-const { createJobRunner } = await import("../src/agent/subagents/runner.ts");
+const { modelCatalog, validateModelsSettings } = await import("@orbitutor/server/server/model-catalog.ts");
+const { providerKeyPresent } = await import("@orbitutor/server/server/keys.ts");
+const { readSettings, writeSettings } = await import("@orbitutor/server/store/settings.ts");
+const { chatStore } = await import("@orbitutor/server/store/chats.ts");
+const { jobStore } = await import("@orbitutor/server/store/jobs.ts");
+const { createJobRunner } = await import("@orbitutor/server/agent/subagents/runner.ts");
 const { CLAUDE_CODE_MODELS } = await import("../src/agent/claude-code/provider.ts");
 
 function setup(t: TestContext) {

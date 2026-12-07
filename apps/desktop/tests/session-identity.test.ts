@@ -11,7 +11,7 @@ import { buildOpenAiCompatibleProvider } from "@orbitutor/server/server/custom-p
 import { createPluginWorkerService } from "@orbitutor/server/agent/plugin-workers.ts";
 import { createProberAgent, createTeacherAgent, createPracticeAgent, type AgentBuildOptions } from "@orbitutor/server/agent/teacher-agent.ts";
 import { streamSideAnswer } from "@orbitutor/server/agent/side-chat.ts";
-import { CLAUDE_CODE_PROVIDER } from "@orbitutor/server/agent/claude-code/constants.ts";
+import { CLAUDE_CODE_PROVIDER } from "../src/agent/claude-code/constants.ts";
 import { runSubagent } from "@orbitutor/server/agent/subagents/pi-run.ts";
 import { healToolRecord } from "@orbitutor/server/agent/tools/heal.ts";
 import type { ModelCatalogResponse } from "@orbitutor/core/contracts/models";

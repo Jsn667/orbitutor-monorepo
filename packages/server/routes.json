@@ -16,7 +16,6 @@
 		"/api/chats/[id]/side-chats/[threadId]/stop": { "module": "chats/[id]/side-chats/[threadId]/stop", "methods": ["POST"] },
 		"/api/chats/[id]/steer": { "module": "chats/[id]/steer", "methods": ["POST"] },
 		"/api/chats/[id]/stream": { "module": "chats/[id]/stream", "methods": ["GET"] },
-		"/api/claude-code": { "module": "claude-code", "methods": ["GET"] },
 		"/api/custom-provider": { "module": "custom-provider", "methods": ["GET", "POST", "PATCH", "DELETE"], "dynamic": "force-dynamic" },
 		"/api/events": { "module": "events", "methods": ["GET"], "dynamic": "force-dynamic" },
 		"/api/graph": { "module": "graph", "methods": ["GET"], "dynamic": "force-dynamic" },

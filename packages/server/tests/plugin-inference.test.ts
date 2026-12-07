@@ -15,7 +15,7 @@ import type { ModelCatalogResponse } from "@orbitutor/core/contracts/models";
 import type { PluginModelSpec } from "@orbitutor/core/plugin-agents";
 import type { PluginInferenceOptions, PluginInferenceRequest } from "@orbitutor/core/plugins";
 import { usageWasAdmitted, type SubscriptionDispatchLifecycle } from "../src/agent/subscription-request-cycle.ts";
-import { CLAUDE_CODE_PROVIDER } from "../src/agent/claude-code/constants.ts";
+import { CLAUDE_CODE_PROVIDER } from "@orbitutor/core/contracts/claude-code";
 
 const spec = { provider: "fixture", id: "explicit-model", thinkingLevel: "medium" } as const;
 const usage = () => ({ input: 3, output: 4, cacheRead: 1, cacheWrite: 0, totalTokens: 8, cost: { input: 0.1, output: 0.2, cacheRead: 0.01, cacheWrite: 0, total: 0.31 } });

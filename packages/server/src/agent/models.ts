@@ -20,8 +20,7 @@ import { appInfo, type AppInfo } from "#server/app-info.ts";
 import { chatGPTModel } from "./chatgpt-bridge.ts";
 import { chatGPTStream } from "./chatgpt-stream.ts";
 import type { ChatGPTDispatchLifecycle } from "./chatgpt-request-cycle.ts";
-import { createClaudeCodeProvider } from "./claude-code/provider.ts";
-import { streamClaudeCode } from "./claude-code/stream.ts";
+import { providerExtensions } from "./provider-extensions.ts";
 import { nativeSubscriptionId, nativeSubscriptionModel } from "./subscription-bridge.ts";
 import { nativeSubscriptionStream } from "./subscription-stream.ts";
 
@@ -211,7 +210,8 @@ export function piModels(): MutableModels {
 				? { ...provider, ...lazyApi(() => import("@earendil-works/pi-ai/api/bedrock-converse-stream")) }
 				: provider));
 		}
-		collection.setProvider(createClaudeCodeProvider(streamClaudeCode));
+		// App-registered providers (the desktop: the Claude Code CLI).
+		for (const extension of providerExtensions()) collection.setProvider(extension.provider);
 	}
 	providerSource?.sync(collection);
 	return collection;

@@ -23,7 +23,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { normalizeContext, type AssistantMessage, type Message, type Usage } from "@earendil-works/pi-ai";
 import { backgroundCaptureStream, createBackgroundCapture } from "./background-capture.ts";
-import { CLAUDE_CODE_PROVIDER } from "./claude-code/constants.ts";
+import { CLAUDE_CODE_PROVIDER } from "@orbitutor/core/contracts/claude-code";
 import { providerEventObserver } from "./provider-events.ts";
 import { PATHS } from "#server/config.ts";
 import type { SideModelTurn } from "@orbitutor/core/side-chat";

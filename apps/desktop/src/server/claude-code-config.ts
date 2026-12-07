@@ -1,6 +1,6 @@
 import { getClaudeBinary } from "../agent/claude-code/binary.ts";
-import { stores } from "../../../../apps/desktop/src/server/hosted/active-stores.ts";
-import { hostedCapabilityOn } from "../../../../apps/desktop/src/server/hosted/capabilities.ts";
+import { stores } from "./hosted/active-stores.ts";
+import { hostedCapabilityOn } from "./hosted/capabilities.ts";
 
 /** Fresh admission state, not a process-wide cache. Existing runs retain
  * their engines; only new chat/job/extraction/compaction admissions consult it. */

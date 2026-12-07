@@ -1,6 +1,6 @@
 import { retryDrops } from "@orbitutor/core/input-events";
 import { cliContextWindowOf, type LhMessage } from "@orbitutor/core/native-messages";
-import { CLAUDE_CODE_API, CLAUDE_CODE_PROVIDER } from "../agent/claude-code/constants.ts";
+import { CLAUDE_CODE_API, CLAUDE_CODE_PROVIDER } from "@orbitutor/core/contracts/claude-code";
 
 export const SIDE_CONTEXT_BUDGET_ERROR = "New side-chat exchanges exceed the selected model's context budget. The tutor paused before sending this request. Completed work and all pending side exchanges have been kept. Retry to let normal compaction free older lesson history, or select a model with a larger context window.";
 

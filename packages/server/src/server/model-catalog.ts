@@ -34,7 +34,7 @@ export async function refreshConnectionCatalog(provider?: string): Promise<void>
 	]);
 }
 function connectionModel(provider: string, id: string): Model<Api> | undefined {
-	if (provider === CLAUDE_CODE_PROVIDER && !claudeCodeAvailable()) return undefined;
+	if (isExtensionProvider(provider) && !extensionProviderAvailable(provider)) return undefined;
 	return provider === "chatgpt" ? chatGPTModel(id) : nativeSubscriptionId(provider) ? nativeSubscriptionModel(provider, id) : piModels().getModel(provider, id);
 }
 function connectionProviderIds(): string[] { return [...piModels().getProviders().map((p) => p.id), "chatgpt", ...NATIVE_SUBSCRIPTIONS.map((p) => p.logicalId)]; }
@@ -51,8 +51,8 @@ import type {
 } from "@orbitutor/core/contracts/models";
 import type { EffectiveModelSpec, EffectiveSlot } from "@orbitutor/core/settings-resolution";
 import { AUTH_PROVIDER_KEYS, CUSTOM_PROVIDER } from "@orbitutor/core/auth-keys";
-import { claudeCodeAvailable } from "./claude-code-config.ts";
-import { CLAUDE_CODE_PROVIDER } from "../agent/claude-code/constants.ts";
+import { extensionProviderAvailable, isExtensionProvider } from "../agent/provider-extensions.ts";
+import { CLAUDE_CODE_PROVIDER } from "@orbitutor/core/contracts/claude-code";
 import {
 	BACKGROUND_MODEL_ROLES,
 	MODEL_SLOTS,
@@ -155,7 +155,7 @@ export function catalogProviders(): CatalogProvider[] {
 		keyPresent: keyValue(p.envVar) !== undefined,
 	})).concat([
 		{ id: "chatgpt", envVar: "", keyPresent: chatGPTConnected() },
-		{ id: CLAUDE_CODE_PROVIDER, envVar: "", keyPresent: claudeCodeAvailable() },
+		{ id: CLAUDE_CODE_PROVIDER, envVar: "", keyPresent: extensionProviderAvailable(CLAUDE_CODE_PROVIDER) },
 		...NATIVE_SUBSCRIPTIONS.map((p) => ({ id: p.logicalId, envVar: "", keyPresent: nativeSubscriptionConnected(p.providerId) })),
 		// The custom endpoint: a row only when usable (base URL set). keyPresent
 		// reflects usability, not key presence (keyless local servers are allowed).

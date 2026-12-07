@@ -3,7 +3,7 @@ import React from "react";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { renderWithInteractionLayers as renderToStaticMarkup } from "@orbitutor/ui/testing/interaction-layer-render.tsx";
-import { CLAUDE_CODE_MODELS } from "@orbitutor/server/agent/claude-code/provider.ts";
+import { CLAUDE_CODE_MODELS } from "../src/agent/claude-code/provider.ts";
 import { isSubscriptionModel, sumSteps, type TurnUsage } from "@orbitutor/core";
 import { graphCostSummary } from "@orbitutor/core/cost-summary";
 import { accumulateJobUsage } from "@orbitutor/core/contracts/jobs";

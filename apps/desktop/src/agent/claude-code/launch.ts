@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { getClaudeBinary } from "./binary.ts";
 import { inspectClaudeInstallation, readClaudeVersion, type ReadClaudeVersion } from "./installation.ts";
 import type { RunClaude } from "./stream.ts";
-import { assertHostedCapability } from "../../../../../apps/desktop/src/server/hosted/capabilities.ts";
+import { assertHostedCapability } from "../../server/hosted/capabilities.ts";
 
 export class ClaudeLaunchError extends Error {}
 

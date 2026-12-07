@@ -39,7 +39,7 @@ const xai = {
 };
 
 function startupModels(snapshotPath: string) {
-	const result = spawnSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", `
+	const result = spawnSync(process.execPath, ["--import", "tsx", "--import", "./tests/helpers/app-info.ts", "--input-type=module", "-e", `
 		let fetches = 0;
 		globalThis.fetch = () => { fetches++; throw new Error("startup must not fetch"); };
 		const { initializeModelCatalog } = await import("./src/server/remote-model-catalog.ts");

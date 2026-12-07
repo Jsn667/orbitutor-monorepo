@@ -20,7 +20,6 @@
 		"/api/chats/[id]/side-chats/[threadId]/stop": "not mounted yet: the shared route needs the hosted boot and user stores (restructure D2)",
 		"/api/chats/[id]/steer": "not mounted yet: the shared route needs the hosted boot and user stores (restructure D2)",
 		"/api/chats/[id]/stream": "not mounted yet: the shared route needs the hosted boot and user stores (restructure D2)",
-		"/api/claude-code": "not mounted yet: the shared route needs the hosted boot and user stores (restructure D2)",
 		"/api/custom-provider": "not mounted yet: the shared route needs the hosted boot and user stores (restructure D2)",
 		"/api/events": "not mounted yet: the shared route needs the hosted boot and user stores (restructure D2)",
 		"/api/graph": "not mounted yet: the shared route needs the hosted boot and user stores (restructure D2)",

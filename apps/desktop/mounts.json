@@ -17,7 +17,6 @@
 		"/api/chats/[id]/side-chats/[threadId]/stop",
 		"/api/chats/[id]/steer",
 		"/api/chats/[id]/stream",
-		"/api/claude-code",
 		"/api/custom-provider",
 		"/api/events",
 		"/api/graph",

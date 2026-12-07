@@ -20,9 +20,9 @@ const routeCasesModule: string = "../e2e/isolation/route-cases.ts";
 // Electron's) break the desktop type program.
 const { ROUTE_CASES } = (await import(routeCasesModule)) as { ROUTE_CASES: Record<string, { methods: Record<string, { kind?: string } | undefined> }> };
 const { SETTINGS_SECTIONS } = await import("@orbitutor/server/server/settings-body.ts");
-const { claudeCodeEnabled, claudeCodeAvailable } = await import("@orbitutor/server/server/claude-code-config.ts");
-const { claudeCodeInstallationStatus } = await import("@orbitutor/server/server/claude-code.ts");
-const { createClaudeLauncher } = await import("@orbitutor/server/agent/claude-code/launch.ts");
+const { claudeCodeEnabled, claudeCodeAvailable } = await import("../src/server/claude-code-config.ts");
+const { claudeCodeInstallationStatus } = await import("../src/server/claude-code.ts");
+const { createClaudeLauncher } = await import("../src/agent/claude-code/launch.ts");
 const { createWebSubscriptionOwner, webSubscriptionOwner, webSubscriptionsEnabled, webSubscriptionRequest } = await import("@orbitutor/server/server/web-subscriptions.ts");
 const { subscriptionControlsResponse } = await import("@orbitutor/server/server/web-subscription-http.ts");
 const { createPluginHost } = await import("@orbitutor/server/server/plugin-host.ts");

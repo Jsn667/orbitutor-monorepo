@@ -18,23 +18,26 @@ import { fileURLToPath } from "node:url";
 import test, { after, type TestContext } from "node:test";
 
 import type { RunClaude } from "../src/agent/claude-code/stream.ts";
-import type { PiEngine } from "../src/agent/models.ts";
+import type { PiEngine } from "@orbitutor/server/agent/models.ts";
 
 // Opt-in writes must not race another test process's settings record.
 const testData = mkdtempSync(join(tmpdir(), "lh-cli-harness-data-"));
 process.env.LH_DATA_DIR = testData;
 after(() => rmSync(testData, { recursive: true, force: true }));
-const { PATHS, SETTINGS_FILE } = await import("#server/config.ts");
-const { readSettings, writeSettings } = await import("../src/store/settings.ts");
+// The desktop boot registers the Claude Code provider (after LH_DATA_DIR is set).
+const { bootDesktop } = await import("../src/server/boot.ts");
+bootDesktop();
+const { PATHS, SETTINGS_FILE } = await import("@orbitutor/server/config.ts");
+const { readSettings, writeSettings } = await import("@orbitutor/server/store/settings.ts");
 const { LIVE_PROCESS_IDLE_TIMEOUT_MS, liveProcessIdleTimeoutMs } = await import("../src/agent/claude-code/live-processes.ts");
 const { CLAUDE_CODE_MODELS } = await import("../src/agent/claude-code/provider.ts");
 const { createClaudeCodeStreamFunction } = await import("../src/agent/claude-code/stream.ts");
-const { createTeacherAgent } = await import("../src/agent/teacher-agent.ts");
+const { createTeacherAgent } = await import("@orbitutor/server/agent/teacher-agent.ts");
 const { cliContextWindowOf, danglingQuestionOf } = await import("@orbitutor/core/native-messages");
-const { handleChatRequest } = await import("../src/server/chat-handler.ts");
-const { isTurnRunning } = await import("../src/server/turn-liveness.ts");
-const { runningTurn } = await import("../src/server/turn-runs.ts");
-const { chatStore } = await import("../src/store/chats.ts");
+const { handleChatRequest } = await import("@orbitutor/server/server/chat-handler.ts");
+const { isTurnRunning } = await import("@orbitutor/server/server/turn-liveness.ts");
+const { runningTurn } = await import("@orbitutor/server/server/turn-runs.ts");
+const { chatStore } = await import("@orbitutor/server/store/chats.ts");
 
 const FAKE_CLAUDE = fileURLToPath(new URL("./fixtures/claude-code/fake-claude.mjs", import.meta.url));
 const TEXT_FIXTURE = fileURLToPath(new URL("./fixtures/claude-code/text.jsonl", import.meta.url));

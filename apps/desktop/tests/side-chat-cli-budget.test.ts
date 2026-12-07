@@ -20,17 +20,20 @@ const bin = path.join(scratch, "bin"); fs.mkdirSync(bin);
 fs.writeFileSync(path.join(bin, process.platform === "win32" ? "claude.exe" : "claude"), "", { mode: 0o755 });
 process.env.PATH = `${bin}${path.delimiter}${previousPath ?? ""}`;
 after(() => { process.env.PATH = previousPath; fs.rmSync(scratch, { recursive: true, force: true }); });
-const { chatStore } = await import("../src/store/chats.ts");
-const { writeSettings } = await import("../src/store/settings.ts");
-const { handleChatRequest } = await import("../src/server/chat-handler.ts");
-const { createTeacherAgent } = await import("../src/agent/teacher-agent.ts");
-const { runningTurn } = await import("../src/server/turn-runs.ts");
-const { catalogContextLimits } = await import("../src/server/model-catalog.ts");
+// The desktop boot registers the Claude Code provider (after LH_DATA_DIR is set).
+const { bootDesktop } = await import("../src/server/boot.ts");
+bootDesktop();
+const { chatStore } = await import("@orbitutor/server/store/chats.ts");
+const { writeSettings } = await import("@orbitutor/server/store/settings.ts");
+const { handleChatRequest } = await import("@orbitutor/server/server/chat-handler.ts");
+const { createTeacherAgent } = await import("@orbitutor/server/agent/teacher-agent.ts");
+const { runningTurn } = await import("@orbitutor/server/server/turn-runs.ts");
+const { catalogContextLimits } = await import("@orbitutor/server/server/model-catalog.ts");
 const { buildAnswer, normalizeOptions, resolveCorrect } = await import("@orbitutor/core/question-core");
 const { newUserMessage } = await import("@orbitutor/core/native-messages");
 const { sideConversationEntries } = await import("@orbitutor/core/side-chat");
 const { estimateContextTokens, compactionCutIndex } = await import("@orbitutor/core/compaction");
-const { SIDE_CONTEXT_BUDGET_ERROR } = await import("../src/server/side-context-budget.ts");
+const { SIDE_CONTEXT_BUDGET_ERROR } = await import("@orbitutor/server/server/side-context-budget.ts");
 
 const model = { provider: "claude-code", api: "claude-code-cli", model: "opus" };
 const at = "2026-11-10T15:55:00Z";

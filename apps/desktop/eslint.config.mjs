@@ -44,8 +44,19 @@ export default defineConfig([
 						{
 							target: "./app",
 							from: "./src",
+							except: ["./server/index.ts"],
 							message:
-								"app/ (transport + server components) imports ONLY the barrels: `@orbitutor/core` and `@orbitutor/server/server/index.ts` (architecture: docs/architecture.md).",
+								"app/ (transport + server components) imports ONLY the barrels: `@orbitutor/core`, `@orbitutor/server/server/index.ts` and the desktop's own `@/src/server/index.ts` (architecture: docs/architecture.md).",
+						},
+						{
+							// The desktop-only agent code (the Claude Code CLI provider) keeps
+							// the shared agent law: dependencies arrive by injection. The pure
+							// hosted-mode policy guards its entry points too (until restructure D2).
+							target: "./src/agent",
+							from: ["./src/server", "./src/store"],
+							except: ["./hosted/mode.ts", "./hosted/capabilities.ts"],
+							message:
+								"The agent layer receives its dependencies (storage ports via factories/closures) — it never imports the server layer or store adapters (architecture: docs/architecture.md).",
 						},
 					],
 				},

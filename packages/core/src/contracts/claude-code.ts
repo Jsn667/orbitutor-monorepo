@@ -1,5 +1,8 @@
 export const CLAUDE_CODE_PROVIDER = "claude-code";
 
+/** The pi API id of Claude Code CLI turns (stamped on its assistant messages). */
+export const CLAUDE_CODE_API = "claude-code-cli";
+
 /** Installation/version only. Never an authentication, quota, or billing verdict. */
 export interface ClaudeCodeStatus {
 	state: "not-found" | "meets-minimum" | "update-required" | "version-unchecked";
