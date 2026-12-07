@@ -4,11 +4,6 @@
  * reconnect; notifications are not a durable replay log. The plugin-message
  * channel additionally carries plugin-scoped JSON data, with the same
  * live-only delivery limitation.
- *
- * Scope: a multi-user server installs `configureEventScope` so each emission
- * is stamped with the emitter's scope (its user), and its per-user channels
- * subscribe with a scope filter. Nothing configures it on the desktop or the
- * phone, where every listener receives every event as before.
  */
 
 /** The core event vocabulary plus the namespaced plugin extension channel. */
