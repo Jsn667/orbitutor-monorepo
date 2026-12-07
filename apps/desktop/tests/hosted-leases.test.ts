@@ -373,6 +373,7 @@ describe("ensureOwnership", () => {
 		const result = await ensureOwnership(user, req({ "fly-replay-failed": "instance=machine-b;reason=no_candidate" }));
 		assert.equal(result.kind === "response" && result.response.status, 503);
 		assert.equal(result.kind === "response" && result.response.headers.get("retry-after"), "2");
+		assert.deepEqual(result.kind === "response" && await result.response.json(), { error: "OrbiTutor is busy. Retrying…" });
 	});
 
 	it("a lease of this machine from an earlier boot is taken over at once", async () => {
@@ -454,6 +455,7 @@ describe("ensureOwnership", () => {
 		busy.add(u1);
 		const result = await ensureOwnership(u2, req());
 		assert.equal(result.kind === "response" && result.response.status, 503);
+		assert.deepEqual(result.kind === "response" && await result.response.json(), { error: "OrbiTutor is busy. Retrying…" });
 		assert.equal(await lookupLease(db.appPool, u2), null, "nothing claimed");
 	});
 

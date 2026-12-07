@@ -77,7 +77,7 @@ describe("hosted pages when this machine cannot serve the user", () => {
 		assert.match(response.headers.get("content-type") ?? "", /^text\/html/);
 		const html = await response.text();
 		assert.match(html, /<meta http-equiv="refresh" content="2">/);
-		assert.match(html, /OrbiTutor is restarting, retrying…/);
+		assert.match(html, /OrbiTutor is busy\. Retrying…/);
 		assert.doesNotMatch(html, /<script/i, "no client JS");
 	}
 
@@ -99,7 +99,7 @@ describe("hosted pages when this machine cannot serve the user", () => {
 			const rsc = await proxy(page(bob, "rsc"));
 			assert.equal(rsc.status, 503);
 			assert.equal(rsc.headers.get("retry-after"), "2");
-			assert.match(((await rsc.json()) as { error: string }).error, /restarting/);
+			assert.equal(((await rsc.json()) as { error: string }).error, "OrbiTutor is busy. Retrying…");
 		} finally {
 			shutdownState.draining = false;
 		}

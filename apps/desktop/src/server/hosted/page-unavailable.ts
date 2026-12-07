@@ -8,12 +8,10 @@
  * through untouched (Fly's proxy replays it).
  */
 import { FLY_REPLAY, RETRY_AFTER_S } from "./ownership.ts";
-
-/** The HTML wording (coordinator, WS15 brief). */
-const RESTARTING_TEXT = "OrbiTutor is restarting, retrying…";
+import { BUSY_MESSAGE } from "./shutdown.ts";
 
 function restartingHtml(seconds: number): string {
-	return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta http-equiv="refresh" content="${seconds}"><title>OrbiTutor</title></head><body><p role="status">${RESTARTING_TEXT}</p></body></html>`;
+	return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta http-equiv="refresh" content="${seconds}"><title>OrbiTutor</title></head><body><p role="status">${BUSY_MESSAGE}</p></body></html>`;
 }
 
 /** A top-level document navigation (not an RSC fetch or a prefetch). */

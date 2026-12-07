@@ -125,7 +125,12 @@ class StreamReadError extends Error {
 	}
 }
 
-/** Wire events; return true ONLY for the explicit completion marker. */
+/** The hosted drain's last frame (`event: reconnect`): the server is about
+ *  to close the stream; the consumer reattaches at once. */
+export const STREAM_RECONNECT = "stream-reconnect";
+
+/** Wire events; return true ONLY for the explicit completion marker. A
+ *  named `reconnect` frame yields `{ type: STREAM_RECONNECT }`. */
 export async function* sseEvents(reader: ReadableStreamDefaultReader<Uint8Array>): AsyncGenerator<Record<string, unknown>, boolean> {
 	const decoder = new TextDecoder();
 	let buf = "";
@@ -141,7 +146,9 @@ export async function* sseEvents(reader: ReadableStreamDefaultReader<Uint8Array>
 			if (end === -1) break;
 			const event = buf.slice(0, end);
 			buf = buf.slice(end + 2);
-			const dataLine = event.split("\n").find((l) => l.startsWith("data: "));
+			const lines = event.split("\n");
+			if (lines.includes("event: reconnect")) { yield { type: STREAM_RECONNECT }; continue; }
+			const dataLine = lines.find((l) => l.startsWith("data: "));
 			if (!dataLine) continue;
 			const data = dataLine.slice("data: ".length);
 			if (data === "[DONE]") return true;
@@ -730,6 +737,7 @@ export class SessionModel {
 		const reader = res.body.getReader();
 		let sawEvent = false;
 		let sawDone = false;
+		let reconnect = false;
 		try {
 			const events = sseEvents(reader);
 			for (;;) {
@@ -742,6 +750,12 @@ export class SessionModel {
 				if (this.consumeAbort !== controller) return;
 				if (next.done) { sawDone = next.value; break; }
 				const event = next.value;
+				if (event.type === STREAM_RECONNECT) {
+					// The server is draining: reattach at once (below), with
+					// no backoff and no error, keeping this recovery budget.
+					reconnect = true;
+					break;
+				}
 				if (event.type === "turn-settled") {
 					// The raced-settle terminal: no turn to attach to — the
 					// record is current; the settle hook refetches.
@@ -771,6 +785,10 @@ export class SessionModel {
 			}
 		}
 		if (this.consumeAbort !== controller || sawDone) return;
+		if (reconnect) {
+			await this.resumeStream(true, allowRecovery);
+			return;
+		}
 		if (!allowRecovery) throw new StreamReadError(new Error(STREAM_DROPPED));
 		// One read-only recovery: refresh the canonical base, then replay the
 		// SAME server-owned turn. Never resend the learner's input.

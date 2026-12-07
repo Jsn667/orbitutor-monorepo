@@ -163,3 +163,34 @@ Legend: **[CP]** critical path · **[D1]** can start day one · each stream list
 - **Capabilities UI:** out-of-scope rows are hidden, not disabled. ChatGPT shows a muted "Coming soon" label. The refusal body is "Not available in the web app."
 - **Events:** `MACHINE_WIDE_EVENTS` stays empty (unscoped events reach no hosted client).
 - **WS14 added:** hosted integration (wires the streams together), on the critical path before WS13's suites can run.
+
+## Decisions log (Wave 3, user)
+- **Draining machine, request for a user it doesn't own:** 503 + `Retry-After: 2` (no `fly-replay: elsewhere`).
+- **Busy wording:** one message for every busy 503, "OrbiTutor is busy. Retrying…". Clients retry automatically and show it only if retries keep failing.
+- **SSE on drain:** send `event: reconnect` before closing; clients reconnect at once (no backoff, no error UI) with `Last-Event-ID`.
+
+## Final step (after WS15 + WS13b merge): developer docs (user request)
+1. Merge `origin/main` into `feat/web-app`, which brings in `docs/DEVELOPMENT.md` and the current root `AGENTS.md`.
+2. `docs/DEVELOPMENT.md`: add a "Web app (hosted mode)" section covering:
+   - Node 26 on the PATH; no Docker needed
+   - `hosted:db` start, stop and reset
+   - migrations: `hosted:migrate`, numbered SQL, append-only
+   - `.env.hosted.local` setup, including generating the auth secret and the master key
+   - `hosted:smoke`, unit tests and e2e
+   - testing in a browser, ports, and how to stop everything
+3. Root `AGENTS.md`: a short pointer to hosted mode and its scripts.
+4. `apps/desktop/AGENTS.md`: the hosted rules —
+   - hosted code lives in `src/server/hosted/`
+   - fail closed without a user
+   - per-user state goes through the tenant registries
+   - every route uses `withUser` and is classified in `e2e/isolation/route-cases.ts`
+   - migrations are append-only, with RLS and `ON DELETE CASCADE`
+   - desktop behaviour is unchanged with hosted mode off
+   - no real model calls in tests
+5. Add `npm run hosted:dev-idp` (a standalone mock OIDC provider) so testing in a browser needs no Google setup, and document it.
+6. Open the pull request (user request): after the docs step and green checks, push `feat/web-app` to `origin` and open a PR into `main` (`Jsn667/orbitutor-monorepo`). Do not merge it or deploy. The PR body summarizes:
+   - the workstreams
+   - check and e2e results with performance numbers
+   - the user decisions
+   - open questions and infra prerequisites (`docs/web-app/DEPLOY.md`)
+   - what still needs staging (Chromium sandbox on Fly, fly-replay limits, real Google sign-in)
