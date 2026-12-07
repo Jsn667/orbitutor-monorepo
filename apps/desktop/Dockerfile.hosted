@@ -34,12 +34,14 @@ ENV NEXT_TELEMETRY_DISABLED=1 \
 # package.json of every workspace named in the lockfile.
 COPY package.json package-lock.json .nvmrc ./
 COPY packages/core/package.json packages/core/
+COPY packages/server/package.json packages/server/
 COPY apps/desktop/package.json apps/desktop/
 COPY apps/mobile/package.json apps/mobile/
 COPY apps/website/package.json apps/website/
 RUN npm ci
 
 COPY packages/core packages/core
+COPY packages/server packages/server
 COPY apps/desktop apps/desktop
 
 # Same order as the desktop-standalone CI job (.github/workflows/ci.yml):

@@ -20,7 +20,7 @@ runs:
         cache: npm
         cache-dependency-path: |
           package-lock.json
-          apps/desktop/plugins/*/package-lock.json
+          packages/server/plugins/*/package-lock.json
     # No audit report or funding notice: setup needs neither (a network round trip each).
     - run: npm ci --no-audit --no-fund --prefer-offline
       shell: bash

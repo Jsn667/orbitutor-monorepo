@@ -28,9 +28,14 @@
       "outputs": []
     },
     "orbitutor#build": {
-      "outputs": [".next/**", "!.next/cache/**", "core-plugins/**", "public/plugin-authoring/**"]
+      "outputs": [".next/**", "!.next/cache/**", "$TURBO_ROOT$/packages/server/core-plugins/**", "public/plugin-authoring/**"]
     },
     "orbitutor#test": {
+      "dependsOn": ["^transit"],
+      "outputs": [],
+      "env": ["LH_DATA_DIR", "TEST_SHARD"]
+    },
+    "@orbitutor/server#test": {
       "dependsOn": ["^transit"],
       "outputs": [],
       "env": ["LH_DATA_DIR", "TEST_SHARD"]
