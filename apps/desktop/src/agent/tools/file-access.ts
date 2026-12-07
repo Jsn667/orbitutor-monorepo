@@ -1,4 +1,5 @@
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 
 /** Learner-source policy seam, based on lickbot's #157. The server supplies
@@ -9,11 +10,24 @@ export interface FileAccessPolicy {
 	restricted: boolean;
 	folders: readonly string[];
 	error?: string;
+	/** Hosted mode (WS6): the user's scratch dir, the ONLY readable root. It
+	 * replaces home: `~` and relative paths resolve inside it, and anything
+	 * outside it (including through `..` or a symlink) is refused. */
+	scope?: string;
 }
 export interface ResolvedFileAccessPolicy {
 	restricted: boolean;
 	folders: readonly string[];
 	unavailable: readonly string[];
+	/** Canonical scope root (see FileAccessPolicy.scope). */
+	scope?: string;
+}
+
+/** The hosted-mode switch, read per call. Same rule as
+ * src/server/hosted/mode.ts, restated because the agent layer never imports
+ * the server layer. */
+export function hostedMode(): boolean {
+	return process.env.ORBITUTOR_HOSTED === "1";
 }
 
 const OPEN_POLICY: FileAccessPolicy = { restricted: false, folders: [] };
@@ -29,6 +43,11 @@ export function fileAccessPolicy(): FileAccessPolicy {
 	if (!policy || typeof policy.restricted !== "boolean" || !Array.isArray(policy.folders) || policy.folders.some((folder) => typeof folder !== "string" || !path.isAbsolute(folder) || folder.includes("\0"))) {
 		throw new Error("File-access configuration error: invalid policy. Repair File access in Settings → Agent → Tools.");
 	}
+	if (policy.scope !== undefined && (typeof policy.scope !== "string" || !path.isAbsolute(policy.scope) || policy.scope.includes("\0"))) {
+		throw new Error("File-access configuration error: invalid policy. Repair File access in Settings → Agent → Tools.");
+	}
+	// Hosted mode fails closed: without a per-user scope nothing is readable.
+	if (hostedMode() && policy.scope === undefined) throw new Error("Access denied: no file scope for this request.");
 	return policy;
 }
 
@@ -72,6 +91,7 @@ export function realSourcePath(absolute: string): string {
  * Unmounted/unreadable roots never become a default-home fallback. */
 export function resolvePolicy(policy: FileAccessPolicy = fileAccessPolicy()): ResolvedFileAccessPolicy {
 	if (policy.error) throw new Error(policy.error);
+	if (policy.scope !== undefined) return resolveScope(policy.scope);
 	if (!policy.restricted) return { restricted: false, folders: [], unavailable: [] };
 	const folders: string[] = [];
 	const unavailable: string[] = [];
@@ -88,11 +108,28 @@ export function resolvePolicy(policy: FileAccessPolicy = fileAccessPolicy()): Re
 	return { restricted: true, folders, unavailable };
 }
 
+/** Hosted scope: the canonical scratch dir, never the server's home or any
+ * directory containing it. */
+function resolveScope(scope: string): ResolvedFileAccessPolicy {
+	let real: string;
+	try {
+		real = fs.realpathSync.native(/* turbopackIgnore: true */ scope);
+		if (!fs.statSync(/* turbopackIgnore: true */ real).isDirectory()) throw new Error("not a directory");
+	} catch { throw new Error("Access denied: your files are not available right now."); }
+	if (isWithin(realSourcePath(os.homedir()), real)) throw new Error("File-access configuration error: the file scope contains the server home directory.");
+	// Not "restricted": the scope plays home's part (ls without a path lists
+	// it), and guardSourcePath still confines every path to it.
+	return { restricted: false, folders: [], unavailable: [], scope: real };
+}
+
 /** Accept only canonical source locations contained by the snapshot. Source
  * symlinks resolve before containment; a link cannot escape the chosen roots.
  * fs-shared runs its mandatory named AND canonical denials before this gate. */
 export function guardSourcePath(absolute: string, policy: ResolvedFileAccessPolicy = resolvePolicy()): string {
 	const real = realSourcePath(absolute);
+	if (policy.scope !== undefined && !isWithin(real, policy.scope)) {
+		throw new Error(`Access denied: ${absolute} is outside your files. Only uploaded files can be read.`);
+	}
 	if (policy.restricted && !policy.folders.some((folder) => isWithin(real, folder))) {
 		throw new Error(
 			`Access denied: ${absolute} is outside the allowed folders, or no allowed folders are available. ` +

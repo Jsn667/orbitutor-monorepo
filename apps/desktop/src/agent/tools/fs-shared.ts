@@ -3,7 +3,7 @@ import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import { AUTH_FILE } from "../../../config.ts";
-import { comparisonPath, guardSourcePath, isWithin, realSourcePath as realOrMissing, resolvePolicy, type ResolvedFileAccessPolicy } from "./file-access.ts";
+import { comparisonPath, guardSourcePath, hostedMode, isWithin, realSourcePath as realOrMissing, resolvePolicy, type ResolvedFileAccessPolicy } from "./file-access.ts";
 
 /**
  * Shared plumbing for the learner-filesystem tools (ls / find / grep) —
@@ -180,6 +180,30 @@ function checkedSourcePath(absolute: string, denied: (absolute: string) => boole
  *  the CHECKED canonical location for IO, not an unchecked symlink alias.
  *  These path checks are not protection against a hostile concurrent OS user. */
 export function resolveSourcePath(p?: string, policy?: ResolvedFileAccessPolicy): string {
+	// Desktop keeps its original order (named denials before the policy read).
+	const resolved = policy ?? (hostedMode() ? resolvePolicy() : undefined);
+	if (resolved?.scope !== undefined) return resolveScopedPath(p, resolved.scope);
+	return resolveHomePath(p, resolved);
+}
+
+/** Hosted mode (WS6): the user's scratch dir is the only root. `~` and
+ * relative paths mean the scope; `..` segments, absolute paths outside it,
+ * and symlinks that lead out of it are refused. */
+function resolveScopedPath(p: string | undefined, scope: string): string {
+	const refuse = () => {
+		throw new Error(`Access denied: ${p} is outside your files. Only uploaded files can be read.`);
+	};
+	if (!p || p === "~") return scope;
+	if (p.includes("\0")) refuse();
+	if (p.split(/[\\/]/).includes("..")) refuse();
+	const candidate = p.startsWith("~/") ? path.join(scope, p.slice(2)) : path.resolve(scope, p);
+	if (!isWithin(candidate, scope)) refuse();
+	const real = realOrMissing(candidate);
+	if (!isWithin(real, scope)) refuse();
+	return real;
+}
+
+function resolveHomePath(p: string | undefined, policy: ResolvedFileAccessPolicy | undefined): string {
 	const home = os.homedir();
 	const resolved = !p ? home : p === "~" || p.startsWith("~/") || p.startsWith(`~${path.sep}`)
 		? path.join(home, p.slice(1))
