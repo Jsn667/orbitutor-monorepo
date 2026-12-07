@@ -80,6 +80,7 @@ import type {CallUsage} from "@orbitutor/core/contracts";
 import { isHosted } from "./hosted/mode.ts";
 import { requireUser } from "./hosted/user-context.ts";
 import { materializeReferencedUploads } from "./hosted/scratch.ts";
+import { turnDurability } from "./hosted/turn-durability.ts";
 
 /**
  * One chat turn over the server-owned native record. Framework-free (plain
@@ -839,6 +840,8 @@ export async function handleChatInput(
 			// turn's calls at the wire boundary, on the wire, in the record,
 			// and in the next turn's context alike.
 			usedToolCallIds: new Set(collectToolCallIds(merged)),
+			// Hosted: the last frames wait for the user's confirmed flush.
+			confirmDurable: turnDurability(),
 			// Stream-level failures are provider/transport internals — masked,
 			// like the SDK defaults. Tool-input validation messages never
 			// route through here: they ride the error-result path and reach the

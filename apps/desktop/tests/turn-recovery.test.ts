@@ -79,6 +79,68 @@ describe("turn settlement recovery", () => {
 		assert.equal(frames.some(f => f.includes('"type":"error"')), false);
 	});
 
+	it("confirmDurable (hosted): agent_end and [DONE] wait for the flush, after the save", async () => {
+		const order: string[] = [];
+		let resolveFlush!: () => void;
+		const handle = runPiTurn({
+			agent: agentEndingWith(),
+			onFinish() { order.push("save"); },
+			confirmDurable: () => { order.push("flush"); return new Promise<void>((resolve) => { resolveFlush = resolve; }); },
+		});
+		const reader = handle.subscribe().getReader();
+		const decoder = new TextDecoder();
+		let wire = "";
+		let ended = false;
+		const reading = (async () => {
+			for (;;) {
+				const { done, value } = await reader.read();
+				if (done) break;
+				wire += decoder.decode(value, { stream: true });
+			}
+			ended = true;
+		})();
+		while (!order.includes("flush")) await new Promise((r) => setTimeout(r, 1));
+		await new Promise((r) => setTimeout(r, 20));
+		assert.deepEqual(order, ["save", "flush"]);
+		assert.equal(ended, false, "the stream stays open until the flush confirms");
+		assert.equal(wire.includes("agent_end"), false);
+		assert.equal(wire.includes("[DONE]"), false);
+		handle.abort(); // settled in memory: an abort is a no-op now
+		resolveFlush();
+		await reading;
+		const frames = wireFrames(wire);
+		assert.ok(frames.at(-2)?.includes('"type":"agent_end"'));
+		assert.equal(frames.at(-1), "[DONE]");
+		assert.equal(frames.some((f) => f.includes('"type":"error"')), false);
+	});
+
+	it("confirmDurable (hosted): a failed flush sends the error frame between agent_end and [DONE]", async () => {
+		const handle = runPiTurn({
+			agent: agentEndingWith(),
+			onFinish() {},
+			onSettleError: () => "The reply could not be saved.",
+			confirmDurable: () => Promise.reject(new Error("synthetic flush failure")),
+		});
+		const frames = wireFrames(await new Response(handle.subscribe()).text());
+		assert.ok(frames.at(-3)?.includes('"type":"agent_end"'));
+		assert.ok(frames.at(-2)?.includes('"errorText":"The reply could not be saved."'));
+		assert.equal(frames.at(-1), "[DONE]");
+	});
+
+	it("confirmDurable (hosted): a loop failure reports once and still waits for the flush", async () => {
+		let flushes = 0;
+		const handle = runPiTurn({
+			agent: agentEndingWith(new Error("synthetic loop failure")),
+			onError: () => "An error occurred.",
+			onFinish() {},
+			confirmDurable: async () => { flushes++; throw new Error("synthetic flush failure"); },
+		});
+		const frames = wireFrames(await new Response(handle.subscribe()).text());
+		assert.equal(flushes, 1);
+		assert.equal(frames.filter((f) => f.includes('"type":"error"')).length, 1);
+		assert.equal(frames.at(-1), "[DONE]");
+	});
+
 	it("does not contain a canonical write failure as an empty successful persist", () => {
 		const store = {
 			getChat: () => ({ messages: [] }),

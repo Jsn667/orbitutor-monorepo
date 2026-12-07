@@ -114,6 +114,10 @@ describe("hosted integration: pg loader + leases + session + withUser", () => {
 		const debug = async () => `ack ${await ack.clone().text()}\nstream ${body}\nrequests ${model.requests.length} unscripted ${model.unscripted.length}\nrecord ${(await (await routes.chat.GET(alice.request(`/api/chats/${chatId}`), params)).text()).slice(0, 3000)}`;
 		const streamedText = await readTurn(streamed);
 		if (streamedText !== REPLY) assert.fail(await debug());
+		// PLAN durability: the stream ended, so the finished turn is already in
+		// Postgres — no polling, no extra flush.
+		const durable = await db.asUser(alice.userId, (c) => c.query("SELECT record::text AS record FROM chats WHERE user_id = $1 AND id = $2", [alice.userId, chatId]));
+		assert.ok(String(durable.rows[0]?.record).includes(REPLY), "the reply was committed before the stream ended");
 		const teacher = model.requests.find((r) => r.role === "prober" || r.role === "teacher");
 		assert.ok(teacher, "the fake model served the turn");
 
