@@ -8,8 +8,7 @@ import packageBoundaries from "../../scripts/eslint-package-boundaries.mjs";
  * apps/desktop/docs/architecture.md). Not a style linter.
  *
  *   - the package never imports an app — except, until restructure D1/D2
- *     move them out, the desktop's hosted modules, its package.json (the app
- *     version) and the Electron subscription bridges (allowApp below);
+ *     move them out, the desktop's hosted modules (allowApp below);
  *   - src/agent/** never imports src/server, src/store (dependencies — the
  *     storage ports, the composition — arrive via factories/closures from
  *     the chat-handler).
@@ -33,10 +32,8 @@ export default defineConfig([
 			"package-boundaries/boundaries": ["error", {
 				serverRuntime: "allow",
 				allowApp: [
-					// Temporary bridges (restructure stream A): removed by D1 (hooks) and D2 (hosted → apps/web).
+					// Temporary bridge (restructure stream A): removed by D1 (hooks) and D2 (hosted → apps/web).
 					"^(\\.\\./)+apps/desktop/src/server/hosted/[\\w-]+\\.ts$",
-					"^(\\.\\./)+apps/desktop/package\\.json$",
-					"^(\\.\\./)+apps/desktop/electron/[\\w-]+\\.cjs$",
 				],
 			}],
 			"import/no-restricted-paths": [
