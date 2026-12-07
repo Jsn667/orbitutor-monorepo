@@ -21,10 +21,11 @@ Keep hosted logic in this folder, with thin hooks into existing files.
 | `auth-providers.ts` (WS1) | Provider registry → Better Auth `socialProviders` / `genericOAuth`; `AUTH_PROVIDERS` enables entries; `mock-oidc` only with `ORBITUTOR_E2E=1` outside production (`assertHostedAuthConfig`, run at boot from `instrumentation.ts`). |
 | `request-guards.ts` (WS1) | `SESSION_COOKIE_NAME` (`__Secure-better-auth.session_token`), `hasSessionCookie`, `hostedCsrfRefusal` (mutations need `Origin` = `BETTER_AUTH_URL`'s origin). |
 | `callback-url.ts` (WS1) | `isSafeCallbackPath`: post-sign-in redirects are relative paths only. |
-| `ownership.ts` (WS3) | `ensureOwnership(userId, request, {sessionId})` → owner (epoch, loaded data, headers) or a fly-replay/503 response; `routeToOwner(userId, request)` for pages (never claims); `withOwnerHeaders`, `onLeaseLost`. Leases: `lease.ts`; drain/eviction: `shutdown.ts`. |
+| `ownership.ts` (WS3) | `ensureOwnership(userId, request, {sessionId})` → owner (epoch, loaded data, headers) or a fly-replay/503 response; `routeToOwner(userId, request)` (cheap replay check, never claims); `withOwnerHeaders`, `onLeaseLost`. Leases: `lease.ts`; drain/eviction: `shutdown.ts`. |
 | `account.ts` (WS11) | `handleAccountExport` (GET `/api/account/export`: streamed ZIP — manifest, account, key names only, `data/<table>.json` for `EXPORT_TABLES`, `files/<key>` for `u/<id>/`), `handleAccountDelete` (POST `/api/account/delete` `{confirm: <account email>}` → `{deleted: true}`), `deleteAccount(userId)` (revoke sessions → stop runtime → close write queue → one txn: `purge_enqueue_user` + `audit_record` + `DELETE FROM "user"` → drop cache/lease/scratch → purge), `runPendingPurges`, `kickPendingPurges`, `startPurgeSweeper` (boot should call it), `hashClientIp`. Tables `pending_purges`, `audit_log` (`0700`, no FK to `"user"`, functions only). `zip.ts`: the dependency-free streaming ZIP writer. |
 | `boot.ts` (WS14) | `bootHosted()`, called once by `instrumentation.ts` when hosted: boot env checks, event scope, per-user Models, the Postgres user-data loader under the lease fence with the plugin-data restore, recovery and unload hooks, shared pool for uploads/account, SIGTERM drain, purge sweeper. |
 | `lifecycle.ts` (WS14) | The ordered load (`withPluginRestore`, `onUserLoaded`) and unload (`userUnloadHooks`: dispose runtime → plugin sync → flush → *lease release* → secrets → scratch → unregister; lease lost skips sync and flush), `onQueueDead`, `stopDeletedUserWork` (account deletion). |
+| `page-unavailable.ts` (WS15) | `pageUnavailableResponse(request, refusal)`: proxy.ts runs `ensureOwnership` for pages; a refusal is a 503 + `Retry-After`, and a navigation gets a minimal "OrbiTutor is restarting, retrying…" page with `<meta http-equiv="refresh">` (no client JS). Replays pass through. |
 | `page-user.ts` (WS14) | `withPageUser(read)` / `optionalPageUser()` / `hostedSessionUser()` for server components: session (else `/sign-in`), `ensureOwnership`, `runAsUser`, memoized per render with React `cache`. |
 | `sse.ts` (WS14) | `hostedSseResponse(userId, response)`: 15 s `: ping`, registered with the drain; `turnStreamResponse` for the chat stream route. |
 | `capabilities.ts` | `hostedRouteRefusal(pathname, method)`, called by `proxy.ts` in hosted mode. WS7 owns it (WS1 left a stub). |
@@ -87,8 +88,8 @@ Tests: `tests/helpers/in-memory-user-data.ts` is a test-only loader.
   streamed plugin document route, which must not have bodies buffered). On
   the desktop page requests pass through and `/api` keeps the desktop policy.
   Hosted: `hostedRouteRefusal` → CSRF on mutating `/api` → API without a
-  session cookie 401, pages without a valid session → `/sign-in` → WS3's
-  `proxyOwnershipHook`.
+  session cookie 401, pages without a valid session → `/sign-in` → the
+  ownership step (`ensureOwnership`: replay, or claim and load, or 503).
 - Cookies are always `Secure` (`useSecureCookies`), also over
   `http://127.0.0.1` in dev and e2e: browsers accept Secure cookies on
   localhost, so no non-secure exception is configured.

@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { apiRequestRefusal } from "./src/server/desktop-access.ts";
 import { hostedRouteRefusal } from "./src/server/hosted/capabilities.ts";
 import { isHosted } from "./src/server/hosted/mode.ts";
-import { routeToOwner } from "./src/server/hosted/ownership.ts";
+import { ensureOwnership, withOwnerHeaders } from "./src/server/hosted/ownership.ts";
+import { pageUnavailableResponse } from "./src/server/hosted/page-unavailable.ts";
 import { hasSessionCookie, hostedCsrfRefusal } from "./src/server/hosted/request-guards.ts";
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -64,8 +65,23 @@ async function hostedProxy(request: NextRequest, pathname: string): Promise<Resp
 	const { getSession } = await import("./src/server/hosted/auth.ts");
 	const session = await getSession(request.headers);
 	if (!session) return toSignIn();
-	// Pages render on the user's owner machine; never claims a lease here.
-	return (await routeToOwner(session.userId, request)) ?? NextResponse.next();
+	// Pages render on the user's owner machine. The ownership step runs here
+	// (replay, or claim and load) because a page render cannot set a status:
+	// a machine that cannot serve the user (owner busy after a replay, full,
+	// draining) answers 503 + Retry-After, and a navigation gets a page that
+	// retries by itself. The page's own ensureOwnership is then an in-memory
+	// hit. This app runs proxy.ts in the server process (Node runtime, Fly),
+	// so the lease and user-data registries on globalThis are the routes'.
+	let ownership: Awaited<ReturnType<typeof ensureOwnership>>;
+	try {
+		ownership = await ensureOwnership(session.userId, request, { sessionId: session.sessionId });
+	} catch (error) {
+		// A failed load: the page's own step retries it and shows the error page.
+		console.error("[proxy] page ownership step failed:", error);
+		return NextResponse.next();
+	}
+	if (ownership.kind === "response") return pageUnavailableResponse(request, ownership.response);
+	return withOwnerHeaders(NextResponse.next(), ownership);
 }
 
 export const config = {
