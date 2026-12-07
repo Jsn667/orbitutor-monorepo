@@ -9,7 +9,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { createNotifyHub, wireSource, type NotifySource } from "../components/server-events.tsx";
+import { createNotifyHub, openEventsChannel, wireSource, type EventSourceLike, type NotifySource } from "../components/server-events.tsx";
 
 /** A source the test drives by hand — recordable, closable, honest. */
 function fakeSource() {
@@ -104,5 +104,56 @@ describe("notify hub + wireSource (the client channel wiring)", () => {
 		assert.equal(src.closed, false, "connected until the provider unmounts");
 		disconnect();
 		assert.equal(src.closed, true, "the effect's cleanup closes the source");
+	});
+});
+
+/** A fake EventSource per open: records listeners, emits by name. */
+function fakeEventSources() {
+	const created: Array<EventSourceLike & { url: string; closed: boolean; emit(name: string, data?: string): void; fireOpen(): void }> = [];
+	const create = (url: string) => {
+		const listeners = new Map<string, Array<(ev: Event) => void>>();
+		const es = {
+			url, closed: false, onopen: null as ((ev: Event) => unknown) | null,
+			addEventListener(name: string, cb: (ev: Event) => void) { listeners.set(name, [...(listeners.get(name) ?? []), cb]); },
+			close() { this.closed = true; },
+			emit(name: string, data = "{}") { for (const cb of listeners.get(name) ?? []) cb({ data } as unknown as Event); },
+			fireOpen() { es.onopen?.({} as Event); },
+		};
+		created.push(es);
+		return es;
+	};
+	return { created, create };
+}
+
+describe("drain reconnect (hosted, user decision Wave 3)", () => {
+	it("on `reconnect` the channel reopens at once (no backoff) and keeps every listener and the resync", () => {
+		const { created, create } = fakeEventSources();
+		const source = openEventsChannel(create);
+		const hub = createNotifyHub();
+		const seen: unknown[] = [];
+		let resyncs = 0;
+		hub.subscribe("chats-changed", (payload) => seen.push(payload));
+		hub.onResync(() => resyncs++);
+		wireSource(source, hub);
+		assert.equal(created.length, 1);
+		created[0]!.emit("reconnect");
+		// Synchronous: no timer, no backoff.
+		assert.equal(created.length, 2);
+		assert.equal(created[0]!.closed, true);
+		assert.equal(created[1]!.url, "/api/events");
+		created[1]!.fireOpen();
+		assert.equal(resyncs, 1, "the reopen resyncs consumers");
+		created[1]!.emit("chats-changed", JSON.stringify({ n: 1 }));
+		assert.deepEqual(seen, [{ n: 1 }]);
+		created[1]!.emit("reconnect");
+		assert.equal(created.length, 3, "every drain reconnects again");
+	});
+
+	it("after close, a late reconnect event opens nothing", () => {
+		const { created, create } = fakeEventSources();
+		const source = openEventsChannel(create);
+		source.close();
+		created[0]!.emit("reconnect");
+		assert.equal(created.length, 1);
 	});
 });

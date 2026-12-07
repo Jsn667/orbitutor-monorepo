@@ -35,14 +35,39 @@ export interface NotifySource {
 	onEvent(name: string, cb: (data: string) => void): void;
 }
 
-export function openEventsChannel(): NotifySource {
-	const es = new EventSource("/api/events");
+/** The minimal EventSource surface openEventsChannel drives (test seam). */
+export interface EventSourceLike {
+	onopen: ((ev: Event) => unknown) | null;
+	addEventListener(name: string, cb: (ev: Event) => void): void;
+	close(): void;
+}
+
+/** The drain's last frame (hosted, user decision Wave 3): the server is
+ *  about to close this stream. Reopen at once — no backoff, no error UI;
+ *  the reopen fires the resync callbacks like any (re)connect. */
+export const RECONNECT_EVENT = "reconnect";
+
+export function openEventsChannel(create: (url: string) => EventSourceLike = (url) => new EventSource(url)): NotifySource {
+	let openCb: (() => void) | undefined;
+	const listeners: Array<[string, (data: string) => void]> = [];
+	let closed = false;
+	let es: EventSourceLike;
+	const open = () => {
+		es = create("/api/events");
+		es.onopen = () => openCb?.();
+		for (const [name, cb] of listeners) es.addEventListener(name, (ev) => cb((ev as MessageEvent).data));
+		es.addEventListener(RECONNECT_EVENT, () => {
+			if (closed) return;
+			es.close();
+			open();
+		});
+	};
+	open();
 	return {
-		close: () => es.close(),
-		onOpen: (cb) => {
-			es.onopen = () => cb();
-		},
+		close: () => { closed = true; es.close(); },
+		onOpen: (cb) => { openCb = cb; },
 		onEvent: (name, cb) => {
+			listeners.push([name, cb]);
 			es.addEventListener(name, (ev) => cb((ev as MessageEvent).data));
 		},
 	};
