@@ -5,7 +5,8 @@
  * user's upload), the PDF reaching the pdf tools from the scratch dir, and
  * the hosted notes import by upload id.
  *
- * withUser is WS1's; these tests call the handlers inside runAsUser.
+ * The upload handlers run inside runAsUser; the notes import goes through
+ * its route (withUser) with a real signed-in session (helpers/hosted-session.ts).
  */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -43,6 +44,11 @@ const { pdfExtract, pdfInfo } = await import("../src/agent/subagents/pdf-ops.ts"
 // Imported before hosted mode turns on: the server barrel's boot reads settings.
 const { POST } = await import("../app/api/graph/import/route.ts");
 const { extraction } = await import("../src/server/index.ts");
+const { configureUserDataLoader } = await import("../src/server/hosted/user-data.ts");
+const { configureOwnershipForTests } = await import("../src/server/hosted/ownership.ts");
+const { USER_A, USER_B } = await import("../e2e/stack/mock-oidc.ts");
+const { startHostedSessions } = await import("./helpers/hosted-session.ts");
+type HostedSessions = Awaited<ReturnType<typeof startHostedSessions>>;
 
 let db: TestDb;
 const ctx = (userId: string) => ({ userId, sessionId: `s-${userId}`, epoch: 1 });
@@ -166,19 +172,30 @@ describe("presign and finalize", () => {
 });
 
 describe("hosted notes import by upload id", () => {
-	// The route is now wrapped by WS1's withUser (session + CSRF), so calling it
-	// with only a runAsUser context is correctly refused. WS14 (integration)
-	// re-enables this with a signed-in session helper.
-	it("imports an uploaded PDF and Markdown file without a multipart body", { todo: "WS14: needs a real session through withUser" }, async () => {
+	let sessions: HostedSessions;
+	before(async () => {
+		sessions = await startHostedSessions(db);
+		// withUser's ownership step claims a real lease and loads the user
+		// through this loader (the fs stores; scratch as the app lays it out).
+		configureUserDataLoader(async (userId) => ({ stores: desktopStores, scratchDir: load(userId), flush: async () => {}, dispose: async () => {} }));
+		configureOwnershipForTests({ db: () => db.appPool, recover: async () => {} });
+	});
+	after(async () => {
+		configureUserDataLoader(undefined);
+		await sessions.stop();
+	});
+
+	it("imports an uploaded PDF and Markdown file without a multipart body", async () => {
 		const original = extraction.importNotes;
 		const seen: { filePath: string; text: string }[] = [];
 		extraction.importNotes = async ({ filePath, text }) => { seen.push({ filePath, text }); return { nodes: 1, chains: 0 }; };
 		try {
-			load("user-a");
-			const pdf = await upload("user-a", "lecture.pdf", tinyPdf("Fourier series converge"), "application/pdf");
-			const md = await upload("user-a", "notes.md", new TextEncoder().encode("# Limits\n"), "text/markdown");
-			const response = await as("user-a", () => POST(post("/api/graph/import", { uploads: [{ uploadId: pdf.signed.uploadId, path: "course/lecture.pdf" }, { uploadId: md.signed.uploadId, path: "notes.md" }] })));
-			assert.equal(response.status, 200);
+			const alice = await sessions.signIn(USER_A);
+			const bob = await sessions.signIn(USER_B);
+			const pdf = await upload(alice.userId, "lecture.pdf", tinyPdf("Fourier series converge"), "application/pdf");
+			const md = await upload(alice.userId, "notes.md", new TextEncoder().encode("# Limits\n"), "text/markdown");
+			const response = await POST(alice.request("/api/graph/import", { json: { uploads: [{ uploadId: pdf.signed.uploadId, path: "course/lecture.pdf" }, { uploadId: md.signed.uploadId, path: "notes.md" }] } }));
+			assert.equal(response.status, 200, await response.clone().text());
 			const { results } = await response.json() as { results: { ok: boolean; filePath: string }[] };
 			assert.deepEqual(results.map((r) => r.ok), [true, true]);
 			assert.match(seen.find((s) => s.filePath === "course/lecture.pdf")!.text, /Fourier series converge/);
@@ -186,10 +203,12 @@ describe("hosted notes import by upload id", () => {
 
 			const multipart = new FormData();
 			multipart.append("files", new File(["x"], "x.md"));
-			const refused = await as("user-a", () => POST(new Request("http://localhost/api/graph/import", { method: "POST", body: multipart })));
+			const refused = await POST(alice.request("/api/graph/import", { body: multipart }));
 			assert.equal(refused.status, 415);
-			const foreign = await as("user-b", () => POST(post("/api/graph/import", { uploads: [{ uploadId: md.signed.uploadId, path: "notes.md" }] })));
+			const foreign = await POST(bob.request("/api/graph/import", { json: { uploads: [{ uploadId: md.signed.uploadId, path: "notes.md" }] } }));
 			assert.equal(foreign.status, 404);
+			const signedOut = await POST(new Request(`${sessions.base}/api/graph/import`, { method: "POST", headers: { origin: sessions.base, "content-type": "application/json" }, body: "{}" }));
+			assert.equal(signedOut.status, 401);
 		} finally { extraction.importNotes = original; }
 	});
 });

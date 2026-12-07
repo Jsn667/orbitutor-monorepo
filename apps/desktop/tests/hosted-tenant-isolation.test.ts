@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { after, afterEach, describe, it } from "node:test";
+import { after, afterEach, before, describe, it } from "node:test";
 
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), "lh-hosted-tenant-"));
 process.env.HOME = path.join(directory, "home");
@@ -43,6 +43,14 @@ const { configureWorkerRequestAdmission, workerRequestStream } = await import(".
 const jobs = await import("../src/server/jobs.ts");
 const { POST: abortRoute } = await import("../app/api/activity/abort/route.ts");
 const { GET: streamRoute } = await import("../app/api/chats/[id]/stream/route.ts");
+const { configureUserDataLoader } = await import("../src/server/hosted/user-data.ts");
+const { configureOwnershipForTests } = await import("../src/server/hosted/ownership.ts");
+const { USER_A, USER_B } = await import("../e2e/stack/mock-oidc.ts");
+const { startTestDb } = await import("./helpers/hosted-pg.ts");
+const { startHostedSessions } = await import("./helpers/hosted-session.ts");
+type TestDb = Awaited<ReturnType<typeof startTestDb>>;
+type HostedSessions = Awaited<ReturnType<typeof startHostedSessions>>;
+type SignedInUser = Awaited<ReturnType<HostedSessions["signIn"]>>;
 
 type Stores = typeof desktopStores;
 const ctx = (userId: string) => ({ userId, sessionId: `session-${userId}`, epoch: 1 });
@@ -298,26 +306,51 @@ describe("registries keyed by chatId/jobId (hosted)", () => {
 	});
 });
 
-describe("POST /api/activity/abort (hosted)", () => {
-	const post = (body: unknown) => abortRoute(new Request("http://localhost/api/activity/abort", { method: "POST", body: JSON.stringify(body) }));
+/** Real sessions for the route tests: withUser validates the cookie against
+ * Better Auth, claims a lease and loads the user through `routeLoader`. */
+describe("routes through withUser (hosted)", () => {
+	let db: TestDb;
+	let sessions: HostedSessions;
+	const prepared = new Map<string, Stores>();
+	before(async () => {
+		db = await startTestDb();
+		sessions = await startHostedSessions(db);
+		configureUserDataLoader(async (userId) => {
+			const stores = prepared.get(userId);
+			if (!stores) throw new Error("no stores prepared for this user");
+			const scratchDir = path.join(directory, "scratch", userId);
+			fs.mkdirSync(scratchDir, { recursive: true });
+			loaded.add(userId);
+			return { stores, scratchDir, flush: async () => {}, dispose: async () => {} };
+		});
+		configureOwnershipForTests({ db: () => db.appPool, recover: async () => {} });
+	});
+	after(async () => {
+		configureUserDataLoader(undefined);
+		await sessions.stop();
+		await db.stop();
+	});
 
-	// Route now wrapped by withUser (session + CSRF); WS14 re-enables with a session helper.
-	it("answers 404 for every kind when the id is another user's, and leaves A's work running", { todo: "WS14: needs a real session through withUser" }, async () => {
+	it("POST /api/activity/abort answers 404 for every kind when the id is another user's, and leaves A's work running", async () => {
+		const alice = await sessions.signIn(USER_A);
+		const bob = await sessions.signIn(USER_B);
 		process.env.ORBITUTOR_HOSTED = "1";
-		load("user-a", userStores("user-a", { chats: ["chat_a"], jobs: { job_a: "chat_a" }, sources: ["src_a"] }));
-		load("user-b", userStores("user-b", { chats: ["chat_b"] }));
+		const asAlice = <T>(fn: () => T) => runAsUser(ctx(alice.userId), fn);
+		prepared.set(alice.userId, userStores(alice.userId, { chats: ["chat_a"], jobs: { job_a: "chat_a" }, sources: ["src_a"] }));
+		prepared.set(bob.userId, userStores(bob.userId, { chats: ["chat_b"] }));
 		const handle = fakeHandle();
 		const jobController = new AbortController();
 		const extractionController = new AbortController();
 		const workerSignal = new AbortController();
 		const cancelled: string[] = [];
-		asA(() => {
+		asAlice(() => {
 			registerTurn("chat_a", handle);
 			registerJobAbort("job_a", jobController);
 			tenantGlobal<{ running: Map<string, unknown> }>("__lhExtractionRuns", () => ({ running: new Map() }))
 				.running.set("src_a", { chatId: "src_a", kind: "notes", phase: "extracting", startedAt: 1, usage: {}, controller: extractionController });
 			registerPluginWorkerActivity({ pluginId: "p", pluginName: "P", signal: workerSignal.signal, cancel: (id) => cancelled.push(id) })({ id: "t1", status: "running", definitionId: "d" } as never);
 		});
+		const post = (user: SignedInUser, body: unknown) => abortRoute(user.request("/api/activity/abort", { json: body }));
 		for (const body of [
 			{ kind: "turn", id: "chat_a" },
 			{ kind: "job", id: "job_a" },
@@ -325,9 +358,11 @@ describe("POST /api/activity/abort (hosted)", () => {
 			{ kind: "extraction", id: "src_a" },
 			{ kind: "plugin-worker", id: "p:t1" },
 		]) {
-			const res = await asB(() => post(body));
+			const res = await post(bob, body);
 			assert.equal(res.status, 404, JSON.stringify(body));
-			assert.doesNotMatch(await res.text(), /user-a|chat_a|src_a/);
+			const text = await res.text();
+			assert.doesNotMatch(text, /chat_a|src_a/);
+			assert.equal(text.includes(alice.userId), false);
 		}
 		assert.equal(handle.aborted, 0);
 		assert.equal(jobController.signal.aborted, false);
@@ -335,33 +370,33 @@ describe("POST /api/activity/abort (hosted)", () => {
 		assert.deepEqual(cancelled, []);
 
 		// Control: A's own targets still resolve.
-		assert.equal((await asA(() => post({ kind: "turn", id: "chat_a" }))).status, 200);
+		assert.equal((await post(alice, { kind: "turn", id: "chat_a" })).status, 200);
 		assert.equal(handle.aborted, 1);
-		assert.equal((await asA(() => post({ kind: "extraction", id: "src_a" }))).status, 200);
+		assert.equal((await post(alice, { kind: "extraction", id: "src_a" })).status, 200);
 		assert.equal(extractionController.signal.aborted, true);
-		assert.equal((await asA(() => post({ kind: "turn", id: "chat_unknown" }))).status, 404, "hosted: unknown is indistinguishable from foreign");
+		assert.equal((await post(alice, { kind: "turn", id: "chat_unknown" })).status, 404, "hosted: unknown is indistinguishable from foreign");
 		workerSignal.abort();
 	});
-});
 
-describe("GET /api/chats/[id]/stream (hosted)", () => {
-	// Route now wrapped by withUser (session + CSRF); WS14 re-enables with a session helper.
-	it("B cannot attach to A's running turn; A can", { todo: "WS14: needs a real session through withUser" }, async () => {
+	it("GET /api/chats/[id]/stream: B cannot attach to A's running turn; A can", async () => {
+		const alice = await sessions.signIn(USER_A);
+		const bob = await sessions.signIn(USER_B);
 		process.env.ORBITUTOR_HOSTED = "1";
-		load("user-a", userStores("user-a", { chats: ["chat_a"] }));
-		load("user-b", userStores("user-b"));
+		prepared.set(alice.userId, userStores(alice.userId, { chats: ["chat_a"] }));
+		prepared.set(bob.userId, userStores(bob.userId));
 		const handle = fakeHandle();
 		let subscribed = 0;
 		handle.subscribe = () => { subscribed++; return new ReadableStream<Uint8Array>({ start: (c) => c.close() }); };
-		asA(() => registerTurn("chat_a", handle));
-		const get = () => streamRoute(new Request("http://localhost/api/chats/chat_a/stream"), { params: Promise.resolve({ id: "chat_a" }) });
-		const foreign = await asB(get);
+		runAsUser(ctx(alice.userId), () => registerTurn("chat_a", handle));
+		const get = (user: SignedInUser) => streamRoute(user.request("/api/chats/chat_a/stream"), { params: Promise.resolve({ id: "chat_a" }) });
+		const foreign = await get(bob);
 		assert.equal(foreign.status, 404);
 		assert.equal(subscribed, 0);
-		const own = await asA(get);
+		const own = await get(alice);
 		assert.equal(own.status, 200);
 		assert.equal(subscribed, 1);
-		asA(() => unregisterTurn("chat_a"));
+		await own.text(); // the hosted wrapper ends with the source
+		runAsUser(ctx(alice.userId), () => unregisterTurn("chat_a"));
 	});
 });
 
