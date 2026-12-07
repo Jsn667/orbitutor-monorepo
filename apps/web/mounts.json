@@ -1,0 +1,6 @@
+{
+	"$comment": "Which @orbitutor/server routes this app mounts (packages/server/scripts/mount-routes.mjs). Every shared route is included or excluded with a reason.",
+	"wrapper": "server/mount.ts",
+	"include": ["/api/chats", "/api/chats/[id]/stream", "/api/runtime-check"],
+	"exclude": {}
+}

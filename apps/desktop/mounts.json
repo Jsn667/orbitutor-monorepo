@@ -1,0 +1,9 @@
+{
+	"$comment": "Which @orbitutor/server routes the desktop mounts (packages/server/scripts/mount-routes.mjs). Spike WS20: only the runtime check; the desktop keeps its own chats routes until the full move.",
+	"wrapper": "server/mount.ts",
+	"include": ["/api/runtime-check"],
+	"exclude": {
+		"/api/chats": "spike: the desktop's own app/api/chats/route.ts still serves it",
+		"/api/chats/[id]/stream": "spike: the desktop's own route still serves it"
+	}
+}

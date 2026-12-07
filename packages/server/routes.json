@@ -1,0 +1,8 @@
+{
+	"$comment": "The route inventory of @orbitutor/server: URL path -> handler module (src/routes/<module>.ts), methods and route segment config. Apps mount these with scripts/mount-routes.mjs.",
+	"routes": {
+		"/api/chats": { "module": "chats", "methods": ["GET", "POST"], "dynamic": "force-dynamic" },
+		"/api/chats/[id]/stream": { "module": "chat-stream", "methods": ["GET"], "dynamic": "force-dynamic" },
+		"/api/runtime-check": { "module": "native", "methods": ["GET"], "dynamic": "force-dynamic", "runtime": "nodejs" }
+	}
+}

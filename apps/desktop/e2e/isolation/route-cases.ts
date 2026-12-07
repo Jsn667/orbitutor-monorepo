@@ -197,6 +197,7 @@ export const ROUTE_CASES: Record<string, RouteCases> = {
 	// Hosted-only routes.
 	"/api/auth/[...all]": { methods: { "*": { kind: "exempt", resource: "auth", reason: "Better Auth: sign-in, callback, session; covered by auth-security" } } },
 	"/api/healthz": { methods: { "*": { kind: "exempt", resource: "health", reason: "Fly health check, no user data" } } },
+	"/api/runtime-check": { methods: { "*": { kind: "exempt", resource: "health", reason: "spike WS20: @orbitutor/server runtime-path check, no user data" } } },
 	"/api/uploads/presign": { methods: { GET: own("upload", ["WS6"], { note: "the upload policy, same for everyone" }), POST: own("upload", ["WS6"], { body: { name: "a.pdf", size: 64, mime: "application/pdf" } }) } },
 	"/api/uploads/finalize": { methods: { POST: { kind: "foreign-body", resource: "upload", waitsOn: ["WS6"], bodies: (ids) => [{ uploadId: ids.uploadId }] } } },
 	"/api/uploads/fs/[...key]": {

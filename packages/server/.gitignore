@@ -1,0 +1,3 @@
+node_modules/
+# Built Core plugin packages (spike: copied from apps/desktop/core-plugins; the full move builds them here).
+/core-plugins/

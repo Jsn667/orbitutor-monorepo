@@ -1,0 +1,12 @@
+@import "tailwindcss";
+/* Scan this package's components: the consuming app's own source detection
+   starts at its cwd and never sees packages/ui. */
+@source "./";
+
+@custom-variant dark (&:is(.dark *));
+
+/* The design tokens (in the full move: apps/desktop/app/globals.css's skin). */
+@theme inline {
+	--color-primary: oklch(0.55 0.2 260);
+	--color-primary-foreground: oklch(0.98 0 0);
+}

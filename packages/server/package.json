@@ -1,0 +1,36 @@
+{
+	"name": "@orbitutor/server",
+	"version": "0.0.0",
+	"private": true,
+	"license": "AGPL-3.0-only",
+	"type": "module",
+	"exports": {
+		"./next-config": "./next-config.ts",
+		"./routes/*": "./src/routes/*.ts",
+		"./data-root": "./src/data-root.ts",
+		"./plugins": "./src/plugins.ts",
+		"./routes.json": "./routes.json",
+		"./store/chats": "./src/store/chats.ts"
+	},
+	"imports": {
+		"#server/*": "./src/*"
+	},
+	"bin": {
+		"orbitutor-mount-routes": "./scripts/mount-routes.mjs"
+	},
+	"scripts": {
+		"test": "NODE_ENV=test tsx --test tests/*.test.ts",
+		"typecheck": "tsc --noEmit"
+	},
+	"dependencies": {
+		"@orbitutor/core": "*",
+		"@resvg/resvg-js": "^2.6.2",
+		"@silvia-odwyer/photon-node": "0.3.4"
+	},
+	"devDependencies": {
+		"@types/node": "^24.0.0",
+		"next": "^16.4.6",
+		"tsx": "^4.19.0",
+		"typescript": "^5.6.0"
+	}
+}

@@ -1,0 +1,9 @@
+node_modules/
+.next/
+.next-*/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+# Written by next dev/build/typegen; never tracked, so no server instance dirties the tree.
+next-env.d.ts
