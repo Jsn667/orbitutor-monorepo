@@ -24,9 +24,16 @@ function jsonError(status: number, error: string): Response {
 
 export const UNAUTHORIZED_MESSAGE = "Sign-in required.";
 
-/** Wrap a route handler so, in hosted mode, it runs as the signed-in user. */
-export function withUser<C = unknown>(handler: RouteHandler<C>): RouteHandler<C> {
-	return (request, context) => (isHosted() ? runHosted(handler, request, context) : handler(request, context));
+/** Any route handler shape: `()`, `(request)`, `(request, context)`. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyRouteHandler = (...args: any[]) => Response | Promise<Response>;
+
+/** Wrap a route handler so, in hosted mode, it runs as the signed-in user.
+ * The wrapper has the handler's own type, so route signatures (and Next's
+ * route type checks) are unchanged. */
+export function withUser<H extends AnyRouteHandler>(handler: H): H {
+	const wrapped = (request: Request, context: unknown) => (isHosted() ? runHosted(handler as RouteHandler<unknown>, request, context) : handler(request, context));
+	return wrapped as unknown as H;
 }
 
 function withCookies(response: Response, setCookies: string[]): Response {

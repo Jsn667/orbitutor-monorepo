@@ -139,7 +139,7 @@ describe("withUser", () => {
 			const result = wrapped(request, context);
 			assert.equal(result, response, "the handler's own Response, synchronously");
 			assert.deepEqual(seen, [request, context]);
-			const failing = withUser(() => {
+			const failing = withUser((_request: Request, _context: unknown): Response => {
 				throw new Error("boom");
 			});
 			assert.throws(() => failing(request, undefined), /boom/);
@@ -149,7 +149,7 @@ describe("withUser", () => {
 	it("hosted without a session: 401 JSON, handler never runs", async () => {
 		await withEnv({ ORBITUTOR_HOSTED: "1", BETTER_AUTH_URL: BASE }, async () => {
 			let ran = false;
-			const wrapped = withUser(() => {
+			const wrapped = withUser((_request: Request, _context: unknown) => {
 				ran = true;
 				return new Response("secret");
 			});
@@ -295,7 +295,7 @@ describe("sign-in through a mock OIDC provider (Better Auth + Postgres)", () => 
 		return { authorizeUrl: new URL(url), callback: new URL(callback), res, setCookies: browser.setCookies.slice(before) };
 	}
 
-	const api = withUser(async () => Response.json({ userId: requireUser().userId }));
+	const api = withUser(async (_request: Request, _context: unknown) => Response.json({ userId: requireUser().userId }));
 	const call = (browser: Browser, method = "GET") =>
 		api(new Request(`${BASE}/api/chats`, { method, headers: { cookie: browser.header(), ...(method === "GET" ? {} : { origin: BASE }) } }), undefined);
 
