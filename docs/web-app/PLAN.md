@@ -1,5 +1,7 @@
 # OrbiTutor on the web — implementation plan
 
+> **Layout update (2026-12-07):** the web app is no longer a hosted mode of `apps/desktop`. It is its own workspace, `apps/web` (`@orbitutor/web`), on the shared app layer `packages/server` and `packages/ui`; see `RESTRUCTURE.md`. The design below is unchanged, but its paths are the pre-restructure ones: `apps/desktop/src/server/hosted/*`, `src/store/pg/*`, `db/migrations`, `components/hosted/*`, the sign-in page, the hosted scripts, `e2e/`, `Dockerfile.hosted` and `fly.toml` now live in `apps/web` (the scripts are `db`, `migrate`, `smoke`, `dev-idp` and `dev` there, run with `-w @orbitutor/web`), and the shared code under `apps/desktop/src`, `components` and `lib` lives in the packages. The e2e harness runs N standalone servers of one `build:e2e` build instead of two `next dev` instances.
+
 ## Context
 
 OrbiTutor runs only as a desktop app (Next.js server wrapped by Electron) and a phone app that pairs with the desktop. The user wants OrbiTutor on the web: sign in with OAuth (Google now; Apple/Facebook/etc. later as config), land straight in a ChatGPT-like chat with the tutor, with feature parity with desktop (knowledge graph, settings, practice, plan, side questions, plugins, dictation…). Work is split into independent workstreams for parallel implementation agents, then dedicated agents test end to end that login is secure and fast.

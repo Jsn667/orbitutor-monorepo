@@ -46,7 +46,7 @@ Each item has a provisional default in the code; nothing blocks on them, but ple
   - [ ] machine size and concurrency limits
   - [ ] Postgres plan and backup/PITR retention
   - [ ] R2 bucket name per environment
-- [ ] **Fly**: create the apps; put the name and region in `apps/desktop/fly.toml`; after the first deploy, scale to 2 machines.
+- [ ] **Fly**: create the apps; put the name and region in `apps/web/fly.toml`; after the first deploy, scale to 2 machines.
 - [ ] **Fly Managed Postgres** (same region):
   - [ ] create the owner role (migrations) and the app role (no `BYPASSRLS`) per `DEPLOY.md`
   - [ ] confirm backups/PITR
