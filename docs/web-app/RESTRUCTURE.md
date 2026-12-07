@@ -145,3 +145,13 @@ Both packages export `"./*": "./src/*"`, plus named entries (`next-config`, `tes
 - **Mode-named identifiers left in packages** (`lib/hosted-uploads.ts`, `hosted-uploads-probe.tsx`, the `__lhHostedPlugins` global): rename them to mode-free names (for example `uploads`, `__lhUserPlugins`), and update the test that reads the global.
 - **Once all hosted code lives in `apps/web`**, drop the per-call `isHosted()` checks inside the hook implementations: `apps/web` always installs them, and desktop never does.
 - **The registry scope no longer throws when it is unconfigured.** `apps/web` must install the hooks before any request; keep `tests/hosted-hooks.test.ts`'s ordering guard, re-homed to `apps/web`.
+
+### Follow-ups from stream C (coordinator defaults)
+
+- **`DESKTOP_APP_ROOT` in `packages/server/src/config.ts`** still names `apps/desktop` by path (default data folder, dev browser helper). Replace it with an app-paths hook (`configureAppPaths({ appRoot, dataDir, … })`) installed by each app. Desktop installs today's values in `installDesktopBasics()`. **D2 does this.**
+- **Web app version:** `apps/web` gets its own `package.json` `version`, starting equal to the desktop's current version, and passes it to `configureAppInfo` at boot (D2). Versioning the two apps separately (release-please) comes after the PR.
+- **Settings → General on the web:** hide the section when no slot fills it (D2).
+- **Subscription and `claude-code` ids hard-coded in the packages** (core contracts, pricing, catalog, chat handler) are acceptable for now: they are contracts shared with the phone. Moving those special cases behind provider hooks is a post-PR follow-up.
+- **CI still runs `npx electron --import tsx --test tests/pdf-native-render.test.ts …` from `apps/desktop`**, but those tests moved to `packages/server`. **E fixes this.**
+- **The standalone desktop payload may carry docs, e2e and Docker files.** Compare against a pre-restructure build, and trim if it regressed (E, with C's `build-server.mjs` curation).
+- **`desktop:dist` needs Xcode (`actool`)** and was not run end to end here; CI covers it on the mac runner.
