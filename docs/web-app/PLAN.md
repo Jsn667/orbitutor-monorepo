@@ -163,3 +163,8 @@ Legend: **[CP]** critical path · **[D1]** can start day one · each stream list
 - **Capabilities UI:** out-of-scope rows are hidden, not disabled. ChatGPT shows a muted "Coming soon" label. The refusal body is "Not available in the web app."
 - **Events:** `MACHINE_WIDE_EVENTS` stays empty (unscoped events reach no hosted client).
 - **WS14 added:** hosted integration (wires the streams together), on the critical path before WS13's suites can run.
+
+## Decisions log (Wave 3, user)
+- **Draining machine, request for a user it doesn't own:** 503 + `Retry-After: 2` (no `fly-replay: elsewhere`).
+- **Busy wording:** one message for every busy 503, "OrbiTutor is busy. Retrying…". Clients retry automatically and show it only if retries keep failing.
+- **SSE on drain:** send `event: reconnect` before closing; clients reconnect at once (no backoff, no error UI) with `Last-Event-ID`.
