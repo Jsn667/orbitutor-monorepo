@@ -8,7 +8,7 @@
  *   node packages/server/scripts/codemod-server-move.mjs --apply     git mv + rewrite imports
  *   node packages/server/scripts/codemod-server-move.mjs --rewrite <files…>
  *        rewrite only: specifiers in the given files that still name an old
- *        apps/desktop location (`@/src/…`, `../src/…`) get the new one. For
+ *        apps/desktop location (the desktop alias or `../src/…` paths) get the new one. For
  *        merging a branch written against the old layout.
  *
  * Specifiers: from an app, `@orbitutor/server/<path under src>` (tests:
