@@ -205,7 +205,7 @@ async function main() {
 		step("Mock IdP and fake model");
 		const oidc = await startMockOidc();
 		cleanups.push(() => oidc.stop());
-		const model: FakeProvider = await startFakeProvider({ script: { prober: [{ text: REPLY, chunkSize: 8, chunkDelayMs: 20 }], teacher: [{ text: REPLY, chunkSize: 8, chunkDelayMs: 20 }] } });
+		const model: FakeProvider = await startFakeProvider({ script: { prober: [{ text: REPLY, chunkSize: 8, chunkDelayMs: 150 }], teacher: [{ text: REPLY, chunkSize: 8, chunkDelayMs: 150 }] } });
 		cleanups.push(() => model.close());
 		ok(`IdP ${oidc.issuer}, model ${model.baseUrl}`);
 
@@ -256,6 +256,9 @@ async function main() {
 		const newChatHtml = await newChat.text();
 		check(newChat.status === 200, `/chat/new renders (${newChat.status})`);
 		if (newChat.status !== 200) console.log(newChatHtml.slice(0, 2000));
+		// The onboarding (WS10) is a client component: report what the server HTML shows.
+		ok(`server HTML ${newChatHtml.includes('data-testid="hosted-onboarding"') ? "includes" : "does not include"} the onboarding (data-testid="hosted-onboarding")`);
+		fs.writeFileSync(path.join(os.tmpdir(), "orbitutor-smoke-chat-new.html"), newChatHtml);
 
 		step("Connect the fake model as the custom endpoint, with a key");
 		const key = `sk-smoke-${Date.now().toString(16)}`;
@@ -268,10 +271,19 @@ async function main() {
 		const slots = await browser.json("/api/settings/models", { method: "PUT", json: { strong: slot("fake-strong"), cheap: slot("fake-cheap"), vision: slot("fake-cheap") } });
 		check(slots.status === 200, `PUT /api/settings/models (${slots.status} ${JSON.stringify(slots.body).slice(0, 300)})`);
 
+		const configured = await browser.request("/chat/new");
+		const configuredHtml = await configured.text();
+		check(configured.status === 200 && !configuredHtml.includes('data-testid="hosted-onboarding"'), "with the slots filled, /chat/new renders without the onboarding");
+
 		step("Send a message and read the streamed reply");
 		const chat = await browser.json<{ id: string }>("/api/chats", { method: "POST", json: { title: "Smoke chat" } });
 		check(chat.status === 200 && chat.body.id, `POST /api/chats (${chat.status})`);
 		const chatId = chat.body.id;
+		// Warm the stream route first: a cold `next dev` compile can outlast the
+		// whole turn, and a late attach only gets the settled terminal.
+		const warm = await browser.request(`/api/chats/${chatId}/stream`);
+		await warm.text();
+		ok(`stream route warm (${warm.status})`);
 		const post = await browser.json("/api/chat", { method: "POST", json: { chatId, input: { type: "text", text: "Teach me vectors" } } });
 		check(post.status === 200, `POST /api/chat (${post.status} ${JSON.stringify(post.body).slice(0, 300)})`);
 		const turn = await readTurn(await browser.request(`/api/chats/${chatId}/stream`));
