@@ -21,6 +21,7 @@ import { configureUserDataLoader, unregisterUserData } from "../src/server/hoste
 import { configureOwnershipForTests } from "../src/server/hosted/ownership.ts";
 import { withUser } from "../src/server/hosted/with-user.ts";
 import { startTestDb, type TestDb } from "./helpers/hosted-pg.ts";
+import { AuthBrowser, signInWithMockOidc } from "./helpers/hosted-session.ts";
 import { createInMemoryUserDataLoader } from "./helpers/in-memory-user-data.ts";
 import { desktopStores } from "../src/server/hosted/active-stores.ts";
 
@@ -191,7 +192,7 @@ describe("proxy", () => {
 			assert.equal(api.status, 401);
 			const page = await proxy(new NextRequest(`${BASE}/chat/new`));
 			assert.equal(page.status, 307);
-			assert.equal(page.headers.get("location"), "/sign-in");
+			assert.equal(new URL(page.headers.get("location")!).pathname, "/sign-in", "absolute (Next's adapter relativizes same-host targets)");
 			assert.equal((await proxy(new NextRequest(`${BASE}/sign-in`))).headers.get("x-middleware-next"), "1");
 			assert.equal((await proxy(new NextRequest(`${BASE}/api/auth/get-session`))).headers.get("x-middleware-next"), "1");
 			const crossSite = await proxy(new NextRequest(`${BASE}/api/auth/sign-in/social`, { method: "POST", headers: { origin: "https://evil.example" } }));
@@ -253,50 +254,14 @@ describe("sign-in through a mock OIDC provider (Better Auth + Postgres)", () => 
 		await db.stop();
 	});
 
-	/** A tiny cookie jar over Better Auth's handler (no network to the app). */
-	class Browser {
-		cookies = new Map<string, string>();
-		setCookies: string[] = [];
-		constructor(readonly ip = "198.51.100.7") {}
-		header() {
-			return [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; ");
-		}
-		async request(path: string, init: { method?: string; json?: unknown; origin?: string | null; headers?: Record<string, string> } = {}) {
-			const headers: Record<string, string> = { "fly-client-ip": this.ip, ...init.headers };
-			const cookie = this.header();
-			if (cookie) headers.cookie = cookie;
-			const method = init.method ?? (init.json === undefined ? "GET" : "POST");
-			if (init.origin !== null && method !== "GET") headers.origin = init.origin ?? BASE;
-			if (init.json !== undefined) headers["content-type"] = "application/json";
-			const res = await auth.handler(new Request(path.startsWith("http") ? path : `${BASE}${path}`, { method, headers, body: init.json === undefined ? undefined : JSON.stringify(init.json) }));
-			for (const raw of res.headers.getSetCookie()) {
-				this.setCookies.push(raw);
-				const [pair] = raw.split(";");
-				const eq = pair!.indexOf("=");
-				const name = pair!.slice(0, eq);
-				const value = pair!.slice(eq + 1);
-				if (value === "" || /max-age=0/i.test(raw)) this.cookies.delete(name);
-				else this.cookies.set(name, value);
-			}
-			return res;
-		}
-		session() {
-			return this.cookies.get(SESSION_COOKIE_NAME);
+	/** The shared cookie jar over Better Auth's handler (tests/helpers/hosted-session.ts). */
+	class Browser extends AuthBrowser {
+		constructor(ip = "198.51.100.7") {
+			super(auth, ip, BASE);
 		}
 	}
 
-	async function signIn(browser: Browser, user = USER_A) {
-		const start = await browser.request("/api/auth/sign-in/social", { json: { provider: "mock-oidc", callbackURL: "/chat/new" } });
-		assert.equal(start.status, 200, await start.clone().text());
-		const { url } = (await start.json()) as { url: string };
-		oidc.nextUser(user);
-		const authorize = await fetch(url, { redirect: "manual" });
-		await authorize.arrayBuffer();
-		const callback = authorize.headers.get("location")!;
-		const before = browser.setCookies.length;
-		const res = await browser.request(callback);
-		return { authorizeUrl: new URL(url), callback: new URL(callback), res, setCookies: browser.setCookies.slice(before) };
-	}
+	const signIn = (browser: Browser, user = USER_A) => signInWithMockOidc(browser, oidc, user);
 
 	const api = withUser(async (_request: Request, _context: unknown) => Response.json({ userId: requireUser().userId }));
 	const call = (browser: Browser, method = "GET") =>

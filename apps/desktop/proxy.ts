@@ -56,8 +56,10 @@ async function hostedProxy(request: NextRequest, pathname: string): Promise<Resp
 	}
 
 	if (pathname === SIGN_IN) return NextResponse.next();
-	// Relative Location: behind Fly's proxy request.url may name the machine.
-	const toSignIn = () => new Response(null, { status: 307, headers: { Location: SIGN_IN, ...NO_STORE } });
+	// Next's proxy adapter parses Location as an absolute URL (a relative one
+	// throws "Invalid URL") and rewrites a same-host target to a relative one,
+	// so the machine's own host never reaches the browser.
+	const toSignIn = () => new Response(null, { status: 307, headers: { Location: new URL(SIGN_IN, request.nextUrl).toString(), ...NO_STORE } });
 	if (!hasSessionCookie(request.headers)) return toSignIn();
 	const { getSession } = await import("./src/server/hosted/auth.ts");
 	const session = await getSession(request.headers);
