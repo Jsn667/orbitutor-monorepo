@@ -9,7 +9,7 @@ import { stores } from "../src/server/stores.ts";
 import type { GraphStore } from "@orbitutor/core/ports";
 import type { GraphNode, GraphChain, NotesSource, SessionCheckpoint } from "@orbitutor/core/contracts";
 import { tinyPdf } from "./helpers/tiny-pdf.ts";
-import { MAX_IMPORT_BODY_BYTES, MAX_IMPORT_BYTES } from "#server/lib/notes-import-limits.ts";
+import { MAX_IMPORT_BODY_BYTES, MAX_IMPORT_BYTES } from "@orbitutor/core/notes-import-limits";
 
 const original = extraction.importNotes;
 after(() => { extraction.importNotes = original; });

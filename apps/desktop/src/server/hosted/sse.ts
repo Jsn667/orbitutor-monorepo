@@ -8,6 +8,8 @@
  * reconnects at once, with no backoff and no error UI. An open stream also keeps the user from idle
  * eviction.
  */
+import { desktopStreamScope, type StreamScope } from "@orbitutor/server/server/stream-scope.ts";
+import { deliverableTo, ensureHostedEventScope } from "./event-scope.ts";
 import { isHosted } from "./mode.ts";
 import { registerSseClient } from "./shutdown.ts";
 import { requireUser } from "./user-context.ts";
@@ -76,3 +78,21 @@ export function hostedSseResponse(userId: string, response: Response): Response 
 export function turnStreamResponse(response: Response): Response {
 	return isHosted() ? hostedSseResponse(requireUser().userId, response) : response;
 }
+
+/** The stream scope hooks.ts installs in the server package
+ * (`configureStreamScope`, packages/server/HOOKS.md). Hosted: GET
+ * /api/events delivers only the signed-in user's events (event-scope.ts),
+ * with 15 s pings and the drain's reconnect; no user context throws before
+ * any stream exists. Desktop: the package default. */
+export const hostedStreamScope: StreamScope = {
+	eventSubscriber() {
+		if (!isHosted()) return desktopStreamScope.eventSubscriber();
+		const { userId } = requireUser();
+		ensureHostedEventScope();
+		return {
+			accepts: (event, meta) => deliverableTo(userId, event, meta),
+			respond: (response) => hostedSseResponse(userId, response),
+		};
+	},
+	turnStream: turnStreamResponse,
+};

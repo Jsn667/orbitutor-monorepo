@@ -1,4 +1,4 @@
-import { SIGN_IN_START_PATH } from "@orbitutor/server/server/index.ts";
+import { SIGN_IN_START_PATH } from "../../src/server/hosted/index.ts";
 
 /** Starts the OAuth flow with a plain HTML form, so a click works before
  * hydration and without JS: the server route asks Better Auth for the

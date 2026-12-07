@@ -5,6 +5,7 @@
  * Better Auth on a throwaway Postgres: session rotation, immediate
  * revocation, expiry, rate limit by fly-client-ip.
  */
+import "./helpers/hosted-hooks.ts"; // first: the server package hooks (src/server/hosted/hooks.ts)
 import "./helpers/next-async-storage.ts";
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";

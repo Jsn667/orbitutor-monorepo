@@ -6,7 +6,7 @@
  * <HostedUploadsProbe /> (components/hosted-uploads-probe.tsx), so the
  * desktop and a plain browser never make that request.
  */
-import { uploadTypeForName } from "@orbitutor/server/lib/upload-types.ts";
+import { uploadTypeForName } from "@orbitutor/core";
 
 export interface UploadPolicy { maxBytes: number; types: { mime: string; extensions: string[] }[] }
 

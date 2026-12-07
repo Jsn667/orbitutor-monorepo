@@ -1,9 +1,9 @@
 /**
- * What hosted mode accepts as an upload (WS6): one list shared by the client
+ * What the web app accepts as an upload (WS6): one list shared by the client
  * (choosing the content type it presigns with) and the server (presign
  * checks, finalize's magic-byte check). Pure: no Node or DOM imports.
  *
- * Text types follow the notes import list (lib/notes-import-limits.ts), so
+ * Text types follow the notes import list (notes-import-limits.ts), so
  * every file "Extract files" takes can be uploaded; the rest are the PDF and
  * image types the read / pdf tools open.
  */
@@ -38,7 +38,7 @@ export function isAcceptedUpload(name: string, mime: string): boolean {
 	return uploadTypeForName(name)?.mime === mime;
 }
 
-/** The `accept` attribute for a hosted file picker. */
+/** The `accept` attribute for an upload file picker. */
 export const UPLOAD_ACCEPT = UPLOAD_TYPES.flatMap((type) => type.extensions.map((extension) => `.${extension}`)).join(",");
 
 /** A safe display/file name: one path segment, no control characters,

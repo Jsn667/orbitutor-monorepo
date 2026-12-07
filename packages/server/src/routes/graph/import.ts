@@ -7,7 +7,7 @@
  * and runs
  * extractor → auditor → merger over the raw text.
  *
- * Only filename extensions listed in lib/notes-import-limits.ts are taken.
+ * Only filename extensions listed in @orbitutor/core/notes-import-limits are taken.
  * Among those files, a PDF (spotted by its %PDF- header) is converted to
  * Markdown first. Other files are decoded as UTF-8 unless a zero byte in
  * their first 8 KiB causes refusal. This is a binary-file heuristic, not
@@ -20,8 +20,8 @@
  * healthy. The dock's chips + graph refetch track progress live through
  * /api/graph/status, as with session runs.
  */
-import { convertPdf, drainRefusal, extraction, isHosted, joinPages, NotesImportError, readReadyUploads, sourceDirectory } from "#server/server/index.ts";
-import { IMPORT_EXTENSIONS, MAX_IMPORT_BODY_BYTES, MAX_IMPORT_BYTES, UNSUPPORTED_TYPE_MESSAGE, validNotesPath } from "#server/lib/notes-import-limits.ts";
+import { convertPdf, drainRefusal, extraction, joinPages, NotesImportError, sourceDirectory, uploadReader, type UploadReader } from "#server/server/index.ts";
+import { IMPORT_EXTENSIONS, MAX_IMPORT_BODY_BYTES, MAX_IMPORT_BYTES, UNSUPPORTED_TYPE_MESSAGE, validNotesPath } from "@orbitutor/core/notes-import-limits";
 import { FormBodyLimitError, readBoundedFormData } from "#server/lib/bounded-form-data.ts";
 import {
 	emit,
@@ -82,10 +82,10 @@ async function readNotesFile(file: NotesInput): Promise<NotesFile> {
 	}
 }
 
-/** Hosted mode (WS6): the files were uploaded through presign → PUT →
- * finalize; the body is JSON {uploads: [{uploadId, path}]}, so no large
- * multipart body crosses the proxy. */
-async function readHostedImport(request: Request): Promise<{ files: NotesInput[]; paths: string[] } | Response> {
+/** With an upload reader (upload-intake.ts): the files were uploaded through
+ * presign → PUT → finalize; the body is JSON {uploads: [{uploadId, path}]},
+ * so no large multipart body crosses the proxy. */
+async function readUploadedImport(request: Request, readUploads: UploadReader): Promise<{ files: NotesInput[]; paths: string[] } | Response> {
 	if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {
 		return Response.json({ results: [] as ImportResult[], error: "Upload the files first, then import them by upload id." }, { status: 415 });
 	}
@@ -96,10 +96,10 @@ async function readHostedImport(request: Request): Promise<{ files: NotesInput[]
 		return Response.json({ results: [] as ImportResult[], error: "Invalid import request" }, { status: 400 });
 	}
 	const list = uploads as { uploadId: string; path: string }[];
-	const loaded = await readReadyUploads(list.map((u) => u.uploadId), MAX_IMPORT_BYTES);
+	const loaded = await readUploads(list.map((u) => u.uploadId), MAX_IMPORT_BYTES);
 	if (loaded === "too-big") return Response.json({ results: [] as ImportResult[], error: "Too big. Max 25 MB." }, { status: 413 });
 	if (loaded === "unknown") return Response.json({ results: [] as ImportResult[], error: "Unknown upload" }, { status: 404 });
-	const files: NotesInput[] = loaded.map(({ row, bytes }) => ({ name: row.name, size: bytes.byteLength, bytes: async () => bytes }));
+	const files: NotesInput[] = loaded.map(({ name, bytes }) => ({ name, size: bytes.byteLength, bytes: async () => bytes }));
 	const paths = list.map((u) => u.path);
 	return { files, paths };
 }
@@ -107,10 +107,11 @@ async function readHostedImport(request: Request): Promise<{ files: NotesInput[]
 export async function POST(request: Request) {
 	const draining = drainRefusal();
 	if (draining) return draining;
-	if (isHosted()) {
-		const hosted = await readHostedImport(request);
-		if (hosted instanceof Response) return hosted;
-		return runImport(hosted.files, hosted.paths);
+	const readUploads = uploadReader();
+	if (readUploads) {
+		const uploaded = await readUploadedImport(request, readUploads);
+		if (uploaded instanceof Response) return uploaded;
+		return runImport(uploaded.files, uploaded.paths);
 	}
 	let form: FormData;
 	try {

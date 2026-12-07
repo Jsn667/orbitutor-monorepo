@@ -2,7 +2,10 @@
 
 `ORBITUTOR_HOSTED=1` turns this Next server into the multi-user web app
 (`docs/web-app/PLAN.md`). Unset, nothing here changes desktop behaviour.
-Keep hosted logic in this folder, with thin hooks into existing files.
+Keep hosted logic in this folder. The shared packages (`@orbitutor/server`,
+`@orbitutor/ui`) know nothing about hosted mode: this folder installs its
+behaviour through their hooks (`packages/server/HOOKS.md`) from `hooks.ts`,
+which `instrumentation.ts` imports first, before any package module loads.
 
 ## Contracts
 
@@ -11,8 +14,12 @@ Keep hosted logic in this folder, with thin hooks into existing files.
 | `mode.ts` | `isHosted()`: `process.env.ORBITUTOR_HOSTED === "1"`, read per call. |
 | `user-context.ts` | `UserContext {userId, sessionId, epoch}`; `runAsUser(ctx, fn)`, `currentUser()`, `requireUser()` (throws with no context) on one `AsyncLocalStorage` anchored on `globalThis.__lhHostedUserContext`; `RouteHandler`. |
 | `user-data.ts` | `interface UserData { stores; scratchDir; flush(): Promise<void>; dispose(): Promise<void> }`; `UserDataLoader = (userId) => Promise<UserData>`; `configureUserDataLoader(loader)`; `registerUserData(userId, data)`, `unregisterUserData(userId)` (no flush/dispose), `getLoadedUserData(userId)` (throws when not loaded), `ensureUserData(userId)` (loads once through the loader; concurrent callers share the load; failures are not cached). Registry on `globalThis.__lhHostedUserData`. WS2/WS3 supply the loader. |
-| `active-stores.ts` | `interface Stores`, `desktopStores` (the fs adapters), `activeStores()`, `stores` (delegating). Re-exported by `src/server/stores.ts`. |
-| `tenant.ts` | (WS5) `tenantGlobal(key, create)`: a registry's state, `globalThis[key]` on desktop, the current user's instance when hosted (no user throws); `tenantLocal(create)` for closure-held service state; `eachTenant(body)` re-enters every user with state (machine-wide callbacks); `tenantContext(userId)`, `dropTenantState(userId)`. Installs the agent layer's resolver (`src/agent/registry-scope.ts`). |
+| `hooks.ts` (D1) | `installHostedHooks()`: installs every hosted hook of the server package (stores, ownership gates, key source, models, model fetch, registries, streams, turn hooks, drain refusal, upload intake, file access, plugin runtimes, capabilities, API request policy, demo browser). Each implementation reads `isHosted()` per call and falls back to the package default. Tests: import `tests/helpers/hosted-hooks.ts` first. |
+| `index.ts` (D1) | The hosted surface `app/` may import (route wrapper, page reads, sign-in, uploads, account, health, capability map). |
+| `active-stores.ts` | `activeStores()` (hosted: the user's loaded stores) and `hostedStoreScope`; re-exports the package's `Stores`, `desktopStores` and delegating `stores` (`@orbitutor/server/server/active-stores.ts`). |
+| `models.ts` (D1) | Per-user Models collections (`configureHostedModels`, `evictHostedModels`, `hostedModelsSourceHook`), moved out of the package's `agent/models.ts`. |
+| `file-access.ts`, `plugin-scope.ts`, `demo-checks.ts` (D1) | The hosted file-access policy, the per-user plugin scope and the demo-builder browser checks (moved from the package's `headless-hosted.ts`). |
+| `tenant.ts` | (WS5) `tenantGlobal(key, create)`: a registry's state, `globalThis[key]` on desktop, the current user's instance when hosted (no user throws); `tenantLocal(create)` for closure-held service state; `eachTenant(body)` re-enters every user with state (machine-wide callbacks); `tenantContext(userId)`, `dropTenantState(userId)`. `hostedRegistryScope` is the package's registry scope (`registryState`/`registryLocal`/`eachRegistryScope`). |
 | `event-scope.ts` | (WS5) `ensureHostedEventScope()` installs `configureEventScope(() => currentUser()?.userId)` on the core bus; `deliverableTo(userId, event, meta)`; `MACHINE_WIDE_EVENTS` (empty: unscoped events reach no hosted client). |
 | `user-runtime.ts` | (WS5) Lifecycle hooks for the loader / WS3: `initializeUserRuntime(ctx)` (create + start the user's plugin runtime at load) and `disposeUserRuntime(userId)` (abort the user's turns, jobs and extraction runs, dispose their plugin runtime, drop their registry state; call before flushing and unregistering their data). |
 | `env.ts` | `HOSTED_ENV_VARS`, `HOSTED_TEST_ENV_VARS`, `requireEnv(name)`, `optionalEnv(name)`. The variables are documented in `apps/desktop/.env.hosted.example`. |
@@ -46,12 +53,14 @@ correct. `Stores` members: `chatStore`, `graphStore`, `sourceOrganizationStore`,
 the adapter functions server modules used to import from `src/store/`. A hosted
 `Stores` must provide every member with the same method names.
 
-No module outside `src/store/`, `active-stores.ts`, tests and CLI scripts
-imports `src/store/*`. Modules that `stores.ts` reaches itself, or that did not
-load `stores.ts` before, import `./hosted/active-stores.ts` directly: no import
-cycle and no new boot side effects. In hosted mode the two import-time boot
-steps that read user data are skipped: `syncCustomProvider()` in `stores.ts`
-and `initAuthEnv()` in `keys.ts` (WS4 owns their hosted replacements).
+No package module outside `src/store/`, `server/active-stores.ts`, tests and
+CLI scripts imports `src/store/*`. Package modules that `stores.ts` reaches
+itself, or that did not load `stores.ts` before, import
+`server/active-stores.ts` directly: no import cycle and no new boot side
+effects. In hosted mode the two import-time boot steps that read user data
+are skipped through the hooks: `syncCustomProvider()` in `stores.ts`
+(`StoreScope.perRequest`) and `initAuthEnv()` in `keys.ts`
+(`KeySource.processEnv`). That is why `hooks.ts` must run first.
 
 Tests: `tests/helpers/in-memory-user-data.ts` is a test-only loader.
 
@@ -101,7 +110,8 @@ Tests: `tests/helpers/in-memory-user-data.ts` is a test-only loader.
 ## Registries (WS5)
 
 Every in-process registry keyed by chatId/jobId resolves its state through
-`tenantGlobal` (server) or `registryState` (agent layer): turn runs and
+the package's `registryState`/`registryLocal` (installed scope:
+`hostedRegistryScope`): turn runs and
 failures, turn liveness, the wake pipeline's queues/steers/live agents (its
 turn runner, respawn and plugin-recovery wiring stay process-wide), job
 aborts, extraction runs and the audit lock, compaction, parked dismissals,

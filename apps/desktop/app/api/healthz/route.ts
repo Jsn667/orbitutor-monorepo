@@ -1,4 +1,4 @@
-import { healthResponse } from "@orbitutor/server/server/index.ts";
+import { healthResponse } from "../../../src/server/hosted/index.ts";
 
 /** Hosted health check (Fly checks, the e2e stack): no auth, no database, no
  * user data (src/server/hosted/shutdown.ts). */

@@ -39,17 +39,17 @@ import {
 	type ModelCatalogResponse,
 	type ModelsSettings,
 } from "@orbitutor/core";
-import { LhMark } from "#ui/components/lh-mark.tsx";
-import { MenuShell } from "#ui/components/menu-shell.tsx";
-import { SidebarToggle } from "#ui/components/sidebar.tsx";
-import { SetupDialog } from "#ui/components/setup-dialog.tsx";
-import { notifySettingsSaved } from "#ui/components/settings-signal.ts";
-import { populateLevel } from "#ui/components/thinking-default.ts";
-import { ProviderMenuList } from "#ui/components/settings/model-menu.tsx";
-import { CUSTOM_PROVIDER_INFO, CustomEndpointSetup, type ProviderKeyInfo } from "#ui/components/settings/keys-section.tsx";
-import { COMING_SOON } from "#ui/components/settings/subscription-connections.tsx";
-import { useCapabilities } from "#ui/components/capabilities.tsx";
-import { cn } from "#ui/lib/utils.ts";
+import { LhMark } from "@orbitutor/ui/components/lh-mark.tsx";
+import { MenuShell } from "@orbitutor/ui/components/menu-shell.tsx";
+import { SidebarToggle } from "@orbitutor/ui/components/sidebar.tsx";
+import { SetupDialog } from "@orbitutor/ui/components/setup-dialog.tsx";
+import { notifySettingsSaved } from "@orbitutor/ui/components/settings-signal.ts";
+import { populateLevel } from "@orbitutor/ui/components/thinking-default.ts";
+import { ProviderMenuList } from "@orbitutor/ui/components/settings/model-menu.tsx";
+import { CUSTOM_PROVIDER_INFO, CustomEndpointSetup, type ProviderKeyInfo } from "@orbitutor/ui/components/settings/keys-section.tsx";
+import { COMING_SOON } from "@orbitutor/ui/components/settings/subscription-connections.tsx";
+import { useCapabilities } from "@orbitutor/ui/components/capabilities.tsx";
+import { cn } from "@orbitutor/ui/lib/utils.ts";
 
 /** PROVISIONAL copy (WS10 report, open question): every user-facing line of
  * the screen, in one place. */

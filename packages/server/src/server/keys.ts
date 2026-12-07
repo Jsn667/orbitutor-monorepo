@@ -52,9 +52,8 @@ import {
 	maskKey,
 	validateKeyShape,
 } from "@orbitutor/core/auth-keys";
-import { stores } from "../../../../apps/desktop/src/server/hosted/active-stores.ts";
-import { isHosted } from "../../../../apps/desktop/src/server/hosted/mode.ts";
-import { installHostedSecrets } from "../../../../apps/desktop/src/server/hosted/secrets.ts";
+import { stores } from "./active-stores.ts";
+import { processEnvKeys } from "./key-source.ts";
 import { isSubscriptionProvider, subscriptionConnected } from "../agent/subscription-connections.ts";
 import { customProviderAvailable, installCustomProviderSource } from "./custom-provider.ts";
 import { claudeCodeAvailable } from "./claude-code-config.ts";
@@ -93,7 +92,7 @@ export function envKeysIgnored(): boolean {
  * resurrects (its file entry is gone too).
  */
 export function initAuthEnv(): void {
-	if (isHosted()) return; // hosted keys are per user, never in process.env
+	if (!processEnvKeys()) return; // keys from the stores only, never in process.env
 	const record = boot();
 	const fileVars = Object.fromEntries(Object.entries(stores.authStore.authVars()).filter(([name]) => name !== CUSTOM_AUTH_BINDING));
 	const managed = new Set<string>([
@@ -177,8 +176,8 @@ export function resolveKeyStatuses(
 
 /** The GET view: every curated key (present or not) + unknown file vars. */
 export function keyStatuses(): AuthKeyStatus[] {
-	// Hosted: the current user's stored keys only; the environment is not a source.
-	if (isHosted()) return resolveKeyStatuses(stores.authStore.authVars(), {}, new Set(), new Set([...AUTH_PROVIDER_ENV_VARS, CUSTOM_PROVIDER.envVar]));
+	// Keys from the stores only (key-source.ts): the environment is not a source.
+	if (!processEnvKeys()) return resolveKeyStatuses(stores.authStore.authVars(), {}, new Set(), new Set([...AUTH_PROVIDER_ENV_VARS, CUSTOM_PROVIDER.envVar]));
 	return resolveKeyStatuses(stores.authStore.authVars(), process.env, boot().realEnv, new Set([...AUTH_PROVIDER_ENV_VARS, CUSTOM_PROVIDER.envVar]));
 }
 
@@ -188,8 +187,8 @@ export function keyStatuses(): AuthKeyStatus[] {
  *  otherwise read env before any fill-gap ran). */
 export function keyValue(id: string): string | undefined {
 	if (id === CUSTOM_AUTH_BINDING) return undefined;
-	// Hosted: the current user's decrypted keys (throws without a user).
-	if (isHosted()) return stores.authStore.authVars()[id];
+	// Keys from the stores only (key-source.ts; a per-user store throws without a user).
+	if (!processEnvKeys()) return stores.authStore.authVars()[id];
 	// The fresh-user switch: ONLY the file store counts (belt-and-
 	// suspenders — the boot deletion already emptied the env; this guards
 	// any env key reintroduced after boot).
@@ -226,7 +225,7 @@ export function saveKey(id: string, value: string): { ok: true; status: AuthKeyS
 	const trimmed = value.trim();
 	stores.authStore.setAuthVar(id, trimmed);
 	const record = boot();
-	if (!isHosted() && !record.realEnv.has(id)) {
+	if (processEnvKeys() && !record.realEnv.has(id)) {
 		process.env[id] = trimmed;
 		record.fillGap.add(id);
 	}
@@ -243,7 +242,7 @@ export function deleteKey(id: string): AuthKeyStatus {
 	if (id === CUSTOM_PROVIDER.envVar || id === CUSTOM_AUTH_BINDING) throw new Error("Use the custom endpoint editor");
 	stores.authStore.deleteAuthVar(id);
 	const record = boot();
-	if (!isHosted() && record.fillGap.has(id) && !record.realEnv.has(id)) {
+	if (processEnvKeys() && record.fillGap.has(id) && !record.realEnv.has(id)) {
 		delete process.env[id];
 		record.fillGap.delete(id);
 	}
@@ -251,9 +250,8 @@ export function deleteKey(id: string): AuthKeyStatus {
 }
 
 // Reflect the file into the env at first import (idempotent; the module is
-// imported by every route/handler path that touches keys). Hosted mode never
-// reflects keys into process.env: it checks the environment and wires the
-// per-user model keys instead (src/server/hosted/secrets.ts, WS4).
-if (isHosted()) installHostedSecrets();
-else initAuthEnv();
+// imported by every route/handler path that touches keys). A key source
+// without the environment (key-source.ts) never reflects keys into
+// process.env: initAuthEnv returns at once.
+initAuthEnv();
 installCustomProviderSource();

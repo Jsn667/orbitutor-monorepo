@@ -2,11 +2,11 @@ import { inspectClaudeInstallation } from "../agent/claude-code/installation.ts"
 import { initAuthEnv } from "./keys.ts";
 import { subscriptionRequestOrigin } from "./web-subscription-http.ts";
 import { claudeCodeEnabled } from "./claude-code-config.ts";
-import { assertHostedCapability } from "../../../../apps/desktop/src/server/hosted/capabilities.ts";
+import { assertCapability } from "../capabilities.ts";
 
 /** The Settings status seam: initialize provenance before any child env is copied. */
 export async function claudeCodeInstallationStatus() {
-	assertHostedCapability("claudeCode");
+	assertCapability("claudeCode");
 	initAuthEnv();
 	return inspectClaudeInstallation();
 }

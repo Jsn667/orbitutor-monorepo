@@ -30,6 +30,7 @@ delete process.env.BETTER_AUTH_URL;
 fs.mkdirSync(process.env.HOME, { recursive: true });
 fs.mkdirSync(process.env.LH_DATA_DIR, { recursive: true });
 
+await import("./helpers/hosted-hooks.ts"); // first: the server package hooks (src/server/hosted/hooks.ts)
 const { configureUploadsPool, handleFinalize, handlePresign } = await import("../src/server/hosted/uploads.ts");
 const { handleFsUpload } = await import("../src/server/hosted/uploads-fs.ts");
 const { blobStore, configureBlobStore } = await import("../src/server/hosted/blobs.ts");

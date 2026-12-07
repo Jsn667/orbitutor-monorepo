@@ -20,10 +20,6 @@
   "include": ["**/*.ts", "**/*.tsx"],
   "exclude": [
     "node_modules",
-    "public",
-    // Never type-checked in apps/desktop either: next to tests/render-settings.test.ts
-    // tsc's include skipped the same-named .tsx. It has type errors (missing
-    // compaction props); fixing them is a test change, out of a pure move.
-    "tests/render-settings.test.tsx"
+    "public"
   ]
 }

@@ -10,11 +10,12 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
-import { ACCOUNT_COPY, AccountMenu, accountActionError, deleteConfirmed, initials } from "../src/components/hosted/account-menu.tsx";
-import { HostedProvider, sessionUserFromBody } from "../src/components/hosted/hosted-context.tsx";
-import { HOSTED_DRAWER_BELOW, SidebarProvider, useSidebar } from "../src/components/sidebar.tsx";
-import { InteractionLayersProvider } from "../src/components/interaction-layers.tsx";
-import { installModalDom } from "./helpers/modal-dom.ts";
+import { ACCOUNT_COPY, AccountMenu, accountActionError, deleteConfirmed, initials } from "../components/hosted/account-menu.tsx";
+import { HostedProvider, sessionUserFromBody } from "../components/hosted/hosted-context.tsx";
+import { HostedAppFacts } from "../components/hosted/hosted-app-facts.tsx";
+import { DRAWER_BELOW, SidebarProvider, useSidebar } from "@orbitutor/ui/components/sidebar.tsx";
+import { InteractionLayersProvider } from "@orbitutor/ui/components/interaction-layers.tsx";
+import { installModalDom } from "@orbitutor/ui/testing/modal-dom.ts";
 
 const dom = parseHTML("<html><body></body></html>");
 const storage = new Map<string, string>();
@@ -230,8 +231,8 @@ describe("phone-width sidebar drawer", () => {
 
 	it("hosted at phone width: a closed drawer that toggles without touching the saved preference", async () => {
 		storage.clear();
-		Object.assign(dom.window, { innerWidth: HOSTED_DRAWER_BELOW - 1 });
-		await mount(<HostedProvider hosted><SidebarProvider><Probe /></SidebarProvider></HostedProvider>);
+		Object.assign(dom.window, { innerWidth: DRAWER_BELOW - 1 });
+		await mount(<HostedProvider hosted><HostedAppFacts hosted><SidebarProvider><Probe /></SidebarProvider></HostedAppFacts></HostedProvider>);
 		assert.equal(probe().dataset.drawer, "true");
 		assert.equal(probe().dataset.open, "false");
 		await click(probe());
@@ -242,7 +243,7 @@ describe("phone-width sidebar drawer", () => {
 	it("hosted at desktop width: the ordinary inline sidebar", async () => {
 		storage.clear();
 		Object.assign(dom.window, { innerWidth: 1280 });
-		await mount(<HostedProvider hosted><SidebarProvider><Probe /></SidebarProvider></HostedProvider>);
+		await mount(<HostedProvider hosted><HostedAppFacts hosted><SidebarProvider><Probe /></SidebarProvider></HostedAppFacts></HostedProvider>);
 		assert.equal(probe().dataset.drawer, "false");
 		assert.equal(probe().dataset.open, "true");
 	});

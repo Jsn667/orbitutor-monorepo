@@ -30,18 +30,18 @@
  */
 
 import type { PiTurnHandle } from "./pi/ui-stream.ts";
-import { tenantGlobal } from "../../../../apps/desktop/src/server/hosted/tenant.ts";
+import { registryState } from "../agent/registry-scope.ts";
 
-// Hosted mode: each user has their own maps (hosted/tenant.ts), so another
+// Hosted mode: each user has their own maps (agent/registry-scope.ts), so another
 // user's chatId never resolves to a handle here.
 function runs(): Map<string, PiTurnHandle> {
-	return tenantGlobal("__lhTurnRuns", () => new Map<string, PiTurnHandle>());
+	return registryState("__lhTurnRuns", () => new Map<string, PiTurnHandle>());
 }
 
 /** One small, transient notice per failed session. Never stores messages.
  * Cleared on the next accepted begin, session deletion, or process exit. */
 function failures(): Map<string, string> {
-	return tenantGlobal("__lhTurnFailures", () => new Map<string, string>());
+	return registryState("__lhTurnFailures", () => new Map<string, string>());
 }
 
 export function rememberTurnFailure(chatId: string, errorText: string): void {

@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { ChatPage } from "@orbitutor/ui/pages/chat.tsx";
-import { compactionInFlight, getChat, isTurnRunning, readSettingsRecord, turnFailure, withPageUser } from "@orbitutor/server/server/index.ts";
+import { compactionInFlight, getChat, isTurnRunning, readSettingsRecord, turnFailure } from "@orbitutor/server/server/index.ts";
+import { withPageUser } from "../../../src/server/hosted/index.ts";
 
 export const dynamic = "force-dynamic";
 

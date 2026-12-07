@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { NextConfig } from "next";
-import { MAX_IMPORT_BODY_BYTES } from "@orbitutor/server/lib/notes-import-limits.ts";
+import { MAX_IMPORT_BODY_BYTES } from "@orbitutor/core/notes-import-limits";
 
 const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as { version: string; homepage: string };
 

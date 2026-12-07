@@ -1,7 +1,8 @@
 /**
  * Hosted boot (WS14): the one place that configures every hosted seam.
  * instrumentation.ts calls `bootHosted()` once per server process when
- * ORBITUTOR_HOSTED=1; the desktop never imports this module.
+ * ORBITUTOR_HOSTED=1, after installing the server package's hooks
+ * (hooks.ts); the desktop never imports this module.
  *
  *  1. Refuse a bad environment: machine-wide model keys or proxies (WS4), a
  *     test-only sign-in provider in production (WS1), no scratch root (WS6).
@@ -24,6 +25,7 @@ import { assertHostedAuthConfig } from "./auth-providers.ts";
 import { blobsFor } from "./blobs.ts";
 import { requireEnv } from "./env.ts";
 import { ensureHostedEventScope } from "./event-scope.ts";
+import { installHostedHooks } from "./hooks.ts";
 import { leaseFence } from "./lease.ts";
 import { onQueueDead, onUserLoaded, userUnloadHooks, withPluginRestore } from "./lifecycle.ts";
 import { configureUnloadHooks, heldEpoch } from "./ownership.ts";
@@ -48,6 +50,7 @@ function epochFor(userId: string): number {
 /** Configure every hosted seam (idempotent within a process). */
 export function bootHosted(): void {
 	if (bootGlobal.__lhHostedBoot) return;
+	installHostedHooks(); // already done by instrumentation.ts before this module loaded
 	installHostedSecrets(); // assertHostedBootEnv(), then the per-user Models source
 	assertHostedAuthConfig();
 	scratchRoot(); // ORBITUTOR_SCRATCH_DIR must be set

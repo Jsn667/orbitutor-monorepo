@@ -1,6 +1,7 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { hook } from "#server/lib/hook.ts";
 
 /** Learner-source policy seam, based on lickbot's #157. The server supplies
  * current preferences per operation; agents never import the settings store.
@@ -10,9 +11,10 @@ export interface FileAccessPolicy {
 	restricted: boolean;
 	folders: readonly string[];
 	error?: string;
-	/** Hosted mode (WS6): the user's scratch dir, the ONLY readable root. It
-	 * replaces home: `~` and relative paths resolve inside it, and anything
-	 * outside it (including through `..` or a symlink) is refused. */
+	/** A per-request root (for example a signed-in user's own folder), the
+	 * ONLY readable root. It replaces home: `~` and relative paths resolve
+	 * inside it, and anything outside it (including through `..` or a
+	 * symlink) is refused. */
 	scope?: string;
 }
 export interface ResolvedFileAccessPolicy {
@@ -23,11 +25,19 @@ export interface ResolvedFileAccessPolicy {
 	scope?: string;
 }
 
-/** The hosted-mode switch, read per call. Same rule as
- * src/server/hosted/mode.ts, restated because the agent layer never imports
- * the server layer. */
-export function hostedMode(): boolean {
-	return process.env.ORBITUTOR_HOSTED === "1";
+const scopeRequired = hook<() => boolean>("file-scope-required", () => false);
+
+/** Install (or with `undefined` remove) the rule that every policy must carry
+ * a `scope` (HOOKS.md, group 6): file tools then fail closed when the policy
+ * has none, and paths resolve against the policy before any other check.
+ * Default: false (the desktop's home-relative paths). */
+export function configureFileScopeRequired(required: (() => boolean) | undefined): void {
+	scopeRequired.set(required);
+}
+
+/** Whether every policy must carry a scope (see configureFileScopeRequired). */
+export function fileScopeRequired(): boolean {
+	return scopeRequired.get()();
 }
 
 const OPEN_POLICY: FileAccessPolicy = { restricted: false, folders: [] };
@@ -46,8 +56,8 @@ export function fileAccessPolicy(): FileAccessPolicy {
 	if (policy.scope !== undefined && (typeof policy.scope !== "string" || !path.isAbsolute(policy.scope) || policy.scope.includes("\0"))) {
 		throw new Error("File-access configuration error: invalid policy. Repair File access in Settings → Agent → Tools.");
 	}
-	// Hosted mode fails closed: without a per-user scope nothing is readable.
-	if (hostedMode() && policy.scope === undefined) throw new Error("Access denied: no file scope for this request.");
+	// A required scope fails closed: without one nothing is readable.
+	if (fileScopeRequired() && policy.scope === undefined) throw new Error("Access denied: no file scope for this request.");
 	return policy;
 }
 
@@ -108,7 +118,7 @@ export function resolvePolicy(policy: FileAccessPolicy = fileAccessPolicy()): Re
 	return { restricted: true, folders, unavailable };
 }
 
-/** Hosted scope: the canonical scratch dir, never the server's home or any
+/** A policy scope: the canonical scope root, never the server's home or any
  * directory containing it. */
 function resolveScope(scope: string): ResolvedFileAccessPolicy {
 	let real: string;

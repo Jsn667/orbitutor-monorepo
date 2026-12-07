@@ -12,7 +12,7 @@ import { INTERACTION_LAYER_Z_BASE } from "./host-dialog";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
 import { useHostedUploads } from "./hosted-uploads-probe";
 import { uploadFilesForDraft } from "#ui/lib/hosted-uploads.ts";
-import { UPLOAD_ACCEPT } from "@orbitutor/server/lib/upload-types.ts";
+import { UPLOAD_ACCEPT } from "@orbitutor/core";
 
 /** Picked files → the rooted paths an editor chips (issue #285), via the
  *  desktop bridge. Same validity rule as drops: a file without a usable

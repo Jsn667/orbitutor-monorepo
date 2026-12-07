@@ -17,8 +17,7 @@ import { ChainTableOverlay } from "#ui/components/chain-table.tsx";
 import { ComposerActions, NodePickerControl } from "#ui/components/composer-actions.tsx";
 import { OPENING_PROMPT_FAILURE } from "#ui/components/opening-prompt.ts";
 import { SessionStarter } from "#ui/components/start-session.ts";
-import { useHosted } from "#ui/components/hosted/hosted-context.tsx";
-import { HostedOnboarding } from "#ui/components/hosted/onboarding.tsx";
+import { useAppSlots } from "#ui/providers.tsx";
 import type { ChatSettings, GraphSnapshot } from "@orbitutor/core";
 
 /** The draft's pick set (owner round 10): the SAME shape the home pick
@@ -330,11 +329,11 @@ export function NewSession({ initialConfigured, mode = "teach" }: { initialConfi
 			});
 	}, [router, configured, zeroKeys, catalog, mode]);
 
-	// Hosted first run (WS10): the onboarding screen replaces the setup CTA
-	// + dialog until the slots are configured; the composer then mounts
-	// focused. Never on the desktop (useHosted() is false there).
-	const hosted = useHosted();
-	if (hosted && !configured) return <HostedOnboarding />;
+	// The app's first-run slot (WS10): the onboarding screen replaces the
+	// setup CTA + dialog until the slots are configured; the composer then
+	// mounts focused. Never without the slot (the desktop).
+	const { Onboarding } = useAppSlots();
+	if (Onboarding && !configured) return <Onboarding />;
 
 	return (
 		<>

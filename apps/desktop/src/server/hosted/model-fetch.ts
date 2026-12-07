@@ -18,6 +18,8 @@
 import dns from "node:dns";
 import { isIP, type LookupFunction } from "node:net";
 import { BlockedAddressError, createAddressCheckedAgent, isPublicAddress, safeFetch } from "@orbitutor/server/agent/tools/safe-fetch.ts";
+import { desktopModelFetch, type ModelFetchPolicy } from "@orbitutor/server/server/model-fetch.ts";
+import { isHosted } from "./mode.ts";
 
 /** A request to a non-public address was refused before it was sent. */
 export class BlockedModelAddressError extends Error {
@@ -108,3 +110,10 @@ const fetchGlobal = globalThis as typeof globalThis & { __lhHostedModelFetch?: t
 /** fetch() for hosted custom endpoints: public addresses only (see above). */
 export const hostedModelFetch: typeof globalThis.fetch = (input, init) =>
 	(fetchGlobal.__lhHostedModelFetch ??= createHostedModelFetch())(input, init);
+
+/** The model fetch policy hooks.ts installs: the public-address-only fetch
+ * when hosted, the package default (no forced fetch) otherwise. */
+export const hostedModelFetchPolicy: ModelFetchPolicy = {
+	fetch: () => (isHosted() ? hostedModelFetch : desktopModelFetch.fetch()),
+	refused: (error) => (isHosted() ? error instanceof BlockedModelAddressError : desktopModelFetch.refused(error)),
+};

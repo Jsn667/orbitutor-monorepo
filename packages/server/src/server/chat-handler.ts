@@ -77,10 +77,7 @@ import {
 } from "@orbitutor/core/input-events";
 import { steerDelivered } from "@orbitutor/core/contracts";
 import type {CallUsage} from "@orbitutor/core/contracts";
-import { isHosted } from "../../../../apps/desktop/src/server/hosted/mode.ts";
-import { requireUser } from "../../../../apps/desktop/src/server/hosted/user-context.ts";
-import { materializeReferencedUploads } from "../../../../apps/desktop/src/server/hosted/scratch.ts";
-import { turnDurability } from "../../../../apps/desktop/src/server/hosted/turn-durability.ts";
+import { currentTurnHooks } from "./turn-hooks.ts";
 
 /**
  * One chat turn over the server-owned native record. Framework-free (plain
@@ -316,10 +313,11 @@ export async function handleChatInput(
 		console.info(`[chat ${chatId}] turn refused — ${JSON.stringify(envelope)}`);
 		return Response.json(envelope, { status: 503 });
 	}
-	// Hosted: copy the uploads this input references (~/uploads/<id>/<name>)
-	// into the user's scratch dir, so the file tools find them on this machine.
-	if (isHosted() && (input.type === "text" || input.type === "thinking")) {
-		await materializeReferencedUploads(requireUser().userId, input.text);
+	// The app's pre-turn step (turn-hooks.ts), e.g. copying the uploads this
+	// input references to where the file tools read them.
+	const beforeInput = currentTurnHooks().beforeInput;
+	if (beforeInput && (input.type === "text" || input.type === "thinking")) {
+		await beforeInput(input.text);
 	}
 
 	// THE COMPACTION GATE (owner round 14, 2026-10-05 — the structural
@@ -840,8 +838,8 @@ export async function handleChatInput(
 			// turn's calls at the wire boundary, on the wire, in the record,
 			// and in the next turn's context alike.
 			usedToolCallIds: new Set(collectToolCallIds(merged)),
-			// Hosted: the last frames wait for the user's confirmed flush.
-			confirmDurable: turnDurability(),
+			// The app's durability hook (turn-hooks.ts): the last frames may wait for a confirmed flush.
+			confirmDurable: currentTurnHooks().confirmDurable(),
 			// Stream-level failures are provider/transport internals — masked,
 			// like the SDK defaults. Tool-input validation messages never
 			// route through here: they ride the error-result path and reach the

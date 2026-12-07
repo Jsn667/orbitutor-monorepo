@@ -28,7 +28,7 @@ export const GATES = {
 	WS5: { why: "tenant isolation of in-process registries and events", contains: [["../../packages/core/src/events.ts", "configureEventScope"]] },
 	WS6: { why: "R2 blobs and presigned uploads", files: ["src/server/hosted/blobs.ts", "app/api/uploads/presign/route.ts", "app/api/uploads/finalize/route.ts"] },
 	WS7: { why: "hosted capability gating", files: ["src/server/hosted/capabilities.ts"] },
-	WS10: { why: "hosted onboarding and /chat/new", files: ["../../packages/ui/src/components/hosted/onboarding.tsx"] },
+	WS10: { why: "hosted onboarding and /chat/new", files: ["components/hosted/onboarding.tsx"] },
 	WS11: { why: "account export and delete", files: ["app/api/account/export/route.ts", "app/api/account/delete/route.ts"] },
 	/** Two `next dev` instances need their own dist dirs (contracts.ts). */
 	DISTDIR: { why: "next.config.ts honouring ORBITUTOR_NEXT_DIST_DIR (two dev instances; WS0 or WS12)", contains: [["next.config.ts", "ORBITUTOR_NEXT_DIST_DIR"]] },

@@ -6,7 +6,7 @@
  * and their stored objects purged. Not found outside hosted mode.
  */
 
-import { handleAccountDelete, isHosted, withUser } from "@orbitutor/server/server/index.ts";
+import { handleAccountDelete, isHosted, withUser } from "../../../../src/server/hosted/index.ts";
 
 export const dynamic = "force-dynamic";
 
