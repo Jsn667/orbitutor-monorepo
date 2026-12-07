@@ -45,8 +45,6 @@
 		"/api/settings/prompts",
 		"/api/settings/prompts/[...segment]",
 		"/api/stt/token",
-		"/api/subscriptions",
-		"/api/subscriptions/browser",
 		"/api/themes",
 		"/api/themes/[id]"
 	],

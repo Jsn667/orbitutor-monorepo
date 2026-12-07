@@ -1,6 +1,8 @@
 import { timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
-import { hostedCsrfRefusal } from "../../../../apps/desktop/src/server/hosted/request-guards.ts";
+import { type ApiRequestPolicy } from "@orbitutor/server/server/api-request-policy.ts";
+import { subscriptionRequestOrigin } from "@orbitutor/server/server/request-origin.ts";
+import { hostedCsrfRefusal } from "./hosted/request-guards.ts";
 
 /** Browser-only mode: `next dev` / `next start` without the desktop shell's
  * per-launch secret. */
@@ -23,19 +25,6 @@ export function desktopAPIAuthorized(
 	const actual = Buffer.from(supplied);
 	const wanted = Buffer.from(expected);
 	return actual.length === wanted.length && timingSafeEqual(actual, wanted);
-}
-
-/** Same-origin browser controls, not user authentication. Web/dev deliberately
- * retains the existing shared-server/API-key trust model. Never trust forwarded
- * origins or add CORS grants here. A public deployment needs its own access gate. */
-export function subscriptionRequestOrigin(request: Request): string | undefined {
-	try {
-		const url = new URL(request.url);
-		const host = request.headers.get("host") ?? url.host;
-		const addressed = new URL(`${url.protocol}//${host}`);
-		if (!["http:", "https:"].includes(addressed.protocol) || addressed.username || addressed.password || addressed.pathname !== "/" || addressed.search || addressed.hash) return;
-		return addressed.origin;
-	} catch { return; }
 }
 
 /** DNS rebinding needs an attacker-owned DNS name, so localhost names and IP
@@ -81,3 +70,15 @@ export function browserAPIRefusal(request: Request, env: Record<string, string |
 		return "Cross-site requests to the OrbiTutor API are not allowed.";
 	}
 }
+
+/** The desktop's API request policy for the shared routes
+ * (configureApiRequestPolicy, installed by bootDesktop): the same refusal
+ * Proxy applies, and the desktop window's capability in place of the Origin
+ * rule of the stricter routes when the desktop shell launched this server. */
+export const desktopApiRequestPolicy: ApiRequestPolicy = {
+	refusal: (request) => apiRequestRefusal(request),
+	trustedClient: (request) => {
+		const desktop = process.env.LH_DESKTOP_SERVER === "1" || Boolean(process.env.LH_DESKTOP_API_SECRET);
+		return desktop ? desktopAPIAuthorized(request.headers) : undefined;
+	},
+};

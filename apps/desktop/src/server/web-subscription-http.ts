@@ -1,9 +1,9 @@
 import { NATIVE_SUBSCRIPTIONS } from "@orbitutor/core/contracts/subscriptions";
-import { subscriptionRequestOrigin } from "./desktop-access.ts";
+import { subscriptionRequestOrigin } from "@orbitutor/server/server/request-origin.ts";
 import { webSubscriptionOwner, webSubscriptionsEnabled, webSubscriptionStatus } from "./web-subscriptions.ts";
 
-// Lives in desktop-access.ts so proxy.ts can share it without loading the
-// subscription runtime; re-exported for existing callers.
+// Lives in @orbitutor/server (request-origin.ts), shared with proxy.ts and the
+// custom endpoint routes; re-exported for existing callers.
 export { subscriptionRequestOrigin };
 
 const HEADERS = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff" };

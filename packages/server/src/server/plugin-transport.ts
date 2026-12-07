@@ -1,5 +1,5 @@
 import { isPluginHostError } from "./plugin-host.ts";
-import { apiRequestRefusal } from "./desktop-access.ts";
+import { apiRequestRefusal } from "./api-request-policy.ts";
 import type { PluginFrontendContext, PluginInfo } from "@orbitutor/core/plugins";
 
 /** Thin HTTP adapter, separately injectable so its tests never boot plugins. */

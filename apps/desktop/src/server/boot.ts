@@ -8,11 +8,14 @@
 import { registerProviderExtension } from "@orbitutor/server/agent/provider-extensions.ts";
 import { createClaudeCodeProvider } from "../agent/claude-code/provider.ts";
 import { streamClaudeCode } from "../agent/claude-code/stream.ts";
-import { configureDesktopAppInfo } from "./app-info.ts";
+import { installDesktopBasics } from "./basics.ts";
 import { claudeCodeAvailable } from "./claude-code-config.ts";
+// Installs the web/dev subscription owner as the shared subscription runtime
+// (configureWebSubscriptionRuntime) when imported.
+import "./web-subscriptions.ts";
 
 export function bootDesktop(): void {
-	configureDesktopAppInfo();
+	installDesktopBasics();
 	// The Claude Code CLI as a model provider (docs/claude-code.md).
 	registerProviderExtension({ provider: createClaudeCodeProvider(streamClaudeCode), available: claudeCodeAvailable });
 }

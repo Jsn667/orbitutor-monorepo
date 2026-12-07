@@ -47,8 +47,6 @@
 		"/api/settings/prompts": "not mounted yet: the shared route needs the hosted boot and user stores (restructure D2)",
 		"/api/settings/prompts/[...segment]": "not mounted yet: the shared route needs the hosted boot and user stores (restructure D2)",
 		"/api/stt/token": "not mounted yet: the shared route needs the hosted boot and user stores (restructure D2)",
-		"/api/subscriptions": "not mounted yet: the shared route needs the hosted boot and user stores (restructure D2)",
-		"/api/subscriptions/browser": "not mounted yet: the shared route needs the hosted boot and user stores (restructure D2)",
 		"/api/themes": "not mounted yet: the shared route needs the hosted boot and user stores (restructure D2)",
 		"/api/themes/[id]": "not mounted yet: the shared route needs the hosted boot and user stores (restructure D2)"
 	}
