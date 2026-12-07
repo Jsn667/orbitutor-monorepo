@@ -27,10 +27,17 @@ export function SignInButton({ id, name }: { id: string; name: string }) {
 	}
 	return (
 		<>
-			<button type="button" data-provider={id} disabled={pending} onClick={start} className="rounded border px-4 py-2 disabled:opacity-60">
-				{name}
+			<button
+				type="button"
+				data-provider={id}
+				disabled={pending}
+				onClick={start}
+				className="flex h-10 w-full items-center justify-center rounded-md border border-border bg-background px-4 font-ui text-sm text-foreground transition-colors hover:bg-accent disabled:opacity-60"
+			>
+				{/* PROVISIONAL copy (WS10 report). */}
+				{`Continue with ${name}`}
 			</button>
-			{failed ? <p role="alert">Sign-in failed. Try again.</p> : null}
+			{failed ? <p role="alert" className="text-center text-xs text-error">Sign-in failed. Try again.</p> : null}
 		</>
 	);
 }

@@ -20,6 +20,8 @@ import { PathInput } from "@/components/path-input";
 import { AttachFilesButton } from "@/components/attach-files-button";
 import { SessionStarter } from "@/components/start-session";
 import type { TurnUsage } from "@orbitutor/core";
+import { useHosted } from "@/components/hosted/hosted-context";
+import { HostedOnboarding } from "@/components/hosted/onboarding";
 
 /**
  * Home — the knowledge graph is the main view, full-bleed edge to edge
@@ -165,6 +167,11 @@ export function Home({
 			setStartError(true);
 		}
 	};
+
+	// Hosted first run (WS10): onboarding instead of the setup gate; the
+	// hosted home is /chat/new, so finishing lands there.
+	const hosted = useHosted();
+	if (hosted && !configured) return <HostedOnboarding onDone={() => router.push("/chat/new")} />;
 
 	return (
 		<div className="relative h-dvh">

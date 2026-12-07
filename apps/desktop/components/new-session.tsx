@@ -17,6 +17,8 @@ import { ChainTableOverlay } from "@/components/chain-table.tsx";
 import { ComposerActions, NodePickerControl } from "@/components/composer-actions";
 import { OPENING_PROMPT_FAILURE } from "@/components/opening-prompt";
 import { SessionStarter } from "@/components/start-session";
+import { useHosted } from "@/components/hosted/hosted-context";
+import { HostedOnboarding } from "@/components/hosted/onboarding";
 import type { ChatSettings, GraphSnapshot } from "@orbitutor/core";
 
 /** The draft's pick set (owner round 10): the SAME shape the home pick
@@ -327,6 +329,12 @@ export function NewSession({ initialConfigured, mode = "teach" }: { initialConfi
 				setStartError(true);
 			});
 	}, [router, configured, zeroKeys, catalog, mode]);
+
+	// Hosted first run (WS10): the onboarding screen replaces the setup CTA
+	// + dialog until the slots are configured; the composer then mounts
+	// focused. Never on the desktop (useHosted() is false there).
+	const hosted = useHosted();
+	if (hosted && !configured) return <HostedOnboarding />;
 
 	return (
 		<>
