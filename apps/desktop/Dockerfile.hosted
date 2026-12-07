@@ -61,7 +61,30 @@ RUN test -d .next/standalone/node_modules/@resvg/resvg-js-linux-x64-gnu \
 # Runtime: the payload, Chromium and nothing else from the build.
 FROM ${NODE_IMAGE} AS runtime
 
-# chromium: puppeteer-core's browser for the demo builder checks (WS9).
+# chromium: puppeteer-core's browser for the demo builder checks (WS9,
+# src/agent/subagents/headless-hosted.ts). The server starts the real binary,
+# /usr/lib/chromium/chromium, not Debian's /usr/bin/chromium wrapper, which
+# adds the flags in /etc/chromium.d (remote extensions, GPU rasterization)
+# out of the server's sight. Chromium runs as the server's user: a separate
+# user would need sudo or a setuid launcher in the image.
+#
+# Sandbox: the server never passes --no-sandbox; when the sandbox cannot
+# start, demo checks fail with an error. Debian's chromium has only the
+# namespace sandbox (the setuid helper is the separate chromium-sandbox
+# package, not installed), so Chromium needs unprivileged user namespaces
+# (clone(CLONE_NEWUSER) as the non-root "node" user) plus seccomp-bpf:
+# https://chromium.googlesource.com/chromium/src/+/main/content/browser/zygote_host/zygote_host_impl_linux.cc
+# https://chromium.googlesource.com/chromium/src/+/main/sandbox/linux/README.md
+# - Fly Machines boot the image in a Firecracker VM with no container
+#   seccomp profile (https://fly.io/blog/docker-without-docker/). Whether the
+#   guest kernel allows unprivileged user namespaces is not documented:
+#   check on a staging Machine with
+#   `su node -s /bin/sh -c 'unshare --user true'`.
+# - Under plain `docker run`, Docker's default seccomp profile refuses
+#   clone(CLONE_NEWUSER) without CAP_SYS_ADMIN
+#   (https://github.com/moby/profiles/blob/main/seccomp/default.json), so
+#   demo checks fail there unless the run allows user namespaces (a seccomp
+#   profile that permits CLONE_NEWUSER).
 # fonts-liberation: a basic font set for Chromium and the renderers.
 # tini: PID 1 that forwards SIGTERM to Node (drain, WS3) and reaps
 # Chromium's child processes when the image runs outside Fly.
@@ -79,7 +102,7 @@ ENV NODE_ENV=production \
     ORBITUTOR_HOSTED=1 \
     HOSTNAME=0.0.0.0 \
     PORT=3000 \
-    PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium \
+    PUPPETEER_EXECUTABLE_PATH=/usr/lib/chromium/chromium \
     ORBITUTOR_SCRATCH_DIR=/var/lib/orbitutor/scratch \
     LH_DATA_DIR=/var/lib/orbitutor/data
 
