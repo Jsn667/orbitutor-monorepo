@@ -127,3 +127,13 @@ Both packages export `"./*": "./src/*"`, plus named entries (`next-config`, `tes
 - **The streamdown `@source` glob** has matched nothing since the monorepo move. Left as is, so the CSS stays identical; a separate decision.
 - **Docker:** `Dockerfile.hosted` must copy `packages/server` and `packages/ui` (stream E).
 - **Tailwind scanning of plugin sources:** after stream A moves the plugins, `@source` must cover their new location (stream A or C).
+
+### Follow-ups from stream A (coordinator defaults)
+
+- **`allowApp` is temporary.** `packages/server` still imports `apps/desktop` in about 70 places: the hosted modules, desktop `package.json` (app version) and `electron/*.cjs`. D1 removes the hosted-module imports (hooks installed by the hosted code), and C removes the `package.json` and `electron/*.cjs` imports (an app-info hook plus desktop-only modules moved back). End of phase 2: `allowApp` is deleted from `scripts/eslint-package-boundaries.mjs`.
+- **App version:** add `configureAppInfo({ version, homepage })` (stream C). Each app passes its version at boot. The web app reports the same product version as the desktop (one product version line) until a separate web versioning is decided. The Core plugin build keeps checking against that product version.
+- **The plugin authoring kit stays in `apps/desktop`** (community plugins are a desktop feature).
+- **Desktop-only server modules moved with the rest** (Claude Code, subscriptions/ChatGPT, desktop access, `web-subscriptions`). Stream C moves them back to `apps/desktop`, behind registration hooks in `packages/server`.
+- **The spike's `apps/web` home page and the `data-root.ts` seam** are replaced or removed by D2.
+- **Plugin READMEs and `skills/orbitutor-plugins/SKILL.md` link to `../../docs/…`.** Stream E fixes these links.
+- **About 20 `.ts` tests that touch server code stayed in `apps/desktop`** (hosted, payload, plugin setup and build, plugin API reference). C and D2 re-home them with their code.
