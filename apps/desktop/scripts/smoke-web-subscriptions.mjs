@@ -15,7 +15,9 @@ import { createServer } from "node:net";
 const ROOT = path.resolve(import.meta.dirname, "..");
 const require = createRequire(import.meta.url);
 const { SCOPES } = require("../electron/chatgpt.cjs");
-const sdk = (file) => import(pathToFileURL(path.join(ROOT, "node_modules/@earendil-works/pi-ai/dist", file)));
+// The SDK folder the app resolves (hoisted to the monorepo root by npm).
+const SDK_DIST = path.dirname(new URL(import.meta.resolve("@earendil-works/pi-ai")).pathname);
+const sdk = (file) => import(pathToFileURL(path.join(SDK_DIST, file)));
 const { createModels } = await sdk("index.js");
 const { builtinProviders } = await sdk("providers/all.js");
 const { githubCopilotProvider } = await sdk("providers/github-copilot.js");

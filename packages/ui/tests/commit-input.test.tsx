@@ -6,6 +6,10 @@ import { parseHTML } from "linkedom";
 import { InteractionLayersProvider } from "../src/components/interaction-layers.tsx";
 import { HostDialog } from "../src/components/host-dialog.tsx";
 import { installModalDom } from "./helpers/modal-dom.ts";
+import { AppFactsProvider, type AppSlots } from "../src/providers.tsx";
+
+/** A General-section control (the app's UpdateSettings slot) that saves the General section. */
+const GENERAL_SLOT: AppSlots = { UpdateSettings: ({ autoUpdate, onAutoUpdateChange }) => <button type="button" data-testid="toggle-auto-update" onClick={() => onAutoUpdateChange(!autoUpdate)}>Auto-update</button> };
 import { BUILTIN_THEMES, DEFAULT_THEME, type AgentSettings, type AppearanceSettings, type CompactionSettings, type GraphSettings, type PluginSettingsSchema, type UserSettings } from "@orbitutor/core";
 
 let CommitInput: typeof import("../src/components/settings/controls.tsx").CommitInput;
@@ -418,7 +422,7 @@ it("a newer nonappearance acknowledgement applies its full canonical live appear
 		return section === "appearance" ? appearanceSave.promise : generalSave.promise;
 	});
 	function Probe() { settings = useSettingsDialog(); liveSize = useAppearance().appearance.proseFontSize; return null; }
-	await f.render(<AppearanceProvider initialAppearance={stored.appearance} initialTheme={DEFAULT_THEME}><SettingsDialogProvider><Probe /></SettingsDialogProvider></AppearanceProvider>);
+	await f.render(<AppFactsProvider facts={{}} slots={GENERAL_SLOT}><AppearanceProvider initialAppearance={stored.appearance} initialTheme={DEFAULT_THEME}><SettingsDialogProvider><Probe /></SettingsDialogProvider></AppearanceProvider></AppFactsProvider>);
 	await act(async () => settings.open("appearance"));
 	const input = f.input('[data-testid="input-prose-size"]');
 	await f.type(input, "16"); await f.key(input, "Escape");

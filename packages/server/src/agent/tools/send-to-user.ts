@@ -1,7 +1,7 @@
 import { Type } from "typebox";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { SEND_TO_USER_TOOL } from "@orbitutor/core/native-messages";
-import { CLAUDE_CODE_PROVIDER } from "../claude-code/constants.ts";
+import { CLAUDE_CODE_PROVIDER } from "@orbitutor/core/contracts/claude-code";
 import { serverExecute } from "../tool-execute.ts";
 
 /** Claude models get the output tool (their plain text may be summarized

@@ -14,7 +14,7 @@ import {
 	type JsonObject, type TranscriptContext, type Usage,
 } from "@earendil-works/pi-ai";
 import { builtinProviders } from "@earendil-works/pi-ai/providers/all";
-import { APP_IDENTITY, piEngineForSpec, type PiEngine } from "../src/agent/models.ts";
+import { appIdentity, piEngineForSpec, type PiEngine } from "../src/agent/models.ts";
 import { runVisualMaker } from "../src/agent/subagents/visual-maker.ts";
 import { runPdfReaderAgent } from "../src/agent/subagents/pdf-reader.ts";
 import type { HeadlessApi } from "../src/agent/subagents/headless.ts";
@@ -204,7 +204,7 @@ describe("provider-neutral raw agent loops", { concurrency: false }, () => {
 					assertSuccess(loop, run);
 					assert.equal(requests.length, 3);
 					for (const [round, request] of requests.entries()) {
-						assert.equal(request.headers.get("user-agent"), APP_IDENTITY.userAgent.custom);
+						assert.equal(request.headers.get("user-agent"), appIdentity().userAgent.custom);
 						if (transport.provider === "opencode-go") {
 							assert.match(request.headers.get("x-opencode-session") ?? "", /^[0-9a-f-]{36}$/);
 							assert.equal(request.headers.get("x-opencode-session"), requests[0]!.headers.get("x-opencode-session"));

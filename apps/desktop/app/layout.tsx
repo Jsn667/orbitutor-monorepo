@@ -7,7 +7,8 @@ import { AppShell, SidebarProvider } from "@orbitutor/ui/components/sidebar.tsx"
 import { ActivityProvider } from "@orbitutor/ui/components/activity-dock.tsx";
 import { ServerEventsProvider } from "@orbitutor/ui/components/server-events.tsx";
 import { AppearanceProvider } from "@orbitutor/ui/components/settings/appearance.tsx";
-import UpdateBanner from "@orbitutor/ui/components/update-banner.tsx";
+import UpdateBanner from "@/components/update-banner.tsx";
+import { DesktopSlots } from "@/components/desktop-slots.tsx";
 import { PluginsProvider } from "@orbitutor/ui/components/plugins.tsx";
 import { CapabilitiesProvider } from "@orbitutor/ui/components/capabilities.tsx";
 import { HostedProvider } from "../components/hosted/hosted-context.tsx";
@@ -59,6 +60,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 			<CapabilitiesProvider capabilities={capabilityStates()}>
 			<HostedProvider hosted={hosted} user={user}>
 			<HostedAppFacts hosted={hosted}>
+			{/* The desktop's own UI in the shared screens' slots (added to the hosted ones). */}
+			<DesktopSlots>
 			{signedIn ? (
 			<ServerEventsProvider>
 				<PluginsProvider>
@@ -78,6 +81,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 					<main className="min-w-0 flex-1">{children}</main>
 				</AppearanceProvider>
 			)}
+			</DesktopSlots>
 			</HostedAppFacts>
 			</HostedProvider>
 			{/* Auto-update banner (Wave C): fixed card, Electron-only pushes. */}

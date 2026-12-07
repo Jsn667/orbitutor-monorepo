@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import type { NextConfig } from "next";
+import { MAX_IMPORT_BODY_BYTES } from "@orbitutor/core/notes-import-limits";
 
 /**
  * The Next config every app that serves @orbitutor/server's routes needs
@@ -12,8 +13,6 @@ import type { NextConfig } from "next";
  */
 const PACKAGE = import.meta.dirname;
 const REPO = path.resolve(PACKAGE, "..", "..");
-/** Mirror of apps/desktop/lib/notes-import-limits.ts MAX_IMPORT_BODY_BYTES (moves here in the full move). */
-const MAX_IMPORT_BODY_BYTES = 25 * 1024 * 1024 + 1024 * 1024;
 
 export function orbitutorNextConfig(appDir: string): NextConfig {
 	const rel = (absolute: string) => path.relative(appDir, absolute).split(path.sep).join("/") || ".";
@@ -33,9 +32,9 @@ export function orbitutorNextConfig(appDir: string): NextConfig {
 	};
 
 	return {
-		// Source packages: Turbopack transpiles workspace packages by itself;
-		// listed so webpack builds and the intent are explicit.
-		transpilePackages: ["@orbitutor/core", "@orbitutor/server", "@orbitutor/ui"],
+		// No transpilePackages: the workspace packages resolve to their real
+		// folders (outside node_modules), which Turbopack compiles as app source.
+		// Both apps build with Turbopack (no webpack build exists).
 		// The shared packages live outside the app: trace and resolve from the
 		// monorepo root (standalone output = .next/standalone/<repo layout>).
 		outputFileTracingRoot: REPO,
@@ -116,18 +115,21 @@ export function orbitutorNextConfig(appDir: string): NextConfig {
 				// npm installs only the current platform's binary, so this glob
 				// resolves to exactly one Skia binary per build.
 				`${modules("@napi-rs")}/canvas-*/**/*`,
+				// The prompt files the agents read from disk per request (system
+				// prompt, segments, the side model's base prompt) — directories no
+				// import names.
+				own("src/agent/system-prompt.md"),
+				own("src/agent/prompts/**/*.md"),
+				own("src/agent/prompts/side-chat/*.md"),
 				// Pi-compatible image resizing runs in an unbundled worker. Photon
 				// loads its colocated WASM through Node, also in packaged Electron.
-				// Side questions (2026-11-02): the side model's base prompt is read
-				// from disk per ask — a directory no agent-composition read names.
-				// Files this package opens by path (src/resources.ts serverResource):
-				// the unbundled image workers, the plugin loader sidecar and the
-				// built Core plugin packages.
-				own("src/image-processing/*.mjs"),
-				own("src/image-processing/LICENSE"),
-				own("runtime/**/*"),
-				own("core-plugins.json"),
-				own("core-plugins/**/*"),
+				own("src/agent/image-processing/*.mjs"),
+				own("src/agent/image-processing/LICENSE"),
+				// The plugin loader sidecar, loaded by native Node outside Next's
+				// module graph (src/resources.ts serverResource). The built Core
+				// plugin packages are copied into the payload by the app's
+				// packaging step (apps/desktop/scripts/build-server.mjs).
+				own("runtime/plugin-loader.cjs"),
 				`${modules("@silvia-odwyer/photon-node")}/**/*`,
 				// Wave E stage 2: resvg rasterizes visual-maker SVGs natively; same
 				// per-platform-binary story as the canvas above (one per build).

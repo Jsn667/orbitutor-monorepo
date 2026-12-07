@@ -26,6 +26,7 @@ import { KEYBOARD_ACTIONS } from "@orbitutor/core";
 import { DictationLanguageSetting } from "../src/components/dictation-language.tsx";
 import { SettingsMenuTrigger } from "../src/components/settings/controls.tsx";
 import { SubscriptionConnections } from "../src/components/settings/subscription-connections.tsx";
+import { AppFactsProvider } from "../src/providers.tsx";
 
 function renderToStaticMarkup(node: React.ReactNode) {
 	return renderStatic(<InteractionLayersProvider>{node}</InteractionLayersProvider>);
@@ -138,15 +139,13 @@ describe("Providers settings-label typography", () => {
 		assert.ok(tagOf(html, "dictation-language").includes("font-ui text-xs"));
 	});
 
-	it("only Providers subscription labels use sans; setup labels retain their compact mono styling", () => {
-		const settings = renderToStaticMarkup(<SubscriptionConnections />);
-		const setup = renderToStaticMarkup(<SubscriptionConnections setup />);
-		for (const label of ["ChatGPT", "GitHub Copilot", "Grok"]) {
-			assert.ok(settings.includes(`<span class="font-prose text-(length:--lh-prose-size) text-foreground">${label}</span>`), `${label}: settings sans label`);
-			assert.ok(setup.includes(`<span class="font-ui text-xs text-foreground">${label}</span>`), `${label}: unchanged setup label`);
-		}
-		assert.equal((settings.match(/>Connect<\/button>/g) ?? []).length, 3);
-		assert.equal((setup.match(/>Connect<\/button>/g) ?? []).length, 3);
+	it("Subscriptions rows pass the settings sans label class to the app's rows; setup passes none (compact mono)", () => {
+		const Row = ({ labelClassName }: { labelClassName?: string }) => <span data-testid="row" className={labelClassName ?? "compact"} />;
+		const slots = { ChatGPTConnection: Row, NativeSubscriptionConnection: Row };
+		const settings = renderToStaticMarkup(<AppFactsProvider facts={{}} slots={slots}><SubscriptionConnections /></AppFactsProvider>);
+		const setup = renderToStaticMarkup(<AppFactsProvider facts={{}} slots={slots}><SubscriptionConnections setup /></AppFactsProvider>);
+		assert.equal((settings.match(/class="font-prose text-\(length:--lh-prose-size\) text-foreground"/g) ?? []).length, 3);
+		assert.equal((setup.match(/class="compact"/g) ?? []).length, 3);
 	});
 });
 

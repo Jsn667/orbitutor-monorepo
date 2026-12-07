@@ -12,6 +12,7 @@ import { SetupKeysBody } from "@orbitutor/ui/components/setup-dialog.tsx";
 import { InteractionLayersProvider } from "@orbitutor/ui/components/interaction-layers.tsx";
 import { installModalDom } from "@orbitutor/ui/testing/modal-dom.ts";
 import { capabilityStates } from "../src/server/hosted/capabilities.ts";
+import { DesktopSlots } from "../components/desktop-slots.tsx";
 
 process.env.ORBITUTOR_HOSTED = "1";
 const HOSTED: Capabilities = capabilityStates();
@@ -38,7 +39,7 @@ async function mount(children: React.ReactNode, capabilities?: Capabilities) {
 	serve();
 	host = document.createElement("div"); document.body.append(host); root = createRoot(host);
 	const tree = <InteractionLayersProvider>{children}</InteractionLayersProvider>;
-	await act(async () => root!.render(capabilities ? <CapabilitiesProvider capabilities={capabilities}>{tree}</CapabilitiesProvider> : tree));
+	await act(async () => root!.render(<DesktopSlots>{capabilities ? <CapabilitiesProvider capabilities={capabilities}>{tree}</CapabilitiesProvider> : tree}</DesktopSlots>));
 }
 const byTest = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
 const navIds = (html: string) => [...html.matchAll(/data-testid="settings-nav-([^"]+)"/g)].map((m) => m[1]);
@@ -94,7 +95,7 @@ test("hosted Settings host never polls the subscription routes; desktop web does
 
 test("hosted setup dialog offers ChatGPT as 'Coming soon' only", () => {
 	const props = { providers: [], provider: null, value: "", saving: false, error: null, menuOpen: false, onToggleMenu() {}, onPick() {}, onValue() {}, onSave() {}, menuAnchor: { current: null } };
-	const html = renderToStaticMarkup(<CapabilitiesProvider capabilities={HOSTED}><SetupKeysBody {...props} /></CapabilitiesProvider>);
+	const html = renderToStaticMarkup(<DesktopSlots><CapabilitiesProvider capabilities={HOSTED}><SetupKeysBody {...props} /></CapabilitiesProvider></DesktopSlots>);
 	assert.match(html, /data-testid="chatgpt-coming-soon"/);
 	assert.doesNotMatch(html, /chatgpt-login|github-copilot-connection|xai-connection/);
 });

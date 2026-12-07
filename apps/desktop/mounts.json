@@ -17,7 +17,6 @@
 		"/api/chats/[id]/side-chats/[threadId]/stop",
 		"/api/chats/[id]/steer",
 		"/api/chats/[id]/stream",
-		"/api/claude-code",
 		"/api/custom-provider",
 		"/api/events",
 		"/api/graph",
@@ -46,8 +45,6 @@
 		"/api/settings/prompts",
 		"/api/settings/prompts/[...segment]",
 		"/api/stt/token",
-		"/api/subscriptions",
-		"/api/subscriptions/browser",
 		"/api/themes",
 		"/api/themes/[id]"
 	],

@@ -61,7 +61,7 @@ const STORAGE_KEY = "lh:sidebar-open";
  * Mirrors SIDEBAR_AUTOCLOSE in electron/main.cjs — keep in sync.
  */
 import type { ChatGPTControlBridge, NativeSubscriptionControlBridge } from "@orbitutor/core";
-import type { UpdateState } from "#ui/components/settings/update-settings.tsx";
+import type { UpdateState } from "#ui/lib/update-state.ts";
 import { FilePathDropZone } from "#ui/components/file-path-drop-zone.tsx";
 const SIDEBAR_AUTOCLOSE = 928;
 

@@ -2,6 +2,10 @@
 /* Scan this package's components: the consuming app's own source detection
    starts at its cwd and never sees packages/ui. */
 @source "./";
+/* The plugin sources (the Core plugins and examples, in @orbitutor/server):
+   the desktop's source detection scanned them while they lived in
+   apps/desktop/plugins; plugin UIs render inside the app's stylesheet. */
+@source "../../server/plugins/*/src";
 /* The bare .container utility is unused. Its viewport breakpoints still
    trigger document-wide style/layout work on long transcripts. */
 @source not inline("container");

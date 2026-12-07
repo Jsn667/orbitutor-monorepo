@@ -18,24 +18,19 @@
  */
 
 import { clampThinkingLevel, getSupportedThinkingLevels, type Api, type Model } from "@earendil-works/pi-ai";
-import { getBuiltinModels } from "@earendil-works/pi-ai/providers/all";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { piModels } from "../agent/models.ts";
 import { customProviderAvailable } from "./custom-provider.ts";
-import { chatGPTConnected, chatGPTModel, chatGPTModels, refreshChatGPTModels } from "../agent/chatgpt-bridge.ts";
 import { NATIVE_SUBSCRIPTIONS } from "@orbitutor/core/contracts/subscriptions";
-import { nativeSubscriptionId, nativeSubscriptionConnected, nativeSubscriptionModel, nativeSubscriptionModels, refreshSubscriptionModels } from "../agent/subscription-bridge.ts";
+import { isSubscriptionProvider, refreshSubscriptionModels, subscriptionConnected, subscriptionModel, subscriptionModels } from "../agent/subscription-providers.ts";
 
 export async function refreshConnectionCatalog(provider?: string): Promise<void> {
-	await Promise.all([
-		// The subscription bridge still trusts only the bundled OpenAI catalog.
-		!provider || provider === "chatgpt" ? refreshChatGPTModels(getBuiltinModels("openai").filter((m): m is Model<"openai-responses"> => m.api === "openai-responses")) : Promise.resolve(),
-		!provider || nativeSubscriptionId(provider) ? refreshSubscriptionModels() : Promise.resolve(),
-	]);
+	// The app's subscription connections (subscription-providers.ts).
+	await refreshSubscriptionModels(provider);
 }
 function connectionModel(provider: string, id: string): Model<Api> | undefined {
-	if (provider === CLAUDE_CODE_PROVIDER && !claudeCodeAvailable()) return undefined;
-	return provider === "chatgpt" ? chatGPTModel(id) : nativeSubscriptionId(provider) ? nativeSubscriptionModel(provider, id) : piModels().getModel(provider, id);
+	if (isExtensionProvider(provider) && !extensionProviderAvailable(provider)) return undefined;
+	return isSubscriptionProvider(provider) ? subscriptionModel(provider, id) : piModels().getModel(provider, id);
 }
 function connectionProviderIds(): string[] { return [...piModels().getProviders().map((p) => p.id), "chatgpt", ...NATIVE_SUBSCRIPTIONS.map((p) => p.logicalId)]; }
 import { effectiveSettings } from "./stores.ts";
@@ -51,8 +46,8 @@ import type {
 } from "@orbitutor/core/contracts/models";
 import type { EffectiveModelSpec, EffectiveSlot } from "@orbitutor/core/settings-resolution";
 import { AUTH_PROVIDER_KEYS, CUSTOM_PROVIDER } from "@orbitutor/core/auth-keys";
-import { claudeCodeAvailable } from "./claude-code-config.ts";
-import { CLAUDE_CODE_PROVIDER } from "../agent/claude-code/constants.ts";
+import { extensionProviderAvailable, isExtensionProvider } from "../agent/provider-extensions.ts";
+import { CLAUDE_CODE_PROVIDER } from "@orbitutor/core/contracts/claude-code";
 import {
 	BACKGROUND_MODEL_ROLES,
 	MODEL_SLOTS,
@@ -154,9 +149,9 @@ export function catalogProviders(): CatalogProvider[] {
 		envVar: p.envVar,
 		keyPresent: keyValue(p.envVar) !== undefined,
 	})).concat([
-		{ id: "chatgpt", envVar: "", keyPresent: chatGPTConnected() },
-		{ id: CLAUDE_CODE_PROVIDER, envVar: "", keyPresent: claudeCodeAvailable() },
-		...NATIVE_SUBSCRIPTIONS.map((p) => ({ id: p.logicalId, envVar: "", keyPresent: nativeSubscriptionConnected(p.providerId) })),
+		{ id: "chatgpt", envVar: "", keyPresent: subscriptionConnected("chatgpt") },
+		{ id: CLAUDE_CODE_PROVIDER, envVar: "", keyPresent: extensionProviderAvailable(CLAUDE_CODE_PROVIDER) },
+		...NATIVE_SUBSCRIPTIONS.map((p) => ({ id: p.logicalId, envVar: "", keyPresent: subscriptionConnected(p.logicalId) })),
 		// The custom endpoint: a row only when usable (base URL set). keyPresent
 		// reflects usability, not key presence (keyless local servers are allowed).
 		...(customProviderUsable(effectiveSettings().customProvider)
@@ -209,7 +204,7 @@ export function catalogContextLimits(): Map<string, number> {
 			index.set(`${provider.id}:${model.id}`, model.contextWindow);
 		}
 	}
-	for (const model of [...chatGPTModels(), ...nativeSubscriptionModels()]) index.set(`${model.provider}:${model.id}`, model.contextWindow);
+	for (const model of subscriptionModels()) index.set(`${model.provider}:${model.id}`, model.contextWindow);
 	return index;
 }
 
@@ -225,7 +220,7 @@ export function modelCatalog(): ModelCatalogResponse {
 		.flatMap((p) => piModels().getModels(p.id))
 		.map(toModelDto)
 		.sort((a, b) => (a.provider === b.provider ? a.id.localeCompare(b.id) : a.provider.localeCompare(b.provider)))
-		.concat([...chatGPTModels(), ...nativeSubscriptionModels()].map(toModelDto));
+		.concat(subscriptionModels().map(toModelDto));
 	return {
 		models,
 		defaults: catalogDefaults(),

@@ -45,7 +45,6 @@ import {
 } from "@orbitutor/core";
 import { useAppearance } from "./appearance.tsx";
 import { SettingsSection } from "./controls.tsx";
-import { UpdateSettings } from "./update-settings.tsx";
 import { AgentSection, composePromptSwitch } from "./agent-section.tsx";
 import type { ModelsSettings } from "@orbitutor/core";
 import { MENU_CLOSE_EVENT, MENU_OPEN_EVENT } from "#ui/components/menu-shell.tsx";
@@ -57,8 +56,7 @@ import { KeyboardSection } from "./keyboard-section.tsx";
 import { PluginsSection } from "./plugins-section.tsx";
 import { PluginSettingsPage } from "./plugin-settings-page.tsx";
 import { usePlugins } from "#ui/components/plugins.tsx";
-import { ChatGPTUIProvider } from "./chatgpt-connection.tsx";
-import { NativeSubscriptionUIProvider } from "./subscription-connections.tsx";
+import { useAppSlots } from "#ui/providers.tsx";
 import { subscriptionsAvailable, useCapabilities } from "#ui/components/capabilities.tsx";
 
 /** Owner (2026-09-20): hints earn their place — mechanics-explaining
@@ -136,6 +134,7 @@ export function SettingsDialogProvider({
 		window.addEventListener("lh:open-plugin-settings", onPluginSettings);
 		return () => window.removeEventListener("lh:open-plugin-settings", onPluginSettings);
 	}, [open]);
+	const { SubscriptionProviders } = useAppSlots();
 	const body = (
 		<WriteOrderContext.Provider value={writeOrder}><DialogContext.Provider value={{ open }}>
 			{children}
@@ -146,8 +145,9 @@ export function SettingsDialogProvider({
 	);
 	// Hosted (WS7): no subscription sign-in runs, so its bridges never mount
 	// (no status polling of refused routes); consumers read empty defaults.
-	return subscriptionsAvailable(capabilities)
-		? <ChatGPTUIProvider><NativeSubscriptionUIProvider>{body}</NativeSubscriptionUIProvider></ChatGPTUIProvider>
+	// The sign-in UI is the app's (AppSlots.SubscriptionProviders: the desktop's).
+	return subscriptionsAvailable(capabilities) && SubscriptionProviders
+		? <SubscriptionProviders>{body}</SubscriptionProviders>
 		: body;
 }
 
@@ -499,7 +499,7 @@ export function SettingsDialogBody({
 									title="General"
 									testid="section-general"
 								>
-									<UpdateSettings
+									<AppUpdateSettings
 										autoUpdate={record.general?.autoUpdate ?? true}
 										onAutoUpdateChange={(on) =>
 											void write("general", { ...record.general, autoUpdate: on })
@@ -578,4 +578,10 @@ export function SettingsDialogBody({
 		</div>
 	);
 	return renderFrame ? renderFrame(frame) : frame;
+}
+
+/** Settings → General: the app's update settings (AppSlots.UpdateSettings), if any. */
+function AppUpdateSettings(props: { autoUpdate: boolean; onAutoUpdateChange: (on: boolean) => void }) {
+	const { UpdateSettings } = useAppSlots();
+	return UpdateSettings ? <UpdateSettings {...props} /> : null;
 }

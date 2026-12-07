@@ -16,7 +16,7 @@
 		"dev": "node ../../packages/ui/scripts/sync-public.mjs . && npm run plugins:build-core && npm run plugins:build-authoring && next dev -H localhost",
 		"build": "node ../../packages/ui/scripts/sync-public.mjs . && npm run plugins:build-core && npm run plugins:build-authoring && next build",
 		"start": "next start -H localhost",
-		"test": "NODE_ENV=test tsx --test ${TEST_SHARD:+--test-shard=$TEST_SHARD} tests/*.test.ts tests/*.test.tsx",
+		"test": "NODE_ENV=test tsx --test --import ./tests/helpers/desktop-basics.ts ${TEST_SHARD:+--test-shard=$TEST_SHARD} tests/*.test.ts tests/*.test.tsx",
 		"e2e": "playwright test --config e2e/playwright.config.ts",
 		"test:phone-integration": "tsx --test --test-concurrency=1 tests/integration/*.test.ts",
 		"lint": "eslint .",

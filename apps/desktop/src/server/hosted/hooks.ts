@@ -19,7 +19,8 @@ import { configureRegistryScope } from "@orbitutor/server/agent/registry-scope.t
 import { configureDemoBrowser } from "@orbitutor/server/agent/subagents/headless.ts";
 import { configureFileScopeRequired } from "@orbitutor/server/agent/tools/file-access.ts";
 import { configureStoreScope } from "@orbitutor/server/server/active-stores.ts";
-import { configureApiRequestPolicy, desktopApiRequestRefusal } from "@orbitutor/server/server/desktop-access.ts";
+import { configureApiRequestPolicy } from "@orbitutor/server/server/api-request-policy.ts";
+import { desktopApiRequestRefusal } from "../desktop-access.ts";
 import { configureFileAccessPolicy } from "@orbitutor/server/server/file-access.ts";
 import { configureKeySource } from "@orbitutor/server/server/key-source.ts";
 import { configureModelFetch } from "@orbitutor/server/server/model-fetch.ts";

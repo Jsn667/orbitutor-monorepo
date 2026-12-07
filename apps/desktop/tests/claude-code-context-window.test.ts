@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ContextWindowProbe } from "@orbitutor/server/agent/claude-code/context-window.ts";
-import { CLAUDE_CODE_MODELS } from "@orbitutor/server/agent/claude-code/provider.ts";
+import { ContextWindowProbe } from "../src/agent/claude-code/context-window.ts";
+import { CLAUDE_CODE_MODELS } from "../src/agent/claude-code/provider.ts";
 import { asAgentMessages, cliContextWindowOf, toLlmMessages, type LhMessage } from "@orbitutor/core/native-messages";
 import { catalogLimits } from "@orbitutor/ui/components/model-picker.tsx";
 import { contextLimitForModel, formatContextMeasurement } from "@orbitutor/ui/components/stats-bar.tsx";

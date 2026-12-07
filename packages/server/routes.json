@@ -16,7 +16,6 @@
 		"/api/chats/[id]/side-chats/[threadId]/stop": { "module": "chats/[id]/side-chats/[threadId]/stop", "methods": ["POST"] },
 		"/api/chats/[id]/steer": { "module": "chats/[id]/steer", "methods": ["POST"] },
 		"/api/chats/[id]/stream": { "module": "chats/[id]/stream", "methods": ["GET"] },
-		"/api/claude-code": { "module": "claude-code", "methods": ["GET"] },
 		"/api/custom-provider": { "module": "custom-provider", "methods": ["GET", "POST", "PATCH", "DELETE"], "dynamic": "force-dynamic" },
 		"/api/events": { "module": "events", "methods": ["GET"], "dynamic": "force-dynamic" },
 		"/api/graph": { "module": "graph", "methods": ["GET"], "dynamic": "force-dynamic" },
@@ -45,8 +44,6 @@
 		"/api/settings/prompts": { "module": "settings/prompts", "methods": ["GET"], "dynamic": "force-dynamic" },
 		"/api/settings/prompts/[...segment]": { "module": "settings/prompts/[...segment]", "methods": ["PUT", "DELETE"], "dynamic": "force-dynamic" },
 		"/api/stt/token": { "module": "stt/token", "methods": ["GET"] },
-		"/api/subscriptions": { "module": "subscriptions", "methods": ["GET", "POST"], "dynamic": "force-dynamic", "runtime": "nodejs" },
-		"/api/subscriptions/browser": { "module": "subscriptions/browser", "methods": ["GET", "POST"], "dynamic": "force-dynamic", "runtime": "nodejs" },
 		"/api/themes": { "module": "themes", "methods": ["GET", "POST"], "dynamic": "force-dynamic" },
 		"/api/themes/[id]": { "module": "themes/[id]", "methods": ["DELETE"], "dynamic": "force-dynamic" }
 	}

@@ -15,21 +15,34 @@ import { lazyApi, lazyStream } from "@earendil-works/pi-ai/api/lazy";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { type ModelRole } from "#server/config.ts";
 import { DEFAULT_THINKING_ORDER } from "@orbitutor/core/settings";
-import packageMetadata from "../../../../apps/desktop/package.json" with { type: "json" };
-import { chatGPTModel } from "./chatgpt-bridge.ts";
-import { chatGPTStream } from "./chatgpt-stream.ts";
-import type { ChatGPTDispatchLifecycle } from "./chatgpt-request-cycle.ts";
-import { createClaudeCodeProvider } from "./claude-code/provider.ts";
-import { streamClaudeCode } from "./claude-code/stream.ts";
-import { nativeSubscriptionId, nativeSubscriptionModel } from "./subscription-bridge.ts";
-import { nativeSubscriptionStream } from "./subscription-stream.ts";
-import { hook } from "#server/lib/hook.ts";
+import { appInfo, type AppInfo } from "#server/app-info.ts";
+import type { SubscriptionDispatchLifecycle as ChatGPTDispatchLifecycle } from "./subscription-request-cycle.ts";
+import { providerExtensions } from "./provider-extensions.ts";
+import { isSubscriptionProvider, subscriptionModel, subscriptionStream } from "./subscription-providers.ts";
+import { hook } from "#server/lib/hook.ts"
 
 /** App identity is immutable and shared by Models and every native Agent.
- * Agent's default Pi attribution otherwise overrides the Models identity. */
-export const APP_IDENTITY = Object.freeze({
-	userAgent: Object.freeze({ custom: `orbitutor/${packageMetadata.version}` }),
-	attribution: Object.freeze({ name: packageMetadata.name, url: packageMetadata.homepage }),
+ * Agent's default Pi attribution otherwise overrides the Models identity.
+ * Built from the app's configured info (configureAppInfo), once per value. */
+let identity: { info: Readonly<AppInfo>; value: Readonly<{ userAgent: Readonly<{ custom: string }>; attribution: Readonly<{ name: string; url: string }> }> } | undefined;
+export function appIdentity() {
+	const info = appInfo();
+	if (identity?.info !== info) {
+		identity = { info, value: Object.freeze({
+			userAgent: Object.freeze({ custom: `orbitutor/${info.version}` }),
+			attribution: Object.freeze({ name: "orbitutor", url: info.homepage }),
+		}) };
+	}
+	return identity.value;
+}
+
+/** The identity of the process-wide collection, read per request: the
+ *  collection can be built while a module loads (stores.ts syncs the custom
+ *  endpoint on import), before the app configured its info — for example
+ *  when Next collects page data at build time without instrumentation. */
+const collectionIdentity = Object.freeze({
+	get userAgent() { return appIdentity().userAgent; },
+	get attribution() { return appIdentity().attribution; },
 });
 
 /**
@@ -137,7 +150,7 @@ export interface ModelsSource {
 export const desktopModelsSource: ModelsSource = {
 	models(tools) {
 		if (!collection) {
-			collection = createModels({ identity: APP_IDENTITY });
+			collection = createModels({ identity: collectionIdentity });
 			for (const provider of builtinProviders()) {
 				// Keep the native Bedrock implementation reachable by standalone tracing.
 				// Pi's default Node-only loader hides this import from bundlers. Only
@@ -146,7 +159,8 @@ export const desktopModelsSource: ModelsSource = {
 					? { ...provider, ...lazyApi(() => import("@earendil-works/pi-ai/api/bedrock-converse-stream")) }
 					: provider));
 			}
-			collection.setProvider(createClaudeCodeProvider(streamClaudeCode));
+			// App-registered providers (the desktop: the Claude Code CLI).
+			for (const extension of providerExtensions()) collection.setProvider(extension.provider);
 		}
 		tools.syncProviders(collection);
 		return collection;
@@ -207,8 +221,9 @@ function defaultThinkingLevel(model: Model<Api>): ThinkingLevel {
  *  hardcodes OpenRouter's. */
 export function piEngineForSpec(spec: ResolvedModelSpec, background: boolean | (() => boolean) = true, lifecycle?: ChatGPTDispatchLifecycle, cacheRetention?: () => CacheRetention | undefined): PiEngine {
 	const models: Models = piModels();
-	const nativeId = nativeSubscriptionId(spec.provider);
-	const registeredModel = spec.provider === "chatgpt" ? chatGPTModel(spec.id) : nativeId ? nativeSubscriptionModel(spec.provider, spec.id) : models.getModel(spec.provider, spec.id);
+	// Subscription logins (ChatGPT plan, native subscriptions): the app's connections.
+	const subscription = isSubscriptionProvider(spec.provider);
+	const registeredModel = subscription ? subscriptionModel(spec.provider, spec.id) : models.getModel(spec.provider, spec.id);
 	const custom = providerSource?.isCustom(spec.provider) ?? false;
 	// Custom endpoint owners authorize image attempts independently of sparse
 	// discovery metadata. Never promote the registered/catalog capabilities.
@@ -255,7 +270,7 @@ export function piEngineForSpec(spec: ResolvedModelSpec, background: boolean | (
 				return current.streamSimple(permitImages(currentModel), context, { ...requestOptions, reasoning: currentLevel === "off" ? undefined : currentLevel });
 			}
 			const purpose = typeof background === "function" ? background : () => background;
-			const stream = spec.provider === "chatgpt" ? chatGPTStream(purpose, lifecycle) : nativeId ? nativeSubscriptionStream(models.getProvider(nativeId)!, purpose, lifecycle) : models.streamSimple.bind(models);
+			const stream = subscription ? subscriptionStream(spec.provider, models, purpose, lifecycle) : models.streamSimple.bind(models);
 			// Direct Anthropic auth is resolved per request. Keep full replay: Pi's
 			// message-thread fingerprint does not include that rotating credential.
 			const wireModel = requestModel.provider === "anthropic" && requestModel.api === "anthropic-messages"

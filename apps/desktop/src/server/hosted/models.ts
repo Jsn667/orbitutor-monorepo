@@ -9,7 +9,7 @@
 import { builtinProviders } from "@earendil-works/pi-ai/providers/all";
 import { createModels, type MutableModels } from "@earendil-works/pi-ai";
 import { AUTH_PROVIDER_ENV_VARS, AUTH_PROVIDER_KEYS } from "@orbitutor/core/auth-keys";
-import { APP_IDENTITY, desktopModelsSource, type ModelsSource, type ModelsTools } from "@orbitutor/server/agent/models.ts";
+import { appIdentity, desktopModelsSource, type ModelsSource, type ModelsTools } from "@orbitutor/server/agent/models.ts";
 import { isHosted } from "./mode.ts";
 
 export interface HostedModelsSource {
@@ -59,7 +59,7 @@ function hostedSource(): HostedModelsSource {
 
 function hostedCollection(userId: string, source: HostedModelsSource, tools: ModelsTools): MutableModels {
 	const models = createModels({
-		identity: APP_IDENTITY,
+		identity: appIdentity(),
 		authContext: {
 			env: async (name) => (AUTH_PROVIDER_ENV_VARS.has(name) ? source.credential(userId, name) : undefined),
 			fileExists: async () => false,

@@ -1,0 +1,32 @@
+import { inspectClaudeInstallation } from "../agent/claude-code/installation.ts";
+import { initAuthEnv } from "@orbitutor/server/server/keys.ts";
+import { subscriptionRequestOrigin } from "@orbitutor/server/server/request-origin.ts";
+import { claudeCodeEnabled } from "./claude-code-config.ts";
+import { assertCapability } from "@orbitutor/server/capabilities.ts";
+
+/** The Settings status seam: initialize provenance before any child env is copied. */
+export async function claudeCodeInstallationStatus() {
+	assertCapability("claudeCode");
+	initAuthEnv();
+	return inspectClaudeInstallation();
+}
+
+/** Same-origin browser intent, not user authentication. No CORS grants.
+ * A public/shared server still requires its own access-control boundary. */
+export async function claudeCodeInstallationResponse(
+	request: Request,
+	inspect = claudeCodeInstallationStatus,
+	enabled = claudeCodeEnabled,
+): Promise<Response> {
+	const origin = subscriptionRequestOrigin(request);
+	const supplied = request.headers.get("origin");
+	const headers = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
+	if (request.method !== "GET" || !origin
+		|| request.headers.get("x-orbitutor-claude-code") !== "1"
+		|| request.headers.get("sec-fetch-site") === "cross-site"
+		|| (supplied !== null && supplied !== origin)) {
+		return Response.json({ error: "Claude Code checks require a same-origin OrbiTutor request." }, { status: 403, headers });
+	}
+	if (!enabled()) return Response.json({ error: "Claude Code is disabled." }, { status: 403, headers });
+	return Response.json(await inspect(), { headers });
+}

@@ -37,7 +37,7 @@ import {
 import { SettingsGroup } from "./controls.tsx";
 import { SubscriptionConnections, useSubscriptionRowsVisible } from "./subscription-connections.tsx";
 import { useCapabilities } from "#ui/components/capabilities.tsx";
-import { ClaudeCodeInstallationStatus } from "./claude-code-status.tsx";
+import { useAppSlots } from "#ui/providers.tsx";
 import { ProviderMenuList } from "./model-menu.tsx";
 import { useInteractionLayer, useInteractionLayers, useOptionalInteractionLayers } from "#ui/components/interaction-layers.tsx";
 import { isInteractionScopeEligible } from "#ui/components/plugin-input-focus.ts";
@@ -373,6 +373,7 @@ export function KeysSection({
 }) {
 	// Hosted capability gating (WS7): out-of-scope groups are absent.
 	const claudeCode = useCapabilities().claudeCode === "on";
+	const { ClaudeCodeStatus } = useAppSlots();
 	const subscriptionRows = useSubscriptionRowsVisible();
 	const [statuses, setStatuses] = useState<AuthKeyStatus[] | null>(null);
 	const [providers, setProviders] = useState<ProviderKeyInfo[] | undefined>(undefined);
@@ -580,8 +581,8 @@ export function KeysSection({
 				<SubscriptionConnections />
 			</SettingsGroup>}
 
-			{claudeCode && <SettingsGroup label="External CLI" testid="group-external-cli">
-				<ClaudeCodeInstallationStatus />
+			{claudeCode && ClaudeCodeStatus && <SettingsGroup label="External CLI" testid="group-external-cli">
+				<ClaudeCodeStatus />
 			</SettingsGroup>}
 
 			{(["Dictation", "Search"] as const).map((label) => <SettingsGroup key={label} label={label} testid={label === "Dictation" ? "group-dictation" : "group-search"}>

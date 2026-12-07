@@ -22,6 +22,23 @@ other package module loads**.
   `ModelsTools`).
 - The packages do not fail closed on their own: an app that serves several
   users must install every hook below before serving a request.
+- **Desktop-only features are registrations, not defaults** (restructure
+  stream C, group 9): the app info, the API request policy, the Claude Code
+  provider, the subscription connections and the desktop UI slots live in
+  `apps/desktop` and are installed by its boot. Without them the packages
+  have no app identity (`appInfo()` throws), refuse every API request, and
+  offer no extension provider, no subscription and no desktop UI.
+
+The desktop installs its registrations in two steps (`apps/desktop`):
+`installDesktopBasics()` (`src/server/basics.ts`: app info, API policy; loads
+no store) first, then — after the hosted hooks in hosted mode, since those
+replace the API policy — `bootDesktop()` (`src/server/boot.ts`: Claude Code,
+subscriptions; loads the stores). `instrumentation.ts` runs both, the CLI
+scripts run both, the desktop test setup (`tests/helpers/desktop-basics.ts`,
+`--import`) runs the first, and a test that needs a desktop-only provider
+calls `bootDesktop()` after setting `LH_DATA_DIR`. `instrumentation.ts` then
+loads `src/server/web-subscriptions.ts`, which installs the web/dev
+subscription owner as the subscription runtime.
 
 Today the web app's implementations live in
 `apps/desktop/src/server/hosted/hooks.ts` (`installHostedHooks()`), imported
@@ -37,7 +54,7 @@ Restructure D2 moves them to `apps/web`, where they can drop that check.
 | 1 stores | `configureStoreScope` (`server/active-stores.ts`) | `(scope?: StoreScope)`; `StoreScope { current(): Stores; perRequest(): boolean }` | `desktopStoreScope`: the fs adapters (`desktopStores`); `perRequest` false | `hostedStoreScope` (`hosted/active-stores.ts`): the signed-in user's loaded stores; throws without a user |
 | 1 ids | `configureOwnershipGates` (`server/ownership-gates.ts`) | `(gates?: OwnershipGates)`; `{ foreignChat(chatId, body): Response \| undefined; foreignFolder(folderId, body): Response \| undefined; activityTargetOwned(kind, id): boolean }` | `desktopOwnershipGates`: every gate passes | `hostedOwnershipGates` (`hosted/foreign-ids.ts`): 404 for another user's chat, folder or activity |
 | 2 keys | `configureKeySource` (`server/key-source.ts`) | `(source?: KeySource)`; `KeySource { processEnv(): boolean }` | `desktopKeySource`: env is a key source; saved keys are reflected into `process.env` | `{ processEnv: () => !isHosted() }`: keys only from the user's stores |
-| 2 models | `configureModelsSource` (`agent/models.ts`) | `(source?: ModelsSource)`; `{ models(tools: ModelsTools): MutableModels; openRouterApiKey(): string \| undefined; collections?(): Iterable<MutableModels> }`; `ModelsTools { syncProviders(models); withCatalogOverlay(provider) }` | `desktopModelsSource`: one process-wide collection, every builtin provider plus Claude Code, auth from env | `hostedModelsSourceHook` (`hosted/models.ts`): one collection per user, plain-key providers only, auth from the user's keys (`configureHostedModels`, installed by `hosted/secrets.ts` at boot) |
+| 2 models | `configureModelsSource` (`agent/models.ts`) | `(source?: ModelsSource)`; `{ models(tools: ModelsTools): MutableModels; openRouterApiKey(): string \| undefined; collections?(): Iterable<MutableModels> }`; `ModelsTools { syncProviders(models); withCatalogOverlay(provider) }` | `desktopModelsSource`: one process-wide collection, every builtin provider plus the registered extension providers (group 9), auth from env | `hostedModelsSourceHook` (`hosted/models.ts`): one collection per user, plain-key providers only, auth from the user's keys (`configureHostedModels`, installed by `hosted/secrets.ts` at boot) |
 | 2 model fetch | `configureModelFetch` (`server/model-fetch.ts`) | `(policy?: ModelFetchPolicy)`; `{ fetch(): FetchFunction \| undefined; refused(error): boolean }` | `desktopModelFetch`: no forced fetch (global `fetch` for discovery) | `hostedModelFetchPolicy` (`hosted/model-fetch.ts`): the public-address-only (SSRF-safe) fetch |
 | 3 registries | `configureRegistryScope` (`agent/registry-scope.ts`) | `(scope?: RegistryScope)`; `{ state(key, create); scoped(); local?(token, create); each?(body) }`. Readers: `registryState`, `registryLocal`, `eachRegistryScope`, `registriesScoped` | none: `globalThis[key]`, one closure instance, `each` runs once | `hostedRegistryScope` (`hosted/tenant.ts`): per-user state |
 | 4 streams | `configureStreamScope` (`server/stream-scope.ts`) | `(scope?: StreamScope)`; `{ eventSubscriber(): EventSubscriber \| undefined; turnStream(response): Response }`; `EventSubscriber { accepts(event, meta); respond(response) }` | `desktopStreamScope`: every event and a 25 s ping; the turn stream unwrapped | `hostedStreamScope` (`hosted/sse.ts`): the user's events only, 15 s pings, drain + reconnect frame |
@@ -48,7 +65,11 @@ Restructure D2 moves them to `apps/web`, where they can drop that check.
 | 6 file access | `configureFileScopeRequired` (`agent/tools/file-access.ts`) | `(required?: () => boolean)`; read by `fileScopeRequired()` | false: home-relative paths | `isHosted`: a policy without `scope` is refused (fail closed) |
 | 7 plugins | `configurePluginScope` (`server/plugin-scope.ts`) | `(scope?: PluginScope)`; `{ scoped(): boolean; current(): PluginScopeInstance }`; `PluginScopeInstance { id; paths(): PluginPaths; syncAfterCall(): Promise<void>; syncInBackground(): void }`. Eviction: `disposeUserPlugins(id)` (`server/plugins.ts`) | `desktopPluginScope`: one process-wide runtime over the data dir; every event; no sync | `hostedPluginScope` (`hosted/plugin-scope.ts`): per-user runtime in the scratch dir, the user's events only, R2 mirror after calls |
 | 8 capabilities | `configureCapabilityGate` (`capabilities.ts`) | `(gate?: CapabilityGate)`; `{ isOn(id): boolean; refusal(id): Error }`. Readers: `capabilityOn(id)`, `assertCapability(id)` | `allCapabilitiesOn` | `hostedCapabilityGate` (`hosted/capabilities.ts`): the web v1 table; `HostedCapabilityError` |
-| 8 API policy | `configureApiRequestPolicy` (`server/desktop-access.ts`) | `(refusal?: (request, env) => string \| undefined)`; read by `apiRequestRefusal` (proxy, streamed plugin document route) | `desktopApiRequestRefusal`: desktop capability or browser-only checks | CSRF only when `env.ORBITUTOR_HOSTED === "1"` (`hosted/hooks.ts`) |
+| 8 API policy | `configureApiRequestPolicy` (`server/api-request-policy.ts`) | `(refusal?: (request, env) => string \| undefined)`; read by `apiRequestRefusal(request, env?)` (proxy, streamed plugin document route) | refuses every request (the policy is the app's) | desktop: `desktopApiRequestRefusal` (`apps/desktop/src/server/desktop-access.ts`: window capability or browser-only checks), by `installDesktopBasics`; hosted: CSRF only when `env.ORBITUTOR_HOSTED === "1"`, else the desktop policy (`hosted/hooks.ts`) |
+| 8 trusted client | `configureApiTrustedClient` (`server/api-request-policy.ts`) | `(check?: (request, env) => boolean \| undefined)`; read by `apiTrustedClient` (the custom endpoint editor's same-origin rule) | `undefined`: the Origin rule applies | desktop: `desktopTrustedClient` (the window capability when the shell launched the server), by `installDesktopBasics` |
+| 9 app info | `configureAppInfo` (`app-info.ts`) | `({ version, homepage })`; read by `appInfo()` (model identity `appIdentity()` in `agent/models.ts`, the plugin host's `minAppVersion` check) | none: `appInfo()` throws | desktop: its `package.json` (`installDesktopBasics`); server package tests: a test identity (`tests/helpers/app-info.ts`, `--import`) |
+| 9 providers | `registerProviderExtension` (`agent/provider-extensions.ts`) | `({ provider: Provider; available(): boolean })`. Readers: `providerExtensions()`, `isExtensionProvider(id)`, `extensionProviderAvailable(id)` | none; `claude-code` (core contract id) is an extension id and unavailable | desktop: the Claude Code CLI provider, available on opt-in + installation (`bootDesktop`) |
+| 9 subscriptions | `configureSubscriptionConnections` (`agent/subscription-providers.ts`) | `(connections?: SubscriptionConnections)`; `{ connected(provider); backgroundAllowed(provider); scopeCurrent(provider, scope); onChange(listener); refreshModels(provider?); model(provider, id); models(); stream(provider, models, background, lifecycle?) }`. Readers: `isSubscriptionProvider`, `subscriptionConnected`, `connectionBackgroundAllowed`, `connectionScopeCurrent`, `onSubscriptionChange`, `refreshSubscriptionModels`, `subscriptionModel(s)`, `subscriptionStream`, plus the error text `chatGPTStreamError`, `nativeSubscriptionError` | none connected (which ids are subscriptions is the core contract) | desktop: `desktopSubscriptionConnections` (`apps/desktop/src/agent/subscription-connections.ts`: the ChatGPT and native bridges over Electron IPC or the web/dev runtime), by `bootDesktop` |
 | 8 demo browser | `configureDemoBrowser` (`agent/subagents/headless.ts`) | `(browser?: DemoBrowser)`; `{ available(); unavailableReason(); runDemo(html, opts) }` | `desktopDemoBrowser`: the Electron browser service, else a system Chrome | `hostedDemoBrowser` (`hosted/demo-checks.ts`): the sandboxed server Chromium under limits |
 
 Capability ids are the apps' names (`claudeCode`, `communityPlugins`,
@@ -86,6 +107,16 @@ The shared React layer reads no mode. The app passes **facts** (data) and
 | `facts.app`, `facts.user` | spike only | none | the spike's chat-list page (D2 removes) |
 | `slots.Onboarding` | `ComponentType<{ onDone?(): void }>` | none | Home and New session render it instead of the setup call to action while the model slots are not configured; Home passes `onDone` (→ `/chat/new`) |
 | `slots.AccountMenu` | `ComponentType` | none | the sidebar footer, below Settings |
+| `slots.SubscriptionProviders` | `ComponentType<{ children }>` | none | `SettingsDialogProvider` wraps its tree in it when a subscription sign-in can run (`subscriptionsAvailable`) |
+| `slots.ChatGPTConnection` | `ComponentType<{ setup?; labelClassName? }>` | none | the Subscriptions group (Providers, setup) when `chatgptSubscription` is on |
+| `slots.NativeSubscriptionConnection` | `ComponentType<{ providerId; labelClassName? }>` | none | the Subscriptions group, per native subscription that is on |
+| `slots.SubscriptionBackgroundAccess` | `ComponentType<{ provider }>` | none | under each background model slot (Settings → Agent, setup) |
+| `slots.ClaudeCodeStatus` | `ComponentType` | none | Providers → External CLI when `claudeCode` is on |
+| `slots.UpdateSettings` | `ComponentType<{ autoUpdate; onAutoUpdateChange(on) }>` | none | Settings → General |
+
+The desktop fills the last six in `apps/desktop/components/desktop-slots.tsx`
+(`DesktopSlots`, rendered by the root layout inside `HostedAppFacts`; it adds
+its slots to the facts and slots already provided).
 
 Slots are client components, so the app passes them from a client component
 (today `apps/desktop/components/hosted/hosted-app-facts.tsx`, rendered by

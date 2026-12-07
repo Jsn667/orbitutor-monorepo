@@ -5,8 +5,8 @@ import { normalizeBaseUrl, parseModelIds, sanitizeCustomModelOverrides, type Cus
 import { stores } from "./active-stores.ts";
 import { customAuthState, customKeyAuthorized, persistCustomAuth } from "./custom-provider-auth.ts";
 import type { CustomAuthBinding } from "@orbitutor/core/custom-provider-auth";
-import { desktopAPIAuthorized } from "./desktop-access.ts";
-import { subscriptionRequestOrigin } from "./web-subscription-http.ts";
+import { apiTrustedClient } from "./api-request-policy.ts";
+import { subscriptionRequestOrigin } from "./request-origin.ts";
 import { discoverModels, mergeManualModels, syncCustomProvider } from "./custom-provider.ts";
 import { parseCustomModelOverridesBody } from "./settings-body.ts";
 import { CustomBodyLimitError, readBoundedJson } from "./custom-provider-body.ts";
@@ -47,8 +47,10 @@ export function customProviderGet(request: Request): Response {
 }
 
 function authorized(request: Request): boolean {
-	const desktop = process.env.LH_DESKTOP_SERVER === "1" || Boolean(process.env.LH_DESKTOP_API_SECRET);
-	if (desktop) return desktopAPIAuthorized(request.headers);
+	// The app's own trusted client (the desktop window's capability) replaces
+	// the Origin rule when the app identifies one (api-request-policy.ts).
+	const trusted = apiTrustedClient(request);
+	if (trusted !== undefined) return trusted;
 	const origin = request.headers.get("origin");
 	if (!origin || origin === "null") return false;
 	try {
