@@ -4,12 +4,14 @@
  */
 import { withUser } from "@/src/server";
 import { parseSideOpenInput, SideChatInputError } from "@orbitutor/core";
-import { sideChats } from "@/src/server";
+import { foreignChatRefusal, sideChats } from "@/src/server";
 
 type Ctx = { params: Promise<{ id: string; threadId: string }> };
 
 export const PATCH = withUser(async function PATCH(request: Request, ctx: Ctx): Promise<Response> {
 	const { id, threadId } = await ctx.params;
+	const foreign = foreignChatRefusal(id);
+	if (foreign) return foreign;
 	let open: boolean;
 	try {
 		open = parseSideOpenInput(await request.json().catch(() => null));

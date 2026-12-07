@@ -103,6 +103,11 @@ export interface PiTurnSpec {
 	/** The coalescing window for update fan-out (COMPACTION LAW above).
 	 *  Defaults to 100ms; tests tighten it. */
 	updateFlushMs?: number;
+	/** Hosted (PLAN: a finished turn awaits a confirmed flush): resolves once
+	 *  the settled turn is durable. The turn's last frames (agent_end, then
+	 *  [DONE]) wait for it; a rejection sends the error frame between them.
+	 *  Absent (desktop): the views close synchronously at settle, unchanged. */
+	confirmDurable?: () => Promise<void>;
 }
 
 /** One view onto a running turn: push() replays/streams an event, done()
@@ -128,11 +133,15 @@ export interface PiTurnHandle {
 }
 
 export function runPiTurn(spec: PiTurnSpec): PiTurnHandle {
-	const { agent, onError, onFinish, onSettleError, onSettleFailure, usedToolCallIds, updateFlushMs = 100, requestCycle } = spec;
+	const { agent, onError, onFinish, onSettleError, onSettleFailure, usedToolCallIds, updateFlushMs = 100, requestCycle, confirmDurable } = spec;
 	const uniquifier = usedToolCallIds ? new ToolCallIdUniquifier(usedToolCallIds) : undefined;
 	const questions = pluginQuestionLedgerFor(agent);
 
 	let settled = false;
+	// Hosted only: settled in memory, awaiting confirmDurable before the
+	// views close. No agent event, loop failure or abort applies any more.
+	let finishing = false;
+	let deferredEnd: TurnWireEvent | undefined;
 	let sawAbort = false;
 	let reportedErrorText: string | undefined;
 
@@ -247,8 +256,36 @@ export function runPiTurn(spec: PiTurnSpec): PiTurnHandle {
 		}
 	};
 
+	// Settle, then close every view: at once on desktop; hosted, after the
+	// confirmed flush (agent_end, an error frame if the flush failed, [DONE]).
+	const finishTurn = () => {
+		settleWith();
+		if (!confirmDurable) {
+			closeAll();
+			return;
+		}
+		finishing = true;
+		const end = deferredEnd;
+		deferredEnd = undefined;
+		void Promise.resolve().then(confirmDurable).then(
+			() => {
+				if (end) send(end);
+				closeAll();
+			},
+			(err: unknown) => {
+				console.error("[turn] the settled turn did not flush:", err);
+				if (end) send(end);
+				if (reportedErrorText === undefined) {
+					reportedErrorText = onSettleError?.(err) ?? "An error occurred.";
+					send({ type: "error", errorText: reportedErrorText });
+				}
+				closeAll();
+			},
+		);
+	};
+
 	const handle = (event: AgentEvent) => {
-		if (settled) return;
+		if (settled || finishing) return;
 		// THE LACAN FIX: ids uniquify HERE, before any view — the one seam
 		// every consumer downstream shares. No uniquifier → verbatim.
 		const mapped = uniquifier ? uniquifier.event(event) : event;
@@ -258,7 +295,8 @@ export function runPiTurn(spec: PiTurnSpec): PiTurnHandle {
 		if (uniqued) {
 			const wire: TurnWireEvent = uniqued.type === "message_update"
 				? { type: "message_update", message: uniqued.message } : uniqued;
-			send(wire);
+			if (wire.type === "agent_end" && confirmDurable) deferredEnd = wire;
+			else send(wire);
 		}
 		if (event.type === "message_end") {
 			const m = event.message as { role?: string; stopReason?: string } | undefined;
@@ -266,8 +304,7 @@ export function runPiTurn(spec: PiTurnSpec): PiTurnHandle {
 		}
 		if (event.type === "agent_end") {
 			// Persist/report before the terminal closes every view to new frames.
-			settleWith();
-			closeAll();
+			finishTurn();
 		}
 	};
 	requestCycle?.bindRelease(handle);
@@ -295,15 +332,14 @@ export function runPiTurn(spec: PiTurnSpec): PiTurnHandle {
 			// stream as stopReason "error"): surface, close, persist. If the
 			// agent already settled (agent_end reached before the throw),
 			// the seam has run — never settle twice.
-			if (settled) {
+			if (settled || finishing) {
 				console.error("[turn] error after settlement:", err);
 				return;
 			}
 			console.error("[turn] agent loop failed:", err);
 			reportedErrorText = onError?.(err) ?? "An error occurred.";
 			send({ type: "error", errorText: reportedErrorText });
-			settleWith();
-			closeAll();
+			finishTurn();
 		}
 	})();
 
@@ -357,7 +393,7 @@ export function runPiTurn(spec: PiTurnSpec): PiTurnHandle {
 			return stream;
 		},
 		abort() {
-			if (settled) return;
+			if (settled || finishing) return;
 			sawAbort = true;
 			requestCycle?.abort();
 			agent.abort();

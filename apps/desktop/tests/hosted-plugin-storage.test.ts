@@ -73,6 +73,37 @@ describe("plugin data storage", () => {
 		assert.deepEqual(await blobsFor("user-a", store).list("plugins/"), ["plugins/flashcards/flashcards.json"], "user A's objects untouched");
 	});
 
+	it("plugins-state.json (enable/disable) is mirrored at u/<id>/plugins-state.json and restored on another machine", async () => {
+		const blobs = blobsFor("user-d", store);
+		const scratchA = machine("machine-e", "user-d");
+		await restorePluginData("user-d", { scratchDir: scratchA, blobs });
+		const state = JSON.stringify({ version: 1, enabled: { flashcards: true } });
+		fs.writeFileSync(path.join(scratchA, "plugins-state.json"), state);
+		assert.deepEqual(await syncPluginData("user-d", { scratchDir: scratchA, blobs }), { uploaded: 1, deleted: 0 });
+		assert.equal(new TextDecoder().decode((await blobs.get("plugins-state.json"))!), state);
+		await disposeUserScratch("user-d", { scratchDir: scratchA, blobs });
+
+		const scratchB = machine("machine-f", "user-d");
+		fs.mkdirSync(scratchB, { recursive: true });
+		await restorePluginData("user-d", { scratchDir: scratchB, blobs });
+		assert.equal(fs.readFileSync(path.join(scratchB, "plugins-state.json"), "utf8"), state);
+
+		// Removed locally → removed from storage; a stale local file is replaced at restore.
+		fs.rmSync(path.join(scratchB, "plugins-state.json"));
+		assert.deepEqual(await syncPluginData("user-d", { scratchDir: scratchB, blobs }), { uploaded: 0, deleted: 1 });
+		const scratchC = machine("machine-g", "user-d");
+		fs.mkdirSync(scratchC, { recursive: true });
+		fs.writeFileSync(path.join(scratchC, "plugins-state.json"), "stale");
+		await restorePluginData("user-d", { scratchDir: scratchC, blobs });
+		assert.equal(fs.existsSync(path.join(scratchC, "plugins-state.json")), false);
+
+		// A symlinked state file is never followed or uploaded.
+		fs.writeFileSync(path.join(directory, "outside-state.json"), "secret");
+		fs.symlinkSync(path.join(directory, "outside-state.json"), path.join(scratchC, "plugins-state.json"));
+		await syncPluginData("user-d", { scratchDir: scratchC, blobs });
+		assert.equal(await blobs.get("plugins-state.json"), null);
+	});
+
 	it("never follows symlinks out of the plugin data dir", async () => {
 		const blobs = blobsFor("user-c", store);
 		const scratch = machine("machine-d", "user-c");

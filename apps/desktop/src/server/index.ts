@@ -75,8 +75,11 @@ export { withUser } from "./hosted/with-user.ts";
 export { hostedSessionUser, optionalPageUser, withPageUser } from "./hosted/page-user.ts";
 export { turnStreamResponse } from "./hosted/sse.ts";
 export { isHosted } from "./hosted/mode.ts";
+// Hosted 404 for ids the signed-in user does not own (no existence leak).
+export { foreignChatRefusal, foreignFolderRefusal } from "./hosted/foreign-ids.ts";
 export { signInButtons } from "./hosted/auth-providers.ts";
 export { hostedAuthHandler } from "./hosted/auth-handler.ts";
+export { handleSignInStart, SIGN_IN_START_PATH } from "./hosted/sign-in-start.ts";
 // Hosted uploads (web app, WS6): route-facing handlers.
 export { handleFinalize, handlePresign, handleUploadPolicy, readReadyUploads } from "./hosted/uploads.ts";
 export { handleFsUpload } from "./hosted/uploads-fs.ts";

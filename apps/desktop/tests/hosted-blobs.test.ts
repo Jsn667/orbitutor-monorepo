@@ -13,7 +13,7 @@ import { DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command, PutObjectC
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), "lh-hosted-blobs-"));
 process.env.LH_DATA_DIR = path.join(directory, "data");
 const {
-	blobsFor, configureBlobStore, createBlobStoreFromEnv, createFsBlobStore, createS3BlobStore, exportKey, userKey, verifyFsUploadToken,
+	blobsFor, configureBlobStore, createBlobStoreFromEnv, createFsBlobStore, createS3BlobStore, exportKey, fsUploadUrl, userKey, verifyFsUpload,
 } = await import("../src/server/hosted/blobs.ts");
 const { handleFsUpload } = await import("../src/server/hosted/uploads-fs.ts");
 
@@ -66,28 +66,59 @@ describe("filesystem driver", () => {
 		assert.equal(createBlobStoreFromEnv().kind, "fs");
 	});
 
-	it("presigns a same-origin PUT whose token binds key, size, type and expiry", async () => {
+	it("presigns an S3-shaped same-origin PUT whose signature binds key, size, type and expiry", async () => {
 		process.env.ORBITUTOR_BLOB_DIR = path.join(directory, "fs-2");
 		const store = createBlobStoreFromEnv();
 		configureBlobStore(store);
 		const key = "u/user-a/uploads/u_1/a.txt";
 		const { url, headers } = await store.presignPut(key, { contentLength: 5, contentType: "text/plain", expiresIn: 3600, origin: "http://localhost:3000" });
-		assert.equal(new URL(url).origin, "http://localhost:3000");
-		const token = url.split("/").pop()!;
-		const grant = verifyFsUploadToken(token);
-		assert.deepEqual(grant, { key, contentLength: 5, contentType: "text/plain" });
-		assert.equal(verifyFsUploadToken(token, Date.now() + 301_000), null, "expires after at most 5 minutes");
-		assert.equal(verifyFsUploadToken(`${token.slice(0, -2)}xx`), null, "tampered signature");
-		const [body, mac] = token.split(".");
-		const forged = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(body!, "base64url").toString()), k: "u/user-b/uploads/u_1/a.txt" })).toString("base64url");
-		assert.equal(verifyFsUploadToken(`${forged}.${mac}`), null, "another key under the same signature");
+		const parsed = new URL(url);
+		assert.equal(parsed.origin, "http://localhost:3000");
+		assert.equal(parsed.pathname, `/api/uploads/fs/${key}`);
+		assert.equal(parsed.searchParams.get("X-Amz-Expires"), "300", "at most 5 minutes");
+		assert.equal(parsed.searchParams.get("X-Amz-SignedHeaders"), "content-length;content-type");
+		assert.deepEqual(verifyFsUpload(parsed, 5, "text/plain"), { key });
+		assert.equal(verifyFsUpload(parsed, 5, "text/plain", Date.now() + 301_000), null, "expired");
+		assert.equal(verifyFsUpload(parsed, 6, "text/plain"), null, "other size");
+		assert.equal(verifyFsUpload(parsed, 5, "text/markdown"), null, "other type");
+
+		const tweak = (edit: (u: URL) => void) => { const u = new URL(url); edit(u); return u; };
+		const signature = parsed.searchParams.get("X-Amz-Signature")!;
+		const flipped = signature.slice(0, -1) + (signature.endsWith("0") ? "1" : "0");
+		const cases: Array<[string, URL]> = [
+			["another user's key", tweak((u) => { u.pathname = "/api/uploads/fs/u/user-b/uploads/u_1/a.txt"; })],
+			["a tampered signature", tweak((u) => u.searchParams.set("X-Amz-Signature", flipped))],
+			["an upper-case signature", tweak((u) => u.searchParams.set("X-Amz-Signature", signature.toUpperCase()))],
+			["a padded signature", tweak((u) => u.searchParams.set("X-Amz-Signature", `${signature}0`))],
+			["no signature", tweak((u) => u.searchParams.delete("X-Amz-Signature"))],
+			["a date moved back past the expiry", tweak((u) => u.searchParams.set("X-Amz-Date", "20200101T000000Z"))],
+			["a longer expiry", tweak((u) => u.searchParams.set("X-Amz-Expires", "299"))],
+			["an expiry over 5 minutes", tweak((u) => u.searchParams.set("X-Amz-Expires", "3600"))],
+			["other signed headers", tweak((u) => u.searchParams.set("X-Amz-SignedHeaders", "content-type"))],
+			["a path escape", tweak((u) => { u.pathname = "/api/uploads/fs/u/user-a/uploads/u_1/%2E%2E/a.txt"; })],
+		];
+		for (const [label, u] of cases) assert.equal(verifyFsUpload(u, 5, "text/plain"), null, label);
+		// A URL signed in the past is valid for its expiry, then refused.
+		const old = new URL(fsUploadUrl(key, { contentLength: 5, contentType: "text/plain", expiresIn: 60, origin: "http://localhost:3000" }, Date.now() - 61_000));
+		assert.equal(verifyFsUpload(old, 5, "text/plain"), null, "expired after 60 s");
+		assert.deepEqual(verifyFsUpload(old, 5, "text/plain", Date.now() - 30_000), { key });
+		const future = new URL(fsUploadUrl(key, { contentLength: 5, contentType: "text/plain", expiresIn: 60, origin: "http://localhost:3000" }, Date.now() + 20 * 60_000));
+		assert.equal(verifyFsUpload(future, 5, "text/plain"), null, "not yet valid");
 
 		process.env.ORBITUTOR_HOSTED = "1";
-		const put = (bytes: string, init: { type?: string; token?: string } = {}) => handleFsUpload(new Request(url, { method: "PUT", body: bytes, headers: { "content-type": init.type ?? headers["content-type"]! } }), init.token ?? token);
+		const put = (bytes: string, init: { type?: string; url?: URL | string; length?: boolean } = {}) => {
+			const h: Record<string, string> = { "content-type": init.type ?? headers["content-type"]! };
+			if (init.length) h["content-length"] = String(Buffer.byteLength(bytes));
+			return handleFsUpload(new Request(init.url ?? url, { method: "PUT", body: bytes, headers: h }));
+		};
 		assert.equal((await put("hello!")).status, 403, "larger body");
 		assert.equal((await put("hey")).status, 403, "smaller body");
+		assert.equal((await put("hello!", { length: true })).status, 403, "larger declared body");
 		assert.equal((await put("hello", { type: "text/markdown" })).status, 403, "other type");
-		assert.equal((await put("hello", { token: `${forged}.${mac}` })).status, 403, "forged token");
+		for (const [label, u] of cases) assert.equal((await put("hello", { url: u })).status, 403, label);
+		assert.equal((await put("hello", { url: old })).status, 403, "expired");
+		assert.equal(await store.get("u/user-b/uploads/u_1/a.txt"), null);
+		assert.equal((await put("hello", { length: true })).status, 200);
 		assert.equal((await put("hello")).status, 200);
 		assert.equal(new TextDecoder().decode((await store.get(key))!), "hello");
 

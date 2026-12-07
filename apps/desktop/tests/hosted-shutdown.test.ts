@@ -122,6 +122,11 @@ describe("SIGTERM drain", () => {
 	});
 
 	it("waits kill_timeout minus the margin", () => {
+		// The fallback matches fly.toml's kill_timeout and the env example.
+		const flyKillTimeout = Number(/^kill_timeout\s*=\s*(\d+)/m.exec(fs.readFileSync(new URL("../fly.toml", import.meta.url), "utf8"))?.[1]);
+		assert.equal(DEFAULT_KILL_TIMEOUT_S, 300);
+		assert.equal(DEFAULT_KILL_TIMEOUT_S, flyKillTimeout);
+		assert.match(fs.readFileSync(new URL("../.env.hosted.example", import.meta.url), "utf8"), new RegExp(`^ORBITUTOR_KILL_TIMEOUT_S=${DEFAULT_KILL_TIMEOUT_S}$`, "m"));
 		assert.equal(turnWaitMs(), DEFAULT_KILL_TIMEOUT_S * 1000 - DRAIN_MARGIN_MS);
 		process.env.ORBITUTOR_KILL_TIMEOUT_S = "300";
 		assert.equal(turnWaitMs(), 300_000 - DRAIN_MARGIN_MS);

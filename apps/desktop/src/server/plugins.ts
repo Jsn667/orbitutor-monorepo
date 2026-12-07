@@ -241,4 +241,4 @@ async function getTransportHost(): Promise<PluginTransportHost> {
 		convertDocument: (id, request) => syncAfterPluginCall(() => host.convertDocument(id, request)),
 	};
 }
-export const pluginTransport = createPluginTransport({ getHost: getTransportHost, directory: pluginDirectory });
+export const pluginTransport = createPluginTransport({ getHost: getTransportHost, directory: pluginDirectory, hideDirectory: isHosted });

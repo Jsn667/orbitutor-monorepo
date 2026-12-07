@@ -31,7 +31,7 @@ export const IDLE_SWEEP_INTERVAL_MS = 60_000;
  * measured memory per user). */
 export const DEFAULT_MAX_LOADED_USERS = 100;
 /** Default for `ORBITUTOR_KILL_TIMEOUT_S`: must match fly.toml `kill_timeout`. */
-export const DEFAULT_KILL_TIMEOUT_S = 120;
+export const DEFAULT_KILL_TIMEOUT_S = 300;
 /** Time kept back from kill_timeout for flush + release + SSE close. */
 export const DRAIN_MARGIN_MS = 20_000;
 export const DRAIN_RETRY_AFTER_S = 2;

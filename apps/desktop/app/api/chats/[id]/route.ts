@@ -1,5 +1,5 @@
 import { withUser } from "@/src/server";
-import { compactionInFlight, deleteChatSession, getChat, isTurnRunning, sessionCoverage, sessionCost, stores, turnFailure, type ChatDeleteMode, pluginQuestionAvailabilityOf, reconcilePluginQuestionCompatibility, type QuestionTypeResolver, getPluginQuestionTypeResolver, getPluginHost, pluginProblemAvailabilityOf, type ProblemTypeResolver } from "@/src/server";
+import { compactionInFlight, deleteChatSession, foreignChatRefusal, getChat, isTurnRunning, sessionCoverage, sessionCost, stores, turnFailure, type ChatDeleteMode, pluginQuestionAvailabilityOf, reconcilePluginQuestionCompatibility, type QuestionTypeResolver, getPluginQuestionTypeResolver, getPluginHost, pluginProblemAvailabilityOf, type ProblemTypeResolver } from "@/src/server";
 import { pendingPluginQuestionOf, activeProblemOf } from "@orbitutor/core";
 
 export const GET = withUser(async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -93,6 +93,10 @@ export const PUT = withUser(async function PUT(req: Request, { params }: { param
  */
 export const DELETE = withUser(async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
 	const { id } = await params;
+	// Hosted: a chat the user does not own is deleteChatSession's own 404,
+	// before the mode check.
+	const foreign = foreignChatRefusal(id, { error: "No such session", code: "not_found" });
+	if (foreign) return foreign;
 	const mode = new URL(req.url).searchParams.get("mode");
 	if (mode !== "preserve-graph" && mode !== "delete-nodes") {
 		return Response.json(
