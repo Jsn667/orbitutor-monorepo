@@ -49,6 +49,7 @@ describe("hosted integration: pg loader + leases + session + withUser", () => {
 			stream: await import("../app/api/chats/[id]/stream/route.ts"),
 			customProvider: await import("../app/api/custom-provider/route.ts"),
 			settings: await import("../app/api/settings/[section]/route.ts"),
+			plugins: await import("../app/api/plugins/route.ts"),
 			ownership: await import("../src/server/hosted/ownership.ts"),
 			userData: await import("../src/server/hosted/user-data.ts"),
 			boot: await import("../src/server/hosted/boot.ts"),
@@ -134,6 +135,14 @@ describe("hosted integration: pg loader + leases + session + withUser", () => {
 		assert.ok(String(rows.rows[0]?.record).includes(REPLY), "the reply is in Postgres");
 		const epochBefore = routes.ownership.heldEpoch(alice.userId);
 		assert.ok(epochBefore !== undefined);
+
+		// The plugin catalog carries no machine path (PATHS.data, scratch).
+		const catalogResponse = await (routes.plugins.GET as unknown as (request: Request) => Promise<Response>)(alice.request("/api/plugins"));
+		const catalog = await catalogResponse.text();
+		assert.equal(catalogResponse.status, 200, catalog.slice(0, 500));
+		assert.ok(Array.isArray((JSON.parse(catalog) as { plugins?: unknown }).plugins));
+		assert.equal("directory" in (JSON.parse(catalog) as object), false, catalog.slice(0, 500));
+		assert.equal(catalog.includes(directory), false, "no temp/scratch path in the catalog");
 
 		// Another user sees none of it.
 		assert.equal((await routes.chat.GET(bob.request(`/api/chats/${chatId}`), params)).status, 404);
