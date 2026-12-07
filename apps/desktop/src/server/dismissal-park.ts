@@ -29,19 +29,16 @@ import { ChatInputError, dismissAppends, emit } from "@orbitutor/core";
 import { assertPluginQuestionInputAllowed } from "@orbitutor/core/input-events";
 import { preparePluginQuestionDismissal, type PluginQuestionDismissInput } from "./plugin-questions.ts";
 import type { ChatStore } from "@orbitutor/core/ports";
+import { tenantGlobal } from "./hosted/tenant.ts";
 
 /** The parked dismissal body — exactly the parsed input the dismiss route
  *  accepted ({type:"dismiss", toolCallId, answer} or
  *  {type:"dismiss-problem", problemCallId}). */
 export type ParkedDismissal = unknown;
 
-interface LhGlobal {
-	__lhParkedDismissals?: Map<string, ParkedDismissal>;
-}
-
+/** Per user in hosted mode (hosted/tenant.ts). */
 function registry(): Map<string, ParkedDismissal> {
-	const g = globalThis as typeof globalThis & LhGlobal;
-	return (g.__lhParkedDismissals ??= new Map<string, ParkedDismissal>());
+	return tenantGlobal("__lhParkedDismissals", () => new Map<string, ParkedDismissal>());
 }
 
 /** Park (or overwrite) the chat's dismissal intent. Called by the dismiss

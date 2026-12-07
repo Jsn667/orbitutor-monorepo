@@ -17,7 +17,7 @@
  * Extraction abort is idempotent by design (aborting with nothing in
  * flight is success — the blob is gone either way) -> 200.
  */
-import { abortExtraction, abortJob, abortPluginWorkerActivity, abortTurn } from "@/src/server";
+import { abortExtraction, abortJob, abortPluginWorkerActivity, abortTurn, activityTargetOwned } from "@/src/server";
 
 export async function POST(req: Request) {
 	let body: unknown;
@@ -45,6 +45,13 @@ export async function POST(req: Request) {
 	if (kind === "plugin-worker") {
 		if (!abortPluginWorkerActivity(id)) return Response.json({ ok: false, reason: "not_found" }, { status: 404 });
 		return Response.json({ ok: true });
+	}
+	// Hosted: jobs and plugin workers resolve only in the signed-in user's
+	// stores and registries (a foreign id is not_found → 404). Chat-keyed
+	// kinds would otherwise answer 409/200 for any id, so they are checked
+	// against the user's own chats/sources first: 404, no existence leak.
+	if ((kind === "turn" || kind === "extraction") && !activityTargetOwned(kind, id)) {
+		return Response.json({ ok: false, reason: "not_found" }, { status: 404 });
 	}
 	if (kind === "turn") {
 		const outcome = abortTurn(id);

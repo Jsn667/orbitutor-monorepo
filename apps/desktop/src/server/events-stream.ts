@@ -24,10 +24,20 @@
  * The closure shape (teardown assigned in start, called in cancel) is the
  * ui-stream subscribe() pattern.
  */
-import { subscribe, type ServerEvent } from "@orbitutor/core/events";
+import { subscribe, type EventMeta, type ServerEvent } from "@orbitutor/core/events";
+import { deliverableTo, ensureHostedEventScope } from "./hosted/event-scope.ts";
+import { isHosted } from "./hosted/mode.ts";
+import { requireUser } from "./hosted/user-context.ts";
 
-/** One window's subscription as an SSE Response. */
+/** One window's subscription as an SSE Response. Hosted mode: only the
+ *  signed-in user's events (hosted/event-scope.ts); with no user context
+ *  this throws before any stream exists. */
 export function eventsResponse(): Response {
+	let userId: string | undefined;
+	if (isHosted()) {
+		userId = requireUser().userId;
+		ensureHostedEventScope();
+	}
 	const encoder = new TextEncoder();
 	let teardown: (() => void) | undefined;
 	const stream = new ReadableStream<Uint8Array>({
@@ -57,7 +67,8 @@ export function eventsResponse(): Response {
 			// Attach FIRST, synchronously: no event can fall between
 			// construction and subscription (single-threaded — the same
 			// attach-then-replay law as ui-stream's subscribe()).
-			unsubscribe = subscribe((event: ServerEvent) => {
+			unsubscribe = subscribe((event: ServerEvent, meta: EventMeta) => {
+				if (userId !== undefined && !deliverableTo(userId, event, meta)) return;
 				const { type, ...payload } = event;
 				frame(`event: ${type}\ndata: ${JSON.stringify(payload)}\n\n`);
 			});

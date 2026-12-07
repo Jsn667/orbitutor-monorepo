@@ -12,6 +12,9 @@ Keep hosted logic in this folder, with thin hooks into existing files.
 | `user-context.ts` | `UserContext {userId, sessionId, epoch}`; `runAsUser(ctx, fn)`, `currentUser()`, `requireUser()` (throws with no context) on one `AsyncLocalStorage` anchored on `globalThis.__lhHostedUserContext`; `withUser(handler)` and `RouteHandler`: signature only, WS1 implements it. |
 | `user-data.ts` | `interface UserData { stores; scratchDir; flush(): Promise<void>; dispose(): Promise<void> }`; `UserDataLoader = (userId) => Promise<UserData>`; `configureUserDataLoader(loader)`; `registerUserData(userId, data)`, `unregisterUserData(userId)` (no flush/dispose), `getLoadedUserData(userId)` (throws when not loaded), `ensureUserData(userId)` (loads once through the loader; concurrent callers share the load; failures are not cached). Registry on `globalThis.__lhHostedUserData`. WS2/WS3 supply the loader. |
 | `active-stores.ts` | `interface Stores`, `desktopStores` (the fs adapters), `activeStores()`, `stores` (delegating). Re-exported by `src/server/stores.ts`. |
+| `tenant.ts` | (WS5) `tenantGlobal(key, create)`: a registry's state, `globalThis[key]` on desktop, the current user's instance when hosted (no user throws); `tenantLocal(create)` for closure-held service state; `eachTenant(body)` re-enters every user with state (machine-wide callbacks); `tenantContext(userId)`, `dropTenantState(userId)`. Installs the agent layer's resolver (`src/agent/registry-scope.ts`). |
+| `event-scope.ts` | (WS5) `ensureHostedEventScope()` installs `configureEventScope(() => currentUser()?.userId)` on the core bus; `deliverableTo(userId, event, meta)`; `MACHINE_WIDE_EVENTS` (empty: unscoped events reach no hosted client). |
+| `user-runtime.ts` | (WS5) Lifecycle hooks for the loader / WS3: `initializeUserRuntime(ctx)` (create + start the user's plugin runtime at load) and `disposeUserRuntime(userId)` (abort the user's turns, jobs and extraction runs, dispose their plugin runtime, drop their registry state; call before flushing and unregistering their data). |
 | `env.ts` | `HOSTED_ENV_VARS`, `HOSTED_TEST_ENV_VARS`, `requireEnv(name)`, `optionalEnv(name)`. The variables are documented in `apps/desktop/.env.hosted.example`. |
 
 ## Stores
@@ -56,3 +59,22 @@ Tests: `tests/helpers/in-memory-user-data.ts` is a test-only loader.
   Docker users.
 - `npm run dev:hosted -w orbitutor`: `next dev` with `ORBITUTOR_HOSTED=1`,
   loading `apps/desktop/.env.hosted.local` (copy `.env.hosted.example`).
+
+## Registries (WS5)
+
+Every in-process registry keyed by chatId/jobId resolves its state through
+`tenantGlobal` (server) or `registryState` (agent layer): turn runs and
+failures, turn liveness, the wake pipeline's queues/steers/live agents (its
+turn runner, respawn and plugin-recovery wiring stay process-wide), job
+aborts, extraction runs and the audit lock, compaction, parked dismissals,
+side-chat runs, plugin worker activity and worker-request admission pools.
+In hosted mode another user's id is simply absent (404 at the routes, no
+existence leak). Plugin runtimes are `Map<userId, Runtime>` on
+`globalThis.__lhHostedPlugins`, with their package, state and data
+directories under the user's `scratchDir`.
+
+Machine-wide by design (no user data): the model catalog snapshot and
+overlay, the custom-provider revision secret, the subscription-usage
+`WeakSet`, the worker continuation `WeakMap`, the background-capture
+`AsyncLocalStorage`. Desktop-only (subscriptions are out of web v1): the web
+subscription owner/runtime and the ChatGPT/native subscription bridges.
