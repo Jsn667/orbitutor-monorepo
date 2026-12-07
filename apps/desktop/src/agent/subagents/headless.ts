@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 import type { PDFPageProxy } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { standardFontsDir } from "./pdf-ops";
 import { svgImageSource } from "@orbitutor/core/svg-image-source";
+import { isHosted } from "../../server/hosted/mode.ts";
+import { hostedUnavailableReason, isHostedPageRequestAllowed, withHostedDemoPage } from "./headless-hosted.ts";
 
 /**
  * Verification engines for sub-agents: demos use the app's own Electron
@@ -15,6 +17,11 @@ import { svgImageSource } from "@orbitutor/core/svg-image-source";
  * Chrome fallback resolution: CHROME_PATH first, then common macOS,
  * Windows and Linux install paths. `available()` is a cheap executable
  * check; the helper must still prove it can launch/connect at job time.
+ *
+ * Hosted (ORBITUTOR_HOSTED=1, the web app): demos run only in the server's
+ * Chromium (PUPPETEER_EXECUTABLE_PATH), sandboxed and network-isolated, under
+ * a per-machine cap and timeout — see headless-hosted.ts. Neither the browser
+ * service nor the Chrome search is used there.
  *
  * Test seam: `headlessOverride.current` replaces the whole API (tests inject
  * a fake; nothing here touches a real browser). Builders call `getHeadless()`.
@@ -335,9 +342,13 @@ class IsolatedPageCleanupError extends Error {}
 /** Load untrusted markup in memory with the request filter on. Cleanup first
  * retires the document under that same guard, then disables interception.
  * If retirement fails, leave the guard installed and discard the helper. */
-export async function loadIsolatedPage(page: IsolatedPage, html: string): Promise<() => Promise<void>> {
+export async function loadIsolatedPage(
+	page: IsolatedPage,
+	html: string,
+	allowRequest: (url: string) => boolean = isIsolatedPageRequestAllowed,
+): Promise<() => Promise<void>> {
 	const onRequest = (request: import("puppeteer-core").HTTPRequest) => {
-		const decision = isIsolatedPageRequestAllowed(request.url()) ? request.continue() : request.abort("accessdenied");
+		const decision = allowRequest(request.url()) ? request.continue() : request.abort("accessdenied");
 		void decision.catch(() => {});
 	};
 	let retirement: Promise<void> | undefined;
@@ -366,12 +377,18 @@ export async function loadIsolatedPage(page: IsolatedPage, html: string): Promis
 // ─── Demo execution ──────────────────────────────────────────────────────────
 
 async function runDemo(html: string, opts: RunDemoOptions = {}): Promise<DemoRunResult> {
+	if (isHosted()) return withHostedDemoPage(page => runDemoOnPage(page, html, opts, isHostedPageRequestAllowed));
 	return withBrowserPage(page => runDemoOnPage(page, html, opts));
 }
 
 /** Production execution on an owned page; the packaged gate uses this same
  * function with its explicitly scratch-profiled helper target. */
-export async function runDemoOnPage(page: import("puppeteer-core").Page, html: string, opts: RunDemoOptions = {}): Promise<DemoRunResult> {
+export async function runDemoOnPage(
+	page: import("puppeteer-core").Page,
+	html: string,
+	opts: RunDemoOptions = {},
+	allowRequest: (url: string) => boolean = isIsolatedPageRequestAllowed,
+): Promise<DemoRunResult> {
 	const settleMs = opts.settleMs ?? 2000;
 	const consoleErrors: string[] = [];
 	const pageErrors: string[] = [];
@@ -390,7 +407,7 @@ export async function runDemoOnPage(page: import("puppeteer-core").Page, html: s
 	try {
 		let cleanup: (() => Promise<void>) | undefined;
 		try {
-			cleanup = await loadIsolatedPage(page, html);
+			cleanup = await loadIsolatedPage(page, html, allowRequest);
 			await new Promise((resolve) => setTimeout(resolve, settleMs));
 			if (opts.probe) {
 				try {
@@ -676,11 +693,13 @@ async function renderPdfPages(
 
 export const realHeadless: HeadlessApi = {
 	available() {
+		if (isHosted()) return hostedUnavailableReason() === null;
 		// The helper binary exists by construction in the packaged app; in dev
 		// it resolves via the electron package. System Chrome widens coverage.
 		return browserServiceBinary() !== null || resolveChromeExecutablePath() !== null;
 	},
 	unavailableReason() {
+		if (isHosted()) return hostedUnavailableReason();
 		return browserServiceBinary() === null && resolveChromeExecutablePath() === null ? NO_CHROME_MESSAGE : null;
 	},
 	runDemo,
