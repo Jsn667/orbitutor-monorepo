@@ -1,161 +1,341 @@
 /**
- * Web app spike smoke (WS20): apps/web serving @orbitutor/server routes and
- * an @orbitutor/ui page, over HTTP.
+ * Hosted smoke run (WS14): one real hosted server against the local
+ * Postgres cluster, a mock OIDC provider and the fake OpenAI-compatible
+ * model, driven over HTTP like a browser would.
  *
- *   tsx scripts/smoke.ts --mode dev    `next dev` in apps/web
- *   tsx scripts/smoke.ts --mode start  the standalone build in .next (real production build)
- *   tsx scripts/smoke.ts --mode e2e    TWO instances of the e2e build in .next-e2e at once
+ *   sign in → /chat/new renders → connect the fake model with a key →
+ *   send a message → streamed reply → reload the chat page (history) →
+ *   restart the server (SIGTERM drain) → history is still there (Postgres)
  *
- * Checks that no tracked file changed while the servers ran. Stops every
- * process it started.
+ * Run from the repo root:  npm run hosted:smoke -w orbitutor
+ * It starts `npm run hosted:db`, applies migrations, starts
+ * `npm run dev:hosted` on a free port, and stops everything it started
+ * (the server, the IdP, the fake model and the dev cluster) at the end,
+ * also on failure. Temp dirs are removed. Never touches real data folders.
  */
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+import pg from "pg";
+import { startMockOidc, USER_A, type MockOidc } from "../e2e/stack/mock-oidc.ts";
+import { startFakeProvider, type FakeProvider } from "@orbitutor/server/testing/helpers/fake-openai-provider.ts";
+import { isolatedEnv } from "../tests/helpers/next-dev-server.ts";
 
-const WEB = path.resolve(import.meta.dirname, "..");
-const REPO = path.resolve(WEB, "..", "..");
-const NEXT_BIN = path.join(REPO, "node_modules", "next", "dist", "bin", "next");
-const mode = (process.argv[process.argv.indexOf("--mode") + 1] ?? "dev") as "dev" | "start" | "e2e";
+const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const REPO = path.resolve(APP, "..", "..");
+const SESSION_COOKIE = "__Secure-better-auth.session_token";
+const DATABASE_URL = "postgres://orbitutor_app:orbitutor_app_dev@127.0.0.1:54329/orbitutor";
+const DATABASE_MIGRATION_URL = "postgres://orbitutor_owner:orbitutor_owner_dev@127.0.0.1:54329/orbitutor";
+const REPLY = "Hello from the fake tutor. Let us start with vectors.";
+const BOOT_TIMEOUT_MS = 240_000;
 
+const step = (text: string) => console.log(`\n▶ ${text}`);
+const ok = (text: string) => console.log(`  ✓ ${text}`);
 function check(condition: unknown, text: string): asserts condition {
 	if (!condition) throw new Error(`FAILED: ${text}`);
-	console.log(`  ✓ ${text}`);
+	ok(text);
 }
 
-const freePort = () => new Promise<number>((resolve, reject) => {
-	const s = net.createServer();
-	s.on("error", reject);
-	s.listen(0, "127.0.0.1", () => { const { port } = s.address() as net.AddressInfo; s.close(() => resolve(port)); });
-});
+function freePort(): Promise<number> {
+	return new Promise((resolve, reject) => {
+		const server = net.createServer();
+		server.unref();
+		server.on("error", reject);
+		server.listen(0, "127.0.0.1", () => {
+			const { port } = server.address() as net.AddressInfo;
+			server.close(() => resolve(port));
+		});
+	});
+}
 
-const tracked = () => execFileSync("git", ["status", "--porcelain", "--", "apps", "packages", "package.json", "package-lock.json"], { cwd: REPO, encoding: "utf8" });
+/** A minimal browser: a cookie jar, Origin on mutations, no auto-redirects. */
+class Browser {
+	cookies = new Map<string, string>();
+	constructor(public base: string) {}
+	header() {
+		return [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; ");
+	}
+	async request(target: string, init: { method?: string; json?: unknown; form?: Record<string, string>; headers?: Record<string, string> } = {}) {
+		const method = init.method ?? (init.json === undefined && init.form === undefined ? "GET" : "POST");
+		const headers: Record<string, string> = { ...init.headers };
+		const url = new URL(target, this.base);
+		if (url.origin === new URL(this.base).origin) {
+			const cookie = this.header();
+			if (cookie) headers.cookie = cookie;
+			if (method !== "GET" && method !== "HEAD") headers.origin = new URL(this.base).origin;
+		}
+		if (init.json !== undefined) headers["content-type"] = "application/json";
+		if (init.form !== undefined) headers["content-type"] = "application/x-www-form-urlencoded";
+		const body = init.json !== undefined ? JSON.stringify(init.json) : init.form !== undefined ? new URLSearchParams(init.form).toString() : undefined;
+		const res = await fetch(url, { method, headers, body, redirect: "manual", signal: AbortSignal.timeout(300_000) });
+		for (const raw of res.headers.getSetCookie()) {
+			const [pair] = raw.split(";");
+			const eq = pair!.indexOf("=");
+			const name = pair!.slice(0, eq);
+			const value = pair!.slice(eq + 1);
+			if (value === "" || /max-age=0/i.test(raw)) this.cookies.delete(name);
+			else this.cookies.set(name, value);
+		}
+		return res;
+	}
+	async json<T = any>(target: string, init: { method?: string; json?: unknown; headers?: Record<string, string> } = {}) {
+		const res = await this.request(target, init);
+		const text = await res.text();
+		let body: T;
+		try { body = JSON.parse(text) as T; } catch { body = text as unknown as T; }
+		return { status: res.status, headers: res.headers, body };
+	}
+}
 
-interface Server { name: string; base: string; child: ChildProcess; log: () => string; stop(): Promise<void> }
+/** Read an SSE response until [DONE]; returns the text deltas joined. */
+async function readTurn(res: Response, timeoutMs = 60_000): Promise<{ text: string; frames: number; updates: number; done: boolean }> {
+	let updates = 0;
+	if (!res.body) return { text: "", frames: 0, updates, done: false };
+	const reader = res.body.getReader();
+	const decoder = new TextDecoder();
+	let buffer = "";
+	let text = "";
+	let frames = 0;
+	const deadline = Date.now() + timeoutMs;
+	while (Date.now() < deadline) {
+		const next = await Promise.race([reader.read(), new Promise<"timeout">((r) => setTimeout(() => r("timeout"), Math.max(1, deadline - Date.now())))]);
+		if (next === "timeout" || next.done) break;
+		buffer += decoder.decode(next.value, { stream: true });
+		let cut: number;
+		while ((cut = buffer.indexOf("\n\n")) >= 0) {
+			const block = buffer.slice(0, cut);
+			buffer = buffer.slice(cut + 2);
+			for (const line of block.split("\n")) {
+				if (!line.startsWith("data: ")) continue;
+				const data = line.slice(6);
+				if (data === "[DONE]") {
+					await reader.cancel().catch(() => undefined);
+					return { text, frames, updates, done: true };
+				}
+				frames++;
+				try {
+					// pi agent events; message updates carry the message so far.
+					const event = JSON.parse(data) as { type?: string; message?: { role?: string; content?: Array<{ type: string; text?: string }> } };
+					if ((event.type === "message_update" || event.type === "message_end") && event.message?.role === "assistant") {
+						if (event.type === "message_update") updates++;
+						text = (event.message.content ?? []).filter((part) => part.type === "text").map((part) => part.text ?? "").join("");
+					}
+				} catch { /* not JSON */ }
+			}
+		}
+	}
+	await reader.cancel().catch(() => undefined);
+	return { text, frames, updates, done: false };
+}
 
-async function startServer(name: string, env: Record<string, string>): Promise<Server> {
-	const port = await freePort();
-	const distDir = mode === "e2e" ? ".next-e2e" : ".next";
-	const standalone = path.join(WEB, distDir, "standalone", "apps", "web", "server.js");
-	const args: string[] = mode === "dev" ? [NEXT_BIN, "dev", "--hostname", "localhost", "--port", String(port)] : [standalone];
-	const cwd = mode === "dev" ? WEB : path.dirname(standalone);
+interface Server {
+	child: ChildProcess;
+	log: () => string;
+	stop(graceMs?: number): Promise<number | null>;
+}
+
+async function startServer(port: number, env: Record<string, string | undefined>): Promise<Server> {
 	let output = "";
-	const child = spawn(process.execPath, args, {
-		cwd,
-		env: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", NEXT_TELEMETRY_DISABLED: "1", PORT: String(port), HOSTNAME: "localhost", ...env } as unknown as NodeJS.ProcessEnv,
+	const child = spawn("npm", ["run", "dev:hosted", "-w", "orbitutor", "--", "--port", String(port)], {
+		cwd: REPO,
+		env: env as NodeJS.ProcessEnv,
 		stdio: ["ignore", "pipe", "pipe"],
 		detached: true,
 	});
 	child.stdout!.on("data", (b: Buffer) => (output += b.toString()));
 	child.stderr!.on("data", (b: Buffer) => (output += b.toString()));
-	let exited: number | null | undefined;
-	child.on("exit", (code) => (exited = code));
-	const alive = () => { try { process.kill(-child.pid!, 0); return true; } catch { return false; } };
+	let exitCode: number | null | undefined;
+	const exited = new Promise<number | null>((resolve) => child.on("exit", (code) => { exitCode = code; resolve(code); }));
+	const groupAlive = () => {
+		try { process.kill(-child.pid!, 0); return true; } catch { return false; }
+	};
 	const server: Server = {
-		name, base: `http://localhost:${port}`, child, log: () => output,
-		async stop() {
+		child,
+		log: () => output,
+		async stop(graceMs = 60_000) {
+			if (exitCode !== undefined && !groupAlive()) return exitCode;
 			try { process.kill(-child.pid!, "SIGTERM"); } catch { /* gone */ }
-			const deadline = Date.now() + 20_000;
-			while (Date.now() < deadline && alive()) await new Promise((r) => setTimeout(r, 100));
-			if (alive()) try { process.kill(-child.pid!, "SIGKILL"); } catch { /* gone */ }
+			const deadline = Date.now() + graceMs;
+			while (Date.now() < deadline && groupAlive()) await new Promise((r) => setTimeout(r, 200));
+			if (groupAlive()) {
+				try { process.kill(-child.pid!, "SIGKILL"); } catch { /* gone */ }
+			}
+			return await Promise.race([exited, new Promise<null>((r) => setTimeout(() => r(null), 5_000))]);
 		},
 	};
-	const deadline = Date.now() + 240_000;
+	const deadline = Date.now() + BOOT_TIMEOUT_MS;
 	while (Date.now() < deadline) {
-		if (exited !== undefined) throw new Error(`${name} exited (${exited}):\n${output.slice(-5000)}`);
+		if (exitCode !== undefined) throw new Error(`dev:hosted exited (${exitCode}) before it was ready:\n${output.slice(-6000)}`);
 		try {
-			const res = await fetch(`${server.base}/api/healthz`);
+			const res = await fetch(`http://localhost:${port}/api/healthz`, { signal: AbortSignal.timeout(120_000) });
 			await res.arrayBuffer();
 			if (res.status === 200) return server;
-		} catch { /* not up */ }
-		await new Promise((r) => setTimeout(r, 300));
+		} catch { /* not up yet */ }
+		await new Promise((r) => setTimeout(r, 500));
 	}
-	await server.stop();
-	throw new Error(`${name} not ready:\n${output.slice(-5000)}`);
+	await server.stop(5_000);
+	throw new Error(`dev:hosted not ready within ${BOOT_TIMEOUT_MS / 1000}s:\n${output.slice(-6000)}`);
 }
 
-async function exercise(server: Server, user: string, other: string | undefined) {
-	console.log(`\n▶ ${server.name} ${server.base} (${user})`);
-	const base = server.base;
-	const as = (u: string | undefined, init: RequestInit = {}) => ({
-		...init,
-		redirect: "manual" as const,
-		headers: { ...(u ? { cookie: `orbitutor_spike_user=${u}` } : {}), ...(init.method && init.method !== "GET" ? { origin: base, "content-type": "application/json" } : {}), ...(init.headers as Record<string, string> | undefined) },
-	});
-
-	const unsigned = await fetch(`${base}/api/chats`, as(undefined));
-	check(unsigned.status === 401, `GET /api/chats without a user → 401 (${unsigned.status})`);
-	const page0 = await fetch(`${base}/`, as(undefined));
-	check(page0.status === 307 && page0.headers.get("location")?.endsWith("/sign-in"), `/ without a user → /sign-in (${page0.status})`);
-
-	const mode_ = (await (await fetch(`${base}/api/spike/auth-mode`)).json()) as { testSignIn: boolean; nodeEnv: string; e2eBuild: boolean };
-	const signIn = await fetch(`${base}/api/spike/sign-in`, as(undefined, { method: "POST", body: JSON.stringify({ user }) }));
-	await signIn.arrayBuffer();
-	if (mode === "start") {
-		check(!mode_.testSignIn && signIn.status === 404, `real production build refuses the test sign-in even with ORBITUTOR_E2E=1 (${JSON.stringify(mode_)}, ${signIn.status})`);
-	} else {
-		check(mode_.testSignIn && signIn.status === 200 && signIn.headers.get("set-cookie")?.includes(user), `test sign-in allowed in ${mode} (${JSON.stringify(mode_)}, ${signIn.status})`);
-	}
-
-	const csrf = await fetch(`${base}/api/chats`, as(user, { method: "POST", body: "{}", headers: { origin: "https://evil.example" } }));
-	check(csrf.status === 403, `cross-origin POST /api/chats → 403 from proxy.ts (${csrf.status})`);
-	const created = await fetch(`${base}/api/chats`, as(user, { method: "POST", body: JSON.stringify({ title: `Vectors for ${user}` }) }));
-	const chat = (await created.json()) as { id: string };
-	check(created.status === 200 && chat.id, `POST /api/chats (shared handler, mounted) → ${created.status}`);
-	const list = (await (await fetch(`${base}/api/chats`, as(user))).json()) as { chats: { id: string; title: string }[] };
-	check(list.chats.length === 1 && list.chats[0]!.id === chat.id, `GET /api/chats lists only ${user}'s chat (${list.chats.length})`);
-	if (other) {
-		const theirs = (await (await fetch(`${base}/api/chats`, as(other))).json()) as { chats: unknown[] };
-		check(theirs.chats.length === 0, `${other} sees none of ${user}'s chats (per-user data-root seam installed by instrumentation.ts)`);
-		const foreign = await fetch(`${base}/api/chats/${chat.id}/stream`, as(other));
-		check(foreign.status === 404, `${other} gets 404 for ${user}'s stream (${foreign.status})`);
-	}
-
-	const stream = await fetch(`${base}/api/chats/${chat.id}/stream`, as(user));
-	const sse = await stream.text();
-	check(stream.headers.get("content-type")?.includes("text/event-stream") && sse.includes(chat.id) && sse.trimEnd().endsWith("data: [DONE]"), `GET /api/chats/[id]/stream streams SSE to [DONE] (${sse.split("\n\n").length - 1} frames)`);
-
-	const page = await fetch(`${base}/`, as(user));
-	const html = await page.text();
-	check(page.status === 200 && html.includes('data-testid="chat-list-page"') && html.includes('data-app="web"') && html.includes(`Vectors for ${user}`), `/ renders the @orbitutor/ui page body inside the shared providers, with server data (${page.status})`);
-	const cssHref = [...html.matchAll(/href="(\/_next\/static\/[^"]+\.css)"/g)].map((m) => m[1]!);
-	const css = (await Promise.all(cssHref.map(async (h) => (await fetch(`${base}${h}`)).text()))).join("\n");
-	check(css.includes("bg-slate-100") && css.includes("bg-primary"), `Tailwind generated the classes used in packages/ui (${cssHref.length} sheet(s), ${css.length} bytes)`);
-
-	const rc = await fetch(`${base}/api/runtime-check`, as(user));
-	const runtime = (await rc.json()) as { cwd: string; serverRoot: string; resvg: { bytes: number }; photonWorker: { width: number; height: number; wasResized: boolean } | null; plugins: { id: string; backend: string }[] };
-	check(rc.status === 200 && runtime.resvg.bytes > 0, `resvg native binding renders from packages/server (${runtime.resvg?.bytes} bytes)`);
-	check(runtime.photonWorker?.wasResized && runtime.photonWorker.width <= 16, `Photon WASM worker resolved from the package, not the cwd (${JSON.stringify(runtime.photonWorker)})`);
-	check(runtime.plugins.length === 4 && runtime.plugins.every((p) => p.backend === "activatable"), `plugin-loader sidecar loads every Core plugin backend (${runtime.plugins.map((p) => `${p.id}:${p.backend}`).join(", ")})`);
-	console.log(`    cwd=${runtime.cwd}\n    serverRoot=${runtime.serverRoot}`);
+async function signIn(browser: Browser, oidc: MockOidc) {
+	// What the page's plain form posts (works before hydration).
+	const start = await browser.request("/api/auth/sign-in/start", { form: { provider: "mock-oidc", callbackURL: "/chat/new" }, headers: { "sec-fetch-site": "same-origin" } });
+	await start.arrayBuffer();
+	const idpUrl = start.headers.get("location") ?? "";
+	check(start.status === 302 && idpUrl.startsWith(oidc.issuer), `the sign-in form redirects to the IdP (${start.status} ${idpUrl.slice(0, 80)})`);
+	oidc.nextUser(USER_A);
+	const authorize = await fetch(idpUrl, { redirect: "manual", signal: AbortSignal.timeout(300_000) });
+	await authorize.arrayBuffer();
+	const callback = authorize.headers.get("location");
+	check(callback, "the IdP redirects back with a code");
+	const landed = await browser.request(callback);
+	await landed.arrayBuffer();
+	check(landed.status === 302 && new URL(landed.headers.get("location")!, browser.base).pathname === "/chat/new", `the callback lands on /chat/new (${landed.status} ${landed.headers.get("location")})`);
+	check(browser.cookies.has(SESSION_COOKIE), "a session cookie is set");
 }
 
 async function main() {
-	const root = fs.mkdtempSync(path.join(os.tmpdir(), "orbitutor-web-spike-"));
-	const before = tracked();
-	const servers: Server[] = [];
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "orbitutor-hosted-smoke-"));
+	const cleanups: Array<() => Promise<unknown> | unknown> = [];
+	let server: Server | undefined;
 	let failed = false;
 	try {
-		const count = mode === "e2e" ? 2 : 1;
-		for (let i = 0; i < count; i++) {
-			servers.push(await startServer(`web-${mode}-${i}`, {
-				...(mode === "dev" ? {} : { NODE_ENV: "production" }),
-				ORBITUTOR_E2E: "1",
-				LH_DATA_DIR: path.join(root, `data-${i}`),
-			}));
-		}
-		for (const [i, s] of servers.entries()) await exercise(s, i === 0 ? "alice" : "bob", i === 0 ? "bob" : "alice");
-		const after = tracked();
-		check(after === before, `no tracked file changed while ${count} server(s) ran${after === before ? "" : `:\n${after}`}`);
-		console.log("\nSPIKE SMOKE PASSED");
+		step("Postgres cluster and migrations");
+		execFileSync(process.execPath, [path.join(APP, "scripts", "hosted-db.mjs"), "start"], { stdio: "inherit" });
+		cleanups.push(() => execFileSync(process.execPath, [path.join(APP, "scripts", "hosted-db.mjs"), "stop"], { stdio: "inherit" }));
+		execFileSync(process.execPath, [path.join(APP, "scripts", "hosted-migrate.mjs")], { stdio: "inherit", env: { ...process.env, DATABASE_MIGRATION_URL } });
+
+		step("Mock IdP and fake model");
+		const oidc = await startMockOidc();
+		cleanups.push(() => oidc.stop());
+		const model: FakeProvider = await startFakeProvider({ script: { prober: [{ text: REPLY, chunkSize: 8, chunkDelayMs: 150 }], teacher: [{ text: REPLY, chunkSize: 8, chunkDelayMs: 150 }] } });
+		cleanups.push(() => model.close());
+		ok(`IdP ${oidc.issuer}, model ${model.baseUrl}`);
+
+		const port = await freePort();
+		const base = `http://localhost:${port}`;
+		const home = path.join(root, "home");
+		fs.mkdirSync(home, { recursive: true });
+		const env = {
+			...isolatedEnv(process.env, home),
+			ORBITUTOR_HOSTED: "1",
+			ORBITUTOR_E2E: "1",
+			DATABASE_URL,
+			DATABASE_MIGRATION_URL,
+			BETTER_AUTH_SECRET: "smoke-better-auth-secret-0123456789abcdef0123456789",
+			BETTER_AUTH_URL: base,
+			AUTH_PROVIDERS: "mock-oidc",
+			MOCK_OIDC_ISSUER: oidc.issuer,
+			MOCK_OIDC_CLIENT_ID: "orbitutor-e2e",
+			MOCK_OIDC_CLIENT_SECRET: "orbitutor-e2e-secret",
+			ORBITUTOR_KEK_V1: Buffer.from("smoke-kek-v1-0123456789abcdef012").toString("base64"),
+			ORBITUTOR_KEK_ACTIVE: "1",
+			ORBITUTOR_SCRATCH_DIR: path.join(root, "scratch"),
+			ORBITUTOR_BLOB_DIR: path.join(root, "blobs"),
+			ORBITUTOR_KILL_TIMEOUT_S: "30",
+			ORBITUTOR_E2E_ALLOWED_MODEL_ORIGIN: new URL(model.baseUrl).origin,
+			LH_DATA_DIR: path.join(root, "data"),
+		};
+
+		step(`Start dev:hosted on ${base}`);
+		server = await startServer(port, env);
+		ok("healthz answers 200");
+
+		const browser = new Browser(base);
+		step("Signed out");
+		const signInPage = await browser.request("/sign-in");
+		const signInHtml = await signInPage.text();
+		check(signInPage.status === 200 && signInHtml.includes('data-provider="mock-oidc"'), `/sign-in renders the mock provider button (${signInPage.status})`);
+		check(signInHtml.includes('action="/api/auth/sign-in/start"') && signInHtml.includes('name="provider" value="mock-oidc"'), "the provider button is a plain form (no JS needed)");
+		const gated = await browser.request("/chat/new");
+		await gated.arrayBuffer();
+		check(gated.status === 307 && new URL(gated.headers.get("location") ?? "", base).pathname === "/sign-in", `/chat/new without a session goes to /sign-in (${gated.status})`);
+
+		step("Sign in through the mock IdP");
+		await signIn(browser, oidc);
+		const root1 = await browser.request("/");
+		await root1.arrayBuffer();
+		check(root1.status === 307 && new URL(root1.headers.get("location")!, base).pathname === "/chat/new", `/ redirects to /chat/new (${root1.status} ${root1.headers.get("location")})`);
+		const newChat = await browser.request("/chat/new");
+		const newChatHtml = await newChat.text();
+		check(newChat.status === 200, `/chat/new renders (${newChat.status})`);
+		if (newChat.status !== 200) console.log(newChatHtml.slice(0, 2000));
+		// The onboarding (WS10) is a client component: report what the server HTML shows.
+		ok(`server HTML ${newChatHtml.includes('data-testid="hosted-onboarding"') ? "includes" : "does not include"} the onboarding (data-testid="hosted-onboarding")`);
+		fs.writeFileSync(path.join(os.tmpdir(), "orbitutor-smoke-chat-new.html"), newChatHtml);
+
+		step("Connect the fake model as the custom endpoint, with a key");
+		const key = `sk-smoke-${Date.now().toString(16)}`;
+		const cp = await browser.request("/api/custom-provider");
+		await cp.arrayBuffer();
+		check(cp.status === 200, `GET /api/custom-provider (${cp.status})`);
+		const connect = await browser.json("/api/custom-provider", { method: "POST", headers: { "if-match": cp.headers.get("etag") ?? "" }, json: { baseUrl: model.baseUrl, authMode: "apiKey", key } });
+		check(connect.status === 200, `POST /api/custom-provider (${connect.status} ${JSON.stringify(connect.body).slice(0, 300)})`);
+		const slot = (id: string) => ({ model: { provider: "custom", id } });
+		const slots = await browser.json("/api/settings/models", { method: "PUT", json: { strong: slot("fake-strong"), cheap: slot("fake-cheap"), vision: slot("fake-cheap") } });
+		check(slots.status === 200, `PUT /api/settings/models (${slots.status} ${JSON.stringify(slots.body).slice(0, 300)})`);
+
+		const configured = await browser.request("/chat/new");
+		const configuredHtml = await configured.text();
+		check(configured.status === 200 && !configuredHtml.includes('data-testid="hosted-onboarding"'), "with the slots filled, /chat/new renders without the onboarding");
+
+		step("Send a message and read the streamed reply");
+		const chat = await browser.json<{ id: string }>("/api/chats", { method: "POST", json: { title: "Smoke chat" } });
+		check(chat.status === 200 && chat.body.id, `POST /api/chats (${chat.status})`);
+		const chatId = chat.body.id;
+		// Warm the stream route first: a cold `next dev` compile can outlast the
+		// whole turn, and a late attach only gets the settled terminal.
+		const warm = await browser.request(`/api/chats/${chatId}/stream`);
+		await warm.text();
+		ok(`stream route warm (${warm.status})`);
+		const post = await browser.json("/api/chat", { method: "POST", json: { chatId, input: { type: "text", text: "Teach me vectors" } } });
+		check(post.status === 200, `POST /api/chat (${post.status} ${JSON.stringify(post.body).slice(0, 300)})`);
+		const turn = await readTurn(await browser.request(`/api/chats/${chatId}/stream`));
+		check(turn.done && turn.text.includes(REPLY) && turn.updates > 1, `the reply streams to [DONE] (${turn.frames} frames, ${turn.updates} partial updates, text: ${JSON.stringify(turn.text.slice(0, 80))})`);
+		check(model.requests.some((r) => r.role === "prober" || r.role === "teacher"), "the fake model served the turn (the first turn of a chat is the prober)");
+
+		step("Reload: history from memory");
+		const reloaded = await browser.request(`/chat/${chatId}`);
+		const reloadedHtml = await reloaded.text();
+		check(reloaded.status === 200 && reloadedHtml.includes("Teach me vectors") && reloadedHtml.includes("fake tutor"), `/chat/${chatId} shows the message and the reply (${reloaded.status})`);
+
+		step("Restart the server (SIGTERM drain), then reload: history from Postgres");
+		const session = await browser.json<{ user?: { id?: string } }>("/api/auth/get-session");
+		const userId = session.body.user?.id;
+		check(userId, "the session names the user");
+		const leaseLive = async () => {
+			const pool = new pg.Pool({ connectionString: DATABASE_URL, max: 1 });
+			try { return (await pool.query<{ live: boolean }>("SELECT live FROM lease_lookup($1)", [userId])).rows[0]?.live ?? false; }
+			finally { await pool.end(); }
+		};
+		check(await leaseLive(), "this server holds the user's lease");
+		const code = await server.stop(60_000);
+		ok(`server stopped (exit ${code})`);
+		check(!server.log().includes("NEXT_MANUAL_SIG_HANDLE is not 1"), "the drain was installed with NEXT_MANUAL_SIG_HANDLE=1");
+		check(!(await leaseLive()), "the drain released the lease at once (no TTL wait)");
+		server = await startServer(port, env);
+		ok("server is back");
+		const api = await browser.json<{ messages?: unknown[] }>(`/api/chats/${chatId}`);
+		check(api.status === 200 && JSON.stringify(api.body).includes("fake tutor"), `GET /api/chats/${chatId} after restart has the reply (${api.status})`);
+		const after = await browser.request(`/chat/${chatId}`);
+		const afterHtml = await after.text();
+		check(after.status === 200 && afterHtml.includes("Teach me vectors") && afterHtml.includes("fake tutor"), `/chat/${chatId} after restart shows the history (${after.status})`);
+		const list = await browser.json<{ id: string }[] | { chats: { id: string }[] }>("/api/chats");
+		check(list.status === 200 && JSON.stringify(list.body).includes(chatId), "the chat is in the sidebar list after restart");
+
+		console.log("\nSMOKE PASSED");
 	} catch (error) {
 		failed = true;
-		console.error(`\nSPIKE SMOKE FAILED: ${error instanceof Error ? error.message : String(error)}`);
-		for (const s of servers) console.error(`\n--- ${s.name} log (tail) ---\n${s.log().slice(-6000)}`);
+		console.error(`\nSMOKE FAILED: ${error instanceof Error ? error.message : String(error)}`);
+		if (server) console.error(`\n--- server log (tail) ---\n${server.log().slice(-8000)}`);
 	} finally {
-		for (const s of servers) await s.stop().catch(() => undefined);
+		if (server) await server.stop(30_000).catch(() => undefined);
+		for (const cleanup of cleanups.reverse()) {
+			try { await cleanup(); } catch (error) { console.error("cleanup failed:", error); }
+		}
 		fs.rmSync(root, { recursive: true, force: true });
 	}
 	process.exit(failed ? 1 : 0);

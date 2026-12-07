@@ -34,7 +34,7 @@ interface Runtime { host: Host; ready: Promise<void> }
 interface PluginGlobal {
 	__lhPlugins?: Runtime;
 	/** Scoped runtimes (plugin-scope.ts): scope id → runtime. */
-	__lhHostedPlugins?: Map<string, Runtime>;
+	__lhScopedPlugins?: Map<string, Runtime>;
 }
 
 /** The process-wide runtime's paths: the data dir, as before. A scoped
@@ -153,7 +153,7 @@ function runtime(): Runtime {
 		return global.__lhPlugins;
 	}
 	const instance = pluginScope().current(); // throws without a request context
-	const runtimes = global.__lhHostedPlugins ??= new Map();
+	const runtimes = global.__lhScopedPlugins ??= new Map();
 	let existing = runtimes.get(instance.id);
 	if (!existing) runtimes.set(instance.id, existing = createRuntime(instance.paths(), instance));
 	return existing;
@@ -163,7 +163,7 @@ function runtime(): Runtime {
  * (aborting its activations, agents and workers) and forget it. Resolves at
  * once when it has none. The desktop never calls it. */
 export async function disposeUserPlugins(userId: string): Promise<void> {
-	const runtimes = (globalThis as typeof globalThis & PluginGlobal).__lhHostedPlugins;
+	const runtimes = (globalThis as typeof globalThis & PluginGlobal).__lhScopedPlugins;
 	const existing = runtimes?.get(userId);
 	if (!existing) return;
 	runtimes!.delete(userId);

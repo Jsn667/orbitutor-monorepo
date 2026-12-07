@@ -1,14 +1,14 @@
 /**
- * Browser side of hosted uploads (web app WS6): presign → PUT → finalize
+ * Browser side of uploads (web app WS6): presign → PUT → finalize
  * with the signed headers, the sha256 sent at presign, and the server's
- * refusal surfaced. No probe ever runs without the hosted shell.
+ * refusal surfaced. No probe ever runs unless the app mounts it.
  */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { describe, it } from "node:test";
-import { hostedUploadsAvailable, uploadFile, uploadFilesForDraft } from "../src/lib/hosted-uploads.ts";
+import { uploadsAvailable, uploadFile, uploadFilesForDraft } from "../src/lib/uploads.ts";
 
-describe("hosted upload client", () => {
+describe("upload client", () => {
 	it("presigns with name, size, type and sha256, PUTs with the signed headers, then finalizes", async () => {
 		const calls: { url: string; init: RequestInit }[] = [];
 		const fetchImpl = (async (url: string, init: RequestInit) => {
@@ -25,7 +25,7 @@ describe("hosted upload client", () => {
 		assert.equal(calls[1]!.init.method, "PUT");
 		assert.deepEqual(calls[1]!.init.headers, { "content-type": "text/markdown" });
 		assert.deepEqual(JSON.parse(calls[2]!.init.body as string), { uploadId: "u_1" });
-		assert.equal(hostedUploadsAvailable(), false, "nothing probed");
+		assert.equal(uploadsAvailable(), false, "nothing probed");
 	});
 
 	it("reports refused files per file and keeps the uploaded ones", async () => {

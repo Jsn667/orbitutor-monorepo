@@ -41,6 +41,10 @@ function tagOf(html: string, testid: string): string {
 	return html.slice(html.lastIndexOf("<", i), html.indexOf(">", i) + 1);
 }
 
+/** An app that fills Settings → General (the desktop's update settings). */
+const WITH_GENERAL = { UpdateSettings: () => <p>updates</p> };
+const withGeneral = (node: React.ReactNode) => <AppFactsProvider facts={{}} slots={WITH_GENERAL}>{node}</AppFactsProvider>;
+
 describe("SettingsDialog (the designed surface, SSR)", () => {
 	it("provider CLOSED: children only — no dialog, no portal content", () => {
 		const html = renderToStaticMarkup(
@@ -54,7 +58,7 @@ describe("SettingsDialog (the designed surface, SSR)", () => {
 	});
 
 	it("built-in navigation uses the agreed decorative Lucide icons without changing labels or selection", () => {
-		const { document } = parseHTML(renderToStaticMarkup(<SettingsDialogBody onClose={() => {}} />));
+		const { document } = parseHTML(renderToStaticMarkup(withGeneral(<SettingsDialogBody onClose={() => {}} />)));
 		const expected = [
 			["keys", "Providers", "key"],
 			["agent", "Agent", "bot"],
@@ -87,7 +91,7 @@ describe("SettingsDialog (the designed surface, SSR)", () => {
 	});
 
 	it("the dialog frame: role=dialog + the ✕ + the six-section nav, Providers first and General last", () => {
-		const html = renderToStaticMarkup(<SettingsDialogBody onClose={() => {}} />);
+		const html = renderToStaticMarkup(withGeneral(<SettingsDialogBody onClose={() => {}} />));
 		assert.ok(html.includes('role="dialog"'));
 		assert.ok(html.includes('aria-modal="true"'));
 		assert.ok(html.includes('aria-label="Close settings"'));
@@ -102,6 +106,15 @@ describe("SettingsDialog (the designed surface, SSR)", () => {
 		assert.ok(html.includes("Loading settings…"));
 		// Modal-only doctrine: no link back to /settings anywhere in it.
 		assert.ok(!html.includes('href="/settings"'));
+	});
+
+	it("no General section when the app fills nothing there (the web app); its deep link lands on Providers", () => {
+		const html = renderToStaticMarkup(<SettingsDialogBody onClose={() => {}} />);
+		assert.ok(!html.includes('data-testid="settings-nav-general"'));
+		for (const id of ["keys", "agent", "appearance", "graph", "keyboard"]) assert.ok(html.includes(`data-testid="settings-nav-${id}"`), id);
+		const deepLinked = renderToStaticMarkup(<SettingsDialogBody onClose={() => {}} initialSection="general" />);
+		assert.ok(!deepLinked.includes('data-testid="settings-nav-general"'));
+		assert.ok(tagOf(deepLinked, "settings-nav-keys").includes('aria-current="true"'));
 	});
 });
 

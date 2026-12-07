@@ -1,9 +1,9 @@
 /**
- * Browser side of hosted uploads (WS6): presign → PUT to object storage →
+ * Browser side of uploads (WS6, the web app): presign → PUT to object storage →
  * finalize. Used only where the desktop bridge (`window.lh`) is absent and
  * the server confirmed uploads (GET /api/uploads/presign answers 200 only in
- * hosted mode). Nothing probes by itself: the hosted shell mounts
- * <HostedUploadsProbe /> (components/hosted-uploads-probe.tsx), so the
+ * the web app). Nothing probes by itself: an app that offers uploads mounts
+ * <UploadsProbe /> (components/uploads-probe.tsx), so the
  * desktop and a plain browser never make that request.
  */
 import { uploadTypeForName } from "@orbitutor/core";
@@ -33,9 +33,9 @@ let probe: Promise<UploadPolicy | null> | undefined;
 let available = false;
 const listeners = new Set<() => void>();
 
-/** The server's upload policy, or null outside hosted mode. Probed once per
+/** The server's upload policy, or null where the app offers none. Probed once per
  * page; never on the desktop (the bridge is present there). */
-export function hostedUploadPolicy(fetchImpl: Fetch = fetch): Promise<UploadPolicy | null> {
+export function uploadPolicy(fetchImpl: Fetch = fetch): Promise<UploadPolicy | null> {
 	if (typeof window === "undefined" || window.lh) return Promise.resolve(null);
 	probe ??= (async () => {
 		try {
@@ -52,15 +52,15 @@ export function hostedUploadPolicy(fetchImpl: Fetch = fetch): Promise<UploadPoli
 	return probe;
 }
 
-/** For useSyncExternalStore: true once the server confirmed hosted uploads. */
-export function subscribeHostedUploads(listener: () => void): () => void {
+/** For useSyncExternalStore: true once the server confirmed uploads. */
+export function subscribeUploads(listener: () => void): () => void {
 	listeners.add(listener);
 	return () => { listeners.delete(listener); };
 }
-export const hostedUploadsAvailable = () => available;
+export const uploadsAvailable = () => available;
 
 /** Tests only: forget the probe. */
-export function resetHostedUploadsProbe(): void {
+export function resetUploadsProbe(): void {
 	probe = undefined;
 	available = false;
 }

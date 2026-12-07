@@ -10,8 +10,8 @@ import { BROWSER_NOTICE } from "#ui/components/file-path-drop-zone.tsx";
 import { InteractionLayerOwner, useInteractionLayer, useInteractionLayers, useOptionalInteractionLayers } from "./interaction-layers";
 import { INTERACTION_LAYER_Z_BASE } from "./host-dialog";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
-import { useHostedUploads } from "./hosted-uploads-probe";
-import { uploadFilesForDraft } from "#ui/lib/hosted-uploads.ts";
+import { useUploads } from "./uploads-probe";
+import { uploadFilesForDraft } from "#ui/lib/uploads.ts";
 import { UPLOAD_ACCEPT } from "@orbitutor/core";
 
 /** Picked files → the rooted paths an editor chips (issue #285), via the
@@ -91,7 +91,7 @@ export function AttachFilesButton({ editorRef }: { editorRef: React.RefObject<HT
 	const controller = useOptionalInteractionLayers();
 	const pickerRef = useRef<HTMLInputElement>(null);
 	const desktop = useDesktopPaths();
-	const hosted = useHostedUploads() && !desktop;
+	const canUpload = useUploads() && !desktop;
 	const buttonRef = useRef<HTMLButtonElement>(null);
 	const popupRef = useRef<HTMLDivElement>(null);
 	const choosingFolder = useRef(false);
@@ -164,26 +164,26 @@ export function AttachFilesButton({ editorRef }: { editorRef: React.RefObject<HT
 				multiple
 				hidden
 				data-testid="attach-files-input"
-				accept={hosted ? UPLOAD_ACCEPT : undefined}
+				accept={canUpload ? UPLOAD_ACCEPT : undefined}
 				onChange={(e) => {
 					const resolve = window.lh?.getPathForFile;
 					const picked = Array.from(e.currentTarget.files ?? []);
 					e.currentTarget.value = ""; // allow re-picking the same file
-					if (!resolve && hosted) { void uploadPicked(picked); return; }
+					if (!resolve && canUpload) { void uploadPicked(picked); return; }
 					const { paths } = resolve ? pathsForFiles(picked, resolve) : { paths: [] };
 					if (paths.length > 0) editorRef.current?.dispatchEvent(new CustomEvent(INSERT_FILE_PATHS_EVENT, { detail: paths }));
 				}}
 			/>
-			<Hint label={desktop ? "Attach files or a folder" : hosted ? "Attach files" : BROWSER_NOTICE}>
+			<Hint label={desktop ? "Attach files or a folder" : canUpload ? "Attach files" : BROWSER_NOTICE}>
 				<button
 					ref={buttonRef}
 					type="button"
 					aria-label="Attach files"
-					aria-disabled={!desktop && !hosted}
-					aria-haspopup={hosted ? undefined : "menu"}
-					aria-expanded={hosted ? undefined : open}
+					aria-disabled={!desktop && !canUpload}
+					aria-haspopup={canUpload ? undefined : "menu"}
+					aria-expanded={canUpload ? undefined : open}
 					data-testid="attach-files"
-					onClick={() => { if (desktop) { setNotice(""); setOpen(!open); } else if (hosted) { setNotice(""); pickerRef.current?.click(); } }}
+					onClick={() => { if (desktop) { setNotice(""); setOpen(!open); } else if (canUpload) { setNotice(""); pickerRef.current?.click(); } }}
 					className="flex size-10 shrink-0 items-center justify-center rounded-[10px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:bg-transparent aria-disabled:hover:text-muted-foreground"
 				>
 					<PaperclipIcon className="size-4" />

@@ -7,7 +7,7 @@ import { IMPORT_ACCEPT } from "@orbitutor/core";
 import { useInteractionLayer, useInteractionLayers } from "#ui/components/interaction-layers.tsx";
 import { INTERACTION_LAYER_Z_BASE } from "#ui/components/host-dialog.tsx";
 import { createNotesImportQueue, EMPTY_IMPORT_QUEUE, notesPath } from "./notes-import-queue";
-import { hostedUploadsAvailable, uploadFile } from "#ui/lib/hosted-uploads.ts";
+import { uploadsAvailable, uploadFile } from "#ui/lib/uploads.ts";
 
 export { MAX_IMPORT_BYTES } from "@orbitutor/core";
 export { notesPath } from "./notes-import-queue";
@@ -50,7 +50,7 @@ export function parseNotesImportResults(body: unknown, files: readonly File[]): 
 
 /** Hosted (WS6): upload each file first, then import by upload id, so no
  * large multipart body crosses the proxy. */
-async function hostedImportRequest(files: readonly File[]): Promise<RequestInit> {
+async function uploadImportRequest(files: readonly File[]): Promise<RequestInit> {
 	const uploads: { uploadId: string; path: string }[] = [];
 	for (const file of files) {
 		try { uploads.push({ uploadId: (await uploadFile(file)).uploadId, path: notesPath(file) }); }
@@ -61,7 +61,7 @@ async function hostedImportRequest(files: readonly File[]): Promise<RequestInit>
 
 export async function postNotesImport(files: readonly File[]): Promise<NotesImportResult[]> {
 	let init: RequestInit;
-	if (hostedUploadsAvailable() && !window.lh) init = await hostedImportRequest(files);
+	if (uploadsAvailable() && !window.lh) init = await uploadImportRequest(files);
 	else {
 		const form = new FormData();
 		for (const file of files) {

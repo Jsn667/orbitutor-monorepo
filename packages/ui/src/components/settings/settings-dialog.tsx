@@ -263,11 +263,19 @@ export function SettingsDialogBody({
 	useEffect(() => {
 		if (missingPlugin) setActive(management);
 	}, [missingPlugin, management]);
+	// General holds only the app's own settings (AppSlots.UpdateSettings): an
+	// app that fills no slot there (the web app) has no General section, and
+	// its deep links land on Providers.
+	const { UpdateSettings } = useAppSlots();
+	const sections = UpdateSettings ? SECTIONS : SECTIONS.filter(section => section.id !== "general");
 	// Hosted (WS7): Community plugins is absent; its deep links land on Core.
-	const selected = missingPlugin ? management : active === "plugins" && !communityPlugins ? "core-plugins" : active;
+	const selected = missingPlugin ? management
+		: active === "plugins" && !communityPlugins ? "core-plugins"
+			: active === "general" && !UpdateSettings ? "keys"
+				: active;
 	const lastManagement: SectionId = communityPlugins ? "plugins" : "core-plugins";
 	const navSections: { id: SectionId; label: string; icon?: LucideIcon }[] = [
-		...SECTIONS,
+		...sections,
 		{ id: "core-plugins", label: "Core plugins", icon: PlugIcon },
 		...(communityPlugins ? [{ id: "plugins" as const, label: "Community plugins", icon: PuzzleIcon }] : []),
 		...enabledPlugins.map(plugin => ({ id: `plugin:${plugin.info.id}` as const, label: plugin.info.manifest?.name ?? plugin.info.id })),
@@ -441,7 +449,7 @@ export function SettingsDialogBody({
 				>
 					{navSections.map((s, index) => (
 						<div key={s.id} className="shrink-0">
-							{index === SECTIONS.length && <hr className="my-2 border-border" />}
+							{index === sections.length && <hr className="my-2 border-border" />}
 							<button
 								type="button"
 								data-testid={`settings-nav-${s.id}`}
@@ -494,7 +502,7 @@ export function SettingsDialogBody({
 						</p>
 					) : (
 						<div>
-							{active === "general" && (
+							{selected === "general" && (
 								<SettingsSection
 									title="General"
 									testid="section-general"
@@ -507,12 +515,12 @@ export function SettingsDialogBody({
 									/>
 								</SettingsSection>
 							)}
-							{active === "keys" && (
+							{selected === "keys" && (
 								<SettingsSection title="Providers" testid="section-keys">
 									<KeysSection initialRow={initialRow ?? undefined} />
 								</SettingsSection>
 							)}
-							{active === "agent" && (
+							{selected === "agent" && (
 								<SettingsSection
 									title="Agent"
 									testid="section-agent"
@@ -536,7 +544,7 @@ export function SettingsDialogBody({
 									/>
 								</SettingsSection>
 							)}
-							{active === "appearance" && (
+							{selected === "appearance" && (
 								<SettingsSection
 									title="Appearance"
 									testid="section-appearance"
@@ -549,7 +557,7 @@ export function SettingsDialogBody({
 									/>
 								</SettingsSection>
 							)}
-							{active === "graph" && (
+							{selected === "graph" && (
 								<SettingsSection
 									title="Graph"
 									testid="section-graph"
@@ -562,7 +570,7 @@ export function SettingsDialogBody({
 									/>
 								</SettingsSection>
 							)}
-							{active === "keyboard" && (
+							{selected === "keyboard" && (
 								<SettingsSection
 									title="Keyboard"
 									hint="Stored on this device"

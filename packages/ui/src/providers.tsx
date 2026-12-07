@@ -10,10 +10,6 @@ import type { NativeSubscriptionProviderId } from "@orbitutor/core";
  * is off and no slot renders.
  */
 export interface AppFacts {
-	/** Spike WS20 (apps/web skeleton): which app renders. */
-	app?: "desktop" | "web";
-	/** Spike WS20: the signed-in user's display name. */
-	user?: { name: string };
 	/** Below `DRAWER_BELOW` px the sidebar is an overlay drawer (phone widths). */
 	sidebarDrawer?: boolean;
 	/** Pathnames the app shell renders bare: no sidebar, plugin widgets or
