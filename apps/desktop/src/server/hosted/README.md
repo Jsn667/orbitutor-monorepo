@@ -77,6 +77,12 @@ Tests: `tests/helpers/in-memory-user-data.ts` is a test-only loader.
 - Routes: Better Auth under `/api/auth/*` (`/sign-in/social` with
   `{provider, callbackURL}`, `/callback/<providerId>`, `/get-session`,
   `/sign-out`); the page `/sign-in`. Both 404 on the desktop.
+- The sign-in buttons are plain HTML forms (they work before hydration):
+  `POST /api/auth/sign-in/start` (`sign-in-start.ts`) with `provider` and
+  `callbackURL` (relative only) calls Better Auth's `/sign-in/social`
+  server-side (state, PKCE, rate limit, cookies stay Better Auth's) and
+  answers 302 to the IdP. Same-origin only (403); failures go back to
+  `/sign-in?error=…`, which shows the failure.
 - `proxy.ts` matches pages and `/api` (except `/api/uploads/*` and the
   streamed plugin document route, which must not have bodies buffered). On
   the desktop page requests pass through and `/api` keeps the desktop policy.

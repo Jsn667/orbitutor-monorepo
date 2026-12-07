@@ -79,6 +79,7 @@ export { isHosted } from "./hosted/mode.ts";
 export { foreignChatRefusal, foreignFolderRefusal } from "./hosted/foreign-ids.ts";
 export { signInButtons } from "./hosted/auth-providers.ts";
 export { hostedAuthHandler } from "./hosted/auth-handler.ts";
+export { handleSignInStart, SIGN_IN_START_PATH } from "./hosted/sign-in-start.ts";
 // Hosted uploads (web app, WS6): route-facing handlers.
 export { handleFinalize, handlePresign, handleUploadPolicy, readReadyUploads } from "./hosted/uploads.ts";
 export { handleFsUpload } from "./hosted/uploads-fs.ts";

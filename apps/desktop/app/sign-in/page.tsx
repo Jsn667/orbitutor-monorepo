@@ -11,14 +11,18 @@ const SIGN_IN_COPY = {
 	title: "OrbiTutor",
 	tagline: "A teacher agent with a memory — sessions, quizzes, and a knowledge graph of what you know.",
 	noProviders: "Sign-in is not available right now.",
+	failed: "Sign-in failed. Try again.",
 } as const;
 
 /** Hosted sign-in (WS1 logic, WS10 visuals): one server-rendered button per
  * enabled provider (AUTH_PROVIDERS), in a centered card that follows the
- * theme tokens (light and dark). The desktop has no sign-in page. */
-export default function SignInPage() {
+ * theme tokens (light and dark). The buttons are plain forms: they work
+ * before hydration. The desktop has no sign-in page. */
+export default async function SignInPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
 	if (!isHosted()) notFound();
 	const providers = signInButtons();
+	// Better Auth's errorCallbackURL and the form route's failure add ?error=….
+	const failed = (await searchParams).error !== undefined;
 	return (
 		<div className="flex min-h-dvh items-center justify-center bg-background px-4 py-12">
 			<div className="flex w-full max-w-sm flex-col items-center gap-8" data-testid="sign-in">
@@ -31,6 +35,7 @@ export default function SignInPage() {
 					{providers.length > 0
 						? providers.map((p) => <SignInButton key={p.id} id={p.id} name={p.name} />)
 						: <p role="status" className="text-center text-sm text-muted-foreground">{SIGN_IN_COPY.noProviders}</p>}
+					{failed && providers.length > 0 ? <p role="alert" className="text-center text-xs text-error">{SIGN_IN_COPY.failed}</p> : null}
 				</div>
 			</div>
 		</div>
