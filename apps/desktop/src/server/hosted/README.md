@@ -22,6 +22,7 @@ Keep hosted logic in this folder, with thin hooks into existing files.
 | `request-guards.ts` (WS1) | `SESSION_COOKIE_NAME` (`__Secure-better-auth.session_token`), `hasSessionCookie`, `hostedCsrfRefusal` (mutations need `Origin` = `BETTER_AUTH_URL`'s origin). |
 | `callback-url.ts` (WS1) | `isSafeCallbackPath`: post-sign-in redirects are relative paths only. |
 | `ownership.ts` (WS3) | `ensureOwnership(userId, request, {sessionId})` → owner (epoch, loaded data, headers) or a fly-replay/503 response; `routeToOwner(userId, request)` for pages (never claims); `withOwnerHeaders`, `onLeaseLost`. Leases: `lease.ts`; drain/eviction: `shutdown.ts`. |
+| `account.ts` (WS11) | `handleAccountExport` (GET `/api/account/export`: streamed ZIP — manifest, account, key names only, `data/<table>.json` for `EXPORT_TABLES`, `files/<key>` for `u/<id>/`), `handleAccountDelete` (POST `/api/account/delete` `{confirm: <account email>}` → `{deleted: true}`), `deleteAccount(userId)` (revoke sessions → stop runtime → close write queue → one txn: `purge_enqueue_user` + `audit_record` + `DELETE FROM "user"` → drop cache/lease/scratch → purge), `runPendingPurges`, `kickPendingPurges`, `startPurgeSweeper` (boot should call it), `hashClientIp`. Tables `pending_purges`, `audit_log` (`0700`, no FK to `"user"`, functions only). `zip.ts`: the dependency-free streaming ZIP writer. |
 | `capabilities.ts` | `hostedRouteRefusal(pathname, method)`, called by `proxy.ts` in hosted mode. WS7 owns it (WS1 left a stub). |
 
 ## Stores

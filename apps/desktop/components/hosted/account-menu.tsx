@@ -31,9 +31,8 @@ export const ACCOUNT_COPY = {
 	delete: "Delete account…",
 	deleteHeading: "Delete your account?",
 	deleteBody: "This permanently deletes your account and everything in it: sessions, your knowledge graph, uploads, settings and saved keys. This cannot be undone.",
-	/** The phrase the user types to confirm. PROVISIONAL. */
-	deletePhrase: "delete my account",
-	deletePrompt: (phrase: string) => `Type “${phrase}” to confirm.`,
+	/** The user types their account email to confirm (WS11's delete contract). PROVISIONAL. */
+	deletePrompt: (email: string) => `Type your account email (${email}) to confirm.`,
 	deleteConfirm: "Delete account",
 	deleting: "Deleting…",
 	cancel: "Cancel",
@@ -56,7 +55,7 @@ export function accountActionError(action: AccountAction, status: number | null)
 }
 
 /** Pure: the typed confirmation matches (trimmed, case-insensitive). */
-export function deleteConfirmed(typed: string, phrase: string = ACCOUNT_COPY.deletePhrase): boolean {
+export function deleteConfirmed(typed: string, phrase: string): boolean {
 	return typed.trim().toLowerCase() === phrase.toLowerCase();
 }
 
@@ -215,19 +214,20 @@ export function AccountMenu({ navigate = (url: string) => window.location.assign
 					</button>
 				</MenuShell>
 			)}
-			<DeleteAccountDialog open={deleteOpen} onClose={() => setDeleteOpen(false)} onDeleted={() => navigate("/sign-in")} />
+			<DeleteAccountDialog open={deleteOpen} email={user?.email ?? null} onClose={() => setDeleteOpen(false)} onDeleted={() => navigate("/sign-in")} />
 		</div>
 	);
 }
 
-export function DeleteAccountDialog({ open, onClose, onDeleted }: { open: boolean; onClose: () => void; onDeleted: () => void }) {
+export function DeleteAccountDialog({ open, email, onClose, onDeleted }: { open: boolean; email: string | null; onClose: () => void; onDeleted: () => void }) {
 	const [typed, setTyped] = useState("");
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	useEffect(() => {
 		if (!open) { setTyped(""); setBusy(false); setError(null); }
 	}, [open]);
-	const confirmed = deleteConfirmed(typed);
+	// Without a known email there is nothing to confirm against: the button stays disabled.
+	const confirmed = email !== null && deleteConfirmed(typed, email);
 
 	async function run() {
 		if (!confirmed || busy) return;
@@ -236,7 +236,7 @@ export function DeleteAccountDialog({ open, onClose, onDeleted }: { open: boolea
 		const res = await fetch("/api/account/delete", {
 			method: "POST",
 			headers: { "content-type": "application/json" },
-			body: "{}",
+			body: JSON.stringify({ confirm: typed.trim() }),
 		}).catch(() => null);
 		if (!res || !res.ok) {
 			setBusy(false);
@@ -259,7 +259,7 @@ export function DeleteAccountDialog({ open, onClose, onDeleted }: { open: boolea
 				<h2 className="text-sm font-semibold text-destructive">{ACCOUNT_COPY.deleteHeading}</h2>
 				<p className="mt-2 text-sm text-muted-foreground">{ACCOUNT_COPY.deleteBody}</p>
 				<label className="mt-4 flex flex-col gap-1.5">
-					<span className="text-xs text-foreground">{ACCOUNT_COPY.deletePrompt(ACCOUNT_COPY.deletePhrase)}</span>
+					<span className="text-xs text-foreground">{ACCOUNT_COPY.deletePrompt(email ?? "")}</span>
 					<input
 						type="text"
 						autoComplete="off"
