@@ -5,11 +5,16 @@ import { FileSymlinkIcon, XIcon } from "lucide-react";
 import { directoryReferencePath, quoteFilePath } from "@orbitutor/core";
 import { appendToPrimaryInput } from "@/components/dictation";
 import { INSERT_FILE_PATHS_EVENT } from "@/components/path-input";
+import { useHostedUploads } from "@/components/hosted-uploads-probe";
+import { uploadFilesForDraft } from "@/lib/hosted-uploads";
 
 export const BROWSER_NOTICE = "Local file paths can only be attached in the desktop app. You can paste a full path instead.";
 
 /** The content area only: the sidebar is deliberately outside this zone.
- * Existing files stay where they are; only quoted path strings enter drafts. */
+ * Existing files stay where they are; only quoted path strings enter drafts.
+ * Hosted (WS6, no bridge but server uploads confirmed): dropped files are
+ * uploaded and their `~/uploads/…` paths enter the draft the same way;
+ * folders are skipped. */
 export function FilePathDropZone({ children, className, onContentRoot }: {
 	children: React.ReactNode;
 	className?: string;
@@ -23,6 +28,7 @@ export function FilePathDropZone({ children, className, onContentRoot }: {
 	const depth = useRef(0);
 	const [dragging, setDragging] = useState(false);
 	const [notice, setNotice] = useState("");
+	const hosted = useHostedUploads();
 	const hasFiles = (event: React.DragEvent) => Array.from(event.dataTransfer.types).includes("Files");
 	const clearDrag = () => { depth.current = 0; setDragging(false); };
 	useEffect(() => {
@@ -39,6 +45,35 @@ export function FilePathDropZone({ children, className, onContentRoot }: {
 			window.removeEventListener("drop", preventOutsideNavigation);
 		};
 	}, []);
+	/** Same target rule for desktop paths and hosted uploads. */
+	const insertPaths = (zone: HTMLElement, paths: string[]): boolean => {
+		const focused = document.activeElement?.closest<HTMLElement>("[data-file-path-input]");
+		if (focused && zone.contains(focused)) {
+			focused.dispatchEvent(new CustomEvent(INSERT_FILE_PATHS_EVENT, { detail: paths }));
+		} else if (!appendToPrimaryInput(paths.map(quoteFilePath).join(" "))) {
+			setNotice("Open a chat to attach file paths.");
+			return false;
+		}
+		return true;
+	};
+	const uploadDropped = async (zone: HTMLElement, transfer: DataTransfer) => {
+		const entries = Array.from(transfer.items).filter((item) => item.kind === "file");
+		const files: File[] = [];
+		let folders = 0;
+		for (const [index, file] of Array.from(transfer.files).entries()) {
+			let directory = false;
+			try { directory = entries[index]?.webkitGetAsEntry?.()?.isDirectory === true; }
+			catch { /* Unknown type stays a file. */ }
+			if (directory) folders++;
+			else files.push(file);
+		}
+		if (files.length === 0) { setNotice("Folders can't be uploaded. Drop files instead."); return; }
+		setNotice(`Uploading ${files.length === 1 ? files[0]!.name : `${files.length} files`}…`);
+		const { paths, failures } = await uploadFilesForDraft(files);
+		if (paths.length > 0 && !insertPaths(zone, paths)) return;
+		const problems = [...(folders ? ["Folders can't be uploaded"] : []), ...(failures.length ? [`Could not upload ${failures.join("; ")}`] : [])];
+		setNotice(problems.join(". "));
+	};
 	return (
 		<main
 			ref={root}
@@ -68,6 +103,7 @@ export function FilePathDropZone({ children, className, onContentRoot }: {
 				event.stopPropagation();
 				clearDrag();
 				const resolve = window.lh?.getPathForFile;
+				if (!resolve && hosted) { void uploadDropped(event.currentTarget, event.dataTransfer); return; }
 				if (!resolve) { setNotice(BROWSER_NOTICE); return; }
 				// Inspect only the dropped item's type, never traverse its entries.
 				// Positively known directories get a durable trailing separator.
@@ -89,13 +125,7 @@ export function FilePathDropZone({ children, className, onContentRoot }: {
 					setNotice("No local file paths were available. Drop existing files or folders from your computer.");
 					return;
 				}
-				const focused = document.activeElement?.closest<HTMLElement>("[data-file-path-input]");
-				if (focused && event.currentTarget.contains(focused)) {
-					focused.dispatchEvent(new CustomEvent(INSERT_FILE_PATHS_EVENT, { detail: paths }));
-				} else if (!appendToPrimaryInput(paths.map(quoteFilePath).join(" "))) {
-					setNotice("Open a chat to attach file paths.");
-					return;
-				}
+				if (!insertPaths(event.currentTarget, paths)) return;
 				setNotice(skipped ? "Some dropped items had no available file path." : "");
 			}}
 		>
@@ -104,7 +134,7 @@ export function FilePathDropZone({ children, className, onContentRoot }: {
 				<div data-testid="file-path-drop-indicator" className="pointer-events-none absolute inset-2 z-50 flex items-center justify-center rounded-xl border-2 border-dashed border-primary bg-background/85 p-6 text-center backdrop-blur-sm">
 					<div className="flex max-w-md flex-col items-center gap-3">
 						<FileSymlinkIcon className="size-8 text-primary" aria-hidden />
-						<span className="font-ui text-sm">{window.lh?.getPathForFile ? "Drop to attach file paths" : BROWSER_NOTICE}</span>
+						<span className="font-ui text-sm">{window.lh?.getPathForFile ? "Drop to attach file paths" : hosted ? "Drop to upload and attach files" : BROWSER_NOTICE}</span>
 					</div>
 				</div>
 			)}

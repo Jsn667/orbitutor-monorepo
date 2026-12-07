@@ -1,10 +1,14 @@
 /** Current optional learner-source preferences, wired by the server
  * composition root into the #157 policy seam. Mandatory #421 protection
  * stays in fs-shared; do NOT add a whole data/userData denial here. */
+import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { FileAccessPolicy } from "../agent/tools/file-access.ts";
 import { stores } from "./hosted/active-stores.ts";
+import { isHosted } from "./hosted/mode.ts";
+import { requireUser } from "./hosted/user-context.ts";
+import { getLoadedUserData } from "./hosted/user-data.ts";
 
 export function expandFolder(folder: string, home: string = os.homedir()): string {
 	if (folder === "~") return home;
@@ -14,6 +18,7 @@ export function expandFolder(folder: string, home: string = os.homedir()): strin
 }
 
 export function fileAccessPolicy(): FileAccessPolicy {
+	if (isHosted()) return hostedFileAccessPolicy();
 	const result = stores.fileAccessSettingsStore.readFileAccessSettings();
 	if (!result.ok) return { restricted: true, folders: [], error: result.error };
 	return { restricted: result.settings.restricted, folders: result.settings.folders.map((folder) => expandFolder(folder)) };
@@ -24,4 +29,13 @@ export function fileAccessPolicy(): FileAccessPolicy {
 export function fileAccessConfigurationError(): string | null {
 	const result = stores.fileAccessSettingsStore.readFileAccessSettings();
 	return result.ok ? null : result.error;
+}
+
+/** Hosted mode (WS6): the signed-in user's scratch dir is the only root; the
+ * desktop's folder preferences and home do not apply. Throws (so every file
+ * tool refuses) without a user context or loaded user data. */
+export function hostedFileAccessPolicy(): FileAccessPolicy {
+	const { scratchDir } = getLoadedUserData(requireUser().userId);
+	fs.mkdirSync(/* turbopackIgnore: true */ scratchDir, { recursive: true });
+	return { restricted: false, folders: [], scope: scratchDir };
 }

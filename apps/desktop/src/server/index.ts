@@ -74,3 +74,6 @@ export { withUser } from "./hosted/with-user.ts";
 export { isHosted } from "./hosted/mode.ts";
 export { signInButtons } from "./hosted/auth-providers.ts";
 export { hostedAuthHandler } from "./hosted/auth-handler.ts";
+// Hosted uploads (web app, WS6): route-facing handlers.
+export { handleFinalize, handlePresign, handleUploadPolicy, readReadyUploads } from "./hosted/uploads.ts";
+export { handleFsUpload } from "./hosted/uploads-fs.ts";

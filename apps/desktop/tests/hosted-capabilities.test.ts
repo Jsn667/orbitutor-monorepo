@@ -16,7 +16,9 @@ const capabilities = await import("../src/server/hosted/capabilities.ts");
 const { HOSTED_CAPABILITIES, HOSTED_ROUTE_GATES, DESKTOP_CAPABILITIES, capabilityStates, hostedRouteRefusal, isHostedCapabilityError } = capabilities;
 const { CAPABILITY_IDS, ALL_CAPABILITIES_ON } = await import("../components/capabilities.tsx");
 const routeCasesModule: string = "../e2e/isolation/route-cases.ts";
-const { ROUTE_CASES } = (await import(routeCasesModule)) as typeof import("../e2e/isolation/route-cases.ts");
+// Typed locally: route-cases.ts imports @playwright/test, whose types (via
+// Electron's) break the desktop type program.
+const { ROUTE_CASES } = (await import(routeCasesModule)) as { ROUTE_CASES: Record<string, { methods: Record<string, { kind?: string } | undefined> }> };
 const { SETTINGS_SECTIONS } = await import("../src/server/settings-body.ts");
 const { claudeCodeEnabled, claudeCodeAvailable } = await import("../src/server/claude-code-config.ts");
 const { claudeCodeInstallationStatus } = await import("../src/server/claude-code.ts");
