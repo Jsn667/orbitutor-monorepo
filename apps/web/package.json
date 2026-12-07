@@ -19,6 +19,7 @@
 		"migrate": "node scripts/migrate.mjs",
 		"smoke": "tsx scripts/smoke.ts",
 		"dev-idp": "tsx scripts/dev-idp.ts",
+		"local": "tsx scripts/local.ts",
 		"plugins:build-core": "node ../../packages/server/scripts/build-core-plugins.mjs --app .",
 		"mount-routes": "node ../../packages/server/scripts/mount-routes.mjs .",
 		"mount-routes:check": "node ../../packages/server/scripts/mount-routes.mjs . --check",

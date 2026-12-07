@@ -4,12 +4,16 @@
 #   npm run dev                         # desktop, mobile and website together
 #   npm run dev -- mobile               # one app, in the foreground (Expo keys work)
 #   npm run dev -- desktop website      # any subset
+#   npm run dev:web                     # the web app (npm run dev -- web): Postgres, sign-in and server in one go
 #   npm run dev -- --no-electron        # the desktop's Next server only, no Electron window
 #   npm run dev -- --install-only       # installs only, start nothing
 #
 # What runs where:
 #   desktop  Next dev on http://localhost:3000 plus the Electron window (desktop:dev)
 #   website  Next dev on http://localhost:3001
+#   web      the web app on http://localhost:3000 with its own Postgres and mock or Google
+#            sign-in (apps/web/scripts/local.ts). Not in the default set: it shares port 3000
+#            with the desktop.
 #   mobile   the Expo dev server (Metro) on :8081. The iPhone needs a dev build
 #            once: npm run ios -w apps/mobile (see apps/mobile/AGENTS.md).
 #
@@ -22,7 +26,7 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 
-usage() { sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; }
 
 apps=()
 electron=1
@@ -30,7 +34,7 @@ install=1
 start=1
 for arg in "$@"; do
 	case "$arg" in
-		desktop | mobile | website) apps+=("$arg") ;;
+		desktop | mobile | website | web) apps+=("$arg") ;;
 		--no-electron) electron=0 ;;
 		--no-install) install=0 ;;
 		--install-only) start=0 ;;
@@ -40,6 +44,10 @@ for arg in "$@"; do
 done
 [ ${#apps[@]} -eq 0 ] && apps=(desktop mobile website)
 has() { [[ " ${apps[*]} " == *" $1 "* ]]; }
+if has web && has desktop; then
+	echo "dev: web and desktop both use port 3000; start them one at a time." >&2
+	exit 1
+fi
 say() { printf '\033[1m[dev]\033[0m %s\n' "$*"; }
 
 # 1. The toolchain: the Nix dev shell when Nix is here, else the system Node.
@@ -199,15 +207,15 @@ if [ "$install" -eq 1 ]; then
 		say "dependencies are up to date"
 	fi
 
-	if has desktop; then
+	if has desktop || has web; then
 		plugins_marker=node_modules/.orbitutor-dev-plugins
 		plugins_hash=$(fingerprint packages/server/plugins/*/package.json packages/server/plugins/*/package-lock.json)
 		if [ "$(cat "$plugins_marker" 2>/dev/null)" != "$plugins_hash" ]; then
-			say "preparing the desktop plugins (plugins:setup)"
-			npm run plugins:setup -w apps/desktop
+			say "preparing the plugins (plugins:setup)"
+			npm run plugins:setup -w @orbitutor/server
 			echo "$plugins_hash" > "$plugins_marker"
 		else
-			say "desktop plugins are up to date"
+			say "plugins are up to date"
 		fi
 	fi
 fi
@@ -223,6 +231,11 @@ if has desktop; then
 	names+=(desktop)
 	colors+=(blue)
 	if [ "$electron" -eq 1 ]; then cmds+=("npm run desktop:dev -w apps/desktop"); else cmds+=("npm run dev -w apps/desktop"); fi
+fi
+if has web; then
+	names+=(web)
+	colors+=(cyan)
+	cmds+=("npm run local -w @orbitutor/web")
 fi
 if has website; then
 	port_busy 3001 && say "warning: port 3001 is in use; the website needs it"

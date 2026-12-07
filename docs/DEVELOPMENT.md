@@ -90,22 +90,17 @@ One command, no keys, no cost. It starts Postgres, applies the migrations, start
 
 ### Try it in a browser
 
-1. Copy the env file: `cp apps/web/.env.hosted.example apps/web/.env.hosted.local` (git-ignored). The database URLs already match `db`. Set:
-   - `BETTER_AUTH_URL=http://localhost:3000`
-   - `BETTER_AUTH_SECRET` and `ORBITUTOR_KEK_V1`: each the output of `openssl rand -base64 32`; `ORBITUTOR_KEK_ACTIVE=1`
-   - `ORBITUTOR_SCRATCH_DIR` and `LH_DATA_DIR`: two temp folders (never the installed app's data folder)
-   - Leave `R2_ENDPOINT` empty: files then go to a local folder.
-2. Sign-in, either:
-   - **Mock (no setup):** `npm run dev-idp -w @orbitutor/web` in the background. It signs every login in as `dev@orbitutor.test` and prints the variables to add (`ORBITUTOR_E2E=1`, `AUTH_PROVIDERS=mock-oidc`, `MOCK_OIDC_*`).
-   - **Real Google:** an OAuth client of type "Web application" with redirect URI `http://localhost:3000/api/auth/callback/google`; set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
-3. Start, in this order:
-   ```bash
-   npm run db -w @orbitutor/web
-   npm run migrate -w @orbitutor/web
-   npm run dev -w @orbitutor/web
-   ```
-   Ready when `curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/api/healthz` is `200`. Open <http://localhost:3000>: the sign-in page, then onboarding (pick a provider, paste a key).
-4. Stop: SIGINT the `dev` and `dev-idp` processes, then `npm run db:stop -w @orbitutor/web`.
+```bash
+npm run dev:web
+```
+
+One command; Ctrl-C stops everything it started. It installs what changed (like `npm run dev`), writes `apps/web/.env.hosted.local` on the first run (fresh secrets, data folders under `apps/web/.hosted-dev/`), starts Postgres, applies the migrations, starts the sign-in provider and the server, and opens <http://localhost:3000> once `/api/healthz` answers. Then: the sign-in page, onboarding (pick a provider, paste a key), the chat.
+
+- **Sign-in:** without Google credentials it uses the mock provider, which signs every login in as `dev@orbitutor.test`. To sign in with a real Google account, add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to `apps/web/.env.hosted.local`: an OAuth client of type "Web application" with redirect URI `http://localhost:3000/api/auth/callback/google`, and while the consent screen is in Testing, your account listed as a test user. The next start uses Google.
+- Provider keys and proxy variables in your shell are left out of the server's environment (the web app refuses to start with them; users bring their own keys).
+- The data stays between runs. Start over: delete `apps/web/.hosted-dev/` (the env file can stay).
+- Options: `PORT=3002 npm run dev:web` (Google's redirect URI must then use that port); `npm run local -w @orbitutor/web -- --no-open` skips the Nix shell and installs and does not open the browser.
+- The pieces one at a time, as the script runs them: `npm run db`, `npm run migrate`, `npm run dev-idp` (prints the mock sign-in variables) and `npm run dev`, each `-w @orbitutor/web`; `npm run db:stop -w @orbitutor/web` stops Postgres.
 
 The web app and the desktop both default to port 3000: run one at a time, or start one on another port.
 
@@ -126,7 +121,7 @@ A real provider key in onboarding means real model calls that cost money. For fr
 | `npm run dev:fresh -w apps/desktop`       | `apps/desktop/.fresh-data/`, wiped at each start                  | none: a new user                                 | 3005 |
 | `npm run desktop:sandbox -w apps/desktop` | a copy of the golden test data in the system temp folder          | none                                             | 3008 |
 | Installed `OrbiTutor.app`                 | `~/Library/Application Support/OrbiTutor/data`                    | `auth.json` next to it                           | —    |
-| `npm run dev -w @orbitutor/web`           | Postgres (`apps/web/.hosted-dev/`); files in `ORBITUTOR_BLOB_DIR` | per user, encrypted in Postgres                  | 3000 |
+| `npm run dev:web`                         | Postgres (`apps/web/.hosted-dev/`); files in `ORBITUTOR_BLOB_DIR` | per user, encrypted in Postgres                  | 3000 |
 
 The Electron window of `npm run dev` keeps its own window state in `~/Library/Application Support/OrbiTutor-dev`, apart from the installed app. Use `dev:fresh` to test first-run or keyless behavior, and the sandbox to test against realistic data.
 
