@@ -123,8 +123,37 @@ export interface SignInTrace {
 	setCookies: SetCookie[];
 }
 
+/** Sign-in is rate limited per client IP (decisions log: 20 per 10 s) and
+ * every e2e request comes from 127.0.0.1. Better Auth's limiter resets its
+ * count only after a quiet gap of a whole window since the last request
+ * (better-auth/dist/api/rate-limiter), so steady traffic at any rate trips
+ * it after 20. Every helper that starts a sign-in takes a slot first: after
+ * 16 starts without a gap, it waits for the gap. The rate-limit test calls
+ * the route directly. */
+const SIGN_IN_WINDOW_MS = 10_000;
+let signInBurst = 0;
+let lastSignInStart = 0;
+export async function signInSlot() {
+	const quiet = Date.now() - lastSignInStart;
+	if (quiet > SIGN_IN_WINDOW_MS + 500) signInBurst = 0;
+	else if (signInBurst >= 16) {
+		await new Promise((r) => setTimeout(r, SIGN_IN_WINDOW_MS + 500 - quiet));
+		signInBurst = 0;
+	}
+	signInBurst++;
+	lastSignInStart = Date.now();
+}
+
+/** The rate-limit test exhausts the limit on purpose; later sign-ins must
+ * first wait out a full quiet window. */
+export function signInLimitExhausted() {
+	signInBurst = Number.POSITIVE_INFINITY;
+	lastSignInStart = Date.now();
+}
+
 /** Start a sign-in: returns the IdP authorize URL (state + PKCE inside). */
 export async function beginSignIn(client: ApiClient, callbackURL: string = PAGES.chatNew): Promise<{ status: number; authorizeUrl?: URL; body: unknown }> {
+	await signInSlot();
 	const { status, body } = await client.json<{ url?: string }>(AUTH.signIn, { method: "POST", json: { provider: MOCK_PROVIDER_ID, callbackURL } });
 	const url = body && typeof body === "object" && typeof (body as { url?: unknown }).url === "string" ? new URL((body as { url: string }).url) : undefined;
 	return { status, authorizeUrl: url, body };
@@ -132,7 +161,9 @@ export async function beginSignIn(client: ApiClient, callbackURL: string = PAGES
 
 /** Ask the mock IdP to authorize; returns its redirect to the app callback. */
 export async function authorizeAt(oidc: MockOidc, authorizeUrl: URL, user: MockUser): Promise<URL> {
-	oidc.nextUser(user);
+	const state = authorizeUrl.searchParams.get("state");
+	if (state) oidc.userForState(state, user);
+	else oidc.nextUser(user);
 	const res = await fetch(authorizeUrl, { redirect: "manual" });
 	await res.arrayBuffer();
 	const location = res.headers.get("location");

@@ -6,6 +6,7 @@
 import crypto from "node:crypto";
 import { expect } from "@playwright/test";
 import type { ForeignIds } from "../isolation/route-cases.ts";
+import { UPLOADS } from "../contracts.ts";
 import type { ApiClient } from "./http-client.ts";
 
 /** A key that looks real and is unique per user, so a leak is detectable. */
@@ -29,8 +30,48 @@ export async function connectFakeModel(client: ApiClient, baseUrl: string, key: 
 	expect(models.status, JSON.stringify(models.body)).toBe(200);
 }
 
+export interface Presigned {
+	uploadId: string;
+	url: string;
+	key: string;
+	headers?: Record<string, string>;
+}
+
+export interface FinalizedUpload {
+	uploadId: string;
+	name: string;
+	mime: string;
+	size: number;
+	sha256: string;
+	/** `~/uploads/<uploadId>/<name>` */
+	path: string;
+}
+
+export function presignUpload(client: ApiClient, name: string, mime: string, size: number) {
+	return client.json<Presigned>(UPLOADS.presign, { method: "POST", json: { name, size, mime } });
+}
+
+/** PUT the bytes to a presigned URL the way the browser does (no cookies:
+ * the URL is the grant). */
+export function putPresigned(p: Presigned, bytes: Uint8Array, headers: Record<string, string> = {}) {
+	return fetch(p.url, { method: "PUT", body: Buffer.from(bytes), headers: { ...p.headers, ...headers } });
+}
+
+/** presign → PUT → finalize; asserts each step. */
+export async function uploadFile(client: ApiClient, name: string, mime: string, bytes: Uint8Array): Promise<FinalizedUpload> {
+	const presigned = await presignUpload(client, name, mime, bytes.byteLength);
+	expect(presigned.status, JSON.stringify(presigned.body)).toBe(200);
+	const put = await putPresigned(presigned.body, bytes);
+	expect(put.status, await put.clone().text()).toBe(200);
+	const done = await client.json<FinalizedUpload>(UPLOADS.finalize, { method: "POST", json: { uploadId: presigned.body.uploadId } });
+	expect(done.status, JSON.stringify(done.body)).toBe(200);
+	return done.body;
+}
+
 export interface Seeded {
 	ids: ForeignIds;
+	/** The seeded upload (a Markdown note whose text is a marker). */
+	upload: FinalizedUpload;
 	/** Strings that appear only in this user's data. */
 	markers: string[];
 	key: string;
@@ -64,21 +105,26 @@ export async function seedUser(client: ApiClient, label: string, modelBaseUrl: s
 	const prompt = await client.json("/api/settings/prompts/teacher", { method: "PUT", json: { text: `${marker} prompt override` } });
 	expect(prompt.status).toBeLessThan(500);
 
-	const rnd = () => crypto.randomBytes(8).toString("hex");
+	const fileMarker = `MARKER-file-${label}-${crypto.randomBytes(6).toString("hex")}`;
+	const upload = await uploadFile(client, "notes.md", "text/markdown", Buffer.from(`# ${fileMarker}\n\nOnly ${label} may read this.\n`));
+
+	const rnd = (bytes = 8) => crypto.randomBytes(bytes).toString("hex");
 	return {
 		ids: {
 			chatId: chat.body.id,
 			practiceChatId: practice.body.id,
 			threadId: `t${rnd()}`,
-			snapshotId: rnd(),
+			// Well-formed: the route 404s malformed ids before any lookup.
+			snapshotId: rnd(32),
 			jobId: `job_${rnd()}`,
 			nodeId: `n_${rnd()}`,
 			folderId: `f_${rnd()}`,
 			themeId: theme.body.theme.id,
-			uploadId: `u_${rnd()}`,
+			uploadId: upload.uploadId,
 			pluginId: "flashcards",
 		},
-		markers: [marker, key],
+		upload,
+		markers: [marker, key, fileMarker],
 		key,
 	};
 }

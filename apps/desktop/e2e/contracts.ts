@@ -20,6 +20,9 @@ export const MOCK_PROVIDER_ID = "mock-oidc";
 export const AUTH = {
 	/** POST {provider, callbackURL} → {url} (the IdP authorize URL). */
 	signIn: "/api/auth/sign-in/social",
+	/** The sign-in page's form target (WS15): urlencoded provider +
+	 * callbackURL, Origin-checked, 302 to the IdP. */
+	signInStart: "/api/auth/sign-in/start",
 	/** GET ?code&state — the IdP redirects here. */
 	callback: `/api/auth/callback/${MOCK_PROVIDER_ID}`,
 	signOut: "/api/auth/sign-out",
@@ -60,8 +63,15 @@ export interface HostedEnvInput {
 	issuer: string;
 	scratchDir: string;
 	dataDir: string;
+	/** The filesystem blob driver's root, shared by every instance (stands in
+	 * for R2: a user handed to another machine must find their objects). */
+	blobDir: string;
 	modelBaseUrl: string;
 }
+
+/** Seconds a SIGTERM drain may take on the e2e instances (fly.toml has 300;
+ * shorter here so a stuck drain fails the run instead of hanging it). */
+export const E2E_KILL_TIMEOUT_S = 60;
 
 export const BETTER_AUTH_SECRET = "e2e-better-auth-secret-0123456789abcdef0123456789abcdef";
 /** 32 random-looking bytes, base64. ASSUMED (WS4): KEK env value is base64. */
@@ -87,6 +97,13 @@ export function hostedEnv(input: HostedEnvInput): Record<string, string> {
 		ORBITUTOR_KEK_ACTIVE: "1",
 		ORBITUTOR_SCRATCH_DIR: input.scratchDir,
 		LH_DATA_DIR: input.dataDir,
+		ORBITUTOR_BLOB_DIR: input.blobDir,
+		// The SIGTERM drain (src/server/hosted/shutdown.ts) needs Next not to
+		// exit first, and `next dev` SIGKILLs its server 100 ms after SIGTERM
+		// unless told to wait (scripts/dev-hosted.mjs sets the same two).
+		NEXT_MANUAL_SIG_HANDLE: "1",
+		NEXT_EXIT_TIMEOUT_MS: String(E2E_KILL_TIMEOUT_S * 1000),
+		ORBITUTOR_KILL_TIMEOUT_S: String(E2E_KILL_TIMEOUT_S),
 		// ASSUMED (WS4): hosted mode refuses loopback custom endpoints; the
 		// fake model is on 127.0.0.1, so e2e needs one allowed origin that is
 		// honoured only with ORBITUTOR_E2E=1 and NODE_ENV !== "production".
@@ -94,7 +111,11 @@ export function hostedEnv(input: HostedEnvInput): Record<string, string> {
 		// ASSUMED (WS0/WS12): two `next dev` processes need separate dist
 		// dirs, because `next dev` locks `<distDir>/dev`. next.config.ts must
 		// read this variable (default ".next").
-		ORBITUTOR_NEXT_DIST_DIR: `.next-e2e/${input.machineId}`,
+		// The dirs live under the workspace's node_modules (Next allows a distDir
+		// anywhere inside the workspace root): inside apps/desktop each dev
+		// server's file watcher sees the other's build output and both keep
+		// rebuilding, which sends open pages into an HMR reload loop.
+		ORBITUTOR_NEXT_DIST_DIR: `../../node_modules/.cache/orbitutor-e2e/${input.machineId}`,
 	};
 }
 
@@ -135,6 +156,7 @@ export const AUTH_TABLES = { session: '"session"', sessionToken: '"token"', sess
  * that claimed the lease as `Server-Timing: user-load;dur=<ms>`. */
 export const USER_LOAD_TIMING = "user-load";
 
-/** Presign route (PLAN WS6). ASSUMED response: {uploadId, url, key,
- * headers?}, finalize body {uploadId}. */
+/** Presign route (PLAN WS6): {uploadId, url, key, headers}; finalize body
+ * {uploadId}. The URL is S3-shaped (X-Amz-* query) for both R2/MinIO and
+ * the local filesystem driver. */
 export const UPLOADS = { presign: "/api/uploads/presign", finalize: "/api/uploads/finalize" } as const;

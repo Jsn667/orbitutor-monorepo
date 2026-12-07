@@ -5,13 +5,16 @@
  * machine (same FLY_MACHINE_ID, new boot_id) does not steal an unexpired
  * lease; SIGTERM drains and releases; SSE keepalive.
  */
-import { AUTH, FLY, PG_ROLES } from "../contracts.ts";
+import { AUTH, FLY, PG_ROLES, UPLOADS } from "../contracts.ts";
 import { expect, test, USER_A } from "../fixtures.ts";
-import { connectFakeModel, fakeByokKey } from "../lib/hosted-user.ts";
+import { connectFakeModel, fakeByokKey, presignUpload, putPresigned } from "../lib/hosted-user.ts";
 import { signIn, type ApiClient } from "../lib/http-client.ts";
 import { waitsOn } from "../lib/product-gates.ts";
-import { readSse } from "../lib/sse.ts";
+import { latestText, readSse } from "../lib/sse.ts";
 import type { Stack } from "../stack/stack.ts";
+
+/** The last bytes of a hosted SSE stream closed by a SIGTERM drain (WS15). */
+const RECONNECT = "event: reconnect\ndata: {}\n\n";
 
 const servedBy = (res: Response) => res.headers.get("x-e2e-served-by") ?? "";
 
@@ -38,6 +41,14 @@ test.describe("leases and failover", () => {
 	test.afterEach(async ({ stack }) => {
 		test.setTimeout(300_000);
 		await healStack(stack);
+	});
+	// Leave the stack as the suites after this one expect it: both dev
+	// servers freshly booted together (a dev server restarted next to a
+	// running one can leave open pages in Next's HMR reload loop).
+	test.afterAll(async ({ stack }) => {
+		test.setTimeout(300_000);
+		for (const instance of stack.instances) await instance.stop(60_000);
+		for (const instance of stack.instances) await instance.start();
 	});
 
 	test("one owner serves the user, whichever machine the request lands on", async ({ stack }) => {
@@ -156,11 +167,11 @@ test.describe("leases and failover", () => {
 		expect((await client.json<{ title?: string }>(`/api/chats/${created.body.id}`)).body.title).toBe(title);
 	});
 
-	test("SIGTERM drains: lease released at once, the other machine serves without waiting for the TTL", async ({ stack }) => {
+	test("SIGTERM drains: lease released at once, the other machine serves without waiting for the TTL, /api/events ends with a reconnect event", async ({ stack }) => {
 		test.setTimeout(240_000);
 		const { client } = await signIn(stack.url, stack.oidc, USER_A);
 		const owner = servedBy(await client.request("/api/chats"));
-		const events = client.request("/api/events").then((r) => readSse(r, { maxMs: 20_000 }));
+		const events = client.request("/api/events").then((r) => readSse(r, { maxMs: 90_000 }));
 		await new Promise((r) => setTimeout(r, 500));
 		const t0 = Date.now();
 		await stack.instance(owner).stop(60_000);
@@ -171,6 +182,7 @@ test.describe("leases and failover", () => {
 		expect(Date.now() - t0, "no TTL wait after a clean drain").toBeLessThan(FLY.leaseTtlMs);
 		const sse = await events;
 		expect(sse.ended, "SSE clients are closed so they reconnect").toBe(true);
+		expect(sse.raw.endsWith(RECONNECT), `events stream tail: ${JSON.stringify(sse.raw.slice(-80))}`).toBe(true);
 	});
 
 	test("SSE keepalive: a `: ping` comment at least every 15 s, no-transform caching", async ({ stack }) => {
@@ -194,12 +206,57 @@ test.describe("leases and failover", () => {
 			const other = stack.instances.find((i) => i.id !== owner)!;
 			stack.router.setPicker(() => other.id);
 			try {
-				const presign = await client.json<{ url?: string }>("/api/uploads/presign", { method: "POST", json: { name: "big.pdf", size: 2 * 1024 * 1024, mime: "application/pdf" } });
+				const size = 2 * 1024 * 1024;
+				const presign = await presignUpload(client, "big.pdf", "application/pdf", size);
 				expect(presign.status).toBe(200);
-				expect(new URL(presign.body.url!).origin, "the PUT goes to storage, not through the app").not.toBe(new URL(stack.url).origin);
+				const url = new URL(presign.body.url);
+				if (url.origin !== new URL(stack.url).origin) return; // S3 / MinIO: the PUT never touches the app
+				// Filesystem driver: the PUT goes through the router to the
+				// non-owner and is served there, never replayed (a replayed
+				// body over 1 MB would get a 502).
+				const body = Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.alloc(size - 16, 32), Buffer.from("\n%%EOF\n")]);
+				expect(body.length).toBe(size);
+				const put = await putPresigned(presign.body, body);
+				expect(put.status, await put.clone().text()).toBe(200);
+				expect(put.headers.get("x-e2e-route"), "served by the first machine, no replay").toBe(other.id);
+				const done = await client.json(UPLOADS.finalize, { method: "POST", json: { uploadId: presign.body.uploadId } });
+				expect(done.status, "the owner finds the bytes the other machine stored (shared blob store)").toBe(200);
 			} finally {
 				stack.router.setPicker(undefined);
 			}
 		});
+	});
+	// Last in the serial describe: a failure here skips nothing else.
+	test("SIGTERM drain with a turn running: the turn finishes and is flushed, both SSE streams end with a reconnect event (not [DONE])", async ({ stack }) => {
+		test.setTimeout(240_000);
+		const { client } = await signIn(stack.url, stack.oidc, USER_A);
+		await connectFakeModel(client, stack.model.baseUrl, fakeByokKey("drain"));
+		const chat = await client.json<{ id: string }>("/api/chats", { method: "POST", json: { title: "drain" } });
+		const owner = servedBy(await client.request(`/api/chats/${chat.body.id}`));
+		// A turn that is still streaming when SIGTERM arrives (about 4 s).
+		const reply = "drained ".repeat(50);
+		stack.model.enqueue("prober", { text: reply, chunkSize: 4, chunkDelayMs: 40 });
+		const events = client.request("/api/events").then((r) => readSse(r, { maxMs: 90_000 }));
+		expect((await client.json("/api/chat", { method: "POST", json: { chatId: chat.body.id, input: { type: "text", text: "Teach me while you drain." } } })).status).toBe(200);
+		const turn = client.request(`/api/chats/${chat.body.id}/stream`).then((r) => readSse(r, { maxMs: 90_000 }));
+		await new Promise((r) => setTimeout(r, 800));
+		const t0 = Date.now();
+		await stack.instance(owner).stop(60_000);
+		const res = await client.request("/api/chats");
+		await res.arrayBuffer();
+		expect(res.status).toBe(200);
+		expect(servedBy(res)).not.toBe(owner);
+		expect(Date.now() - t0, "no TTL wait after a clean drain").toBeLessThan(FLY.leaseTtlMs);
+
+		const [sse, stream] = await Promise.all([events, turn]);
+		expect(sse.ended, "the events stream is closed so clients reconnect").toBe(true);
+		expect(sse.raw.endsWith(RECONNECT), `events stream tail: ${JSON.stringify(sse.raw.slice(-80))}`).toBe(true);
+		expect(stream.ended, "the turn stream is closed").toBe(true);
+		expect(stream.raw.endsWith(RECONNECT), `turn stream tail: ${JSON.stringify(stream.raw.slice(-80))}`).toBe(true);
+		expect(stream.raw, "the reconnect event replaces [DONE]").not.toContain("data: [DONE]");
+		// The drain let the running turn finish and flushed it.
+		expect(latestText(stream.frames.filter((f) => f.event !== "reconnect"))).toBe(reply);
+		const record = await client.json<{ messages?: Array<{ role: string; content?: unknown }> }>(`/api/chats/${chat.body.id}`);
+		expect(JSON.stringify(record.body.messages ?? []), "the finished turn survived the drain").toContain(reply.trim());
 	});
 });

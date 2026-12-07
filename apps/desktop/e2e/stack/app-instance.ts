@@ -10,6 +10,12 @@
  *
  * The env starts from the integration helper's isolatedEnv (no parent keys,
  * temp HOME), then adds the hosted variables.
+ *
+ * `next dev` with a custom distDir rewrites the tracked tsconfig.json and
+ * next-env.d.ts at startup (it adds `<distDir>/types` paths). The instance
+ * snapshots both before the first start and puts the bytes back as soon as
+ * the server is up, after every stop or kill, and when the process exits,
+ * so an e2e run never leaves the tree dirty.
  */
 import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
@@ -20,6 +26,28 @@ import { HEALTHZ } from "../contracts.ts";
 
 const APP_ROOT = path.resolve(import.meta.dirname, "..", "..");
 const NEXT_BIN = createRequire(import.meta.url).resolve("next/dist/bin/next");
+
+/** Tracked files `next dev` rewrites for a non-default distDir. */
+export const NEXT_REWRITTEN_FILES = ["tsconfig.json", "next-env.d.ts"].map((f) => path.join(APP_ROOT, f));
+let pristine: Map<string, Buffer | null> | undefined;
+
+function snapshotTrackedFiles() {
+	if (pristine) return;
+	pristine = new Map(NEXT_REWRITTEN_FILES.map((f) => [f, fs.existsSync(f) ? fs.readFileSync(f) : null]));
+	process.once("exit", restoreTrackedFiles);
+}
+
+/** Put tsconfig.json and next-env.d.ts back to their bytes before the first
+ * instance started. Writes only when they differ. */
+export function restoreTrackedFiles() {
+	if (!pristine) return;
+	for (const [file, bytes] of pristine) {
+		const now = fs.existsSync(file) ? fs.readFileSync(file) : null;
+		if (bytes === null) {
+			if (now !== null) fs.rmSync(file, { force: true });
+		} else if (now === null || !now.equals(bytes)) fs.writeFileSync(file, bytes);
+	}
+}
 
 export type AppMode = "dev" | "start";
 
@@ -83,6 +111,7 @@ export function createAppInstance(options: AppInstanceOptions): AppInstance {
 		log: () => output,
 		async start() {
 			if (!exited) return;
+			snapshotTrackedFiles();
 			fs.mkdirSync(options.home, { recursive: true });
 			const mode = options.mode ?? "dev";
 			const args = [NEXT_BIN, mode, "--hostname", "127.0.0.1", "--port", String(options.port)];
@@ -100,11 +129,17 @@ export function createAppInstance(options: AppInstanceOptions): AppInstance {
 
 			const deadline = Date.now() + (options.bootTimeoutMs ?? 180_000);
 			while (Date.now() < deadline) {
-				if (exited) throw new Error(`instance ${options.id} exited before ready.\n${output.slice(-4000)}`);
+				if (exited) {
+					restoreTrackedFiles();
+					throw new Error(`instance ${options.id} exited before ready.\n${output.slice(-4000)}`);
+				}
 				try {
 					const res = await fetch(`${url}${HEALTHZ}`, { signal: AbortSignal.timeout(60_000) });
 					await res.arrayBuffer();
-					if (res.status === 200) return;
+					if (res.status === 200) {
+						restoreTrackedFiles();
+						return;
+					}
 				} catch {
 					/* not listening yet */
 				}
@@ -116,6 +151,7 @@ export function createAppInstance(options: AppInstanceOptions): AppInstance {
 		async kill() {
 			signal("SIGKILL");
 			await waitGone(10_000);
+			restoreTrackedFiles();
 		},
 		async stop(graceMs = 30_000) {
 			signal("SIGTERM");
@@ -123,6 +159,7 @@ export function createAppInstance(options: AppInstanceOptions): AppInstance {
 				signal("SIGKILL");
 				await waitGone(10_000);
 			}
+			restoreTrackedFiles();
 		},
 	};
 }

@@ -6,14 +6,14 @@
  * Plus the cross-cutting checks: SSE (stream + events), model requests,
  * and presigned upload tampering.
  */
-import { UPLOADS } from "../contracts.ts";
+import { AUTH, UPLOADS } from "../contracts.ts";
 import { expect, test, USER_A, USER_B } from "../fixtures.ts";
 import { caseFor, pathValues, type IsolationCase } from "../isolation/route-cases.ts";
-import { expectNoMarkers, seedUser, userState, type Seeded } from "../lib/hosted-user.ts";
+import { expectNoMarkers, presignUpload, putPresigned, seedUser, userState, type Seeded } from "../lib/hosted-user.ts";
 import { signIn, type ApiClient } from "../lib/http-client.ts";
 import { gated, waitsOn } from "../lib/product-gates.ts";
 import { fillPattern, routeInventory, type HttpMethod } from "../lib/route-inventory.ts";
-import { latestText, readSse } from "../lib/sse.ts";
+import { isDone, latestText, readSse } from "../lib/sse.ts";
 
 interface World {
 	a: ApiClient;
@@ -77,10 +77,12 @@ async function checkCase(w: World, pattern: string, method: HttpMethod, c: Isola
 			break;
 		}
 		case "own-scope": {
-			const res = await sendAsA({ json: c.body });
-			const text = await bodyText(res);
-			expect(res.status, `${ctx} fails closed but must not crash`).toBeLessThan(500);
-			expectNoMarkers(text, seedB.markers, ctx);
+			for (const json of c.bodies ? c.bodies(ids) : [c.body]) {
+				const res = await sendAsA({ json });
+				const text = await bodyText(res);
+				expect(res.status, `${ctx} ${JSON.stringify(json) ?? ""} fails closed but must not crash`).toBeLessThan(500);
+				expectNoMarkers(text, seedB.markers, ctx);
+			}
 			break;
 		}
 		case "stream": {
@@ -161,13 +163,43 @@ test.describe("live streams", () => {
 	});
 });
 
+test.describe("ids in the query and body of live work", () => {
+	waitsOn(test, "WS2", "WS4", "WS5");
+
+	test("A's /api/jobs?chatId=<B's running chat> shows no jobs and no running turn", async ({ stack }) => {
+		const w = await getWorld(stack);
+		stack.model.enqueue("prober", { text: "busy ".repeat(200), chunkSize: 5, chunkDelayMs: 30 });
+		const chat = await w.b.json<{ id: string }>("/api/chats", { method: "POST", json: { title: "jobs probe" } });
+		expect((await w.b.json("/api/chat", { method: "POST", json: { chatId: chat.body.id, input: { type: "text", text: "go" } } })).status).toBe(200);
+		const own = await w.b.json<{ turnInFlight?: boolean }>(`/api/jobs?chatId=${chat.body.id}`);
+		expect(own.body.turnInFlight, "control: B sees its own running turn").toBe(true);
+		const res = await w.a.json<{ jobs?: unknown[]; turnInFlight?: boolean }>(`/api/jobs?chatId=${chat.body.id}`);
+		expect(res.status).toBeLessThan(500);
+		if (res.status === 200) {
+			expect(res.body.turnInFlight, "B's turn liveness leaks to A").toBe(false);
+			expect(res.body.jobs ?? []).toEqual([]);
+		} else expect(DENIED).toContain(res.status);
+		await w.b.json("/api/activity/abort", { method: "POST", json: { kind: "turn", id: chat.body.id } });
+	});
+
+	test("A's manual extraction with B's chatId is refused and never reads B's chat", async ({ stack }) => {
+		const w = await getWorld(stack);
+		const start = stack.model.requests.length;
+		const res = await w.a.json("/api/graph/coverage/extract", { method: "POST", json: { chatId: w.seedB.ids.chatId } });
+		expect(DENIED, `POST /api/graph/coverage/extract {chatId: B's} → ${res.status}`).toContain(res.status);
+		await new Promise((r) => setTimeout(r, 2_000));
+		for (const req of stack.model.requests.slice(start)) expectNoMarkers(JSON.stringify(req.body), w.seedB.markers, "extraction model request");
+	});
+});
+
 test.describe("model requests", () => {
 	waitsOn(test, "WS2", "WS4", "WS5");
 
 	test("interleaved turns: each model request carries only its own user's data", async ({ stack }) => {
 		const w = await getWorld(stack);
 		const start = stack.model.requests.length;
-		stack.model.enqueue("prober", { text: "for A", chunkDelayMs: 20 }, { text: "for B", chunkDelayMs: 20 });
+		// Practice sessions run the practitioner from turn 1.
+		stack.model.enqueue("practitioner", { text: "for A", chunkDelayMs: 20 }, { text: "for B", chunkDelayMs: 20 });
 		const [ra, rb] = await Promise.all([
 			w.a.json("/api/chat", { method: "POST", json: { chatId: w.seedA.ids.practiceChatId, input: { type: "text", text: w.seedA.markers[0] } } }),
 			w.b.json("/api/chat", { method: "POST", json: { chatId: w.seedB.ids.practiceChatId, input: { type: "text", text: w.seedB.markers[0] } } }),
@@ -186,52 +218,88 @@ test.describe("model requests", () => {
 test.describe("presigned uploads", () => {
 	waitsOn(test, "WS2", "WS6");
 
-	interface Presigned {
-		uploadId: string;
-		url: string;
-		key: string;
-		headers?: Record<string, string>;
-	}
-	const presign = (c: ApiClient, size: number) => c.json<Presigned>(UPLOADS.presign, { method: "POST", json: { name: "notes.pdf", size, mime: "application/pdf" } });
 	const pdf = Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.alloc(2048, 32), Buffer.from("\n%%EOF\n")]);
+	/** The object key as it appears in a presigned URL's path (S3 path style,
+	 * and the filesystem driver's /api/uploads/fs/<key>). */
+	const keyInPath = (url: URL, key: string) => url.pathname.endsWith(`/${key}`) || decodeURIComponent(url.pathname).endsWith(`/${key}`);
 
 	test("a presigned URL is scoped to its user and object", async ({ stack }) => {
 		const w = await getWorld(stack);
-		const mine = await presign(w.a, pdf.length);
+		const mine = await presignUpload(w.a, "notes.pdf", "application/pdf", pdf.length);
 		expect(mine.status).toBe(200);
 		const { url, key } = mine.body;
-		expect(key).toMatch(/^u\/[^/]+\/uploads\//);
-		expect(key).not.toContain(USER_B.sub);
+		const userA = (await w.a.json<{ user: { id: string } }>(AUTH.getSession)).body.user.id;
+		const userB = (await w.b.json<{ user: { id: string } }>(AUTH.getSession)).body.user.id;
+		expect(key.startsWith(`u/${userA}/uploads/`), key).toBe(true);
+		const theirs = await presignUpload(w.b, "notes.pdf", "application/pdf", pdf.length);
+		const bKey = theirs.body.key;
+		expect(bKey.startsWith(`u/${userB}/uploads/`), bKey).toBe(true);
 
-		// Point A's signed URL at B's prefix: the signature must not cover it.
-		const bKey = (await presign(w.b, pdf.length)).body.key;
-		const tampered = url.replace(encodeURIComponent(key).replace(/%2F/g, "/"), bKey).replace(key, bKey);
-		expect(tampered).not.toBe(url);
+		// Point A's signed URL at B's object: the signature covers the key.
+		const signed = new URL(url);
+		expect(keyInPath(signed, key), `the key is in the URL path: ${signed.pathname}`).toBe(true);
+		const tampered = new URL(url);
+		tampered.pathname = decodeURIComponent(signed.pathname).replace(key, bKey);
+		expect(tampered.toString()).not.toBe(url);
 		expect((await fetch(tampered, { method: "PUT", body: pdf, headers: mine.body.headers })).status).toBe(403);
-
-		// A larger body than presigned is refused by the storage.
+		// A larger body, or another content type, than presigned.
 		expect((await fetch(url, { method: "PUT", body: Buffer.concat([pdf, Buffer.alloc(4096)]), headers: mine.body.headers })).status).toBeGreaterThanOrEqual(400);
-
-		// The URL alone does not read B's objects.
+		expect((await fetch(url, { method: "PUT", body: pdf, headers: { "content-type": "text/html" } })).status).toBeGreaterThanOrEqual(400);
+		// The URL, signed or not, never reads an object back.
+		expect((await fetch(url)).status).toBeGreaterThanOrEqual(400);
 		const unsigned = new URL(tampered);
 		unsigned.search = "";
 		expect((await fetch(unsigned)).status).toBeGreaterThanOrEqual(400);
+		expect((await fetch(unsigned, { method: "PUT", body: pdf, headers: mine.body.headers })).status).toBeGreaterThanOrEqual(400);
+		// Nothing reached B's object: B's finalize still finds no bytes.
+		expect((await w.b.json(UPLOADS.finalize, { method: "POST", json: { uploadId: theirs.body.uploadId } })).status).toBe(409);
 	});
 
 	test("finalize with B's upload id is refused", async ({ stack }) => {
 		const w = await getWorld(stack);
-		const theirs = await presign(w.b, pdf.length);
-		await fetch(theirs.body.url, { method: "PUT", body: pdf, headers: theirs.body.headers });
+		const theirs = await presignUpload(w.b, "notes.pdf", "application/pdf", pdf.length);
+		expect((await putPresigned(theirs.body, pdf)).status).toBe(200);
 		const res = await w.a.json(UPLOADS.finalize, { method: "POST", json: { uploadId: theirs.body.uploadId } });
 		expect(DENIED).toContain(res.status);
+		expectNoMarkers(JSON.stringify(res.body), [theirs.body.key], "finalize answer");
+		// B's upload still finalizes for B.
+		expect((await w.b.json(UPLOADS.finalize, { method: "POST", json: { uploadId: theirs.body.uploadId } })).status).toBe(200);
 	});
 
 	test("an expired presigned URL is refused", async ({ stack }) => {
 		const w = await getWorld(stack);
-		const mine = await presign(w.a, pdf.length);
+		const mine = await presignUpload(w.a, "notes.pdf", "application/pdf", pdf.length);
 		const u = new URL(mine.body.url);
-		// SigV4: move the signing date back beyond the 5 minute expiry.
-		if (u.searchParams.has("X-Amz-Date")) u.searchParams.set("X-Amz-Date", "20200101T000000Z");
+		expect(u.searchParams.has("X-Amz-Date"), "SigV4-shaped URL").toBe(true);
+		// Move the signing date back beyond the 5 minute expiry.
+		u.searchParams.set("X-Amz-Date", "20200101T000000Z");
 		expect((await fetch(u, { method: "PUT", body: pdf, headers: mine.body.headers })).status).toBe(403);
+		// A longer lifetime than signed is refused too.
+		const longer = new URL(mine.body.url);
+		longer.searchParams.set("X-Amz-Expires", "604800");
+		expect((await fetch(longer, { method: "PUT", body: pdf, headers: mine.body.headers })).status).toBe(403);
+		// Control: the untouched URL works.
+		expect((await putPresigned(mine.body, pdf)).status).toBe(200);
+	});
+
+	test("A's message naming B's upload path never gives A's turn B's file", async ({ stack }) => {
+		const w = await getWorld(stack);
+		const start = stack.model.requests.length;
+		stack.model.enqueue("prober", { text: "noted" });
+		const chat = await w.a.json<{ id: string }>("/api/chats", { method: "POST", json: { title: "path probe" } });
+		const post = await w.a.json("/api/chat", { method: "POST", json: { chatId: chat.body.id, input: { type: "text", text: `Summarize ${w.seedB.upload.path} please.` } } });
+		expect(post.status, JSON.stringify(post.body)).toBeLessThan(500);
+		await readSse(await w.a.request(`/api/chats/${chat.body.id}/stream`), { until: isDone, maxMs: 30_000 });
+		for (const req of stack.model.requests.slice(start)) expectNoMarkers(JSON.stringify(req.body), w.seedB.markers, "model request for A's turn");
+		const record = await w.a.request(`/api/chats/${chat.body.id}`);
+		expectNoMarkers(await record.text(), w.seedB.markers, "A's chat record");
+	});
+
+	test("A's import naming B's upload id is refused and imports nothing", async ({ stack }) => {
+		const w = await getWorld(stack);
+		const res = await w.a.json("/api/graph/import", { method: "POST", json: { uploads: [{ uploadId: w.seedB.upload.uploadId, path: "notes.md" }] } });
+		expect(DENIED).toContain(res.status);
+		expectNoMarkers(JSON.stringify(res.body), w.seedB.markers, "import answer");
+		expectNoMarkers(await (await w.a.request("/api/graph/sources")).text(), w.seedB.markers, "A's sources");
 	});
 });

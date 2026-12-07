@@ -11,7 +11,9 @@
  *   foreign-path   B's id in the URL → 403/404, no B data, B unchanged
  *   foreign-body   B's id in the JSON body → 403/404, no B data, B unchanged
  *   foreign-query  B's id in the query → 403/404 or an empty result, no B data
- *   own-scope      no foreign id: A's answer has no B data, A's write leaves B unchanged
+ *   own-scope      no foreign id in the URL: A's answer has no B data, A's write
+ *                  leaves B unchanged; `bodies` may carry B's ids where the
+ *                  route only acts on A's own data (e.g. source organization)
  *   stream         SSE: A cannot attach to B's stream nor receive B's events
  *   shared-static  same bytes for every signed-in user, no user data (still 401 without session)
  *   hosted-off     refused in hosted mode (WS7): 403/404 for everyone
@@ -69,7 +71,7 @@ export type IsolationCase =
 	| (Base & { kind: "foreign-path" })
 	| (Base & { kind: "foreign-body"; bodies: (ids: ForeignIds) => unknown[] })
 	| (Base & { kind: "foreign-query"; query: (ids: ForeignIds) => Record<string, string> })
-	| (Base & { kind: "own-scope"; body?: unknown })
+	| (Base & { kind: "own-scope"; body?: unknown; bodies?: (ids: ForeignIds) => unknown[] })
 	| (Base & { kind: "stream"; foreign: boolean })
 	| (Base & { kind: "shared-static" })
 	| (Base & { kind: "hosted-off"; owner: GateName })
@@ -83,7 +85,7 @@ export interface RouteCases {
 }
 
 const chat = (extra: Partial<Base> = {}): IsolationCase => ({ kind: "foreign-path", resource: "chat", waitsOn: ["WS2", "WS5"], ...extra });
-const own = (resource: Resource, waitsOn: GateName[] = ["WS2"], extra: Partial<Base> & { body?: unknown } = {}): IsolationCase => ({ kind: "own-scope", resource, waitsOn, ...extra });
+const own = (resource: Resource, waitsOn: GateName[] = ["WS2"], extra: Partial<Base> & { body?: unknown; bodies?: (ids: ForeignIds) => unknown[] } = {}): IsolationCase => ({ kind: "own-scope", resource, waitsOn, ...extra });
 
 /** The values for a pattern's dynamic segments, B's ids where they are ids. */
 export function pathValues(pattern: string, ids: ForeignIds): Record<string, string | string[]> {
@@ -100,6 +102,7 @@ export function pathValues(pattern: string, ids: ForeignIds): Record<string, str
 	v.segment = ["teacher"];
 	v.file = ["index.js"];
 	v.all = ["get-session"];
+	v.key = ["u", "e2e-not-a-user", "uploads", "u_0", "x.pdf"];
 	return v;
 }
 
@@ -146,11 +149,24 @@ export const ROUTE_CASES: Record<string, RouteCases> = {
 	"/api/graph": { methods: { GET: own("graph") } },
 	"/api/graph/costs": { methods: { GET: own("graph") } },
 	"/api/graph/coverage/extract": { methods: { POST: { kind: "foreign-body", resource: "graph", waitsOn: ["WS2", "WS4", "WS5"], bodies: (ids) => [{ chatId: ids.chatId }] } } },
-	"/api/graph/import": { methods: { POST: own("graph", ["WS2", "WS6"]) } },
+	"/api/graph/import": { methods: { POST: { kind: "foreign-body", resource: "upload", waitsOn: ["WS2", "WS6"], bodies: (ids) => [{ uploads: [{ uploadId: ids.uploadId, path: "notes.md" }] }] } } },
 	"/api/graph/nodes/[id]": { methods: { DELETE: { kind: "foreign-path", resource: "graph", waitsOn: ["WS2"] } } },
-	"/api/graph/positions": { methods: { PUT: own("graph") } },
+	"/api/graph/positions": { methods: { PUT: own("graph", ["WS2"], { bodies: (ids) => [{ [ids.nodeId]: { x: 1, y: 2 } }] }) } },
 	"/api/graph/render-settings": { methods: { GET: own("graph"), PUT: own("graph") } },
-	"/api/graph/sources": { methods: { GET: own("source"), POST: own("source"), DELETE: own("source") } },
+	"/api/graph/sources": {
+		methods: {
+			GET: own("source"),
+			POST: own("source", ["WS2"], {
+				bodies: (ids) => [
+					{ action: "rename-source", id: ids.chatId, name: "A was here" },
+					{ action: "move", kind: "source", id: ids.chatId, parentId: null },
+					{ action: "rename-folder", id: ids.folderId, name: "A was here" },
+					{ action: "delete-folder", id: ids.folderId },
+				],
+			}),
+			DELETE: own("source", ["WS2"], { bodies: (ids) => [{ sourceIds: [ids.chatId, ids.practiceChatId], folderIds: [ids.folderId], deleteSessions: true }] }),
+		},
+	},
 	"/api/graph/sources/folders/[id]": { methods: { DELETE: { kind: "foreign-path", resource: "source", waitsOn: ["WS2"] } } },
 	"/api/graph/status": { methods: { GET: own("graph", ["WS2", "WS5"]) } },
 	"/api/jobs": { methods: { GET: { kind: "foreign-query", resource: "job", waitsOn: ["WS2", "WS5"], query: (ids) => ({ chatId: ids.chatId }) } } },
@@ -162,7 +178,7 @@ export const ROUTE_CASES: Record<string, RouteCases> = {
 		},
 	},
 	"/api/models": { methods: { GET: own("model", ["WS4"]), POST: own("model", ["WS4"]) } },
-	"/api/plugins": { methods: { GET: own("plugin", ["WS5", "WS6"]), POST: own("plugin", ["WS5", "WS6"]) } },
+	"/api/plugins": { methods: { GET: own("plugin", ["WS5", "WS6"]), POST: { kind: "hosted-off", resource: "plugin", owner: "WS7", note: "rescan of the community plugins directory is out of web v1" } } },
 	"/api/plugins/[id]": { methods: { PUT: own("plugin", ["WS5", "WS6"], { note: "enabling a plugin for A must not enable it for B" }) } },
 	"/api/plugins/[id]/assets/[...file]": { methods: { GET: { kind: "shared-static", resource: "plugin", waitsOn: ["WS5"], note: "core plugin bundles are the same for every user" } } },
 	"/api/plugins/[id]/call": { methods: { POST: own("plugin", ["WS5", "WS6"], { note: "plugin backend data dir is per user (WS6)" }) } },
@@ -173,16 +189,22 @@ export const ROUTE_CASES: Record<string, RouteCases> = {
 	"/api/settings/prompts": { methods: { GET: own("prompt") } },
 	"/api/settings/prompts/[...segment]": { methods: { PUT: own("prompt", ["WS2"], { body: { text: "A's override" } }), DELETE: own("prompt") } },
 	"/api/stt/token": { methods: { GET: own("stt", ["WS4"], { note: "mints from A's Deepgram key, never B's or a shared one" }) } },
-	"/api/subscriptions": { methods: { GET: own("subscription", ["WS4", "WS7"]), POST: own("subscription", ["WS4", "WS7"]) } },
-	"/api/subscriptions/browser": { methods: { GET: own("subscription", ["WS4", "WS7"]), POST: own("subscription", ["WS4", "WS7"]) } },
+	"/api/subscriptions": { methods: { "*": { kind: "hosted-off", resource: "subscription", owner: "WS7", note: "ChatGPT/Copilot/xAI sign-in is out of web v1 (ChatGPT is \"Coming soon\")" } } },
+	"/api/subscriptions/browser": { methods: { "*": { kind: "hosted-off", resource: "subscription", owner: "WS7", note: "subscription browser hand-off is out of web v1" } } },
 	"/api/themes": { methods: { GET: own("theme"), POST: own("theme") } },
 	"/api/themes/[id]": { methods: { DELETE: { kind: "foreign-path", resource: "theme", waitsOn: ["WS2"] } } },
 
-	// Routes the product streams will add (PLAN). Classified ahead of time.
+	// Hosted-only routes.
 	"/api/auth/[...all]": { methods: { "*": { kind: "exempt", resource: "auth", reason: "Better Auth: sign-in, callback, session; covered by auth-security" } } },
-	"/api/healthz": { pending: "WS3", methods: { "*": { kind: "exempt", resource: "health", reason: "Fly health check, no user data" } } },
-	"/api/uploads/presign": { pending: "WS6", methods: { "*": own("upload", ["WS6"]) } },
-	"/api/uploads/finalize": { pending: "WS6", methods: { "*": { kind: "foreign-body", resource: "upload", waitsOn: ["WS6"], bodies: (ids) => [{ uploadId: ids.uploadId }] } } },
+	"/api/healthz": { methods: { "*": { kind: "exempt", resource: "health", reason: "Fly health check, no user data" } } },
+	"/api/uploads/presign": { methods: { GET: own("upload", ["WS6"], { note: "the upload policy, same for everyone" }), POST: own("upload", ["WS6"], { body: { name: "a.pdf", size: 64, mime: "application/pdf" } }) } },
+	"/api/uploads/finalize": { methods: { POST: { kind: "foreign-body", resource: "upload", waitsOn: ["WS6"], bodies: (ids) => [{ uploadId: ids.uploadId }] } } },
+	"/api/uploads/fs/[...key]": {
+		methods: {
+			PUT: { kind: "exempt", resource: "upload", reason: "the filesystem driver's stand-in for a presigned S3 PUT: the signed query (X-Amz-*) is the grant, no session; tampering and expiry are covered by tenant-isolation's presigned uploads" },
+		},
+	},
+	"/api/auth/sign-in/start": { methods: { POST: { kind: "exempt", resource: "auth", reason: "the sign-in page's form target (public, Origin-checked); covered by auth-security's login CSRF tests" } } },
 	"/api/account/export": { methods: { "*": own("account", ["WS11"]) } },
 	"/api/account/delete": { methods: { "*": own("account", ["WS11"], { note: "deletes A only; B's rows and objects untouched" }) } },
 };

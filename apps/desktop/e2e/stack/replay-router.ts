@@ -18,11 +18,18 @@
  *     measured on staging);
  *   - at most 10 replays per request, then a 502.
  *
+ * WebSocket upgrades (Next's dev HMR socket; the browser's client runtime
+ * needs it to hydrate under `next dev`) are piped, without replay, to the
+ * instance that served the most recent HTML document: a page whose HMR
+ * socket reaches the other dev server sees a different server session and
+ * reloads itself. (Harness-only; concurrent browser pages on different
+ * instances can still race.)
+ *
  * Every final response carries `x-e2e-served-by: <instance>` and
  * `x-e2e-route: a>b>…`, and the router records each request's hops.
  */
 import http from "node:http";
-import type { AddressInfo, Socket } from "node:net";
+import net, { type AddressInfo, type Socket } from "node:net";
 import { FLY } from "../contracts.ts";
 
 export interface RouterTarget {
@@ -140,6 +147,7 @@ export async function startReplayRouter(options: { targets?: RouterTarget[]; por
 	}
 
 	const live = () => [...targets.keys()].filter((id) => !down.has(id));
+	let lastDocument: string | undefined;
 
 	function firstChoice(req: http.IncomingMessage): string[] {
 		const ids = [...targets.keys()];
@@ -197,6 +205,7 @@ export async function startReplayRouter(options: { targets?: RouterTarget[]; por
 			if (typeof header !== "string") {
 				const headers: http.OutgoingHttpHeaders = {};
 				for (const [k, v] of Object.entries(upstream.headers)) if (!HOP_BY_HOP.has(k) && v !== undefined) headers[k] = v;
+				if (String(upstream.headers["content-type"] ?? "").startsWith("text/html")) lastDocument = current;
 				headers["x-e2e-served-by"] = current;
 				headers["x-e2e-route"] = route.join(">");
 				res.writeHead(upstream.statusCode ?? 502, headers);
@@ -243,6 +252,35 @@ export async function startReplayRouter(options: { targets?: RouterTarget[]; por
 			route.push(origin);
 			attempt = back;
 		}
+	});
+	server.on("upgrade", (req: http.IncomingMessage, client: Socket, head: Buffer) => {
+		const order = [...new Set([...(lastDocument ? [lastDocument] : []), ...firstChoice(req)])].filter((id) => !down.has(id));
+		const tryNext = (i: number) => {
+			const target = targets.get(order[i] ?? "");
+			if (!target) {
+				client.end("HTTP/1.1 503 Service Unavailable\r\n\r\n");
+				return;
+			}
+			const upstream = net.connect(target.port, target.host ?? "127.0.0.1");
+			let connected = false;
+			upstream.once("connect", () => {
+				connected = true;
+				sockets.add(upstream);
+				upstream.on("close", () => sockets.delete(upstream));
+				const lines = [`${req.method} ${req.url} HTTP/${req.httpVersion}`];
+				for (let k = 0; k < req.rawHeaders.length; k += 2) lines.push(`${req.rawHeaders[k]}: ${req.rawHeaders[k + 1]}`);
+				upstream.write(`${lines.join("\r\n")}\r\n\r\n`);
+				if (head.length) upstream.write(head);
+				client.pipe(upstream).pipe(client);
+			});
+			upstream.on("error", () => {
+				if (!connected) tryNext(i + 1);
+				else client.destroy();
+			});
+			client.on("error", () => upstream.destroy());
+			client.on("close", () => upstream.destroy());
+		};
+		tryNext(0);
 	});
 	server.on("connection", (socket) => {
 		sockets.add(socket);
