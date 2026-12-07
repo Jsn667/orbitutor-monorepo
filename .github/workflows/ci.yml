@@ -327,6 +327,9 @@ jobs:
           path: .turbo/cache
           key: turbo-${{ github.job }}-${{ runner.os }}-${{ github.sha }}
           restore-keys: turbo-${{ github.job }}-${{ runner.os }}-
+      # Postgres binaries (E2E_PG_BIN) for the throwaway clusters of the
+      # real-Postgres tests and the e2e harness, not a service.
+      - uses: ./.github/actions/setup-postgres
       - run: npm run plugins:setup -w @orbitutor/server
       - run: npx turbo run typecheck lint test --filter=@orbitutor/web $TURBO_AFFECTED
       - run: npm run mount-routes:check -w @orbitutor/web
@@ -337,10 +340,6 @@ jobs:
           key: next-build-e2e-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
           restore-keys: next-build-e2e-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
       - run: npx turbo run build:e2e --filter=@orbitutor/web
-      # The harness's throwaway Postgres: the runner image's binaries (initdb,
-      # pg_ctl), not a service.
-      - name: Postgres binaries for the e2e harness
-        run: echo "E2E_PG_BIN=$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -n 1)" >> "$GITHUB_ENV"
       - run: npm run e2e:harness -w @orbitutor/web
 
   # The web app's image builds (no push, no secrets), so a broken

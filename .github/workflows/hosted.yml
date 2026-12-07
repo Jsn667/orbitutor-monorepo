@@ -110,9 +110,8 @@ jobs:
       - run: npm run plugins:setup -w @orbitutor/server
       - run: npx playwright install --with-deps chromium
         working-directory: apps/web
-      # The harness's throwaway Postgres: the runner image's binaries.
-      - name: Postgres binaries for the e2e stack
-        run: echo "E2E_PG_BIN=$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -n 1)" >> "$GITHUB_ENV"
+      # The e2e stack's throwaway Postgres (E2E_PG_BIN), not a service.
+      - uses: ./.github/actions/setup-postgres
       # build:e2e, then the harness and hosted projects.
       - run: npm run e2e -w @orbitutor/web
       - if: failure()
