@@ -25,7 +25,6 @@ function jsonError(status: number, error: string): Response {
 export const UNAUTHORIZED_MESSAGE = "Sign-in required.";
 
 /** Any route handler shape: `()`, `(request)`, `(request, context)`. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyRouteHandler = (...args: any[]) => Response | Promise<Response>;
 
 /** Wrap a route handler so, in hosted mode, it runs as the signed-in user.
