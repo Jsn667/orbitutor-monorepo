@@ -26,6 +26,7 @@ fs.mkdirSync(process.env.HOME, { recursive: true });
 fs.mkdirSync(process.env.LH_DATA_DIR, { recursive: true });
 fs.writeFileSync(process.env.LH_AUTH_FILE, "{}");
 
+await import("./helpers/hosted-hooks.ts"); // first: the server package hooks (src/server/hosted/hooks.ts)
 const { startTestDb } = await import("./helpers/hosted-pg.ts");
 const { startHostedSessions } = await import("./helpers/hosted-session.ts");
 const { USER_A, USER_B } = await import("../e2e/stack/mock-oidc.ts");

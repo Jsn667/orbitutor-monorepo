@@ -12,6 +12,7 @@ delete process.env.ORBITUTOR_HOSTED;
 delete process.env.LH_DESKTOP_SERVER; delete process.env.LH_DESKTOP_API_SECRET;
 test.after(() => fs.rmSync(data, { recursive: true, force: true }));
 
+await import("./helpers/hosted-hooks.ts"); // first: the server package hooks (src/server/hosted/hooks.ts)
 const capabilities = await import("../src/server/hosted/capabilities.ts");
 const { HOSTED_CAPABILITIES, HOSTED_ROUTE_GATES, DESKTOP_CAPABILITIES, capabilityStates, hostedRouteRefusal, isHostedCapabilityError } = capabilities;
 const { CAPABILITY_IDS, ALL_CAPABILITIES_ON } = await import("@orbitutor/ui/components/capabilities.tsx");

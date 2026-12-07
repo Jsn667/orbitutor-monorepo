@@ -14,8 +14,10 @@
  */
 import { createHash, randomBytes } from "node:crypto";
 import pg from "pg";
-import { bytesMatchMime, isAcceptedUpload, MAX_UPLOAD_BYTES, UPLOAD_TYPES, validUploadName } from "@orbitutor/server/lib/upload-types.ts";
+import { bytesMatchMime, isAcceptedUpload, MAX_UPLOAD_BYTES, UPLOAD_TYPES, validUploadName } from "@orbitutor/core/upload-types";
+import type { UploadedFile, UploadIntake } from "@orbitutor/server/server/upload-intake.ts";
 import { blobStore, PRESIGN_MAX_SECONDS, userKey } from "./blobs.ts";
+import { isHosted } from "./mode.ts";
 import { optionalEnv, requireEnv } from "./env.ts";
 import { UPLOAD_ID, uploadBlobKey, uploadReferencePath, writeUploadToScratch } from "./scratch.ts";
 import { requireUser } from "./user-context.ts";
@@ -178,3 +180,16 @@ export async function readReadyUploads(uploadIds: readonly string[], maxTotalByt
 	}
 	return out;
 }
+
+/** readReadyUploads as the import route reads it: names and bytes. */
+async function readReadyUploadFiles(uploadIds: readonly string[], maxTotalBytes: number): Promise<UploadedFile[] | "unknown" | "too-big"> {
+	const loaded = await readReadyUploads(uploadIds, maxTotalBytes);
+	return typeof loaded === "string" ? loaded : loaded.map(({ row, bytes }) => ({ name: row.name, bytes }));
+}
+
+/** The upload intake hooks.ts installs in the server package
+ * (`configureUploadIntake`, packages/server/HOOKS.md): hosted notes imports
+ * name ready uploads by id. Desktop: none (multipart bodies). */
+export const hostedUploadIntake: UploadIntake = {
+	reader: () => (isHosted() ? readReadyUploadFiles : undefined),
+};

@@ -46,7 +46,7 @@ import {
 	type LhMarkerMessage,
 } from "@orbitutor/core";
 import { emit } from "@orbitutor/core/events";
-import { tenantGlobal } from "../../../../apps/desktop/src/server/hosted/tenant.ts";
+import { registryState } from "../agent/registry-scope.ts";
 import type { ChatStore } from "@orbitutor/core/ports";
 import type { PiEngine } from "../agent/models.ts";
 import { runSubagent } from "../agent/subagents/pi-run.ts";
@@ -130,9 +130,9 @@ export interface CompactionDeps {
 interface CompactionState {
 	inFlight: Map<string, Promise<void>>;
 }
-/** Per user in hosted mode (hosted/tenant.ts). */
+/** Per registry scope, e.g. per user (agent/registry-scope.ts). */
 function state(): CompactionState {
-	return tenantGlobal<CompactionState>("__lhCompaction", () => ({ inFlight: new Map() }));
+	return registryState<CompactionState>("__lhCompaction", () => ({ inFlight: new Map() }));
 }
 
 /** Is a compaction running for this chat? (The client status event's

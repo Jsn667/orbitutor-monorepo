@@ -20,7 +20,7 @@ async function objectBody(request: Request): Promise<Record<string, unknown>> {
 	if (!body || typeof body !== "object" || Array.isArray(body)) throw new InputError("Expected a JSON object");
 	return body as Record<string, unknown>;
 }
-/** `hideDirectory` (hosted): the catalog omits the machine's plugins path. */
+/** `hideDirectory` (scoped runtimes): the catalog omits the machine's plugins path. */
 export function createPluginTransport(deps: { getHost(): Promise<PluginTransportHost>; directory: string; hideDirectory?: () => boolean }) {
 	const guarded = async (handle: () => Promise<Response>) => {
 		try { return await handle(); }

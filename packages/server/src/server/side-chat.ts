@@ -22,7 +22,7 @@ import { effectiveSettings, stores } from "./stores.ts";
 import { providerKeyPresent } from "./keys.ts";
 import { refreshConnectionCatalog } from "./model-catalog.ts";
 import { awaitCompaction } from "./compaction.ts";
-import { tenantLocal } from "../../../../apps/desktop/src/server/hosted/tenant.ts";
+import { registryLocal } from "../agent/registry-scope.ts";
 
 export type SideStreamEvent =
 	| { type: "thread"; thread: SideChatThread }
@@ -62,9 +62,9 @@ const runKey = (chatId: string, threadId: string) => `${chatId}\u0000${threadId}
 const encoder = new TextEncoder();
 
 export function createSideChatService(deps: SideChatDeps): SideChatService {
-	// Live runs. Per user in hosted mode (hosted/tenant.ts): another user's
+	// Live runs. Per user in hosted mode (agent/registry-scope.ts): another user's
 	// chatId/threadId never reaches a run.
-	const userRuns = tenantLocal(() => new Map<string, SideRun>());
+	const userRuns = registryLocal(() => new Map<string, SideRun>());
 	const announce = (chatId: string) => emit("side-chats-changed", { chatId });
 
 	function list(chatId: string) {

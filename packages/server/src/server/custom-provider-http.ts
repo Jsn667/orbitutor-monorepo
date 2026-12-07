@@ -2,7 +2,7 @@
  * credential-binding and optimistic-write boundaries. No secret reaches GET. */
 import { createHmac, randomBytes } from "node:crypto";
 import { normalizeBaseUrl, parseModelIds, sanitizeCustomModelOverrides, type CustomProviderSettings } from "@orbitutor/core/settings";
-import { stores } from "../../../../apps/desktop/src/server/hosted/active-stores.ts";
+import { stores } from "./active-stores.ts";
 import { customAuthState, customKeyAuthorized, persistCustomAuth } from "./custom-provider-auth.ts";
 import type { CustomAuthBinding } from "@orbitutor/core/custom-provider-auth";
 import { desktopAPIAuthorized } from "./desktop-access.ts";

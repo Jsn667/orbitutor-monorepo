@@ -19,8 +19,9 @@
  * `eachTenant`, using the last context that user's requests ran with.
  *
  * Anchored on globalThis: Next compiles route modules separately.
+ * Installed in the server package by hooks.ts (`hostedRegistryScope`).
  */
-import { configureRegistryScope } from "@orbitutor/server/agent/registry-scope.ts";
+import { globalRegistryState, type RegistryScope } from "@orbitutor/server/agent/registry-scope.ts";
 import { isHosted } from "./mode.ts";
 import { requireUser, runAsUser, type UserContext } from "./user-context.ts";
 
@@ -48,8 +49,7 @@ function userSlot<T>(key: SlotKey, create: () => T): T {
  * current user's instance when hosted. */
 export function tenantGlobal<T>(key: string | symbol, create: () => T): T {
 	if (isHosted()) return userSlot(key, create);
-	const g = globalThis as unknown as Record<string | symbol, T | undefined>;
-	return (g[key] ??= create());
+	return globalRegistryState(key, create);
 }
 
 /** Closure-held per-user state for one service instance (for example the
@@ -89,6 +89,12 @@ export function dropTenantState(userId: string): void {
 	registry.contexts.delete(userId);
 }
 
-// The agent layer's registries (job aborts, extraction runs, worker
-// admission) resolve through the same per-user state.
-configureRegistryScope({ state: tenantGlobal, scoped: isHosted });
+/** The registry scope hooks.ts installs in the server package
+ * (`configureRegistryScope`, packages/server/HOOKS.md): every server and
+ * agent registry resolves through the per-user state above. */
+export const hostedRegistryScope: RegistryScope = {
+	state: tenantGlobal,
+	scoped: isHosted,
+	local: (token, create) => userSlot(token, create),
+	each: eachTenant,
+};

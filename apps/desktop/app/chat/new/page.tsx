@@ -1,5 +1,6 @@
 import { NewSessionPage } from "@orbitutor/ui/pages/new-session.tsx";
-import { readSettingsRecord, withPageUser } from "@orbitutor/server/server/index.ts";
+import { readSettingsRecord } from "@orbitutor/server/server/index.ts";
+import { withPageUser } from "../../../src/server/hosted/index.ts";
 
 export const dynamic = "force-dynamic";
 

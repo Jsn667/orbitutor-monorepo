@@ -21,7 +21,6 @@
 
 import { extractionStatuses, type ExtractionPhase } from "../agent/subagents/extraction.ts";
 import { stores } from "./stores.ts";
-import { isHosted } from "../../../../apps/desktop/src/server/hosted/mode.ts";
 import { graphRevision } from "./graph.ts";
 import { catalogContextLimits } from "./model-catalog.ts";
 import { listJobs } from "./jobs.ts";
@@ -129,15 +128,5 @@ export function activityFeed(): {
 	};
 }
 
-/** The abort route's ownership gate for chat-keyed activity (kind "turn" or
- *  "extraction"). Desktop: always true (one learner; the route's outcomes
- *  are unchanged). Hosted: true only for the signed-in user's chat or notes
- *  source, or a run in that user's own extraction registry — another user's
- *  id answers 404, exactly like an id that never existed. */
-export function activityTargetOwned(kind: "turn" | "extraction", id: string): boolean {
-	if (!isHosted()) return true;
-	if (chatStore.getChat(id)) return true;
-	if (kind === "turn") return false;
-	if (extractionStatuses().some((run) => run.chatId === id)) return true;
-	return stores.graphStore.readSources().some((source) => source.id === id);
-}
+// The abort route's ownership gate (installed by the app, ownership-gates.ts).
+export { activityTargetOwned } from "./ownership-gates.ts";

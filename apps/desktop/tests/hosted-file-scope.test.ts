@@ -23,6 +23,7 @@ const outside = path.join(directory, "outside");
 fs.mkdirSync(outside);
 fs.writeFileSync(path.join(outside, "secret.txt"), "outside the scratch dir");
 
+await import("./helpers/hosted-hooks.ts"); // first: the server package hooks (src/server/hosted/hooks.ts)
 const { setFileAccessPolicy } = await import("@orbitutor/server/agent/tools/file-access.ts");
 const { resolveSourcePath } = await import("@orbitutor/server/agent/tools/fs-shared.ts");
 const { readTool } = await import("@orbitutor/server/agent/tools/read.ts");

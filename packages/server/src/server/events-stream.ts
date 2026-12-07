@@ -28,20 +28,13 @@
  * ui-stream subscribe() pattern.
  */
 import { subscribe, type EventMeta, type ServerEvent } from "@orbitutor/core/events";
-import { deliverableTo, ensureHostedEventScope } from "../../../../apps/desktop/src/server/hosted/event-scope.ts";
-import { isHosted } from "../../../../apps/desktop/src/server/hosted/mode.ts";
-import { hostedSseResponse } from "../../../../apps/desktop/src/server/hosted/sse.ts";
-import { requireUser } from "../../../../apps/desktop/src/server/hosted/user-context.ts";
+import { eventSubscriber } from "./stream-scope.ts";
 
-/** One window's subscription as an SSE Response. Hosted mode: only the
- *  signed-in user's events (hosted/event-scope.ts); with no user context
- *  this throws before any stream exists. */
+/** One window's subscription as an SSE Response. With an installed stream
+ *  scope (stream-scope.ts): only the events its subscriber accepts; the
+ *  scope may throw (no request context) before any stream exists. */
 export function eventsResponse(): Response {
-	let userId: string | undefined;
-	if (isHosted()) {
-		userId = requireUser().userId;
-		ensureHostedEventScope();
-	}
+	const subscriber = eventSubscriber();
 	const encoder = new TextEncoder();
 	let teardown: (() => void) | undefined;
 	const stream = new ReadableStream<Uint8Array>({
@@ -72,12 +65,12 @@ export function eventsResponse(): Response {
 			// construction and subscription (single-threaded — the same
 			// attach-then-replay law as ui-stream's subscribe()).
 			unsubscribe = subscribe((event: ServerEvent, meta: EventMeta) => {
-				if (userId !== undefined && !deliverableTo(userId, event, meta)) return;
+				if (subscriber !== undefined && !subscriber.accepts(event, meta)) return;
 				const { type, ...payload } = event;
 				frame(`event: ${type}\ndata: ${JSON.stringify(payload)}\n\n`);
 			});
-			// Hosted: hostedSseResponse pings every 15 s instead.
-			if (userId === undefined) heartbeat = setInterval(() => frame(": ping\n\n"), 25_000);
+			// A scoped subscriber's response wrapper pings instead.
+			if (subscriber === undefined) heartbeat = setInterval(() => frame(": ping\n\n"), 25_000);
 			// Write once now: the server sends the headers with the first bytes,
 			// so the client sees the channel open at once, not at the first ping.
 			frame(": open\n\n");
@@ -97,6 +90,5 @@ export function eventsResponse(): Response {
 			"X-Accel-Buffering": "no",
 		},
 	});
-	// Hosted: 15 s pings, closed by the drain (hosted/sse.ts).
-	return userId === undefined ? response : hostedSseResponse(userId, response);
+	return subscriber === undefined ? response : subscriber.respond(response);
 }

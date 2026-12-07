@@ -1,5 +1,5 @@
 /**
- * WS9: demo-builder browser checks in hosted mode (headless-hosted.ts).
+ * WS9: demo-builder browser checks in hosted mode (src/server/hosted/demo-checks.ts).
  *
  * Part 1 mocks puppeteer's launch (no browser): executable, flags, sandbox
  * refusal, isolation options, the concurrency cap, per-user fairness and the
@@ -19,6 +19,7 @@ import * as path from "node:path";
 import { setImmediate } from "node:timers/promises";
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import puppeteer from "puppeteer-core";
+import "./helpers/hosted-hooks.ts"; // first: the server package hooks (src/server/hosted/hooks.ts)
 import { configureRegistryScope } from "@orbitutor/server/agent/registry-scope.ts";
 import { realHeadless } from "@orbitutor/server/agent/subagents/headless.ts";
 import {
@@ -34,7 +35,7 @@ import {
 	hostedChromiumArgs,
 	hostedChromiumEnv,
 	isHostedPageRequestAllowed,
-} from "@orbitutor/server/agent/subagents/headless-hosted.ts";
+} from "../src/server/hosted/demo-checks.ts";
 
 // ─── A per-user registry scope (as src/server/hosted/tenant.ts installs) ─────
 

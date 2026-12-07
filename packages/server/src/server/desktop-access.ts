@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
-import { hostedCsrfRefusal } from "../../../../apps/desktop/src/server/hosted/request-guards.ts";
+import { hook } from "../lib/hook.ts";
 
 /** Browser-only mode: `next dev` / `next start` without the desktop shell's
  * per-launch secret. */
@@ -55,14 +55,29 @@ export function browserHostAllowed(host: string | null, env: Record<string, stri
 	return allowed.includes(hostname);
 }
 
-/** Shared by Proxy and the streamed document route that deliberately bypasses
- * Proxy's truncated body clone. Check before any route-specific work. Hosted
- * mode (the web app) has no desktop capability or Host allowlist: only its
- * CSRF gate applies; sessions are checked by withUser. */
-export function apiRequestRefusal(request: Request, env: Record<string, string | undefined> = process.env): string | undefined {
-	if (env.ORBITUTOR_HOSTED === "1") return hostedCsrfRefusal(request, env);
+type Env = Record<string, string | undefined>;
+
+/** The desktop API policy: the trusted window's capability, or the
+ * browser-only Host and cross-site checks. */
+export function desktopApiRequestRefusal(request: Request, env: Env = process.env): string | undefined {
 	if (browserOnlyMode(env)) return browserAPIRefusal(request, env);
 	if (!desktopAPIAuthorized(request.headers, env)) return "Desktop API access requires the trusted OrbiTutor window.";
+}
+
+const policy = hook<(request: Request, env: Env) => string | undefined>("api-request-policy", desktopApiRequestRefusal);
+
+/** Install (or with `undefined` remove) the app's API request policy
+ * (HOOKS.md, group 8): for example a CSRF gate only, when sessions are
+ * checked by the route wrapper instead of a desktop capability. */
+export function configureApiRequestPolicy(refusal: ((request: Request, env: Env) => string | undefined) | undefined): void {
+	policy.set(refusal);
+}
+
+/** Shared by Proxy and the streamed document route that deliberately bypasses
+ * Proxy's truncated body clone. Check before any route-specific work. The
+ * installed policy decides (default: the desktop policy above). */
+export function apiRequestRefusal(request: Request, env: Env = process.env): string | undefined {
+	return policy.get()(request, env);
 }
 
 const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);

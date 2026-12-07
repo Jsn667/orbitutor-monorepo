@@ -3,7 +3,7 @@ import * as path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { serverResource } from "#server/resources.ts";
-import { hostedCapabilityOn } from "../../../../apps/desktop/src/server/hosted/capabilities.ts";
+import { capabilityOn } from "../capabilities.ts";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { PLUGIN_ID_PATTERN, parsePluginManifest } from "@orbitutor/core/plugins";
 import { validatePluginSchema } from "@orbitutor/core/plugin-validation";
@@ -16,7 +16,7 @@ import type { PluginAgentKind, PluginBackendContext, PluginBackendModule, Plugin
 import type { PluginAgentService } from "@orbitutor/core/plugin-agents";
 import type { PluginWorkerService } from "@orbitutor/core/plugin-workers";
 import type { ServerEvent } from "@orbitutor/core/events";
-import { safePluginDataDirectory } from "../../../../apps/desktop/src/server/hosted/active-stores.ts";
+import { safePluginDataDirectory } from "./active-stores.ts";
 
 /** Expected host/transport failure. Exceptions thrown by plugin handlers stay ordinary 500 errors. */
 export class PluginHostError extends Error {
@@ -354,7 +354,7 @@ export function createPluginHost(deps: PluginHostDependencies) {
 		const installationErrors = deps.installationErrors ?? {};
 		const failed = (id: string) => Object.hasOwn(installationErrors, id);
 		// The web app never reads or loads community packages (WS7): Core only.
-		const community = hostedCapabilityOn("communityPlugins");
+		const community = capabilityOn("communityPlugins");
 		const communityIds = !community ? [] : fs.readdirSync(/* turbopackIgnore: true */ directory).filter(id => {
 			const stat = fs.lstatSync(path.join(/* turbopackIgnore: true */ directory, id));
 			return stat.isDirectory() || stat.isSymbolicLink();

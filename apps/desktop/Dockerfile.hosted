@@ -64,7 +64,7 @@ RUN test -d .next/standalone/node_modules/@resvg/resvg-js-linux-x64-gnu \
 FROM ${NODE_IMAGE} AS runtime
 
 # chromium: puppeteer-core's browser for the demo builder checks (WS9,
-# src/agent/subagents/headless-hosted.ts). The server starts the real binary,
+# src/server/hosted/demo-checks.ts). The server starts the real binary,
 # /usr/lib/chromium/chromium, not Debian's /usr/bin/chromium wrapper, which
 # adds the flags in /etc/chromium.d (remote extensions, GPU rasterization)
 # out of the server's sight. Chromium runs as the server's user: a separate

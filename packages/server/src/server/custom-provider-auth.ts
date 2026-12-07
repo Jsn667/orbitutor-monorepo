@@ -4,8 +4,8 @@ import { CUSTOM_PROVIDER } from "@orbitutor/core/auth-keys";
 import { authEnvRecord } from "@orbitutor/core/auth-env";
 import { customBindingMatches, type CustomAuthBinding } from "@orbitutor/core/custom-provider-auth";
 import type { CustomProviderSettings } from "@orbitutor/core/settings";
-import { stores } from "../../../../apps/desktop/src/server/hosted/active-stores.ts";
-import { isHosted } from "../../../../apps/desktop/src/server/hosted/mode.ts";
+import { stores } from "./active-stores.ts";
+import { processEnvKeys } from "./key-source.ts";
 
 export interface CustomAuthState {
 	readable: boolean;
@@ -23,8 +23,8 @@ export function customAuthState(inspectKey = false, requiredConfig?: CustomProvi
 		if (!inspectKey || (requiredConfig && !customBindingMatches(requiredConfig, snapshot.binding))) return result;
 		result.fileKey = snapshot.fileKey();
 		const record = authEnvRecord();
-		// Hosted: the user's stored key only, never the process environment.
-		const envKey = !isHosted() && process.env.LH_IGNORE_ENV_KEYS !== "1" && record.realEnv.has(CUSTOM_PROVIDER.envVar) ? process.env[CUSTOM_PROVIDER.envVar] : undefined;
+		// Keys from the stores only (key-source.ts): never the process environment.
+		const envKey = processEnvKeys() && process.env.LH_IGNORE_ENV_KEYS !== "1" && record.realEnv.has(CUSTOM_PROVIDER.envVar) ? process.env[CUSTOM_PROVIDER.envVar] : undefined;
 		result.source = envKey !== undefined ? "env" : result.fileKey !== undefined ? "file" : "none";
 		result.key = (envKey ?? result.fileKey)?.trim() || undefined;
 		return result;
@@ -37,7 +37,7 @@ export function customKeyAuthorized(cp: CustomProviderSettings | undefined, stat
  * does not rely on this compatibility mirror, including after a failed write. */
 export function persistCustomAuth(binding: CustomAuthBinding | undefined, fileKey: string | undefined): void {
 	stores.customAuthStore.writeCustomAuth(binding, fileKey);
-	if (isHosted()) return; // per-user keys are never reflected into process.env
+	if (!processEnvKeys()) return; // store-only keys are never reflected into process.env
 	const record = authEnvRecord();
 	if (!record.realEnv.has(CUSTOM_PROVIDER.envVar)) {
 		if (fileKey === undefined) { delete process.env[CUSTOM_PROVIDER.envVar]; record.fillGap.delete(CUSTOM_PROVIDER.envVar); }

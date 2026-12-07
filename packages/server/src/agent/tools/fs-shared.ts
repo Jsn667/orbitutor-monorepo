@@ -3,7 +3,7 @@ import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import { AUTH_FILE } from "#server/config.ts";
-import { comparisonPath, guardSourcePath, hostedMode, isWithin, realSourcePath as realOrMissing, resolvePolicy, type ResolvedFileAccessPolicy } from "./file-access.ts";
+import { comparisonPath, fileScopeRequired, guardSourcePath, isWithin, realSourcePath as realOrMissing, resolvePolicy, type ResolvedFileAccessPolicy } from "./file-access.ts";
 
 /**
  * Shared plumbing for the learner-filesystem tools (ls / find / grep) —
@@ -181,12 +181,12 @@ function checkedSourcePath(absolute: string, denied: (absolute: string) => boole
  *  These path checks are not protection against a hostile concurrent OS user. */
 export function resolveSourcePath(p?: string, policy?: ResolvedFileAccessPolicy): string {
 	// Desktop keeps its original order (named denials before the policy read).
-	const resolved = policy ?? (hostedMode() ? resolvePolicy() : undefined);
+	const resolved = policy ?? (fileScopeRequired() ? resolvePolicy() : undefined);
 	if (resolved?.scope !== undefined) return resolveScopedPath(p, resolved.scope);
 	return resolveHomePath(p, resolved);
 }
 
-/** Hosted mode (WS6): the user's scratch dir is the only root. `~` and
+/** A scoped policy (file-access.ts `scope`): the scope is the only root. `~` and
  * relative paths mean the scope; `..` segments, absolute paths outside it,
  * and symlinks that lead out of it are refused. */
 function resolveScopedPath(p: string | undefined, scope: string): string {

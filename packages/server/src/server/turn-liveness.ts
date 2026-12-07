@@ -23,21 +23,21 @@
 
 import { emit } from "@orbitutor/core/events";
 import { clearTurnFailure } from "./turn-runs.ts";
-import { tenantGlobal } from "../../../../apps/desktop/src/server/hosted/tenant.ts";
+import { registryState } from "../agent/registry-scope.ts";
 
 interface TurnOwner {
 	token: object;
 	preparing: boolean;
 }
 
-// Hosted mode: one pair of maps per user (hosted/tenant.ts), resolved per
+// Hosted mode: one pair of maps per user (agent/registry-scope.ts), resolved per
 // call — never captured at import, when no user is current.
 function registry(): Map<string, number> {
-	return tenantGlobal("__lhTurnRegistry", () => new Map<string, number>());
+	return registryState("__lhTurnRegistry", () => new Map<string, number>());
 }
 
 function owners(): Map<string, TurnOwner> {
-	return tenantGlobal("__lhTurnOwners", () => new Map<string, TurnOwner>());
+	return registryState("__lhTurnOwners", () => new Map<string, TurnOwner>());
 }
 
 const MAX_TURN_MS = 30 * 60_000;
