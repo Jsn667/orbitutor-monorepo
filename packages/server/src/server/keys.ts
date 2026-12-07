@@ -55,7 +55,7 @@ import {
 import { stores } from "../../../../apps/desktop/src/server/hosted/active-stores.ts";
 import { isHosted } from "../../../../apps/desktop/src/server/hosted/mode.ts";
 import { installHostedSecrets } from "../../../../apps/desktop/src/server/hosted/secrets.ts";
-import { isSubscriptionProvider, subscriptionConnected } from "../agent/subscription-connections.ts";
+import { isSubscriptionProvider, subscriptionConnected } from "../agent/subscription-providers.ts";
 import { customProviderAvailable, installCustomProviderSource } from "./custom-provider.ts";
 import { extensionProviderAvailable, isExtensionProvider } from "../agent/provider-extensions.ts";
 import { CUSTOM_AUTH_BINDING } from "@orbitutor/core/custom-provider-auth";

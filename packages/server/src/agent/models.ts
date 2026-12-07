@@ -17,12 +17,9 @@ import { type ModelRole } from "#server/config.ts";
 import { DEFAULT_THINKING_ORDER } from "@orbitutor/core/settings";
 import { AUTH_PROVIDER_ENV_VARS, AUTH_PROVIDER_KEYS } from "@orbitutor/core/auth-keys";
 import { appInfo, type AppInfo } from "#server/app-info.ts";
-import { chatGPTModel } from "./chatgpt-bridge.ts";
-import { chatGPTStream } from "./chatgpt-stream.ts";
-import type { ChatGPTDispatchLifecycle } from "./chatgpt-request-cycle.ts";
+import type { SubscriptionDispatchLifecycle as ChatGPTDispatchLifecycle } from "./subscription-request-cycle.ts";
 import { providerExtensions } from "./provider-extensions.ts";
-import { nativeSubscriptionId, nativeSubscriptionModel } from "./subscription-bridge.ts";
-import { nativeSubscriptionStream } from "./subscription-stream.ts";
+import { isSubscriptionProvider, subscriptionModel, subscriptionStream } from "./subscription-providers.ts";
 
 /** App identity is immutable and shared by Models and every native Agent.
  * Agent's default Pi attribution otherwise overrides the Models identity.
@@ -255,8 +252,9 @@ function defaultThinkingLevel(model: Model<Api>): ThinkingLevel {
  *  hardcodes OpenRouter's. */
 export function piEngineForSpec(spec: ResolvedModelSpec, background: boolean | (() => boolean) = true, lifecycle?: ChatGPTDispatchLifecycle, cacheRetention?: () => CacheRetention | undefined): PiEngine {
 	const models: Models = piModels();
-	const nativeId = nativeSubscriptionId(spec.provider);
-	const registeredModel = spec.provider === "chatgpt" ? chatGPTModel(spec.id) : nativeId ? nativeSubscriptionModel(spec.provider, spec.id) : models.getModel(spec.provider, spec.id);
+	// Subscription logins (ChatGPT plan, native subscriptions): the app's connections.
+	const subscription = isSubscriptionProvider(spec.provider);
+	const registeredModel = subscription ? subscriptionModel(spec.provider, spec.id) : models.getModel(spec.provider, spec.id);
 	const custom = providerSource?.isCustom(spec.provider) ?? false;
 	// Custom endpoint owners authorize image attempts independently of sparse
 	// discovery metadata. Never promote the registered/catalog capabilities.
@@ -303,7 +301,7 @@ export function piEngineForSpec(spec: ResolvedModelSpec, background: boolean | (
 				return current.streamSimple(permitImages(currentModel), context, { ...requestOptions, reasoning: currentLevel === "off" ? undefined : currentLevel });
 			}
 			const purpose = typeof background === "function" ? background : () => background;
-			const stream = spec.provider === "chatgpt" ? chatGPTStream(purpose, lifecycle) : nativeId ? nativeSubscriptionStream(models.getProvider(nativeId)!, purpose, lifecycle) : models.streamSimple.bind(models);
+			const stream = subscription ? subscriptionStream(spec.provider, models, purpose, lifecycle) : models.streamSimple.bind(models);
 			// Direct Anthropic auth is resolved per request. Keep full replay: Pi's
 			// message-thread fingerprint does not include that rotating credential.
 			const wireModel = requestModel.provider === "anthropic" && requestModel.api === "anthropic-messages"

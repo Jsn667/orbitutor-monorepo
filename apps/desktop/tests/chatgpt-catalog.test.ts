@@ -1,8 +1,11 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { piModels } from "../src/agent/models.ts";
-import { refreshConnectionCatalog } from "../src/server/model-catalog.ts";
+import { piModels } from "@orbitutor/server/agent/models.ts";
+import { refreshConnectionCatalog } from "@orbitutor/server/server/model-catalog.ts";
 import { refreshChatGPTModels, chatGPTModels, chatGPTStatus, chatGPTScope, chatGPTScopeCurrent, chatGPTLease, chatGPTAbortController } from "../src/agent/chatgpt-bridge.ts";
+// The desktop boot installs the subscription connections (after LH_DATA_DIR is set).
+const { bootDesktop } = await import("../src/server/boot.ts");
+bootDesktop();
 const send = Object.getOwnPropertyDescriptor(process, "send"), connected = Object.getOwnPropertyDescriptor(process, "connected");
 const desktopMarker = process.env.LH_DESKTOP_SERVER, desktopSecret = process.env.LH_DESKTOP_API_SECRET, desktopIPC = process.env.LH_DESKTOP_IPC;
 const pending: any[] = [];

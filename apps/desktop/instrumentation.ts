@@ -7,6 +7,10 @@ export async function register() {
 		// the same registrations, so its behaviour is unchanged.
 		const { bootDesktop } = await import("./src/server/boot.ts");
 		bootDesktop();
+		// The web/dev ChatGPT/subscription owner installs itself as the
+		// subscription runtime when loaded (inert under the Electron shell and
+		// in hosted mode, webSubscriptionsEnabled).
+		await import("./src/server/web-subscriptions.ts");
 		if (process.env.ORBITUTOR_HOSTED === "1") {
 			// Hosted: every seam is configured in one place (boot checks, the
 			// user-data loader, the lifecycle, the drain). No user exists at

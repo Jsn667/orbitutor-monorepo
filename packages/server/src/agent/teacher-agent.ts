@@ -24,7 +24,7 @@ import { quizInputObject, quizInputProblems } from "@orbitutor/core/question-cor
 import { QUESTION_TOOLS, TOGGLEABLE_TOOLS, type EnabledTools } from "@orbitutor/core/pending";
 import type { PluginToolContext } from "@orbitutor/core/plugins";
 import { toLlmMessages, nativeInputCause, PRACTICE_PROBLEM_TOOL } from "@orbitutor/core/native-messages";
-import type { ChatGPTRequestCycle } from "./chatgpt-request-cycle.ts";
+import type { SubscriptionRequestCycle as ChatGPTRequestCycle } from "./subscription-request-cycle.ts";
 import { usageWasAdmitted } from "./subscription-request-cycle.ts";
 import { PluginQuestionLedger, type NativePluginQuestionContribution } from "./plugin-question-tools.ts";
 

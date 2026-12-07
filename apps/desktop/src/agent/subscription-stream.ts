@@ -3,19 +3,11 @@ import { AssistantMessageEventStream } from "@earendil-works/pi-ai/utils/event-s
 import { transformMessages } from "@earendil-works/pi-ai/api/transform-messages";
 import { NATIVE_SUBSCRIPTIONS, type NativeSubscriptionScope } from "@orbitutor/core/contracts/subscriptions";
 import { nativeSubscriptionId, nativeSubscriptionBackgroundAllowed, subscriptionScope, subscriptionScopeCurrent, subscriptionAdmissionScope, subscriptionLease, subscriptionAbortController, subscriptionDenial } from "./subscription-bridge.ts";
-import { markUnadmittedUsage, type SubscriptionDispatchLifecycle } from "./subscription-request-cycle.ts";
-import { capturePreparedBackgroundPayload } from "./background-capture.ts";
+import { markUnadmittedUsage, type SubscriptionDispatchLifecycle } from "@orbitutor/server/agent/subscription-request-cycle.ts";
+import { capturePreparedBackgroundPayload } from "@orbitutor/server/agent/background-capture.ts";
+import { nativeSubscriptionError } from "@orbitutor/server/agent/subscription-providers.ts";
+export { nativeSubscriptionError };
 
-export function nativeSubscriptionError(provider: string, message: string): string {
-	const label = NATIVE_SUBSCRIPTIONS.find((p) => p.logicalId === provider)?.label ?? "Subscription";
-	const suffix = " No API-key fallback was used.";
-	if (/background/i.test(message)) return `${label} background use is off in this app. Enable it in Providers to run this work.${suffix}`;
-	if (/quota|429|limit/i.test(message)) return `${label} usage limit reached. Check your provider account and try again later.${suffix}`;
-	if (/expired|invalid_grant|401|refresh/i.test(message)) return `${label} authorization could not be refreshed. Retry or reconnect in Providers.${suffix}`;
-	if (/cancel|abort|closed|disconnect/i.test(message)) return `${label} request cancelled or connection closed.${suffix}`;
-	if (/catalog|model|stale|changed/i.test(message)) return `The selected ${label} model or connection is unavailable. Refresh Providers and explicitly choose an available model.${suffix}`;
-	return `${label} request failed. Check the connection, account access and provider limits, then retry.${suffix}`;
-}
 export function subscriptionHistory(context: TranscriptContext, logical: Model<Api>, nativeId: string): TranscriptContext {
 	const messages = transformMessages(context.messages, logical);
 	return { ...context, messages: messages.map((message) => message.role === "assistant" && message.provider === logical.provider ? { ...message, provider: nativeId } : message) };

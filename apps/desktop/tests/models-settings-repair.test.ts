@@ -21,11 +21,14 @@ process.env.LH_DESKTOP_API_SECRET = "d".repeat(64);
 process.env.LH_DESKTOP_IPC = "1";
 Object.defineProperty(process, "connected", { configurable: true, value: true });
 
-const { piModels, piEngineForSpec } = await import("../src/agent/models.ts");
+// The desktop boot installs the subscription connections (after LH_DATA_DIR is set).
+const { bootDesktop } = await import("../src/server/boot.ts");
+bootDesktop();
+const { piModels, piEngineForSpec } = await import("@orbitutor/server/agent/models.ts");
 const { refreshSubscriptionModels } = await import("../src/agent/subscription-bridge.ts");
-const { modelCatalog, validateModelsSettings } = await import("../src/server/model-catalog.ts");
-const { readSettings: readSettingsRecord, writeSettings: writeSettingsRecord } = await import("../src/store/settings.ts");
-const { PUT } = await import("#server/routes/settings/[section].ts");
+const { modelCatalog, validateModelsSettings } = await import("@orbitutor/server/server/model-catalog.ts");
+const { readSettings: readSettingsRecord, writeSettings: writeSettingsRecord } = await import("@orbitutor/server/store/settings.ts");
+const { PUT } = await import("@orbitutor/server/routes/settings/[section].ts");
 const { clampThinkingLevel, normalizeContext } = await import("@earendil-works/pi-ai");
 const native = piModels().getModels("github-copilot")[0]!;
 const copilot = { provider: "github-copilot-subscription", id: native.id };

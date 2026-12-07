@@ -6,7 +6,7 @@ interface Runtime {
 	request?: <T>(channel: SubscriptionRuntimeChannel, op: string, fields: Record<string, unknown>) => Promise<T>;
 	listeners: Map<SubscriptionRuntimeChannel, Set<(packet: SubscriptionRuntimePacket) => void>>;
 }
-import { hostedCapabilityOn } from "../../../../apps/desktop/src/server/hosted/capabilities.ts";
+import { hostedCapabilityOn } from "../server/hosted/capabilities.ts";
 const KEY = Symbol.for("lh.webSubscriptionRuntime");
 function runtime(): Runtime {
 	const global = globalThis as typeof globalThis & { [KEY]?: Runtime };

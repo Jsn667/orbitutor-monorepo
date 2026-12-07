@@ -15,7 +15,7 @@ import { COMPACTION_RESERVE_TOKENS } from "@orbitutor/core/compaction";
 import { resolveSideQuestionSpec } from "@orbitutor/core/settings-resolution";
 import { modelsNotConfigured, providerKeyMissing as providerKeyMissingEnvelope } from "@orbitutor/core/settings";
 import { piEngineForSpec, type PiEngine } from "../agent/models.ts";
-import { isSubscriptionProvider } from "../agent/subscription-connections.ts";
+import { isSubscriptionProvider } from "../agent/subscription-providers.ts";
 import { usageWasAdmitted } from "../agent/subscription-request-cycle.ts";
 import { composeSideChatInstructions, streamSideAnswer } from "../agent/side-chat.ts";
 import { effectiveSettings, stores } from "./stores.ts";

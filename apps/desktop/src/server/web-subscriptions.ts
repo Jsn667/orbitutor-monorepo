@@ -12,9 +12,9 @@ import { subscriptionControl } from "../../electron/subscription-ipc.cjs";
 import { emit } from "@orbitutor/core/events";
 import type { ChatGPTStatus } from "@orbitutor/core/contracts/chatgpt";
 import type { NativeSubscriptionSnapshot } from "@orbitutor/core/contracts/subscriptions";
-import { configureWebSubscriptionRuntime, publishWebSubscriptionPacket, webSubscriptionsEnabled, type SubscriptionRuntimeChannel as Channel, type SubscriptionRuntimePacket as Packet } from "@orbitutor/server/agent/subscription-runtime.ts";
+import { configureWebSubscriptionRuntime, publishWebSubscriptionPacket, webSubscriptionsEnabled, type SubscriptionRuntimeChannel as Channel, type SubscriptionRuntimePacket as Packet } from "../agent/subscription-runtime.ts";
 import { assertHostedCapability, type CapabilityId } from "./hosted/capabilities.ts";
-export { webSubscriptionsEnabled } from "@orbitutor/server/agent/subscription-runtime.ts";
+export { webSubscriptionsEnabled } from "../agent/subscription-runtime.ts";
 /** Each provider's hosted capability (WS7): the owner refuses per provider
  * even if the runtime switch is ever enabled for another one. */
 function subscriptionCapability(providerId: string): CapabilityId {

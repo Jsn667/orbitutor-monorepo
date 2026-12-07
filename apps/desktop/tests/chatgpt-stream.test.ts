@@ -5,10 +5,13 @@ import { Type } from "typebox";
 import * as fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { backgroundCaptureDir, backgroundCaptureStream, createBackgroundCapture } from "../src/agent/background-capture.ts";
-import { piModels, piEngineForSpec } from "../src/agent/models.ts";
+import { backgroundCaptureDir, backgroundCaptureStream, createBackgroundCapture } from "@orbitutor/server/agent/background-capture.ts";
+import { piModels, piEngineForSpec } from "@orbitutor/server/agent/models.ts";
 import { chatGPTAbortController, chatGPTModels, refreshChatGPTModels } from "../src/agent/chatgpt-bridge.ts";
 import { chatGPTHistory, chatGPTPayload } from "../src/agent/chatgpt-stream.ts";
+// The desktop boot installs the subscription connections (after LH_DATA_DIR is set).
+const { bootDesktop } = await import("../src/server/boot.ts");
+bootDesktop();
 
 const originalSend = Object.getOwnPropertyDescriptor(process, "send");
 const originalConnected = Object.getOwnPropertyDescriptor(process, "connected");
@@ -140,7 +143,7 @@ test("payload sanitizer omits unsupported fields and rejects unsupported hosted 
 });
 
 test("native identity/session/cache/fetch and awaited caller observers survive enforcement; terminal outcome exactly once", async () => {
-	const { appIdentity } = await import("../src/agent/models.ts");
+	const { appIdentity } = await import("@orbitutor/server/agent/models.ts");
 	const engine = piEngineForSpec({ provider: "chatgpt", id: model.id }, false);
 	let headers = new Headers(), payload: any, observed = 0, responses = 0, delegated = 0;
 	responseEvents = [complete()];
