@@ -48,7 +48,6 @@
 		"/api/plugins/[id]/assets/[...file]",
 		"/api/plugins/[id]/call",
 		"/api/plugins/[id]/documents/markdown",
-		"/api/runtime-check",
 		"/api/search",
 		"/api/settings",
 		"/api/settings/[section]",
@@ -58,5 +57,7 @@
 		"/api/themes",
 		"/api/themes/[id]"
 	],
-	"exclude": {}
+	"exclude": {
+		"/api/runtime-check": "Diagnostic from the restructure spike: it shows server folder paths, so it is not served to web users."
+	}
 }

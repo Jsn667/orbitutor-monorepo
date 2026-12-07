@@ -9,6 +9,7 @@ import { ServerEventsProvider } from "@orbitutor/ui/components/server-events.tsx
 import { AppearanceProvider } from "@orbitutor/ui/components/settings/appearance.tsx";
 import { PluginsProvider } from "@orbitutor/ui/components/plugins.tsx";
 import { CapabilitiesProvider } from "@orbitutor/ui/components/capabilities.tsx";
+import { UploadsProbe } from "@orbitutor/ui/components/uploads-probe.tsx";
 import { HostedProvider } from "../components/hosted-context.tsx";
 import { HostedAppFacts } from "../components/hosted-app-facts.tsx";
 import { defaultThemeBoot, readThemeBoot } from "@orbitutor/server/server/index.ts";
@@ -60,6 +61,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 			// The notification channel rides OUTSIDE everything: sidebar, dock,
 			// and pages all subscribe as the polls retire (push S3, 2026-10-02).
 			<ServerEventsProvider>
+				{/* Turns on browser uploads (attach button, drop zone, notes import). */}
+				<UploadsProbe />
 				<PluginsProvider>
 					<AppearanceProvider initialAppearance={appearance} initialTheme={theme}>
 						<SidebarProvider>
