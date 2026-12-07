@@ -5,7 +5,7 @@
  * Not found outside hosted mode.
  */
 
-import { handleAccountExport, isHosted, withUser } from "@/src/server";
+import { handleAccountExport, isHosted, withUser } from "@orbitutor/server/server/index.ts";
 
 export const dynamic = "force-dynamic";
 

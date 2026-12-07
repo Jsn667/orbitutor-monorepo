@@ -21,7 +21,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { startMockOidc, USER_A, type MockOidc } from "../e2e/stack/mock-oidc.ts";
-import { startFakeProvider, type FakeProvider } from "../tests/helpers/fake-openai-provider.ts";
+import { startFakeProvider, type FakeProvider } from "@orbitutor/server/testing/helpers/fake-openai-provider.ts";
 import { isolatedEnv } from "../tests/helpers/next-dev-server.ts";
 
 const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");

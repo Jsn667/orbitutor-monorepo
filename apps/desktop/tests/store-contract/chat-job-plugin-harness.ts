@@ -18,7 +18,7 @@ import type { ChatStore, JobStore } from "@orbitutor/core/ports";
 import type { Stores } from "../../src/server/hosted/active-stores.ts";
 import type { UserData } from "../../src/server/hosted/user-data.ts";
 import type { BlobPort } from "../../src/store/pg/types.ts";
-import type { CorePluginDataLocation } from "../../src/store/plugin-data-paths.ts";
+import type { CorePluginDataLocation } from "@orbitutor/server/store/plugin-data-paths.ts";
 import type { TestDb } from "../helpers/hosted-pg.ts";
 
 export const CONTRACT_CORE_PLUGIN_IDS = ["fixture-core", "other-core"] as const;

@@ -9,7 +9,8 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import * as shim from "@/shims/node-crypto";
 
-const FORK = path.resolve(__dirname, "../../../apps/desktop");
+// The desktop's Node code (stores, server, fixtures) lives in @orbitutor/server.
+const FORK = path.resolve(__dirname, "../../server");
 
 const shimHex = (...parts: (string | Uint8Array)[]) => {
 	const h = shim.createHash("sha256");

@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { chatStore } from "@orbitutor/server/store/chats";
+import { chatStore } from "@orbitutor/server/store/chats.ts";
 import { ChatListPage } from "@orbitutor/ui/pages/chat-list.tsx";
 import { runAsUser, USER_COOKIE } from "../server/user.ts";
 

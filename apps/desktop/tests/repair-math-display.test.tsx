@@ -7,7 +7,7 @@ import { describe, it } from "node:test";
 import { renderWithInteractionLayers as renderToStaticMarkup } from "@orbitutor/ui/testing/interaction-layer-render.tsx";
 import { parseHTML } from "linkedom";
 import { validateToolArguments } from "@earendil-works/pi-ai";
-import { problemInputObject } from "../src/agent/tools/practice.ts";
+import { problemInputObject } from "@orbitutor/server/agent/tools/practice.ts";
 import { PracticeDock } from "@orbitutor/ui/components/practice-dock.tsx";
 import { QuestionDock } from "@orbitutor/ui/components/question-dock.tsx";
 import { LatexGlyph } from "@orbitutor/ui/components/latex-glyph.tsx";

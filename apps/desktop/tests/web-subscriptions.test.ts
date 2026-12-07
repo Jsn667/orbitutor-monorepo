@@ -15,12 +15,12 @@ delete process.env.LH_DESKTOP_SERVER; delete process.env.LH_DESKTOP_API_SECRET;
 await fs.writeFile(process.env.LH_AUTH_FILE, "{}", { mode: 0o600 });
 const require = createRequire(import.meta.url);
 const { SCOPES } = require("../electron/chatgpt.cjs");
-const { createWebSubscriptionOwner, webSubscriptionOwner, webSubscriptionsEnabled } = await import("../src/server/web-subscriptions.ts");
-const { subscriptionControlsResponse, subscriptionBrowserResponse } = await import("../src/server/web-subscription-http.ts");
-const chat = await import("../src/agent/chatgpt-bridge.ts");
-const native = await import("../src/agent/subscription-bridge.ts");
-const { piModels } = await import("../src/agent/models.ts");
-const { refreshConnectionCatalog } = await import("../src/server/model-catalog.ts");
+const { createWebSubscriptionOwner, webSubscriptionOwner, webSubscriptionsEnabled } = await import("@orbitutor/server/server/web-subscriptions.ts");
+const { subscriptionControlsResponse, subscriptionBrowserResponse } = await import("@orbitutor/server/server/web-subscription-http.ts");
+const chat = await import("@orbitutor/server/agent/chatgpt-bridge.ts");
+const native = await import("@orbitutor/server/agent/subscription-bridge.ts");
+const { piModels } = await import("@orbitutor/server/agent/models.ts");
+const { refreshConnectionCatalog } = await import("@orbitutor/server/server/model-catalog.ts");
 const model = piModels().getModels("openai").find((entry) => entry.api === "openai-responses")!;
 const originalFetch = globalThis.fetch;
 globalThis.fetch = async (input) => {

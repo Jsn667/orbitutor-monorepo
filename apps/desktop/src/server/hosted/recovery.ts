@@ -22,13 +22,13 @@ const recoveryGlobal = (globalThis as typeof globalThis & RecoveryGlobal).__lhHo
  * recovery seam), then the stale-job sweep. Must run inside runAsUser(ctx). */
 export const defaultUserRecovery: UserRecovery = async () => {
 	try {
-		const { initializePlugins } = await import("../plugins.ts");
+		const { initializePlugins } = await import("@orbitutor/server/server/plugins.ts");
 		await initializePlugins();
 	} catch (error) {
 		console.error("[recovery] plugin initialization failed; plugin management will report the error:", error);
 	}
 	try {
-		const { recoverStaleJobs } = await import("../jobs.ts");
+		const { recoverStaleJobs } = await import("@orbitutor/server/server/jobs.ts");
 		recoverStaleJobs();
 	} catch (error) {
 		console.error("[recovery] stale-job sweep failed:", error);

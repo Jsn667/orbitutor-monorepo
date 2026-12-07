@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { NextRequest } from "next/server";
 import { desktopProxy as proxy } from "../proxy.ts";
-import { browserAPIRefusal, browserHostAllowed, browserOnlyMode } from "../src/server/desktop-access.ts";
+import { browserAPIRefusal, browserHostAllowed, browserOnlyMode } from "@orbitutor/server/server/desktop-access.ts";
 
 const secret = "a".repeat(64);
 

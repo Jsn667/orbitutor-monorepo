@@ -3,7 +3,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { test } from "node:test";
-import { buildCorePlugins, validateCorePackages } from "../scripts/build-core-plugins.mjs";
+import { buildCorePlugins, validateCorePackages } from "../../../packages/server/scripts/build-core-plugins.mjs";
 
 function fixture(run: (root: string, calls: string[]) => void) {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "lh-core-build-"));
@@ -66,7 +66,7 @@ test("payload validation requires the exact catalog and compatible manifests", (
 
 test("all supported development/build entry points stage core packages", () => {
 	const pkg = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-	assert.equal(pkg.scripts["plugins:build-core"], "node scripts/build-core-plugins.mjs");
+	assert.equal(pkg.scripts["plugins:build-core"], "npm run plugins:build-core -w @orbitutor/server");
 	assert.equal(pkg.scripts["plugins:build-authoring"], "node scripts/build-plugin-authoring.mjs");
 	for (const command of ["dev", "build"]) assert.match(pkg.scripts[command], /npm run plugins:build-core && npm run plugins:build-authoring && next /);
 	assert.match(pkg.scripts["desktop:dev"], /npm run dev/); assert.match(pkg.scripts["desktop:dist"], /npm run build/);

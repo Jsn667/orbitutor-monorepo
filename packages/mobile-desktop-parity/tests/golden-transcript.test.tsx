@@ -18,7 +18,7 @@ import { transcriptRows } from "@/lib/transcript";
 
 jest.mock("expo-clipboard", () => ({ setStringAsync: jest.fn() }));
 
-const FIXTURES = path.resolve(__dirname, "../../../apps/desktop/tests/fixtures");
+const SERVER_FIXTURES = path.resolve(__dirname, "../../server/tests/fixtures");
 // The desktop's tool-rendering regressions moved with its UI tests (@orbitutor/ui).
 const TOOL_RENDERING = path.resolve(__dirname, "../../ui/tests/fixtures/tool-rendering");
 // The long golden session takes more than the default 5 s when the full suite runs.
@@ -30,12 +30,12 @@ interface ChatRecord {
 }
 
 const chats: ChatRecord[] = fs
-	.readdirSync(path.join(FIXTURES, "golden-data/chats"))
+	.readdirSync(path.join(SERVER_FIXTURES, "golden-data/chats"))
 	.filter((f) => f.endsWith(".json"))
 	.map(
 		(f) =>
 			JSON.parse(
-				fs.readFileSync(path.join(FIXTURES, "golden-data/chats", f), "utf8"),
+				fs.readFileSync(path.join(SERVER_FIXTURES, "golden-data/chats", f), "utf8"),
 			) as ChatRecord,
 	);
 

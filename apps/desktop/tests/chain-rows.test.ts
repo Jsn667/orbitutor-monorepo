@@ -9,7 +9,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as path from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 import {
 	DEFAULT_CHAIN_SORT,
@@ -25,6 +24,7 @@ import {
 } from "@orbitutor/core/chain-rows";
 import type { GraphChain, GraphNode } from "@orbitutor/core/contracts/graph";
 import type { SourceDirectory } from "@orbitutor/core/source-organization";
+import { GOLDEN_DATA_DIR } from "@orbitutor/server/testing/fixtures.ts";
 
 function node(id: string, name: string, chatId: string | null, createdAt = "2026-09-20T10:00:00.000Z", extra: Partial<GraphNode> = {}): GraphNode {
 	return {
@@ -195,7 +195,7 @@ describe("chain rows: search", () => {
 });
 
 describe("chain rows: the golden graph", () => {
-	const graphDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures", "golden-data", "graph");
+	const graphDir = path.join(GOLDEN_DATA_DIR, "graph");
 	const readJsonl = <T>(file: string): T[] => fs.readFileSync(path.join(graphDir, file), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as T);
 	// The node ledger can repeat an id; the last record wins.
 	const nodes = [...new Map(readJsonl<GraphNode>("nodes.jsonl").map((n) => [n.id, n])).values()];

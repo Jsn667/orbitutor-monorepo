@@ -19,6 +19,7 @@ import os from "node:os";
 import path from "node:path";
 import { crc32, inflateRawSync } from "node:zlib";
 import { after, before, describe, it } from "node:test";
+import { GOLDEN_DATA_DIR } from "@orbitutor/server/testing/fixtures.ts";
 
 const directory = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "lh-hosted-account-")));
 process.env.HOME = path.join(directory, "home");
@@ -56,7 +57,7 @@ const BASE = "http://127.0.0.1:3998";
 const SECRET = "sk-test-secret-value-do-not-export-0123456789";
 const USER_C = { sub: "e2e-user-c", email: "carol@e2e.orbitutor.test", name: "Carol E2E", email_verified: true };
 const IP = "198.51.100.42";
-const GOLDEN = path.join(import.meta.dirname, "fixtures", "golden-data");
+const GOLDEN = GOLDEN_DATA_DIR;
 const PNG = Buffer.from("89504e470d0a1a0a-not-really-a-png", "utf8");
 
 const env = (issuer: string) => ({

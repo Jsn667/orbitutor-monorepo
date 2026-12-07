@@ -22,10 +22,10 @@ fs.mkdirSync(process.env.HOME, { recursive: true });
 fs.mkdirSync(process.env.LH_DATA_DIR, { recursive: true });
 fs.writeFileSync(process.env.LH_AUTH_FILE, "{}");
 
-const { SETTINGS_FILE, THEMES_DIR, PROMPTS_OVERRIDE_DIR } = await import("../config.ts");
-const { settingsStore, readFileAccessSettings } = await import("../src/store/settings.ts");
-const { themeStore } = await import("../src/store/themes.ts");
-const { promptOverrides } = await import("../src/store/prompt-overrides.ts");
+const { SETTINGS_FILE, THEMES_DIR, PROMPTS_OVERRIDE_DIR } = await import("@orbitutor/server/config.ts");
+const { settingsStore, readFileAccessSettings } = await import("@orbitutor/server/store/settings.ts");
+const { themeStore } = await import("@orbitutor/server/store/themes.ts");
+const { promptOverrides } = await import("@orbitutor/server/store/prompt-overrides.ts");
 const { pgSettingsModule } = await import("../src/store/pg/settings.ts");
 const { pgThemesModule } = await import("../src/store/pg/themes.ts");
 const { pgPromptOverridesModule } = await import("../src/store/pg/prompt-overrides.ts");

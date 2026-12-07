@@ -16,9 +16,9 @@ process.env.LH_DATA_DIR = path.join(directory, "data");
 
 const { blobsFor, createFsBlobStore } = await import("../src/server/hosted/blobs.ts");
 const { disposeUserScratch, pluginDataRoot, restorePluginData, syncPluginData } = await import("../src/server/hosted/scratch.ts");
-const { safePluginDataDirectory } = await import("../src/store/plugin-data-paths.ts");
+const { safePluginDataDirectory } = await import("@orbitutor/server/store/plugin-data-paths.ts");
 const require = createRequire(import.meta.url);
-const { openStore } = require("../plugins/flashcards/src/store.cjs") as { openStore(directory: string): { get(): { decks: { id: string; name: string }[]; revision: number }; change(update: (state: { decks: { id: string; name: string }[] }) => void): void } };
+const { openStore } = require("../../../packages/server/plugins/flashcards/src/store.cjs") as { openStore(directory: string): { get(): { decks: { id: string; name: string }[]; revision: number }; change(update: (state: { decks: { id: string; name: string }[] }) => void): void } };
 
 after(() => fs.rmSync(directory, { recursive: true, force: true }));
 

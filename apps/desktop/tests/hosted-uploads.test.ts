@@ -15,7 +15,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, afterEach, before, describe, it } from "node:test";
 import { startTestDb, type TestDb } from "./helpers/hosted-pg.ts";
-import { tinyPdf as tinyPdfPages } from "./helpers/tiny-pdf.ts";
+import { tinyPdf as tinyPdfPages } from "@orbitutor/server/testing/helpers/tiny-pdf.ts";
 
 const tinyPdf = (text: string) => tinyPdfPages([{ runs: [{ text, x: 72, y: 700 }] }]);
 
@@ -37,13 +37,13 @@ const { materializeReferencedUploads, userScratchDir } = await import("../src/se
 const { runAsUser } = await import("../src/server/hosted/user-context.ts");
 const { registerUserData, unregisterUserData } = await import("../src/server/hosted/user-data.ts");
 const { desktopStores } = await import("../src/server/hosted/active-stores.ts");
-const { setFileAccessPolicy } = await import("../src/agent/tools/file-access.ts");
-const { resolveSourcePath } = await import("../src/agent/tools/fs-shared.ts");
-const { fileAccessPolicy } = await import("../src/server/file-access.ts");
-const { pdfExtract, pdfInfo } = await import("../src/agent/subagents/pdf-ops.ts");
+const { setFileAccessPolicy } = await import("@orbitutor/server/agent/tools/file-access.ts");
+const { resolveSourcePath } = await import("@orbitutor/server/agent/tools/fs-shared.ts");
+const { fileAccessPolicy } = await import("@orbitutor/server/server/file-access.ts");
+const { pdfExtract, pdfInfo } = await import("@orbitutor/server/agent/subagents/pdf-ops.ts");
 // Imported before hosted mode turns on: the server barrel's boot reads settings.
 const { POST } = await import("../app/api/graph/import/route.ts");
-const { extraction } = await import("../src/server/index.ts");
+const { extraction } = await import("@orbitutor/server/server/index.ts");
 const { configureUserDataLoader } = await import("../src/server/hosted/user-data.ts");
 const { configureOwnershipForTests } = await import("../src/server/hosted/ownership.ts");
 const { USER_A, USER_B } = await import("../e2e/stack/mock-oidc.ts");

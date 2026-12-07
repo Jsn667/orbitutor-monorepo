@@ -14,9 +14,9 @@
  */
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { createExtractionPipeline } from "../src/agent/subagents/extraction.ts";
+import { createExtractionPipeline } from "@orbitutor/server/agent/subagents/extraction.ts";
 import { getGraph } from "@orbitutor/core/graph";
-import { effectiveSettings, stores } from "../src/server/stores.ts";
+import { effectiveSettings, stores } from "@orbitutor/server/server/stores.ts";
 
 async function main() {
 	const dir = process.argv[2] ?? "real-data-extraction/learn-sessions";

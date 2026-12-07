@@ -13,19 +13,19 @@ import fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { after, before, describe, it } from "node:test";
+import { GOLDEN_DATA_DIR } from "@orbitutor/server/testing/fixtures.ts";
 
-const HERE = import.meta.dirname;
-const GOLDEN = path.join(HERE, "fixtures", "golden-data");
+const GOLDEN = GOLDEN_DATA_DIR;
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "lh-store-contract-graph-"));
 process.env.LH_DATA_DIR = TMP;
 fs.cpSync(path.join(GOLDEN, "chats"), path.join(TMP, "chats"), { recursive: true });
 
-const { GRAPH_FORMAT_FILE, LEDGER_FILES, PATHS } = await import("../config.ts");
-const { graphStore } = await import("../src/store/graph.ts");
-const { assertGraphFormat, readGraphFormat } = await import("../src/store/graph-format.ts");
-const { readRenderSettings, writeRenderSettings } = await import("../src/store/render-settings.ts");
-const { sourceOrganizationStore } = await import("../src/store/source-organization.ts");
-const { chatStore } = await import("../src/store/chats.ts");
+const { GRAPH_FORMAT_FILE, LEDGER_FILES, PATHS } = await import("@orbitutor/server/config.ts");
+const { graphStore } = await import("@orbitutor/server/store/graph.ts");
+const { assertGraphFormat, readGraphFormat } = await import("@orbitutor/server/store/graph-format.ts");
+const { readRenderSettings, writeRenderSettings } = await import("@orbitutor/server/store/render-settings.ts");
+const { sourceOrganizationStore } = await import("@orbitutor/server/store/source-organization.ts");
+const { chatStore } = await import("@orbitutor/server/store/chats.ts");
 const { pgGraphModule } = await import("../src/store/pg/graph.ts");
 const { pgGraphMetaModule } = await import("../src/store/pg/graph-meta.ts");
 const { startTestDb } = await import("./helpers/hosted-pg.ts");

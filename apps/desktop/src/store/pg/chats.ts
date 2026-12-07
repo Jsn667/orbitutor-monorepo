@@ -23,7 +23,7 @@ import { emit } from "@orbitutor/core/events";
 import type { ChatStore } from "@orbitutor/core/ports";
 import type { ChatRecord, ChatSummary, SideChatThread } from "@orbitutor/core/contracts";
 import { CURRENT_CHAT_VERSION } from "@orbitutor/core/contracts";
-import { assertImageSnapshotIdentity, chatSummaryOf } from "../chats.ts";
+import { assertImageSnapshotIdentity, chatSummaryOf } from "@orbitutor/server/store/chats.ts";
 import type { Stores } from "../../server/hosted/active-stores.ts";
 import type { AdapterContext, BlobPort, PgAdapterModule } from "./types.ts";
 import { externalizeImages, internalizeImages, MissingImageBlobError, referencedImageKeys, type ImageRef } from "./inline-images.ts";

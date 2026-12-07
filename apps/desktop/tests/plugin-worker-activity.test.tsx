@@ -9,7 +9,7 @@ import { parseHTML } from "linkedom";
 import { Type } from "typebox";
 import { AssistantMessageEventStream } from "@earendil-works/pi-ai/utils/event-stream";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
-import type { PluginWorkerActivityMetadata } from "../src/agent/plugin-workers.ts";
+import type { PluginWorkerActivityMetadata } from "@orbitutor/server/agent/plugin-workers.ts";
 
 // Isolate every application import, including catalog/auth lookups, from real data/accounts.
 const directory = mkdtempSync(join(tmpdir(), "lh-worker-activity-"));
@@ -22,12 +22,12 @@ writeFileSync(process.env.LH_AUTH_FILE, "{}");
 (globalThis as Record<string, unknown>).React = React;
 after(() => rmSync(directory, { recursive: true, force: true }));
 
-const { createPluginWorkerService } = await import("../src/agent/plugin-workers.ts");
-const { createPluginTaskRecordStore } = await import("../src/store/plugin-task-records.ts");
-const { registerPluginWorkerActivity, pluginWorkerActivities, abortPluginWorkerActivity } = await import("../src/server/plugin-worker-activity.ts");
-const { activityFeed } = await import("../src/server/observability.ts");
-const { chatStore } = await import("../src/store/chats.ts");
-const { jobStore } = await import("../src/store/jobs.ts");
+const { createPluginWorkerService } = await import("@orbitutor/server/agent/plugin-workers.ts");
+const { createPluginTaskRecordStore } = await import("@orbitutor/server/store/plugin-task-records.ts");
+const { registerPluginWorkerActivity, pluginWorkerActivities, abortPluginWorkerActivity } = await import("@orbitutor/server/server/plugin-worker-activity.ts");
+const { activityFeed } = await import("@orbitutor/server/server/observability.ts");
+const { chatStore } = await import("@orbitutor/server/store/chats.ts");
+const { jobStore } = await import("@orbitutor/server/store/jobs.ts");
 const { subscribe } = await import("@orbitutor/core/events");
 const { ActivityProvider, ActivitySection, toBlobs } = await import("@orbitutor/ui/components/activity-dock.tsx");
 const { ServerEventsProvider } = await import("@orbitutor/ui/components/server-events.tsx");
@@ -172,7 +172,7 @@ test("replacement activation owns shared registry across module entries; stale c
 	const calls: string[] = [];
 	const old = registerPluginWorkerActivity({ pluginId: "generation", pluginName: "Old", signal: first.signal, cancel: id => calls.push(`old:${id}`) });
 	old(metadata());
-	const duplicatePath = "../src/server/plugin-worker-activity.ts?duplicate=fixture";
+	const duplicatePath = new URL("../../../packages/server/src/server/plugin-worker-activity.ts?duplicate=fixture", import.meta.url).href;
 	const duplicateModule = await import(duplicatePath);
 	const fresh = duplicateModule.registerPluginWorkerActivity({ pluginId: "generation", pluginName: "New", signal: next.signal, cancel: (id: string) => calls.push(`new:${id}`) });
 	try {

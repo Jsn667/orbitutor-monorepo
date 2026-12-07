@@ -56,6 +56,7 @@ jobs:
             desktop:
               - *shared
               - "apps/desktop/**"
+              - "packages/server/**"
             mobile:
               - *shared
               - "apps/mobile/**"
@@ -64,6 +65,7 @@ jobs:
             parity:
               - *shared
               - "apps/desktop/**"
+              - "packages/server/**"
               - "apps/mobile/**"
               - "packages/mobile-desktop-parity/**"
             website:
@@ -73,6 +75,7 @@ jobs:
             hosted:
               - *shared
               - "apps/desktop/**"
+              - "packages/server/**"
               - ".github/workflows/hosted.yml"
 
   core:
@@ -141,7 +144,7 @@ jobs:
           restore-keys: turbo-${{ github.job }}-${{ matrix.id }}-${{ runner.os }}-
       - run: npm run plugins:setup
         working-directory: apps/desktop
-      - run: npx turbo run ${{ matrix.tasks }} --filter=orbitutor $TURBO_AFFECTED
+      - run: npx turbo run ${{ matrix.tasks }} --filter=orbitutor --filter=@orbitutor/server $TURBO_AFFECTED
         env:
           TEST_SHARD: ${{ matrix.shard }}
       # No old LearnHarness name outside apps/desktop/scripts/rebrand.allow.json.

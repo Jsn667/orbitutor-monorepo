@@ -9,8 +9,10 @@
  *
  * Used as a local ESLint plugin by packages/ui and packages/server, so the
  * rule needs no extra dependency. Options: { serverRuntime: "forbid" | "allow",
- * allowServer: [specifiers] } — `allowServer` lists the exact server modules
- * the UI may import at runtime (pure modules both sides share).
+ * allowServer: [specifiers], allowApp: [regex sources] } — `allowServer` lists
+ * the exact server modules the UI may import at runtime (pure modules both
+ * sides share); `allowApp` lists app imports a package still needs until a
+ * later stream removes them (each pattern says which and why at its use).
  */
 const APP_NAMES = ["orbitutor", "orbitutor-mobile", "@orbitutor/web", "@orbitutor/website"];
 
@@ -32,16 +34,17 @@ const boundaries = {
 		type: "problem",
 		schema: [{
 			type: "object",
-			properties: { serverRuntime: { enum: ["forbid", "allow"] }, allowServer: { type: "array", items: { type: "string" } } },
+			properties: { serverRuntime: { enum: ["forbid", "allow"] }, allowServer: { type: "array", items: { type: "string" } }, allowApp: { type: "array", items: { type: "string" } } },
 			additionalProperties: false,
 		}],
 	},
 	create(context) {
-		const { serverRuntime = "forbid", allowServer = [] } = context.options[0] ?? {};
+		const { serverRuntime = "forbid", allowServer = [], allowApp = [] } = context.options[0] ?? {};
+		const appAllowed = allowApp.map((source) => new RegExp(source));
 		function check(node, source, types) {
 			if (!source || typeof source.value !== "string") return;
 			const spec = source.value;
-			if (isApp(spec)) {
+			if (isApp(spec) && !appAllowed.some((pattern) => pattern.test(spec))) {
 				context.report({ node: source, message: `Packages never import an app ("${spec}"): move the shared code into a package instead.` });
 			} else if (serverRuntime === "forbid" && isServer(spec) && !types && !allowServer.includes(spec)) {
 				context.report({ node: source, message: `@orbitutor/ui imports @orbitutor/server for types only ("${spec}"): use \`import type\`.` });

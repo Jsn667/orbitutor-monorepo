@@ -31,7 +31,8 @@ import {
 	type SourceDirectory,
 } from "@/lib/shared";
 
-const FORK = path.resolve(__dirname, "../../../apps/desktop");
+// The desktop's Node code (stores, server, fixtures) lives in @orbitutor/server.
+const FORK = path.resolve(__dirname, "../../server");
 
 interface DesktopGroup {
 	key: string;

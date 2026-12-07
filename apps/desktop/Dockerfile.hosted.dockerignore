@@ -32,10 +32,12 @@ apps/desktop/.memory
 apps/desktop/real-data-extraction
 apps/desktop/dist
 apps/desktop/dist-personal
-apps/desktop/core-plugins
-apps/desktop/.core-plugins-*
+packages/server/data
+packages/server/core-plugins
+packages/server/.core-plugins-*
+packages/server/dist
+packages/server/plugins/*/dist
+packages/server/plugins/*/.sdk
 apps/desktop/public/plugin-authoring
-apps/desktop/plugins/*/dist
-apps/desktop/plugins/*/.sdk
 apps/desktop/test-results
 apps/desktop/playwright-report

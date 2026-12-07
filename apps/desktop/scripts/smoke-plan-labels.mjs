@@ -5,7 +5,7 @@
  * Focused font invalidation regressions: add --invalidation-only.
  *
  * - Starts `next start` on the existing production build (it never builds)
- *   with disposable copies of tests/fixtures/golden-data, plus one seeded chat
+ *   with disposable copies of packages/server/tests/fixtures/golden-data, plus one seeded chat
  *   whose 14-node plan carries hard titles (CJK, Korean, Arabic, emoji, long
  *   words, wide capitals). Stops only the server it started.
  * - Drives headless Chrome (CHROME_PATH overrides the installed channel).
@@ -100,7 +100,7 @@ async function freePort() {
 
 function seedData() {
 	const data = path.join(home, "data");
-	fs.cpSync(path.join(root, "tests/fixtures/golden-data"), data, { recursive: true });
+	fs.cpSync(path.join(root, "../../packages/server/tests/fixtures/golden-data"), data, { recursive: true });
 	// The hard-titles chat: the fixture teaching chat with every plan title
 	// swapped (same ids, same edges — the real 14-node shape).
 	const chat = JSON.parse(fs.readFileSync(path.join(data, "chats", `${FIXTURE_CHAT}.json`), "utf8"));

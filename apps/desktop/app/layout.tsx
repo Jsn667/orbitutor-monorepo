@@ -11,7 +11,7 @@ import UpdateBanner from "@orbitutor/ui/components/update-banner.tsx";
 import { PluginsProvider } from "@orbitutor/ui/components/plugins.tsx";
 import { CapabilitiesProvider } from "@orbitutor/ui/components/capabilities.tsx";
 import { HostedProvider } from "@orbitutor/ui/components/hosted/hosted-context.tsx";
-import { capabilityStates, defaultThemeBoot, hostedSessionUser, isHosted, optionalPageUser, readThemeBoot, withPageUser } from "@/src/server";
+import { capabilityStates, defaultThemeBoot, hostedSessionUser, isHosted, optionalPageUser, readThemeBoot, withPageUser } from "@orbitutor/server/server/index.ts";
 
 // Chrome = JetBrains Mono, teaching prose = Source Sans 3, titles = CMU
 // Serif (the bundled lh-cmu @font-face in globals.css — no CDN).

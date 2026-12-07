@@ -8,16 +8,15 @@ import importPlugin from "eslint-plugin-import";
  * architecture, docs/architecture.md). Everything else stays out of the
  * way — this is not a style linter.
  *
- *   app/**         →  "@orbitutor/core" + "@/src/server" (the server barrel) — ONLY
+ *   app/**         →  "@orbitutor/core" + "@orbitutor/server/server/index.ts"
+ *                    (the server barrel) + "@orbitutor/server/routes/*" (the
+ *                    generated route mounts) — ONLY
  *                    (+ "@orbitutor/ui/…", the shared React layer, which has
  *                    its own law in packages/ui/eslint.config.mjs)
  *   packages/core  →  a separate workspace package with no dependency on
- *                    this app, so it cannot import src/agent, src/server,
- *                    src/store (adapters implement core/ports.ts)
- *   src/agent/**   →  never imports src/server, src/store (dependencies —
- *                    the storage ports, the composition — arrive via
- *                    factories/closures from the chat-handler), except the
- *                    pure hosted policy (src/server/hosted/{mode,capabilities}.ts)
+ *                    this app (adapters implement core/ports.ts)
+ *   the agent layer and the server layer live in @orbitutor/server; its own
+ *   eslint.config.mjs keeps the agent → server/store law.
  *
  * tests/ and scripts/ are internal — unrestricted.
  */
@@ -45,18 +44,8 @@ export default defineConfig([
 						{
 							target: "./app",
 							from: "./src",
-							except: ["./server/index.ts"],
 							message:
-								"app/ (transport + server components) imports ONLY the barrels: `@orbitutor/core` and `@/src/server` (architecture: docs/architecture.md).",
-						},
-						{
-							target: "./src/agent",
-							from: ["./src/server", "./src/store"],
-							// The pure hosted-mode policy (mode switch + capability table,
-							// docs/web-app/PLAN.md WS7) guards agent entry points too.
-							except: ["./hosted/mode.ts", "./hosted/capabilities.ts"],
-							message:
-								"The agent layer receives its dependencies (storage ports via factories/closures) — it never imports the server layer or store adapters (architecture: docs/architecture.md).",
+								"app/ (transport + server components) imports ONLY the barrels: `@orbitutor/core` and `@orbitutor/server/server/index.ts` (architecture: docs/architecture.md).",
 						},
 					],
 				},
@@ -64,8 +53,10 @@ export default defineConfig([
 		},
 	},
 	{
-		// The shell sees only the core barrel. session-core and svg-image-source
-		// were shell files before core became @orbitutor/core, so they stay open.
+		// app/ sees only the core barrel (session-core and svg-image-source were
+		// shell files before core became @orbitutor/core, so they stay open) and
+		// reaches the shared server through its barrel and the generated route
+		// mounts only.
 		files: ["app/**/*.{js,mjs,ts,tsx}"],
 		rules: {
 			"no-restricted-imports": [
@@ -75,6 +66,10 @@ export default defineConfig([
 						{
 							group: ["@orbitutor/core/*", "!@orbitutor/core/session-core", "!@orbitutor/core/svg-image-source"],
 							message: "The shell imports ONLY the pure core barrel: `from \"@orbitutor/core\"` (architecture: docs/architecture.md).",
+						},
+						{
+							regex: "^@orbitutor/server/(?!server/index\\.ts$|routes/)",
+							message: "app/ imports ONLY the server barrel `@orbitutor/server/server/index.ts` and the generated route mounts (architecture: docs/architecture.md).",
 						},
 					],
 				},

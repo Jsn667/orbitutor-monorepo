@@ -11,7 +11,7 @@
 // All its files are in one sandbox folder outside the repo,
 // <system temp>/orbitutor-sandbox/<checkout folder name>. (Inside the repo,
 // the Tailwind scan of `next dev` reads it and fails on Electron's socket.)
-//   - LH_DATA_DIR = <sandbox>/data: a copy of tests/fixtures/golden-data, or
+//   - LH_DATA_DIR = <sandbox>/data: a copy of packages/server/tests/fixtures/golden-data, or
 //     empty with --fresh. Removed at the next start unless --keep.
 //   - LH_AUTH_FILE = <sandbox>/auth.json and LH_IGNORE_ENV_KEYS=1: no real
 //     API key reaches the app, so no model call costs money.
@@ -65,7 +65,7 @@ export function sandboxPaths(root, tmp) {
 		data: path.join(dir, "data"),
 		auth: path.join(dir, "auth.json"),
 		electron: path.join(dir, "electron"),
-		golden: path.join(root, "tests", "fixtures", "golden-data"),
+		golden: path.join(root, "..", "..", "packages", "server", "tests", "fixtures", "golden-data"),
 	};
 }
 

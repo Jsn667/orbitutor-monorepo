@@ -29,14 +29,14 @@ fs.mkdirSync(process.env.HOME, { recursive: true });
 fs.mkdirSync(process.env.LH_DATA_DIR, { recursive: true });
 fs.writeFileSync(process.env.LH_AUTH_FILE, "{}");
 
-const keys = await import("../src/server/keys.ts");
-const { piModels, piEngineForSpec, openRouterApiKey, configureHostedModels } = await import("../src/agent/models.ts");
+const keys = await import("@orbitutor/server/server/keys.ts");
+const { piModels, piEngineForSpec, openRouterApiKey, configureHostedModels } = await import("@orbitutor/server/agent/models.ts");
 const { assertHostedBootEnv, installHostedSecrets, releaseUserSecrets, HostedBootEnvError } = await import("../src/server/hosted/secrets.ts");
 const { runAsUser } = await import("../src/server/hosted/user-context.ts");
 const { registerUserData, unregisterUserData } = await import("../src/server/hosted/user-data.ts");
 const { desktopStores } = await import("../src/server/hosted/active-stores.ts");
-const { customProviderMutation } = await import("../src/server/custom-provider-http.ts");
-const { discoverModels } = await import("../src/server/custom-provider.ts");
+const { customProviderMutation } = await import("@orbitutor/server/server/custom-provider-http.ts");
+const { discoverModels } = await import("@orbitutor/server/server/custom-provider.ts");
 const { BlockedModelAddressError, createHostedModelFetch, e2eAllowedModelOrigin, hostedModelFetch } = await import("../src/server/hosted/model-fetch.ts");
 const { KekRing } = await import("../src/server/hosted/crypto.ts");
 const { createPgAuthModule } = await import("../src/store/pg/auth.ts");
@@ -113,7 +113,7 @@ function connect(baseUrl: string, key: string): Promise<Response> {
 	}));
 }
 // The route's etag for the current user (GET is synchronous).
-const { customProviderGet } = await import("../src/server/custom-provider-http.ts");
+const { customProviderGet } = await import("@orbitutor/server/server/custom-provider-http.ts");
 const etag = () => customProviderGet(new Request("http://localhost/api/custom-provider")).headers.get("etag")!;
 
 async function turn(): Promise<string> {

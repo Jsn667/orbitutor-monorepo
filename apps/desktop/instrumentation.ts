@@ -9,13 +9,13 @@ export async function register() {
 			// data loads (src/server/hosted/lifecycle.ts).
 			const { bootHosted } = await import("./src/server/hosted/boot.ts");
 			bootHosted();
-			const { initializeModelCatalog } = await import("./src/server/remote-model-catalog.ts");
+			const { initializeModelCatalog } = await import("@orbitutor/server/server/remote-model-catalog.ts");
 			initializeModelCatalog();
 			return;
 		}
-		const { initializeModelCatalog } = await import("./src/server/remote-model-catalog.ts");
+		const { initializeModelCatalog } = await import("@orbitutor/server/server/remote-model-catalog.ts");
 		initializeModelCatalog();
-		const { initializePlugins } = await import("./src/server/plugins.ts");
+		const { initializePlugins } = await import("@orbitutor/server/server/plugins.ts");
 		try { await initializePlugins(); }
 		catch (error) { console.error("[plugins] Initialization failed; plugin management will report the error:", error); }
 	}

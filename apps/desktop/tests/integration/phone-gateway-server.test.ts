@@ -16,7 +16,7 @@ import https from "node:https";
 import path from "node:path";
 import type { AddressInfo } from "node:net";
 import { after, before, describe, it } from "node:test";
-import { startFakeProvider, type FakeProvider, type FakeRequest } from "../helpers/fake-openai-provider.ts";
+import { startFakeProvider, type FakeProvider, type FakeRequest } from "@orbitutor/server/testing/helpers/fake-openai-provider.ts";
 import { startDevServer, type DevServer } from "../helpers/next-dev-server.ts";
 import { PinMismatchError, pinnedFetch, type PinnedFetch } from "../helpers/pinned-fetch.ts";
 import { pairAndPoll } from "../helpers/phone-pair.ts";

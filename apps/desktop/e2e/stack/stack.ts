@@ -17,7 +17,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { startFakeProvider, type FakeProvider, type FakeScript } from "../../tests/helpers/fake-openai-provider.ts";
+import { startFakeProvider, type FakeProvider, type FakeScript } from "@orbitutor/server/testing/helpers/fake-openai-provider.ts";
 import { hostedEnv, MIGRATE_COMMAND, PG_ROLES } from "../contracts.ts";
 import { createAppInstance, type AppInstance, type AppMode } from "./app-instance.ts";
 import { startMockOidc, type MockOidc, type MockUser } from "./mock-oidc.ts";

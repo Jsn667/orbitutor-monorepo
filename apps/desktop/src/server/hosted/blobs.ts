@@ -17,7 +17,7 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { PATHS } from "../../../config.ts";
+import { PATHS } from "@orbitutor/server/config.ts";
 import type { BlobPort } from "../../store/pg/types.ts";
 import { optionalEnv, requireEnv } from "./env.ts";
 

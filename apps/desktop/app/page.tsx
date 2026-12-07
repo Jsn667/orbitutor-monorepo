@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { HomePage } from "@orbitutor/ui/pages/home.tsx";
-import { isHosted, readSettingsRecord } from "@/src/server";
+import { isHosted, readSettingsRecord } from "@orbitutor/server/server/index.ts";
 
 // Dynamic: the configured state is server-rendered into the page (the
 // setup CTA's truth on the first frame), and every navigation re-reads

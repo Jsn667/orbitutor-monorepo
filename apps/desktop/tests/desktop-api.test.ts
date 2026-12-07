@@ -4,9 +4,9 @@ import { createRequire } from "node:module";
 import { NextRequest } from "next/server";
 // Installed Next 16.3.2 retains the old test-helper export despite proxy.md's new name.
 import { unstable_doesMiddlewareMatch as unstable_doesProxyMatch } from "next/experimental/testing/server";
-import { desktopAPIAuthorized } from "../src/server/desktop-access.ts";
+import { desktopAPIAuthorized } from "@orbitutor/server/server/desktop-access.ts";
 import { desktopProxy as proxy, config } from "../proxy.ts";
-import { browserServiceSpawnEnv } from "../src/agent/subagents/headless.ts";
+import { browserServiceSpawnEnv } from "@orbitutor/server/agent/subagents/headless.ts";
 const require = createRequire(import.meta.url);
 const { desktopAPIHeaders, HEADER } = require("../electron/desktop-api.cjs");
 const { trustedSender, chatGPTControl } = require("../electron/chatgpt-ipc.cjs");

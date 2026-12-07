@@ -32,7 +32,7 @@ import { createCanvas } from "@napi-rs/canvas";
 import { Value } from "typebox/value";
 import { createFauxCore, fauxAssistantMessage, fauxToolCall, type FauxResponseStep, type ToolCall } from "@earendil-works/pi-ai";
 import { renderToStaticMarkup } from "react-dom/server";
-import { PATHS } from "../config.ts";
+import { PATHS } from "@orbitutor/server/config.ts";
 import {
 	buildDemoSrcDoc,
 	DEMO_BRIDGE_SCRIPT,
@@ -49,21 +49,21 @@ import { DispatchCard } from "@orbitutor/ui/components/artifacts/dispatch-card.t
 import { JobCard, PdfJobCard } from "@orbitutor/ui/components/artifacts/job-card.tsx";
 import { ToolCallCard } from "@orbitutor/ui/components/artifacts/tool-call-card.tsx";
 import { JobsContext } from "@orbitutor/ui/components/jobs-context.ts";
-import { demoInputSchema, jobTools, pdfInputSchema, visualInputSchema } from "../src/agent/tools/jobs.ts";
-import { runDemoBuilder } from "../src/agent/subagents/demo-builder.ts";
-import { headlessOverride, realHeadless, type DemoRunResult, type HeadlessApi } from "../src/agent/subagents/headless.ts";
-import { createJobRunner, demoModelOverride, visualModelOverride } from "../src/agent/subagents/runner.ts";
-import { runVisualMaker } from "../src/agent/subagents/visual-maker.ts";
+import { demoInputSchema, jobTools, pdfInputSchema, visualInputSchema } from "@orbitutor/server/agent/tools/jobs.ts";
+import { runDemoBuilder } from "@orbitutor/server/agent/subagents/demo-builder.ts";
+import { headlessOverride, realHeadless, type DemoRunResult, type HeadlessApi } from "@orbitutor/server/agent/subagents/headless.ts";
+import { createJobRunner, demoModelOverride, visualModelOverride } from "@orbitutor/server/agent/subagents/runner.ts";
+import { runVisualMaker } from "@orbitutor/server/agent/subagents/visual-maker.ts";
 import { buildAbortSteer, buildSubagentSteer, isSubagentFailure, setSteerUiInverted, type SteerMessage } from "@orbitutor/core/contracts";
 import type { JobRecord } from "@orbitutor/core/contracts";
-import { createTeacherTools } from "../src/agent/tools.ts";
-import { chatStore } from "../src/store/chats.ts";
-import { jobStore } from "../src/store/jobs.ts";
-import { handleChatRequest } from "../src/server/chat-handler.ts";
-import { runningTurn } from "../src/server/turn-runs.ts";
-import { createTeacherAgent } from "../src/agent/teacher-agent.ts";
+import { createTeacherTools } from "@orbitutor/server/agent/tools.ts";
+import { chatStore } from "@orbitutor/server/store/chats.ts";
+import { jobStore } from "@orbitutor/server/store/jobs.ts";
+import { handleChatRequest } from "@orbitutor/server/server/chat-handler.ts";
+import { runningTurn } from "@orbitutor/server/server/turn-runs.ts";
+import { createTeacherAgent } from "@orbitutor/server/agent/teacher-agent.ts";
 import { projectView as projectNative } from "@orbitutor/core/view";
-import type { PiEngine } from "../src/agent/models.ts";
+import type { PiEngine } from "@orbitutor/server/agent/models.ts";
 
 /**
  * A fake deliver seam + a runner wired like the chat-handler's, per test:

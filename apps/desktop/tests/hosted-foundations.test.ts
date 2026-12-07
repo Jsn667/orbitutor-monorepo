@@ -19,14 +19,14 @@ fs.mkdirSync(process.env.HOME, { recursive: true });
 fs.mkdirSync(process.env.LH_DATA_DIR, { recursive: true });
 fs.writeFileSync(process.env.LH_AUTH_FILE, "{}");
 
-const { SETTINGS_FILE } = await import("../config.ts");
+const { SETTINGS_FILE } = await import("@orbitutor/server/config.ts");
 const { isHosted } = await import("../src/server/hosted/mode.ts");
 const { runAsUser, currentUser, requireUser } = await import("../src/server/hosted/user-context.ts");
 const { configureUserDataLoader, ensureUserData, getLoadedUserData, registerUserData, unregisterUserData } = await import("../src/server/hosted/user-data.ts");
 const { stores, activeStores, desktopStores } = await import("../src/server/hosted/active-stores.ts");
-const server = await import("../src/server/stores.ts");
-const { authStore } = await import("../src/store/auth.ts");
-const { settingsStore } = await import("../src/store/settings.ts");
+const server = await import("@orbitutor/server/server/stores.ts");
+const { authStore } = await import("@orbitutor/server/store/auth.ts");
+const { settingsStore } = await import("@orbitutor/server/store/settings.ts");
 const { createInMemoryUserDataLoader, inMemoryStores } = await import("./helpers/in-memory-user-data.ts");
 
 const ctx = (userId: string) => ({ userId, sessionId: `session-${userId}`, epoch: 1 });
@@ -145,7 +145,7 @@ describe("hosted stores (ORBITUTOR_HOSTED=1)", () => {
 
 	it("reach rerouted modules too: keys.ts imports cleanly, then fails closed", async () => {
 		process.env.ORBITUTOR_HOSTED = "1";
-		const keys = await import("../src/server/keys.ts"); // first import: no boot env reflection when hosted
+		const keys = await import("@orbitutor/server/server/keys.ts"); // first import: no boot env reflection when hosted
 		assert.throws(() => keys.keyStatuses(), /No user context/);
 		assert.throws(() => keys.keyValue("LH_TEST_UNSET_KEY"), /No user context/);
 	});

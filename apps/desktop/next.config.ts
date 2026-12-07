@@ -18,6 +18,10 @@ function modules(name: string): string {
 	}
 }
 
+/** The shared server package (packages/server), relative to this app: its
+ * files opened by path at runtime are traced from there. */
+const SERVER = path.relative(import.meta.dirname, path.resolve(import.meta.dirname, "..", "..", "packages", "server")).split(path.sep).join("/");
+
 const nextConfig: NextConfig = {
 	// Hosted e2e: two `next dev` instances from one checkout need separate dist
 	// dirs (`next dev` locks <distDir>/dev). Unset (desktop, builds): ".next".
@@ -104,9 +108,17 @@ const nextConfig: NextConfig = {
 			// loads its colocated WASM through Node, also in packaged Electron.
 			// Side questions (2026-11-02): the side model's base prompt is read
 			// from disk per ask — a directory no agent-composition read names.
-			"src/agent/prompts/side-chat/*.md",
-			"src/agent/image-processing/*.mjs",
-			"src/agent/image-processing/LICENSE",
+			// These live in @orbitutor/server (restructure stream A), traced at
+			// their repo path: the payload keeps the monorepo layout. The teacher
+			// prompts were traced through config.ts ROOT in the app; from the
+			// package Turbopack no longer follows that path, so they are named.
+			`${SERVER}/src/agent/system-prompt.md`,
+			`${SERVER}/src/agent/prompts/**/*.md`,
+			`${SERVER}/src/agent/prompts/side-chat/*.md`,
+			`${SERVER}/src/agent/image-processing/*.mjs`,
+			`${SERVER}/src/agent/image-processing/LICENSE`,
+			// The plugin loader sidecar (plugin-host.ts opens it by path).
+			`${SERVER}/runtime/plugin-loader.cjs`,
 			`${modules("@silvia-odwyer/photon-node")}/**/*`,
 			// Wave E stage 2: resvg rasterizes visual-maker SVGs natively; same
 			// per-platform-binary story as the canvas above (one per build).

@@ -201,7 +201,7 @@ if [ "$install" -eq 1 ]; then
 
 	if has desktop; then
 		plugins_marker=node_modules/.orbitutor-dev-plugins
-		plugins_hash=$(fingerprint apps/desktop/plugins/*/package.json apps/desktop/plugins/*/package-lock.json)
+		plugins_hash=$(fingerprint packages/server/plugins/*/package.json packages/server/plugins/*/package-lock.json)
 		if [ "$(cat "$plugins_marker" 2>/dev/null)" != "$plugins_hash" ]; then
 			say "preparing the desktop plugins (plugins:setup)"
 			npm run plugins:setup -w apps/desktop

@@ -61,7 +61,7 @@ const { createPhoneAccessStore, createPhoneGateway } = require(
 	path.join(FORK, "electron/phone-access.cjs"),
 );
 type ForkHelpers = {
-	fake: typeof import("../../../../apps/desktop/tests/helpers/fake-openai-provider.ts");
+	fake: typeof import("@orbitutor/server/testing/helpers/fake-openai-provider.ts");
 	dev: typeof import("../../../../apps/desktop/tests/helpers/next-dev-server.ts");
 	pinned: typeof import("../../../../apps/desktop/tests/helpers/pinned-fetch.ts");
 };
@@ -136,7 +136,7 @@ const texts = (messages: readonly LhMessage[]) =>
 
 before(async () => {
 	helpers = {
-		fake: await import(path.join(FORK, "tests/helpers/fake-openai-provider.ts")),
+		fake: await import(path.join(FORK, "../../packages/server/tests/helpers/fake-openai-provider.ts")),
 		dev: await import(path.join(FORK, "tests/helpers/next-dev-server.ts")),
 		pinned: await import(path.join(FORK, "tests/helpers/pinned-fetch.ts")),
 	};

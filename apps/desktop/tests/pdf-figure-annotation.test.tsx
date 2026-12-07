@@ -27,20 +27,20 @@ import {
 	type ImageContent,
 	type TranscriptContext,
 } from "@earendil-works/pi-ai";
-import { PATHS } from "../config.ts";
-import { learnerImageFromBytes } from "../src/agent/tools/learner-image.ts";
-import { checkPdfPage, cropFraction, loadPdfFigureSource, type PdfFigureImage, type PdfFigureSource } from "../src/agent/tools/pdf-figure.ts";
-import { jobTools } from "../src/agent/tools/jobs.ts";
-import { createVisualTools, LEARNER_IMAGE_HREF, runVisualMaker } from "../src/agent/subagents/visual-maker.ts";
-import { headlessOverride, realHeadless, renderOpenPdfPage, type HeadlessApi, type PdfCrop } from "../src/agent/subagents/headless.ts";
-import { fireJobAbort, isJobLive } from "../src/agent/subagents/aborts.ts";
-import { createJobRunner, visualModelOverride } from "../src/agent/subagents/runner.ts";
+import { PATHS } from "@orbitutor/server/config.ts";
+import { learnerImageFromBytes } from "@orbitutor/server/agent/tools/learner-image.ts";
+import { checkPdfPage, cropFraction, loadPdfFigureSource, type PdfFigureImage, type PdfFigureSource } from "@orbitutor/server/agent/tools/pdf-figure.ts";
+import { jobTools } from "@orbitutor/server/agent/tools/jobs.ts";
+import { createVisualTools, LEARNER_IMAGE_HREF, runVisualMaker } from "@orbitutor/server/agent/subagents/visual-maker.ts";
+import { headlessOverride, realHeadless, renderOpenPdfPage, type HeadlessApi, type PdfCrop } from "@orbitutor/server/agent/subagents/headless.ts";
+import { fireJobAbort, isJobLive } from "@orbitutor/server/agent/subagents/aborts.ts";
+import { createJobRunner, visualModelOverride } from "@orbitutor/server/agent/subagents/runner.ts";
 import { isSubagentFailure, type JobRecord, type SteerMessage, type VisualResult } from "@orbitutor/core/contracts";
 import type { JobStore } from "@orbitutor/core/ports";
-import type { PiEngine } from "../src/agent/models.ts";
-import { chatStore } from "../src/store/chats.ts";
-import { jobStore } from "../src/store/jobs.ts";
-import { tinyPdf } from "./helpers/tiny-pdf.ts";
+import type { PiEngine } from "@orbitutor/server/agent/models.ts";
+import { chatStore } from "@orbitutor/server/store/chats.ts";
+import { jobStore } from "@orbitutor/server/store/jobs.ts";
+import { tinyPdf } from "@orbitutor/server/testing/helpers/tiny-pdf.ts";
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "lh-pdf-figures-"));
 const JOBS_DIR = path.join(PATHS.data, "jobs");

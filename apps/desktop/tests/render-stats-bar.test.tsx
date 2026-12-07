@@ -2,7 +2,7 @@ import { renderWithInteractionLayers as renderToStaticMarkup } from "@orbitutor/
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { StatsBar, formatContextMeasurement } from "@orbitutor/ui/components/stats-bar.tsx";
-import { sessionCost } from "../src/server/pricing.ts";
+import { sessionCost } from "@orbitutor/server/server/pricing.ts";
 import { catalogLimits } from "@orbitutor/ui/components/model-picker.tsx";
 import type { ModelCatalogEntry, ModelCatalogResponse } from "@orbitutor/core/contracts";
 import { prettyModel } from "@orbitutor/ui/components/usage-format.ts";

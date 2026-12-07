@@ -23,12 +23,12 @@ const outside = path.join(directory, "outside");
 fs.mkdirSync(outside);
 fs.writeFileSync(path.join(outside, "secret.txt"), "outside the scratch dir");
 
-const { setFileAccessPolicy } = await import("../src/agent/tools/file-access.ts");
-const { resolveSourcePath } = await import("../src/agent/tools/fs-shared.ts");
-const { readTool } = await import("../src/agent/tools/read.ts");
-const { lsTool } = await import("../src/agent/tools/ls.ts");
-const { grepTool } = await import("../src/agent/tools/grep.ts");
-const { fileAccessPolicy } = await import("../src/server/file-access.ts");
+const { setFileAccessPolicy } = await import("@orbitutor/server/agent/tools/file-access.ts");
+const { resolveSourcePath } = await import("@orbitutor/server/agent/tools/fs-shared.ts");
+const { readTool } = await import("@orbitutor/server/agent/tools/read.ts");
+const { lsTool } = await import("@orbitutor/server/agent/tools/ls.ts");
+const { grepTool } = await import("@orbitutor/server/agent/tools/grep.ts");
+const { fileAccessPolicy } = await import("@orbitutor/server/server/file-access.ts");
 const { runAsUser } = await import("../src/server/hosted/user-context.ts");
 const { registerUserData, unregisterUserData } = await import("../src/server/hosted/user-data.ts");
 const { desktopStores } = await import("../src/server/hosted/active-stores.ts");

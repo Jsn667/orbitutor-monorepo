@@ -6,7 +6,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
-import { createPluginHost } from "../src/server/plugin-host.ts";
+import { createPluginHost } from "@orbitutor/server/server/plugin-host.ts";
 import { createPluginSmokeFixture } from "../scripts/smoke-plugin-runtime.mjs";
 import { seedAuthoringReferenceFixture } from "./helpers/plugin-authoring-fixture.ts";
 
@@ -39,12 +39,12 @@ function withPayload(test: (fixture: {
 		write("scripts/install-plugin-local.mjs", fs.readFileSync(new URL("../scripts/install-plugin-local.mjs", import.meta.url), "utf8"));
 		write("package.json", JSON.stringify({ version: "0.4.1" }));
 		write("LICENSE", "AGPL-3.0-only fixture");
-		write("core-plugins.json", fs.readFileSync(new URL("../core-plugins.json", import.meta.url), "utf8"));
-		write("scripts/build-core-plugins.mjs", fs.readFileSync(new URL("../scripts/build-core-plugins.mjs", import.meta.url), "utf8"));
+		write("core-plugins.json", fs.readFileSync(new URL("../../../packages/server/core-plugins.json", import.meta.url), "utf8"));
+		write("scripts/build-core-plugins.mjs", fs.readFileSync(new URL("../../../packages/server/scripts/build-core-plugins.mjs", import.meta.url), "utf8"));
 		// build-core-plugins.mjs imports @orbitutor/core: link the workspace package into the fixture.
 		fs.mkdirSync(path.join(root, "node_modules", "@orbitutor"), { recursive: true });
 		fs.symlinkSync(fileURLToPath(new URL("../../../packages/core", import.meta.url)), path.join(root, "node_modules", "@orbitutor", "core"), "dir");
-		for (const id of JSON.parse(fs.readFileSync(new URL("../core-plugins.json", import.meta.url), "utf8")) as string[]) {
+		for (const id of JSON.parse(fs.readFileSync(new URL("../../../packages/server/core-plugins.json", import.meta.url), "utf8")) as string[]) {
 			write(`core-plugins/${id}/manifest.json`, JSON.stringify({ apiVersion: 1, id, name: id, version: "1.0.0", minAppVersion: "0.4.1", main: "main.js" }));
 			write(`core-plugins/${id}/main.js`, "export function activate() {};");
 			write(`core-plugins/${id}/assets/font.woff`, "bundled-font");
@@ -63,7 +63,7 @@ function withPayload(test: (fixture: {
 			write(`examples/plugins/${id}/dist/manifest.json`, JSON.stringify({ apiVersion: 1, id, name: id, version: "1.0.0", minAppVersion: "0.3.7", main: "main.js" }));
 			write(`examples/plugins/${id}/dist/main.js`, "export function activate() {};");
 		}
-		for (const file of ["SKILL.md", "README.md"]) write(`skills/orbitutor-plugins/${file}`, fs.readFileSync(new URL(`../skills/orbitutor-plugins/${file}`, import.meta.url), "utf8"));
+		for (const file of ["SKILL.md", "README.md"]) write(`skills/orbitutor-plugins/${file}`, fs.readFileSync(new URL(`../../../packages/server/skills/orbitutor-plugins/${file}`, import.meta.url), "utf8"));
 		write(path.join(STANDALONE, "server.js"));
 		write(path.join(".next", "static", "runtime.js"));
 		write(path.join("public", "asset.txt"));

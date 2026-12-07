@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { callCost, sessionCost, turnCost, jobCost } from "../src/server/pricing.ts";
+import { callCost, sessionCost, turnCost, jobCost } from "@orbitutor/server/server/pricing.ts";
 import { graphCostSummary as foldGraphCostSummary, type CostSummaryInput } from "@orbitutor/core/cost-summary";
 const graphCostSummary = (input: CostSummaryInput) => foldGraphCostSummary(input, callCost);
 import type { TurnUsage } from "@orbitutor/core/contracts";
