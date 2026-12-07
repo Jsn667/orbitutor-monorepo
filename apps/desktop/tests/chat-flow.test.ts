@@ -1031,7 +1031,7 @@ describe("the BYOK turn gate (no factory floor — owner, 2026-09-22)", () => {
 		const chat = chatStore.createChat("Test: unconfigured chat");
 		createdChats.push(chat.id);
 
-		// The record's strong slot belongs to settings-store.test.ts (the
+		// The record's strong slot belongs to store-contract-settings.test.ts (the
 		// one-fs-owner policy) — READ the resolved truth, never write it.
 		// Refusal holds when the chain is empty; a record-carried strong
 		// slot legitimately opens the gate (the chain is honest both ways).

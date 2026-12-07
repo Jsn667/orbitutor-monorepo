@@ -92,7 +92,7 @@ describe("the model catalog projection", () => {
 		}
 		// BYOK: the payload carries ONLY what the machine's record actually
 		// says — never a phantom id. data/settings.json belongs to
-		// settings-store.test.ts (the one-fs-owner discipline), so READ the
+		// store-contract-settings.test.ts (the one-fs-owner discipline), so READ the
 		// resolved truth here instead of pinning it: on a scratch worktree
 		// the record is empty (defaults/slots NULL), on the owner's machine
 		// configured slots must surface exactly as configured.

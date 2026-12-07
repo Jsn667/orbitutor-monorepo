@@ -129,26 +129,9 @@ describe("isValidSegmentPath (the mirror-layout discipline)", () => {
 	});
 });
 
+// The store's own contract (list/read/write/delete, the path discipline) runs
+// against every adapter in tests/store-contract-settings.test.ts.
 describe("the override store", () => {
-	it("listOverrides is empty with no dir, then lists written mirrors sorted", () => {
-		fs.rmSync(PROMPTS_OVERRIDE_DIR, { recursive: true, force: true });
-		assert.deepEqual(promptOverrides.listOverrides(), []);
-		promptOverrides.writeOverride("teacher/20-teaching.md", "custom teaching");
-		promptOverrides.writeOverride("system-prompt.md", "custom base");
-		assert.deepEqual(promptOverrides.listOverrides(), ["system-prompt.md", "teacher/20-teaching.md"]);
-	});
-
-	it("readOverride round-trips; delete removes idempotently; invalid paths no-op", () => {
-		promptOverrides.writeOverride("prober/30-probe-done.md", "custom probe-done");
-		assert.equal(promptOverrides.readOverride("prober/30-probe-done.md"), "custom probe-done");
-		promptOverrides.deleteOverride("prober/30-probe-done.md");
-		assert.equal(promptOverrides.readOverride("prober/30-probe-done.md"), null);
-		promptOverrides.deleteOverride("prober/30-probe-done.md"); // again: no throw
-		// traversal junk never reaches disk
-		promptOverrides.writeOverride("../evil.md", "nope");
-		assert.equal(fs.existsSync(path.join(PROMPTS_OVERRIDE_DIR, "..", "evil.md")), false);
-	});
-
 	it("switches are NOT the store's concern — files alone never enable", () => {
 		promptOverrides.writeOverride("system-prompt.md", "custom base");
 		const off = effectivePromptSegments("teacher", {}) // no switches
