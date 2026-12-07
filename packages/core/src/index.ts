@@ -100,6 +100,9 @@ export * from "./session-navigation.ts";
 // shape rules + masking — pure, browser-safe (the auth page binds to the
 // /api/keys routes built on it).
 export * from "./auth-keys.ts";
+// recommended-models.ts (WS10, hosted onboarding): the provisional per-provider
+// Strong/Cheap/Vision picks onboarding offers. Pure, browser-safe.
+export * from "./recommended-models.ts";
 // keyboard.ts: the shortcut registry + binding normalization (pure, browser-safe).
 export * from "./keyboard.ts";
 export * from "./plugin-shortcuts.ts";

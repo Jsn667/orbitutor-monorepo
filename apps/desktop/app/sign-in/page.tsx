@@ -1,19 +1,38 @@
 import { notFound } from "next/navigation";
 import { isHosted, signInButtons } from "@/src/server";
+import { LhMark } from "@/components/lh-mark";
 import { SignInButton } from "./sign-in-button";
 
 export const dynamic = "force-dynamic";
 
-/** Hosted sign-in (WS1): one server-rendered button per enabled provider
- * (AUTH_PROVIDERS). Plain functional markup; WS10 owns the visuals. The
- * desktop has no sign-in page. */
+/** PROVISIONAL copy (WS10 report, open question). The tagline is the app's
+ * existing metadata description. */
+const SIGN_IN_COPY = {
+	title: "OrbiTutor",
+	tagline: "A teacher agent with a memory — sessions, quizzes, and a knowledge graph of what you know.",
+	noProviders: "Sign-in is not available right now.",
+} as const;
+
+/** Hosted sign-in (WS1 logic, WS10 visuals): one server-rendered button per
+ * enabled provider (AUTH_PROVIDERS), in a centered card that follows the
+ * theme tokens (light and dark). The desktop has no sign-in page. */
 export default function SignInPage() {
 	if (!isHosted()) notFound();
 	const providers = signInButtons();
 	return (
-		<main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-3 p-6">
-			<h1 className="text-xl">Sign in</h1>
-			{providers.map((p) => <SignInButton key={p.id} id={p.id} name={p.name} />)}
-		</main>
+		<div className="flex min-h-dvh items-center justify-center bg-background px-4 py-12">
+			<div className="flex w-full max-w-sm flex-col items-center gap-8" data-testid="sign-in">
+				<div className="flex flex-col items-center gap-3 text-center">
+					<LhMark className="size-12" />
+					<h1 className="font-title text-3xl tracking-tight">{SIGN_IN_COPY.title}</h1>
+					<p className="text-sm text-muted-foreground">{SIGN_IN_COPY.tagline}</p>
+				</div>
+				<div className="flex w-full flex-col gap-3 rounded-xl border bg-card p-5 shadow-sm">
+					{providers.length > 0
+						? providers.map((p) => <SignInButton key={p.id} id={p.id} name={p.name} />)
+						: <p role="status" className="text-center text-sm text-muted-foreground">{SIGN_IN_COPY.noProviders}</p>}
+				</div>
+			</div>
+		</div>
 	);
 }

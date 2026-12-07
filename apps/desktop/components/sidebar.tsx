@@ -33,6 +33,8 @@ import { HostContentRootContext, HostRouteLifetimeProvider } from "@/components/
 import { isInteractionScopeEligible } from "@/components/plugin-input-focus";
 import { InteractionLayersProvider, useInteractionLayers, useOptionalInteractionLayers } from "@/components/interaction-layers";
 import { StartupMessage, type StartupMessageOffer } from "@/components/startup-message";
+import { useHosted } from "@/components/hosted/hosted-context";
+import { AccountMenu } from "@/components/hosted/account-menu";
 
 /**
  * Toggleable sidebar — NOT a modal drawer: no backdrop, no focus theft. It
@@ -102,7 +104,16 @@ declare global {
 	}
 }
 
-const SidebarContext = createContext<{ open: boolean; toggle: () => void }>({
+/*
+ * Phone-width web app (WS10, hosted only): below HOSTED_DRAWER_BELOW the
+ * sidebar is an overlay drawer over the content instead of an inline column
+ * (a 288px column would leave a phone almost nothing). The drawer starts
+ * closed, does not touch the persisted preference, and closes on navigation.
+ * The desktop (hosted unset) never enters this mode.
+ */
+export const HOSTED_DRAWER_BELOW = 768;
+
+const SidebarContext = createContext<{ open: boolean; toggle: () => void; drawer?: boolean }>({
 	open: false,
 	toggle: () => {},
 });
@@ -165,7 +176,25 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
 		return () => window.removeEventListener("resize", onResize);
 	}, []);
 
+	// Hosted phone-width drawer (see HOSTED_DRAWER_BELOW).
+	const hosted = useHosted();
+	const pathname = usePathname();
+	const [drawer, setDrawer] = useState(false);
+	const [drawerOpen, setDrawerOpen] = useState(false);
+	useEffect(() => {
+		if (!hosted) return;
+		const onResize = () => setDrawer(window.innerWidth < HOSTED_DRAWER_BELOW);
+		onResize();
+		window.addEventListener("resize", onResize);
+		return () => window.removeEventListener("resize", onResize);
+	}, [hosted]);
+	useEffect(() => { setDrawerOpen(false); }, [pathname, drawer]);
+
 	const toggle = useCallback(() => {
+		if (drawer) {
+			setDrawerOpen((v) => !v);
+			return;
+		}
 		// Opening while narrow (auto-closed, or the user's own closed-at-
 		// narrow): ask the shell to widen to the threshold — the resize
 		// listener flips `narrow` and the sidebar appears. The preference
@@ -181,7 +210,7 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
 			localStorage.setItem(STORAGE_KEY, v ? "0" : "1");
 			return !v;
 		});
-	}, [narrow, open]);
+	}, [narrow, open, drawer]);
 
 	// ⌘B: the global shortcut dispatches kbdEventForAction("toggle-sidebar")
 	// and the context answers on exactly that name — the shared spelling
@@ -197,7 +226,7 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
 	}, [toggle]);
 
 	return (
-		<SidebarContext.Provider value={{ open: open && !narrow, toggle }}>
+		<SidebarContext.Provider value={drawer ? { open: drawerOpen, toggle, drawer: true } : { open: open && !narrow, toggle }}>
 			{/* transitions gated on mount: no slide-in flash on page load */}
 			<div className={cn("flex h-dvh", mounted && "[&_.sidebar-motion]:transition-[width,margin,opacity]")}>{children}</div>
 		</SidebarContext.Provider>
@@ -417,7 +446,8 @@ const KIND_FILTER_KEY = "lh:session-kind-filter";
 function SessionsSidebar() {
 	const { appearance: { compactSessionList } } = useAppearance();
 	const interactions = useInteractionLayers();
-	const { open, toggle } = useSidebar();
+	const { open, toggle, drawer } = useSidebar();
+	const hosted = useHosted();
 	const [chats, setChats] = useState<ChatListItem[] | null>(null);
 	const [query, setQuery] = useState("");
 	const [kindFilter, setKindFilter] = useState<SessionKindFilter>("all");
@@ -820,11 +850,22 @@ function SessionsSidebar() {
 	});
 
 	return (
+		<>
+		{/* The phone-width drawer's backdrop (hosted only): a tap outside closes it. */}
+		{drawer && open && (
+			<button type="button" aria-label="Close sidebar" data-testid="sidebar-drawer-backdrop" onClick={toggle}
+				className="fixed inset-0 z-40 bg-background/60" />
+		)}
 		<aside
-			className={cn("sidebar-motion shrink-0 overflow-hidden duration-200", open ? "w-72" : "w-0")}
+			className={cn(
+				"sidebar-motion shrink-0 overflow-hidden duration-200",
+				open ? "w-72" : "w-0",
+				drawer && "fixed inset-y-0 left-0 z-50 max-w-[85vw] shadow-xl",
+			)}
 			aria-hidden={!open}
+			data-drawer={drawer ? "" : undefined}
 		>
-			<div className="flex h-full w-72 flex-col border-r bg-background">
+			<div className={cn("flex h-full w-72 flex-col border-r bg-background", drawer && "max-w-[85vw]")}>
 				{/* LH wordmark — the owner's header; close toggle sits at the edge.
 				    Merged chrome (2026-09-17): in Electron this band is the
 				    window's drag surface and starts after the traffic lights
@@ -1053,6 +1094,8 @@ function SessionsSidebar() {
 							</button>
 						</Hint>
 					</div>
+					{/* The account menu (WS10): the web app only. */}
+					{hosted && <AccountMenu />}
 				</div>
 
 				{/* The context menu (wave 6 + the extraction-UX redesign): the
@@ -1182,6 +1225,7 @@ function SessionsSidebar() {
 					onDeleted={onFolderDeleted}
 				/>
 			</aside>
+		</>
 	);
 }
 
@@ -1189,6 +1233,10 @@ function SessionsSidebar() {
 export function AppShell({ children }: { children: React.ReactNode }) {
 	const [contentRoot, setContentRoot] = useState<HTMLElement | null>(null);
 	const pathname = usePathname();
+	const hosted = useHosted();
+	// The web app's sign-in page (WS10) is a bare page: no sidebar, plugin
+	// widgets or shortcuts, which all read signed-in data.
+	if (hosted && pathname === "/sign-in") return <main className="min-w-0 flex-1">{children}</main>;
 	return (
 		<HostRouteLifetimeProvider pathname={pathname}>
 		<HostContentRootContext.Provider value={contentRoot}>
