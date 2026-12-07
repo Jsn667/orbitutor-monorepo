@@ -69,7 +69,7 @@ Do these once per environment (staging first, then production). Use a staging ap
 
   Add a method or header only when WS6's upload code needs it. The staging bucket allows only the staging origin.
 
-- [ ] Lifecycle: delete export archives 7 days after they are written (WS11). **Blocked:** R2 lifecycle rules match a key prefix from the bucket root, and the planned export key `u/<userId>/exports/<id>.zip` has no common root prefix. See "Open questions" below; once the key layout is decided, add the rule (Cloudflare dashboard → bucket → Settings → Object lifecycle rules → delete objects 7 days after upload, for that prefix).
+- Lifecycle rule: none needed. Account exports are streamed straight to the browser and never stored (WS11); account deletion purges `u/<userId>/` and `exports/<userId>/`.
 - [ ] Leave the bucket private: no public `r2.dev` URL and no custom domain.
 
 ### 4. Google OAuth client
@@ -125,5 +125,4 @@ flyctl deploy --config apps/desktop/fly.toml --image registry.fly.io/<app>:manua
 
 ## Open questions
 
-- The export lifecycle rule (step 3) needs export archives under a common bucket-root prefix (for example `exports/<userId>/<id>.zip`) or in a separate bucket. That changes the R2 layout in `PLAN.md` (WS6, WS11).
 - The website links to `https://app.orbitutor.com/sign-in`. The website deploy should wait until the hosted app is live there, or the link leads nowhere.

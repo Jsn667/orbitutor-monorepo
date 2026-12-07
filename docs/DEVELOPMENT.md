@@ -61,14 +61,68 @@ No key is needed to open any app. The desktop reads keys from `apps/desktop/.env
 
 Stop only the process you started: send it SIGINT (as Ctrl+C does), or kill its process group. With several apps, `npm run dev` runs them under `concurrently`, which stops them all together.
 
+## 6. The web app (hosted mode)
+
+The web app is the desktop's Next.js server run as a multi-user server (`ORBITUTOR_HOSTED=1`): sign-in with OAuth, each user's data in Postgres, files in object storage, keys encrypted per user. The design is in `docs/web-app/PLAN.md`; deploying is `docs/web-app/DEPLOY.md`. Locally it needs **no Docker**: Postgres comes from Homebrew and runs as a throwaway cluster, and a mock sign-in provider stands in for Google.
+
+Needs Node 26 and Postgres 18 binaries (`brew install postgresql@18`; Nix users get Node from the dev shell). Check: `node -v` is v26 or later and `ls /opt/homebrew/opt/postgresql@18/bin/initdb` exists.
+
+### Quickest check: the smoke run
+
+```bash
+npm run hosted:smoke -w orbitutor
+```
+
+One command, no keys, no cost. It starts Postgres, applies the migrations, starts the mock sign-in provider, a fake model and the server, then signs in, connects a key, sends a message, reloads, restarts the server and checks the history came back from Postgres. It stops everything it started, also on failure. Ready when it prints `SMOKE PASSED`.
+
+### Postgres
+
+| Command                               | What it does                                                                                                  |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `npm run hosted:db -w orbitutor`      | Starts a private cluster in `apps/desktop/.hosted-dev/pgdata` on `127.0.0.1:54329`. Never a system service.   |
+| `npm run hosted:db:stop -w orbitutor` | Stops it.                                                                                                     |
+| `npm run hosted:migrate -w orbitutor` | Applies the pending migrations in `apps/desktop/db/migrations/` as the owner role (`DATABASE_MIGRATION_URL`). |
+
+- The cluster has two roles: `orbitutor_owner` owns the tables and runs migrations; `orbitutor_app` is what the app connects as. The app role cannot bypass row-level security, so each user only sees their own rows.
+- Start over: stop it and delete `apps/desktop/.hosted-dev/`.
+- Migrations are plain SQL files `NNNN_name.sql`, applied in order, each in one transaction, recorded with a checksum in `schema_migrations`. The runner refuses a file that changed after it was applied: never edit one, add a new number. Production runs the same command as Fly's `release_command`.
+- With Docker, `apps/desktop/docker-compose.hosted.yml` gives Postgres 17, MinIO and a mock sign-in server on the same ports (CI uses Docker services).
+
+### Try it in a browser
+
+1. Copy the env file: `cp apps/desktop/.env.hosted.example apps/desktop/.env.hosted.local` (git-ignored). The database URLs already match `hosted:db`. Set:
+   - `BETTER_AUTH_URL=http://localhost:3000`
+   - `BETTER_AUTH_SECRET` and `ORBITUTOR_KEK_V1`: each the output of `openssl rand -base64 32`; `ORBITUTOR_KEK_ACTIVE=1`
+   - `ORBITUTOR_SCRATCH_DIR` and `LH_DATA_DIR`: two temp folders (never the installed app's data folder)
+   - Leave `R2_ENDPOINT` empty: files then go to a local folder.
+2. Sign-in, either:
+   - **Mock (no setup):** `npm run hosted:dev-idp -w orbitutor` in the background. It signs every login in as `dev@orbitutor.test` and prints the variables to add (`ORBITUTOR_E2E=1`, `AUTH_PROVIDERS=mock-oidc`, `MOCK_OIDC_*`).
+   - **Real Google:** an OAuth client of type "Web application" with redirect URI `http://localhost:3000/api/auth/callback/google`; set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+3. Start, in this order:
+   ```bash
+   npm run hosted:db -w orbitutor
+   npm run hosted:migrate -w orbitutor
+   npm run dev:hosted -w orbitutor
+   ```
+   Ready when `curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/api/healthz` is `200`. Open <http://localhost:3000>: the sign-in page, then onboarding (pick a provider, paste a key).
+4. Stop: SIGINT the `dev:hosted` and `hosted:dev-idp` processes, then `npm run hosted:db:stop -w orbitutor`.
+
+A real provider key in onboarding means real model calls that cost money. For free turns, point the custom endpoint at the fake model from `apps/desktop/tests/helpers/` and set `ORBITUTOR_E2E_ALLOWED_MODEL_ORIGIN` to its origin (the smoke run shows how).
+
+### Web app checks
+
+- Unit, contract and real-Postgres tests are part of `npm test -w orbitutor` (the `hosted-*`, `pg-*` and `store-contract-*` files). They start their own temporary Postgres; nothing needs to run first.
+- End to end: `npm run e2e -w orbitutor` (Playwright). It starts its own stack each run: a temporary Postgres, the mock sign-in provider, two app instances and a router that mimics Fly's `fly-replay`. Suites: login security, tenant isolation, secrets at rest, failover and performance budgets. It takes several minutes; run one suite with `npx playwright test --config e2e/playwright.config.ts e2e/suites/<name>.spec.ts` from `apps/desktop`.
+
 ## Where the data goes
 
-| Command                                   | Learning data                                            | Keys                                             | Port |
-| ----------------------------------------- | -------------------------------------------------------- | ------------------------------------------------ | ---- |
-| `npm run dev` (desktop)                   | `apps/desktop/data/` (gitignored)                        | env, `.env.local`, then `apps/desktop/auth.json` | 3000 |
-| `npm run dev:fresh -w apps/desktop`       | `apps/desktop/.fresh-data/`, wiped at each start         | none: a new user                                 | 3005 |
-| `npm run desktop:sandbox -w apps/desktop` | a copy of the golden test data in the system temp folder | none                                             | 3008 |
-| Installed `OrbiTutor.app`                 | `~/Library/Application Support/OrbiTutor/data`           | `auth.json` next to it                           | —    |
+| Command                                   | Learning data                                                         | Keys                                             | Port |
+| ----------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------ | ---- |
+| `npm run dev` (desktop)                   | `apps/desktop/data/` (gitignored)                                     | env, `.env.local`, then `apps/desktop/auth.json` | 3000 |
+| `npm run dev:fresh -w apps/desktop`       | `apps/desktop/.fresh-data/`, wiped at each start                      | none: a new user                                 | 3005 |
+| `npm run desktop:sandbox -w apps/desktop` | a copy of the golden test data in the system temp folder              | none                                             | 3008 |
+| Installed `OrbiTutor.app`                 | `~/Library/Application Support/OrbiTutor/data`                        | `auth.json` next to it                           | —    |
+| `npm run dev:hosted -w orbitutor`         | Postgres (`apps/desktop/.hosted-dev/`); files in `ORBITUTOR_BLOB_DIR` | per user, encrypted in Postgres                  | 3000 |
 
 The Electron window of `npm run dev` keeps its own window state in `~/Library/Application Support/OrbiTutor-dev`, apart from the installed app. Use `dev:fresh` to test first-run or keyless behavior, and the sandbox to test against realistic data.
 
@@ -78,18 +132,23 @@ From the root, through Turborepo: `npm run typecheck`, `npm run lint`, `npm test
 
 ## Problems and fixes
 
-| Symptom                                                  | Cause                                                                       | Fix                                                        |
-| -------------------------------------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `dev: Node vX is older than v26 (.nvmrc)`                | No Nix and an old system Node.                                              | Step 1.                                                    |
-| `GET /api/stt/token 503`, at page load (twice in dev)    | No `DEEPGRAM_API_KEY`. The page asks for a dictation token early; harmless. | Ignore it, or add the key (step 3).                        |
-| `GET /api/stt/token 502` with "token grant failed (403)" | The Deepgram key's role is below Member.                                    | Use a key with the Member role or higher.                  |
-| `[dev] warning: port 3000 is in use`                     | Another server holds the port, often the user's own dev server.             | Use that server, or ask the user before you stop it.       |
-| Desktop errors about plugins, `.sdk/` or `core-plugins/` | Plugin setup is stale.                                                      | `npm run plugins:setup -w apps/desktop`, then start again. |
-| A new `.env.local` value has no effect                   | Next reads `.env.local` only at start, and an env variable wins over it.    | Restart the desktop server; check `env` for the same name. |
-| The phone app shows nothing after Metro starts           | No development build on the device.                                         | `npm run ios -w apps/mobile`.                              |
+| Symptom                                                      | Cause                                                                                            | Fix                                                        |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| `dev: Node vX is older than v26 (.nvmrc)`                    | No Nix and an old system Node.                                                                   | Step 1.                                                    |
+| `GET /api/stt/token 503`, at page load (twice in dev)        | No `DEEPGRAM_API_KEY`. The page asks for a dictation token early; harmless.                      | Ignore it, or add the key (step 3).                        |
+| `GET /api/stt/token 502` with "token grant failed (403)"     | The Deepgram key's role is below Member.                                                         | Use a key with the Member role or higher.                  |
+| `[dev] warning: port 3000 is in use`                         | Another server holds the port, often the user's own dev server.                                  | Use that server, or ask the user before you stop it.       |
+| Desktop errors about plugins, `.sdk/` or `core-plugins/`     | Plugin setup is stale.                                                                           | `npm run plugins:setup -w apps/desktop`, then start again. |
+| A new `.env.local` value has no effect                       | Next reads `.env.local` only at start, and an env variable wins over it.                         | Restart the desktop server; check `env` for the same name. |
+| The phone app shows nothing after Metro starts               | No development build on the device.                                                              | `npm run ios -w apps/mobile`.                              |
+| `hosted:db`: `initdb not found`                              | No Postgres binaries.                                                                            | `brew install postgresql@18` (ask the user first).         |
+| `dev:hosted` exits: "Hosted mode refuses to start: X is set" | A provider key or proxy variable is in the environment; hosted mode never uses server-wide keys. | Unset it in the shell that starts the server.              |
+| Every request returns 401 or redirects to `/sign-in`         | No session, or the sign-in provider variables are missing.                                       | Sign in; check `AUTH_PROVIDERS` and its client variables.  |
+| `tsc` reports an error in a file nobody changed              | A stale `apps/desktop/tsconfig.tsbuildinfo`.                                                     | Delete it and run the typecheck again.                     |
 
 ## More
 
 - Desktop: `apps/desktop/docs/development.md` (upstream's guide: configuration variables, debugging captures, smoke scripts) and `apps/desktop/AGENTS.md`.
 - Phone: `apps/mobile/AGENTS.md` and `apps/mobile/docs/SETUP.md`.
 - Website: `apps/website/README.md`.
+- Web app: `docs/web-app/` (plan, workstreams, deploy checklist, owner tasks) and `apps/desktop/src/server/hosted/README.md` (the hosted modules and their contracts).

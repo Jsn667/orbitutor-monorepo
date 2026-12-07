@@ -8,15 +8,15 @@ Each item has a provisional default in the code; nothing blocks on them, but ple
 
 - [ ] **Recommended models per provider** (one-click onboarding). Provisional table in `packages/core/src/recommended-models.ts`:
 
-  | Provider | Strong | Cheap | Vision |
-  |---|---|---|---|
-  | Anthropic | claude-opus-5-5 | claude-haiku-5-5 | claude-sonnet-5-5 |
-  | OpenAI | gpt-6.1-sol | gpt-6-luna | gpt-6.1-sol |
-  | Google | gemini-pro-latest | gemini-flash-lite-latest | gemini-flash-latest |
+  | Provider   | Strong                      | Cheap                      | Vision                      |
+  | ---------- | --------------------------- | -------------------------- | --------------------------- |
+  | Anthropic  | claude-opus-5-5             | claude-haiku-5-5           | claude-sonnet-5-5           |
+  | OpenAI     | gpt-6.1-sol                 | gpt-6-luna                 | gpt-6.1-sol                 |
+  | Google     | gemini-pro-latest           | gemini-flash-lite-latest   | gemini-flash-latest         |
   | OpenRouter | anthropic/claude-sonnet-5.5 | anthropic/claude-haiku-5.5 | anthropic/claude-sonnet-5.5 |
-  | xAI | grok-4.7 | grok-4.3 | grok-4.7 |
-  | Mistral | mistral-large-4 | mistral-small-latest | mistral-medium-latest |
-  | DeepSeek | deepseek-v4-pro | deepseek-flash | deepseek-flash |
+  | xAI        | grok-4.7                    | grok-4.3                   | grok-4.7                    |
+  | Mistral    | mistral-large-4             | mistral-small-latest       | mistral-medium-latest       |
+  | DeepSeek   | deepseek-v4-pro             | deepseek-flash             | deepseek-flash              |
 
 - [ ] **Key check at onboarding**: today it only confirms the key was saved. Should a new endpoint make one cheap call to the provider to prove the key works?
 - [ ] **Demo-check sandbox**: Chromium runs as the same unprivileged user as the server. If something escapes Chromium's own sandbox, it could read the server's environment, which includes its secrets. Accept that for v1, or add a privileged launcher that runs Chromium as a separate user?
@@ -55,7 +55,7 @@ Each item has a provisional default in the code; nothing blocks on them, but ple
   - [ ] create the bucket and a token limited to it
   - [ ] CORS allowing only `https://app.orbitutor.com`
   - [ ] keep the bucket private
-  - (The export lifecycle rule in `DEPLOY.md` is no longer needed: exports are streamed, never stored.)
+  - (No lifecycle rule is needed: exports are streamed, never stored.)
 - [ ] **Google OAuth**:
   - [ ] create a "Web application" client with redirect `https://app.orbitutor.com/api/auth/callback/google` (plus the staging origin)
   - [ ] configure the consent screen and add test users for staging
