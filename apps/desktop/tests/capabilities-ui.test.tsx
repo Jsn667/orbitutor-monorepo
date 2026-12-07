@@ -21,7 +21,7 @@ import { DesktopSlots } from "../components/desktop-slots.tsx";
 /** A capability map with the desktop-only features off and ChatGPT "coming
  * soon" (the web app's table, apps/web/server/capabilities.ts): the shared
  * UI hides the desktop's slots by capability, even when they are present. */
-const HOSTED: Capabilities = {
+const GATED: Capabilities = {
 	claudeCode: "off", chatgptSubscription: "coming-soon", copilotSubscription: "off", xaiSubscription: "off",
 	communityPlugins: "off", phoneGateway: "off", autoUpdate: "off",
 	corePlugins: "on", customEndpoint: "on", demoBrowserChecks: "on", dictation: "on",
@@ -56,8 +56,8 @@ const byTest = (id: string) => document.querySelector<HTMLElement>(`[data-testid
 const navIds = (html: string) => [...html.matchAll(/data-testid="settings-nav-([^"]+)"/g)].map((m) => m[1]);
 afterEach(async () => { await act(async () => root?.unmount()); host?.remove(); root = undefined; host = undefined; requested.length = 0; globalThis.fetch = originalFetch; });
 
-test("hosted Settings has no Community plugins section; Core plugins closes the management group", () => {
-	const html = render(<CapabilitiesProvider capabilities={HOSTED}><SettingsDialogBody onClose={() => {}} /></CapabilitiesProvider>);
+test("gated: Settings has no Community plugins section; Core plugins closes the management group", () => {
+	const html = render(<CapabilitiesProvider capabilities={GATED}><SettingsDialogBody onClose={() => {}} /></CapabilitiesProvider>);
 	assert.deepEqual(navIds(html), ["keys", "agent", "appearance", "graph", "keyboard", "general", "core-plugins"]);
 	const nav = parseHTML(html).document.querySelector('[data-testid="settings-nav"]')!;
 	assert.equal(nav.querySelectorAll("hr").length, 2, "one rule before the plugin group, one after it");
@@ -68,15 +68,15 @@ test("control: desktop Settings keeps Community plugins", () => {
 	assert.deepEqual(navIds(render(<SettingsDialogBody onClose={() => {}} />)).slice(-2), ["core-plugins", "plugins"]);
 });
 
-test("hosted deep link to Community plugins lands on Core plugins", () => {
-	const html = render(<CapabilitiesProvider capabilities={HOSTED}><SettingsDialogBody onClose={() => {}} initialSection="plugins" /></CapabilitiesProvider>);
+test("gated: deep link to Community plugins lands on Core plugins", () => {
+	const html = render(<CapabilitiesProvider capabilities={GATED}><SettingsDialogBody onClose={() => {}} initialSection="plugins" /></CapabilitiesProvider>);
 	assert.match(html, /data-testid="section-core-plugins"/);
 	assert.doesNotMatch(html, /section-plugins"|plugin-directory|plugin-install-help/);
 	assert.match(html, /settings-nav-core-plugins[^>]*aria-current="true"/);
 });
 
-test("hosted Providers: no External CLI, no Copilot/Grok; ChatGPT is a 'Coming soon' row without a control", async () => {
-	await mount(<KeysSection />, HOSTED);
+test("gated: Providers: no External CLI, no Copilot/Grok; ChatGPT is a 'Coming soon' row without a control", async () => {
+	await mount(<KeysSection />, GATED);
 	const headings = [...document.querySelectorAll('[data-testid^="group-"] > p')].map((el) => el.textContent);
 	assert.deepEqual(headings, ["Model API keys", "Subscriptions", "Dictation", "Search"]);
 	assert(!byTest("claude-code-installation"));
@@ -96,17 +96,17 @@ test("control: desktop Providers keeps every subscription and External CLI", asy
 	assert(!byTest("chatgpt-coming-soon"));
 });
 
-test("hosted Settings host never polls the subscription routes; desktop web does", async () => {
-	await mount(<SettingsDialogProvider><span /></SettingsDialogProvider>, HOSTED);
+test("gated: Settings host never polls the subscription routes; desktop web does", async () => {
+	await mount(<SettingsDialogProvider><span /></SettingsDialogProvider>, GATED);
 	assert(!requested.includes("/api/subscriptions"));
 	await act(async () => root?.unmount()); host?.remove(); requested.length = 0;
 	await mount(<SettingsDialogProvider><span /></SettingsDialogProvider>);
 	assert(requested.includes("/api/subscriptions"), "control: the web bridge polls on desktop-shaped web");
 });
 
-test("hosted setup dialog offers ChatGPT as 'Coming soon' only", () => {
+test("gated: setup dialog offers ChatGPT as 'Coming soon' only", () => {
 	const props = { providers: [], provider: null, value: "", saving: false, error: null, menuOpen: false, onToggleMenu() {}, onPick() {}, onValue() {}, onSave() {}, menuAnchor: { current: null } };
-	const html = renderToStaticMarkup(<DesktopSlots><CapabilitiesProvider capabilities={HOSTED}><SetupKeysBody {...props} /></CapabilitiesProvider></DesktopSlots>);
+	const html = renderToStaticMarkup(<DesktopSlots><CapabilitiesProvider capabilities={GATED}><SetupKeysBody {...props} /></CapabilitiesProvider></DesktopSlots>);
 	assert.match(html, /data-testid="chatgpt-coming-soon"/);
 	assert.doesNotMatch(html, /chatgpt-login|github-copilot-connection|xai-connection/);
 });

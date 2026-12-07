@@ -17,7 +17,7 @@ const REPO = path.resolve(import.meta.dirname, "../../..");
 const SYNC = "node ../../packages/ui/scripts/sync-public.mjs .";
 /** Each app that serves the shared UI, with the scripts that start or build it. */
 const APPS: Record<string, string[]> = {
-	"apps/desktop": ["dev", "build", "dev:hosted"],
+	"apps/desktop": ["dev", "build"],
 	"apps/web": ["dev", "build", "build:e2e"],
 };
 
