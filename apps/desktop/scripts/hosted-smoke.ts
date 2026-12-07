@@ -58,8 +58,8 @@ class Browser {
 	header() {
 		return [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; ");
 	}
-	async request(target: string, init: { method?: string; json?: unknown; headers?: Record<string, string> } = {}) {
-		const method = init.method ?? (init.json === undefined ? "GET" : "POST");
+	async request(target: string, init: { method?: string; json?: unknown; form?: Record<string, string>; headers?: Record<string, string> } = {}) {
+		const method = init.method ?? (init.json === undefined && init.form === undefined ? "GET" : "POST");
 		const headers: Record<string, string> = { ...init.headers };
 		const url = new URL(target, this.base);
 		if (url.origin === new URL(this.base).origin) {
@@ -68,7 +68,9 @@ class Browser {
 			if (method !== "GET" && method !== "HEAD") headers.origin = new URL(this.base).origin;
 		}
 		if (init.json !== undefined) headers["content-type"] = "application/json";
-		const res = await fetch(url, { method, headers, body: init.json === undefined ? undefined : JSON.stringify(init.json), redirect: "manual", signal: AbortSignal.timeout(300_000) });
+		if (init.form !== undefined) headers["content-type"] = "application/x-www-form-urlencoded";
+		const body = init.json !== undefined ? JSON.stringify(init.json) : init.form !== undefined ? new URLSearchParams(init.form).toString() : undefined;
+		const res = await fetch(url, { method, headers, body, redirect: "manual", signal: AbortSignal.timeout(300_000) });
 		for (const raw of res.headers.getSetCookie()) {
 			const [pair] = raw.split(";");
 			const eq = pair!.indexOf("=");
@@ -179,10 +181,13 @@ async function startServer(port: number, env: Record<string, string | undefined>
 }
 
 async function signIn(browser: Browser, oidc: MockOidc) {
-	const start = await browser.json<{ url: string }>("/api/auth/sign-in/social", { json: { provider: "mock-oidc", callbackURL: "/chat/new" } });
-	check(start.status === 200 && typeof start.body.url === "string", `sign-in starts (${start.status})`);
+	// What the page's plain form posts (works before hydration).
+	const start = await browser.request("/api/auth/sign-in/start", { form: { provider: "mock-oidc", callbackURL: "/chat/new" }, headers: { "sec-fetch-site": "same-origin" } });
+	await start.arrayBuffer();
+	const idpUrl = start.headers.get("location") ?? "";
+	check(start.status === 302 && idpUrl.startsWith(oidc.issuer), `the sign-in form redirects to the IdP (${start.status} ${idpUrl.slice(0, 80)})`);
 	oidc.nextUser(USER_A);
-	const authorize = await fetch(start.body.url, { redirect: "manual", signal: AbortSignal.timeout(300_000) });
+	const authorize = await fetch(idpUrl, { redirect: "manual", signal: AbortSignal.timeout(300_000) });
 	await authorize.arrayBuffer();
 	const callback = authorize.headers.get("location");
 	check(callback, "the IdP redirects back with a code");
@@ -244,6 +249,7 @@ async function main() {
 		const signInPage = await browser.request("/sign-in");
 		const signInHtml = await signInPage.text();
 		check(signInPage.status === 200 && signInHtml.includes('data-provider="mock-oidc"'), `/sign-in renders the mock provider button (${signInPage.status})`);
+		check(signInHtml.includes('action="/api/auth/sign-in/start"') && signInHtml.includes('name="provider" value="mock-oidc"'), "the provider button is a plain form (no JS needed)");
 		const gated = await browser.request("/chat/new");
 		await gated.arrayBuffer();
 		check(gated.status === 307 && new URL(gated.headers.get("location") ?? "", base).pathname === "/sign-in", `/chat/new without a session goes to /sign-in (${gated.status})`);
