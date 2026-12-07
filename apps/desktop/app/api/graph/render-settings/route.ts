@@ -12,15 +12,16 @@
  * Every body is passed through sanitizeRenderSettings (src/core) before
  * touching disk: garbage clamps or falls back to defaults, never throws.
  */
+import { withUser } from "@/src/server";
 import { readRenderSettings, writeRenderSettings } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export const GET = withUser(async function GET() {
 	return Response.json(readRenderSettings());
-}
+});
 
-export async function PUT(request: Request) {
+export const PUT = withUser(async function PUT(request: Request) {
 	let body: unknown;
 	try {
 		body = await request.json();
@@ -28,4 +29,4 @@ export async function PUT(request: Request) {
 		return Response.json({ error: "invalid JSON body" }, { status: 400 });
 	}
 	return Response.json(writeRenderSettings(body));
-}
+});

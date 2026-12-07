@@ -1,3 +1,4 @@
+import { withUser } from "@/src/server";
 import { deleteFolderWithSessions, readOrganizationAction, SourceDeletionError, SourceOrganizationInputError } from "@/src/server";
 import { emit, type ChatDeleteMode } from "@orbitutor/core";
 
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
  * required, as is the scope the user reviewed (JSON body). A stale scope
  * returns 409 and requires a fresh confirmation; no records are deleted.
  */
-export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
+export const DELETE = withUser(async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
 	const { id } = await params;
 	const mode = new URL(request.url).searchParams.get("mode") as ChatDeleteMode;
 	try { return Response.json({ ok: true, ...(await deleteFolderWithSessions(id, mode, await readOrganizationAction(request))) }); }
@@ -21,4 +22,4 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
 	} finally {
 		emit("sources-changed", {}); emit("chats-changed", {}); emit("activity-changed", {});
 	}
-}
+});
