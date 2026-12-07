@@ -1,6 +1,30 @@
-# Restructure: the web app gets its own workspace (`apps/web`)
+# Restructure: shared app layer in packages, the web app in `apps/web`
 
 **User decision (2026-12-07):** the web app must not live inside the desktop workspace. It gets its own workspace, `apps/web`. The static marketing site (`apps/website`) stays separate. The restructure happens **before** the PR.
+
+## Decisions (2026-12-07, user)
+
+- **Extract a shared library**, so `apps/web` never depends on `apps/desktop`. A desktop-only change does not rebuild the web app, and the reverse holds too.
+- **Split it by runtime** into two packages (working names, rename freely):
+  - `packages/server` (`@orbitutor/server`): Node code — agent and tools, server services, fs stores, route handlers, prompts, the plugin host and core plugins.
+  - `packages/ui` (`@orbitutor/ui`): React code — components, page bodies, hooks and client lib.
+
+  Lint enforces that `ui` never imports `server` runtime code (types only), and neither imports an app.
+
+- **Upstream LearnHarness syncs are out of scope.** Ignore `scripts/sync-upstream.sh` and any merge-base concerns. Move files and rewrite imports freely, e.g. replace the desktop's `@/` alias with package-local imports.
+
+This supersedes "apps/web depends on orbitutor" below: both apps depend on `@orbitutor/server`, `@orbitutor/ui` and `@orbitutor/core`, never on each other.
+
+```
+packages/core     pure core (unchanged)
+packages/server   shared Node app layer
+packages/ui       shared React app layer
+apps/desktop      Electron shell + desktop-only pieces (phone gateway, auto-update, Claude Code
+                  CLI, subscriptions, community plugins) + thin Next app (generated route mounts)
+apps/web          web-only pieces (auth, leases, Postgres, encryption, uploads, account, web UI)
+                  + thin Next app (generated route mounts)
+apps/website      static site
+```
 
 ## Target
 
