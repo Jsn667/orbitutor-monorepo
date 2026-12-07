@@ -4,10 +4,11 @@ import { randomUUID } from "node:crypto";
 import type { PluginAgentRecord } from "@orbitutor/core/plugin-agents";
 import type { PluginAgentRecordStore } from "@orbitutor/core/ports";
 
-function safeId(id: string): void {
+export function assertPluginAgentId(id: string): void {
 	if (typeof id !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) throw new Error("Invalid plugin agent identifier");
 }
-function validate(value: unknown, id: string): PluginAgentRecord {
+/** Shared with the hosted Postgres adapter (src/store/pg/plugin-records.ts). */
+export function validatePluginAgentRecord(value: unknown, id: string): PluginAgentRecord {
 	const r = value as PluginAgentRecord | null;
 	if (!r || r.version !== 1 || r.id !== id || typeof r.definitionId !== "string"
 		|| !Array.isArray(r.messages) || !Array.isArray(r.pending) || !Array.isArray(r.acceptedInputs)
@@ -18,7 +19,7 @@ function validate(value: unknown, id: string): PluginAgentRecord {
 		|| r.messages.some((m) => !m || !["user", "assistant", "toolResult", "system"].includes(m.role))) {
 		throw new Error(`Invalid plugin agent record: ${id}`);
 	}
-	safeId(r.definitionId);
+	assertPluginAgentId(r.definitionId);
 	return r;
 }
 
@@ -32,7 +33,7 @@ export function createPluginAgentRecordStore(directory: string): PluginAgentReco
 	// Plugin data directories are runtime inputs, never deployment assets.
 	const root = path.resolve(/* turbopackIgnore: true */ directory);
 	fs.mkdirSync(root, { recursive: true });
-	const filename = (id: string) => { safeId(id); return path.join(/* turbopackIgnore: true */ root, `${id}.json`); };
+	const filename = (id: string) => { assertPluginAgentId(id); return path.join(/* turbopackIgnore: true */ root, `${id}.json`); };
 	const get = (id: string): PluginAgentRecord | null => {
 		const file = filename(id);
 		let text: string;
@@ -41,7 +42,7 @@ export function createPluginAgentRecordStore(directory: string): PluginAgentReco
 			if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
 			throw error;
 		}
-		try { return validate(JSON.parse(text), id); }
+		try { return validatePluginAgentRecord(JSON.parse(text), id); }
 		catch (error) { throw new Error(`Unable to read plugin agent record ${id}`, { cause: error }); }
 	};
 	return {
@@ -59,7 +60,7 @@ export function createPluginAgentRecordStore(directory: string): PluginAgentReco
 			// Round-trip and validate before touching disk. Circular/non-JSON values
 			// fail the acceptance barrier rather than corrupting an existing record.
 			const body = `${JSON.stringify(record, null, "\t")}\n`;
-			validate(JSON.parse(body), record.id);
+			validatePluginAgentRecord(JSON.parse(body), record.id);
 			const temporary = path.join(root, `.${record.id}.${randomUUID()}.tmp`);
 			let fd: number | undefined;
 			try {
