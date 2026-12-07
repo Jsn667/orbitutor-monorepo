@@ -1,11 +1,10 @@
 import { notFound } from "next/navigation";
-import { Chat } from "@/components/chat";
-import { slotsConfigured } from "@orbitutor/core";
+import { ChatPage } from "@orbitutor/ui/pages/chat.tsx";
 import { compactionInFlight, getChat, isTurnRunning, readSettingsRecord, turnFailure, withPageUser } from "@orbitutor/server/server/index.ts";
 
 export const dynamic = "force-dynamic";
 
-export default async function ChatPage({
+export default async function Page({
 	params,
 	searchParams,
 }: {
@@ -17,37 +16,14 @@ export default async function ChatPage({
 	const view = await withPageUser(() => {
 		const chat = getChat(id);
 		if (!chat) return null;
-		// The persistent setup CTA's seed (BYOK, owner 2026-09-22): slotsConfigured
-		// over the settings record, server-read — the same gate home/new read. The
-		// server's 503 stays the truth; this only decides whether the pill rides.
-		const record = readSettingsRecord();
 		return {
 			chat,
-			record,
+			record: readSettingsRecord(),
 			failure: turnFailure(chat.id),
 			inFlight: isTurnRunning(chat.id),
 			compacting: compactionInFlight(chat.id),
 		};
 	});
 	if (!view) notFound();
-	const { chat, record } = view;
-	return (
-		<Chat
-			key={chat.id}
-			chatId={chat.id}
-			title={chat.title}
-			kind={chat.kind ?? "teach"}
-			// Wave D: the record IS native agent history — the client view is
-				// derived app-side (core/view.ts projectView; GET serves the same
-				// native messages).
-				initialMessages={chat.messages}
-			initialError={view.failure}
-			initialConfigured={slotsConfigured(record?.models)}
-			initialPrompt={prompt}
-			// A teacher turn that outlived its client: the remounted view must
-			// attach (busy shimmer + poll), never resurrect the stale record.
-			initiallyInFlight={view.inFlight}
-			initiallyCompacting={view.compacting}
-		/>
-	);
+	return <ChatPage view={view} prompt={prompt} />;
 }

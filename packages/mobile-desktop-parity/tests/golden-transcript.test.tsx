@@ -18,8 +18,9 @@ import { transcriptRows } from "@/lib/transcript";
 
 jest.mock("expo-clipboard", () => ({ setStringAsync: jest.fn() }));
 
-const FIXTURES = path.resolve(__dirname, "../../../apps/desktop/tests/fixtures");
 const SERVER_FIXTURES = path.resolve(__dirname, "../../server/tests/fixtures");
+// The desktop's tool-rendering regressions moved with its UI tests (@orbitutor/ui).
+const TOOL_RENDERING = path.resolve(__dirname, "../../ui/tests/fixtures/tool-rendering");
 // The long golden session takes more than the default 5 s when the full suite runs.
 jest.setTimeout(20_000);
 
@@ -142,10 +143,10 @@ describe("the recorded practice session (issue 06)", () => {
 describe("tool-rendering regressions", () => {
 	// The fork's frozen model text that broke the desktop display before.
 	const texts: string[] = [];
-	for (const file of fs.readdirSync(path.join(FIXTURES, "tool-rendering"))) {
+	for (const file of fs.readdirSync(TOOL_RENDERING)) {
 		if (!file.endsWith(".json")) continue;
 		const data = JSON.parse(
-			fs.readFileSync(path.join(FIXTURES, "tool-rendering", file), "utf8"),
+			fs.readFileSync(path.join(TOOL_RENDERING, file), "utf8"),
 		) as { cases?: { raw?: unknown }[] };
 		for (const c of data.cases ?? []) if (typeof c.raw === "string") texts.push(c.raw);
 	}

@@ -295,7 +295,9 @@ function main() {
 function planMovesFromHistory() {
 	const file = path.join(SERVER, "scripts", "move-map.json");
 	const table = JSON.parse(fs.readFileSync(file, "utf8"));
-	return Object.entries(table).map(([from, to]) => [path.join(REPO, from), path.join(REPO, to)]);
+	// The desktop's app/api route files still exist (generated mounts of the
+	// moved handlers): an app file that imports one keeps importing it.
+	return Object.entries(table).filter(([from]) => !from.startsWith("apps/desktop/app/api/")).map(([from, to]) => [path.join(REPO, from), path.join(REPO, to)]);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) main();

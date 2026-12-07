@@ -3,7 +3,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { it, type TestContext } from "node:test";
-import { PluginFrontendManager } from "../components/plugin-manager.ts";
+import { PluginFrontendManager } from "@orbitutor/ui/components/plugin-manager.ts";
 import type { PluginFrontendContext } from "@orbitutor/core/plugins";
 import { createPluginHost } from "@orbitutor/server/server/plugin-host.ts";
 import { createPluginDocumentRoute, createPluginTransport } from "@orbitutor/server/server/plugin-transport.ts";

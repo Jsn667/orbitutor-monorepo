@@ -4,7 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { after, beforeEach, describe, it } from "node:test";
 import React from "react";
-import { renderWithInteractionLayers as renderToStaticMarkup } from "./interaction-layer-render.tsx";
+import { renderWithInteractionLayers as renderToStaticMarkup } from "@orbitutor/ui/testing/interaction-layer-render.tsx";
 import { createCanvas } from "@napi-rs/canvas";
 import { createFauxCore } from "@earendil-works/pi-ai";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
@@ -60,7 +60,7 @@ const { practiceTools } = await import("@orbitutor/server/agent/tools/practice.t
 const { parseAgentSettingsBody } = await import("@orbitutor/server/server/settings-body.ts");
 const { sanitizeUserSettings } = await import("@orbitutor/core/settings");
 const { expandFolder } = await import("@orbitutor/server/server/file-access.ts");
-const { AgentSection, composeAddFolder, composeRemoveFolder, composeFileRestriction, isFolderEntry } = await import("../components/settings/agent-section.tsx");
+const { AgentSection, composeAddFolder, composeRemoveFolder, composeFileRestriction, isFolderEntry } = await import("@orbitutor/ui/components/settings/agent-section.tsx");
 let policy: FileAccessPolicy = { restricted: false, folders: [] };
 beforeEach(() => { policy = { restricted: false, folders: [] }; setFileAccessPolicy(() => policy); });
 after(async () => {

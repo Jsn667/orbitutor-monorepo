@@ -8,10 +8,11 @@ import importPlugin from "eslint-plugin-import";
  * architecture, docs/architecture.md). Everything else stays out of the
  * way — this is not a style linter.
  *
- *   components/**  →  "@orbitutor/core"  (the pure core barrel) — ONLY
  *   app/**         →  "@orbitutor/core" + "@orbitutor/server/server/index.ts"
  *                    (the server barrel) + "@orbitutor/server/routes/*" (the
  *                    generated route mounts) — ONLY
+ *                    (+ "@orbitutor/ui/…", the shared React layer, which has
+ *                    its own law in packages/ui/eslint.config.mjs)
  *   packages/core  →  a separate workspace package with no dependency on
  *                    this app (adapters implement core/ports.ts)
  *   the agent layer and the server layer live in @orbitutor/server; its own
@@ -52,26 +53,10 @@ export default defineConfig([
 		},
 	},
 	{
-		// The shell sees only the core barrel. session-core and svg-image-source
-		// were shell files before core became @orbitutor/core, so they stay open.
-		files: ["components/**/*.{js,mjs,ts,tsx}", "app/**/*.{js,mjs,ts,tsx}"],
-		rules: {
-			"no-restricted-imports": [
-				"error",
-				{
-					patterns: [
-						{
-							group: ["@orbitutor/core/*", "!@orbitutor/core/session-core", "!@orbitutor/core/svg-image-source"],
-							message: "The shell imports ONLY the pure core barrel: `from \"@orbitutor/core\"` (architecture: docs/architecture.md).",
-						},
-					],
-				},
-			],
-		},
-	},
-	{
-		// app/ reaches the shared server through its barrel and the generated
-		// route mounts only.
+		// app/ sees only the core barrel (session-core and svg-image-source were
+		// shell files before core became @orbitutor/core, so they stay open) and
+		// reaches the shared server through its barrel and the generated route
+		// mounts only.
 		files: ["app/**/*.{js,mjs,ts,tsx}"],
 		rules: {
 			"no-restricted-imports": [

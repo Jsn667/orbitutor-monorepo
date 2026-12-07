@@ -117,3 +117,13 @@ Both packages export `"./*": "./src/*"`, plus named entries (`next-config`, `tes
   - **D2 — apps/web:** move `src/server/hosted/*`, `src/store/pg/*`, `db/migrations`, `components/hosted/*`, the sign-in page, the hosted scripts, `Dockerfile.hosted`, `fly.toml` and `.env.hosted.example` to `apps/web`; generated mounts with `withUser`; web `proxy.ts` and `instrumentation.ts` (boot installs the hooks); layout and pages; `build:e2e` and the build-time mock gate; the hosted tests; `hosted:smoke` green. End state: `apps/desktop` has no hosted code, and `grep -ri hosted apps/desktop/src` finds only desktop meanings.
   - **E — harness, CI and docs:** move the e2e harness to `apps/web/e2e` running on `build:e2e` with N standalone instances; `route-cases` driven by `routes.json` plus web `mounts.json`; turbo pipelines; CI path filters per package (a desktop-only change skips the web jobs); `hosted.yml`, Docker and Fly re-pointed; `DEVELOPMENT.md` §6, root, desktop and web `AGENTS.md`, `docs/web-app/*`.
 - **Final:** coordinator merge, then the full checks for every package, `hosted:smoke`, every e2e suite (no edits to the worktree during the run), `desktop:dist`, and the PR.
+
+### Follow-ups from stream B (coordinator defaults)
+
+- **`components/hosted/*` sits in `packages/ui` temporarily**, because shared components import it. D1 adds slots (onboarding, account menu) and an `AppFacts` prop; D2 then moves the hosted components to `apps/web`.
+- **Desktop-only components moved with the rest:** the ChatGPT/subscription settings, the Claude Code UI and the update banner. D1's slots/capabilities let C move them back to `apps/desktop`. `packages/ui` should end with no desktop-only UI.
+- **`upload-types.ts` and `notes-import-limits.ts` are pure, and both UI and server use them at runtime.** D1 moves them to `@orbitutor/core` (if pure) and drops the ui lint allow-list entry.
+- **`tests/render-settings.test.tsx` has type errors** that were hidden before (it is excluded in the ui tsconfig). D1 fixes the test and removes the exclusion.
+- **The streamdown `@source` glob** has matched nothing since the monorepo move. Left as is, so the CSS stays identical; a separate decision.
+- **Docker:** `Dockerfile.hosted` must copy `packages/server` and `packages/ui` (stream E).
+- **Tailwind scanning of plugin sources:** after stream A moves the plugins, `@source` must cover their new location (stream A or C).

@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
-import { StatsBar as StatsBarBase } from "../components/stats-bar.tsx";
-import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
+import { StatsBar as StatsBarBase } from "@orbitutor/ui/components/stats-bar.tsx";
+import { InteractionLayersProvider } from "@orbitutor/ui/components/interaction-layers.tsx";
 function StatsBar(props: React.ComponentProps<typeof StatsBarBase>) { return <InteractionLayersProvider><StatsBarBase {...props} /></InteractionLayersProvider>; }
 import { CLAUDE_CODE_MODELS } from "@orbitutor/server/agent/claude-code/provider.ts";
 import { toModelDto } from "@orbitutor/server/server/model-catalog.ts";

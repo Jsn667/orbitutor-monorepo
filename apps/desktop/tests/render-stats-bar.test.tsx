@@ -1,11 +1,11 @@
-import { renderWithInteractionLayers as renderToStaticMarkup } from "./interaction-layer-render.tsx";
+import { renderWithInteractionLayers as renderToStaticMarkup } from "@orbitutor/ui/testing/interaction-layer-render.tsx";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { StatsBar, formatContextMeasurement } from "../components/stats-bar.tsx";
+import { StatsBar, formatContextMeasurement } from "@orbitutor/ui/components/stats-bar.tsx";
 import { sessionCost } from "@orbitutor/server/server/pricing.ts";
-import { catalogLimits } from "../components/model-picker.tsx";
+import { catalogLimits } from "@orbitutor/ui/components/model-picker.tsx";
 import type { ModelCatalogEntry, ModelCatalogResponse } from "@orbitutor/core/contracts";
-import { prettyModel } from "../components/usage-format.ts";
+import { prettyModel } from "@orbitutor/ui/components/usage-format.ts";
 import type { ChatSettings, TurnUsage } from "@orbitutor/core/contracts";
 
 // The stats bar: folds only (no cost math in the component), the "—"

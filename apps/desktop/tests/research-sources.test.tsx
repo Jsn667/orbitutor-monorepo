@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ResearchBriefCard } from "../components/artifacts/job-card.tsx";
+import { ResearchBriefCard } from "@orbitutor/ui/components/artifacts/job-card.tsx";
 import { parseSources } from "@orbitutor/server/agent/subagents/runner.ts";
 import { isWebSourceUrl } from "@orbitutor/core/contracts/jobs";
 

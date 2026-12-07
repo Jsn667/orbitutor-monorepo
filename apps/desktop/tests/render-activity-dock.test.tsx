@@ -4,8 +4,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { parseHTML } from "linkedom";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { ActivitySection, formatElapsed, toBlobs, type ActivityFeed, type FeedExtraction } from "../components/activity-dock.tsx";
-import { formatTokens, formatUsd } from "../components/usage-format.ts";
+import { ActivitySection, formatElapsed, toBlobs, type ActivityFeed, type FeedExtraction } from "@orbitutor/ui/components/activity-dock.tsx";
+import { formatTokens, formatUsd } from "@orbitutor/ui/components/usage-format.ts";
 import { jobCost } from "@orbitutor/server/server/pricing.ts";
 
 // The section's pure layer: folds, formatting, and blob order — then the SSR

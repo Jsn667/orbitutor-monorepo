@@ -3,14 +3,14 @@ import { JetBrains_Mono, Source_Sans_3 } from "next/font/google";
 import { connection } from "next/server";
 import "katex/dist/katex.min.css";
 import "./globals.css";
-import { AppShell, SidebarProvider } from "@/components/sidebar";
-import { ActivityProvider } from "@/components/activity-dock";
-import { ServerEventsProvider } from "@/components/server-events";
-import { AppearanceProvider } from "@/components/settings/appearance";
-import UpdateBanner from "@/components/update-banner";
-import { PluginsProvider } from "@/components/plugins";
-import { CapabilitiesProvider } from "@/components/capabilities";
-import { HostedProvider } from "@/components/hosted/hosted-context";
+import { AppShell, SidebarProvider } from "@orbitutor/ui/components/sidebar.tsx";
+import { ActivityProvider } from "@orbitutor/ui/components/activity-dock.tsx";
+import { ServerEventsProvider } from "@orbitutor/ui/components/server-events.tsx";
+import { AppearanceProvider } from "@orbitutor/ui/components/settings/appearance.tsx";
+import UpdateBanner from "@orbitutor/ui/components/update-banner.tsx";
+import { PluginsProvider } from "@orbitutor/ui/components/plugins.tsx";
+import { CapabilitiesProvider } from "@orbitutor/ui/components/capabilities.tsx";
+import { HostedProvider } from "@orbitutor/ui/components/hosted/hosted-context.tsx";
 import { capabilityStates, defaultThemeBoot, hostedSessionUser, isHosted, optionalPageUser, readThemeBoot, withPageUser } from "@orbitutor/server/server/index.ts";
 
 // Chrome = JetBrains Mono, teaching prose = Source Sans 3, titles = CMU

@@ -29,8 +29,8 @@ const { activityFeed } = await import("@orbitutor/server/server/observability.ts
 const { chatStore } = await import("@orbitutor/server/store/chats.ts");
 const { jobStore } = await import("@orbitutor/server/store/jobs.ts");
 const { subscribe } = await import("@orbitutor/core/events");
-const { ActivityProvider, ActivitySection, toBlobs } = await import("../components/activity-dock.tsx");
-const { ServerEventsProvider } = await import("../components/server-events.tsx");
+const { ActivityProvider, ActivitySection, toBlobs } = await import("@orbitutor/ui/components/activity-dock.tsx");
+const { ServerEventsProvider } = await import("@orbitutor/ui/components/server-events.tsx");
 const { POST } = await import("../app/api/activity/abort/route.ts");
 const pin = { provider: "offline-fixture", id: "held" };
 const tick = () => new Promise<void>(resolve => setImmediate(resolve));

@@ -3,8 +3,8 @@ import test from "node:test";
 import { ContextWindowProbe } from "@orbitutor/server/agent/claude-code/context-window.ts";
 import { CLAUDE_CODE_MODELS } from "@orbitutor/server/agent/claude-code/provider.ts";
 import { asAgentMessages, cliContextWindowOf, toLlmMessages, type LhMessage } from "@orbitutor/core/native-messages";
-import { catalogLimits } from "../components/model-picker.tsx";
-import { contextLimitForModel, formatContextMeasurement } from "../components/stats-bar.tsx";
+import { catalogLimits } from "@orbitutor/ui/components/model-picker.tsx";
+import { contextLimitForModel, formatContextMeasurement } from "@orbitutor/ui/components/stats-bar.tsx";
 import { toModelDto } from "@orbitutor/server/server/model-catalog.ts";
 
 function setup() {
