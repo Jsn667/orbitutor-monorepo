@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { isHosted, signInButtons } from "@/src/server";
-import { LhMark } from "@/components/lh-mark";
+import { LhMark } from "@orbitutor/ui/components/lh-mark.tsx";
 import { SignInButton } from "./sign-in-button";
 
 export const dynamic = "force-dynamic";

@@ -14,7 +14,7 @@
  */
 import { createHash, randomBytes } from "node:crypto";
 import pg from "pg";
-import { bytesMatchMime, isAcceptedUpload, MAX_UPLOAD_BYTES, UPLOAD_TYPES, validUploadName } from "../../../lib/upload-types.ts";
+import { bytesMatchMime, isAcceptedUpload, MAX_UPLOAD_BYTES, UPLOAD_TYPES, validUploadName } from "@orbitutor/server/lib/upload-types.ts";
 import { blobStore, PRESIGN_MAX_SECONDS, userKey } from "./blobs.ts";
 import { optionalEnv, requireEnv } from "./env.ts";
 import { UPLOAD_ID, uploadBlobKey, uploadReferencePath, writeUploadToScratch } from "./scratch.ts";

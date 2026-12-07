@@ -12,12 +12,12 @@ import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { parseHTML } from "linkedom";
 import { RECOMMENDED_MODELS, type ModelCatalogEntry, type ModelsSettings } from "@orbitutor/core";
-import { HostedOnboarding, ONBOARDING_COPY, featuredProviders, onboardingError, runOnboardingKey } from "../components/hosted/onboarding.tsx";
-import { HostedProvider, useHosted } from "../components/hosted/hosted-context.tsx";
-import { CapabilitiesProvider, type Capabilities } from "../components/capabilities.tsx";
-import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
-import { onSettingsSaved, type SettingsSection } from "../components/settings-signal.ts";
-import { installModalDom } from "./modal-dom.ts";
+import { HostedOnboarding, ONBOARDING_COPY, featuredProviders, onboardingError, runOnboardingKey } from "@orbitutor/ui/components/hosted/onboarding.tsx";
+import { HostedProvider, useHosted } from "@orbitutor/ui/components/hosted/hosted-context.tsx";
+import { CapabilitiesProvider, type Capabilities } from "@orbitutor/ui/components/capabilities.tsx";
+import { InteractionLayersProvider } from "@orbitutor/ui/components/interaction-layers.tsx";
+import { onSettingsSaved, type SettingsSection } from "@orbitutor/ui/components/settings-signal.ts";
+import { installModalDom } from "@orbitutor/ui/testing/modal-dom.ts";
 import { capabilityStates } from "../src/server/hosted/capabilities.ts";
 
 process.env.ORBITUTOR_HOSTED = "1";

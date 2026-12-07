@@ -5,12 +5,12 @@ import { afterEach, test } from "node:test";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { parseHTML } from "linkedom";
-import { CapabilitiesProvider, type Capabilities } from "../components/capabilities.tsx";
-import { SettingsDialogBody, SettingsDialogProvider } from "../components/settings/settings-dialog.tsx";
-import { KeysSection } from "../components/settings/keys-section.tsx";
-import { SetupKeysBody } from "../components/setup-dialog.tsx";
-import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
-import { installModalDom } from "./modal-dom.ts";
+import { CapabilitiesProvider, type Capabilities } from "@orbitutor/ui/components/capabilities.tsx";
+import { SettingsDialogBody, SettingsDialogProvider } from "@orbitutor/ui/components/settings/settings-dialog.tsx";
+import { KeysSection } from "@orbitutor/ui/components/settings/keys-section.tsx";
+import { SetupKeysBody } from "@orbitutor/ui/components/setup-dialog.tsx";
+import { InteractionLayersProvider } from "@orbitutor/ui/components/interaction-layers.tsx";
+import { installModalDom } from "@orbitutor/ui/testing/modal-dom.ts";
 import { capabilityStates } from "../src/server/hosted/capabilities.ts";
 
 process.env.ORBITUTOR_HOSTED = "1";

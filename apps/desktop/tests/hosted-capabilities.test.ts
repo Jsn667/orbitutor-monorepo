@@ -14,7 +14,7 @@ test.after(() => fs.rmSync(data, { recursive: true, force: true }));
 
 const capabilities = await import("../src/server/hosted/capabilities.ts");
 const { HOSTED_CAPABILITIES, HOSTED_ROUTE_GATES, DESKTOP_CAPABILITIES, capabilityStates, hostedRouteRefusal, isHostedCapabilityError } = capabilities;
-const { CAPABILITY_IDS, ALL_CAPABILITIES_ON } = await import("../components/capabilities.tsx");
+const { CAPABILITY_IDS, ALL_CAPABILITIES_ON } = await import("@orbitutor/ui/components/capabilities.tsx");
 const routeCasesModule: string = "../e2e/isolation/route-cases.ts";
 // Typed locally: route-cases.ts imports @playwright/test, whose types (via
 // Electron's) break the desktop type program.

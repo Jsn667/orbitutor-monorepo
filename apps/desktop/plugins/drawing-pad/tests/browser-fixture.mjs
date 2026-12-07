@@ -1,11 +1,11 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
-import { KeyboardSection } from "../../../components/settings/keyboard-section.tsx";
-import { HostMarkdown } from "../../../components/host-markdown.tsx";
-import { InteractionLayersProvider, createInteractionLayers } from "../../../components/interaction-layers.tsx";
-import { PluginFrontendManager } from "../../../components/plugin-manager.ts";
-import { dispatchPluginActionShortcut } from "../../../components/plugin-shortcuts.tsx";
-import { registerSurfaceBoundary } from "../../../components/plugin-surface-targets.ts";
+import { KeyboardSection } from "@orbitutor/ui/components/settings/keyboard-section.tsx";
+import { HostMarkdown } from "@orbitutor/ui/components/host-markdown.tsx";
+import { InteractionLayersProvider, createInteractionLayers } from "@orbitutor/ui/components/interaction-layers.tsx";
+import { PluginFrontendManager } from "@orbitutor/ui/components/plugin-manager.ts";
+import { dispatchPluginActionShortcut } from "@orbitutor/ui/components/plugin-shortcuts.tsx";
+import { registerSurfaceBoundary } from "@orbitutor/ui/components/plugin-surface-targets.ts";
 import { createPluginSessionActionContext, saveOverrides, loadOverrides, eventBinding } from "@orbitutor/core";
 import { activate } from "../src/main.ts";
 import { acceptedPoseKeys } from "../src/poses.ts";

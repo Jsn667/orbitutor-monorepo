@@ -21,6 +21,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
+import { sync as syncSharedPublic } from "@orbitutor/ui/sync-public";
 import { isolatedEnv } from "../../tests/helpers/next-dev-server.ts";
 import { HEALTHZ } from "../contracts.ts";
 
@@ -113,6 +114,8 @@ export function createAppInstance(options: AppInstanceOptions): AppInstance {
 			if (!exited) return;
 			snapshotTrackedFiles();
 			fs.mkdirSync(options.home, { recursive: true });
+			// The shared static files (packages/ui/public); `npm run dev` copies them too.
+			syncSharedPublic(APP_ROOT);
 			const mode = options.mode ?? "dev";
 			const args = [NEXT_BIN, mode, "--hostname", "127.0.0.1", "--port", String(options.port)];
 			output += `\n--- start ${options.id} (${mode}) ---\n`;

@@ -10,7 +10,8 @@
 		"./data-root": "./src/data-root.ts",
 		"./plugins": "./src/plugins.ts",
 		"./routes.json": "./routes.json",
-		"./store/chats": "./src/store/chats.ts"
+		"./store/chats": "./src/store/chats.ts",
+		"./lib/*": "./src/lib/*"
 	},
 	"imports": {
 		"#server/*": "./src/*"
@@ -20,7 +21,8 @@
 	},
 	"scripts": {
 		"test": "NODE_ENV=test tsx --test tests/*.test.ts",
-		"typecheck": "tsc --noEmit"
+		"typecheck": "tsc --noEmit",
+		"lint": "eslint ."
 	},
 	"dependencies": {
 		"@orbitutor/core": "*",
@@ -29,6 +31,8 @@
 	},
 	"devDependencies": {
 		"@types/node": "^24.0.0",
+		"@typescript-eslint/parser": "^8.68.0",
+		"eslint": "^9.39.5",
 		"next": "^16.4.6",
 		"tsx": "^4.19.0",
 		"typescript": "^5.6.0"

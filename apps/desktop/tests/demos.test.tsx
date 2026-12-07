@@ -40,15 +40,15 @@ import {
 	DemoErrorChip,
 	INITIAL_DEMO_BRIDGE_STATE,
 	reduceDemoBridgeState,
-} from "../components/artifacts/demo-card.tsx";
-import { svgNaturalWidth, VisualCard, VisualOutputCard } from "../components/artifacts/visual-card.tsx";
-import { slugFilename } from "../components/artifacts/download.ts";
-import { chartSize } from "../components/session-overlay.tsx";
-import { SubagentSteerCard } from "../components/artifacts/steer-card.tsx";
-import { DispatchCard } from "../components/artifacts/dispatch-card.tsx";
-import { JobCard, PdfJobCard } from "../components/artifacts/job-card.tsx";
-import { ToolCallCard } from "../components/artifacts/tool-call-card.tsx";
-import { JobsContext } from "../components/jobs-context.ts";
+} from "@orbitutor/ui/components/artifacts/demo-card.tsx";
+import { svgNaturalWidth, VisualCard, VisualOutputCard } from "@orbitutor/ui/components/artifacts/visual-card.tsx";
+import { slugFilename } from "@orbitutor/ui/components/artifacts/download.ts";
+import { chartSize } from "@orbitutor/ui/components/session-overlay.tsx";
+import { SubagentSteerCard } from "@orbitutor/ui/components/artifacts/steer-card.tsx";
+import { DispatchCard } from "@orbitutor/ui/components/artifacts/dispatch-card.tsx";
+import { JobCard, PdfJobCard } from "@orbitutor/ui/components/artifacts/job-card.tsx";
+import { ToolCallCard } from "@orbitutor/ui/components/artifacts/tool-call-card.tsx";
+import { JobsContext } from "@orbitutor/ui/components/jobs-context.ts";
 import { demoInputSchema, jobTools, pdfInputSchema, visualInputSchema } from "../src/agent/tools/jobs.ts";
 import { runDemoBuilder } from "../src/agent/subagents/demo-builder.ts";
 import { headlessOverride, realHeadless, type DemoRunResult, type HeadlessApi } from "../src/agent/subagents/headless.ts";
@@ -87,7 +87,7 @@ function testRunner() {
 	});
 	return { steers, runner };
 }
-import { artifactRenderers } from "../components/artifacts/index.ts";
+import { artifactRenderers } from "@orbitutor/ui/components/artifacts/index.ts";
 
 // The key-presence turn gate (provider-key interlude, 2026-09-25): scripted
 // turns pin openrouter per chat — the gate reads env-first truth, so the

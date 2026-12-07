@@ -47,9 +47,9 @@ import type { JobStore } from "@orbitutor/core/ports";
 import type { PiEngine } from "../src/agent/models.ts";
 import { chatStore } from "../src/store/chats.ts";
 import { jobStore } from "../src/store/jobs.ts";
-import { VisualOutputCard } from "../components/artifacts/visual-card.tsx";
-import { ImageCard, ImagePresentation, imageDownloadName, imageSvgDocument } from "../components/artifacts/image-card.tsx";
-import { artifactRenderers } from "../components/artifacts/index.ts";
+import { VisualOutputCard } from "@orbitutor/ui/components/artifacts/visual-card.tsx";
+import { ImageCard, ImagePresentation, imageDownloadName, imageSvgDocument } from "@orbitutor/ui/components/artifacts/image-card.tsx";
+import { artifactRenderers } from "@orbitutor/ui/components/artifacts/index.ts";
 
 // The key-presence gate (see demos.test.tsx): the runner's model checks
 // read env-first truth.
