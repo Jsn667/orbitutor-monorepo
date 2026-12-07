@@ -145,9 +145,9 @@ describe("tool-rendering regressions", () => {
 	const texts: string[] = [];
 	for (const file of fs.readdirSync(TOOL_RENDERING)) {
 		if (!file.endsWith(".json")) continue;
-		const data = JSON.parse(
-			fs.readFileSync(path.join(TOOL_RENDERING, file), "utf8"),
-		) as { cases?: { raw?: unknown }[] };
+		const data = JSON.parse(fs.readFileSync(path.join(TOOL_RENDERING, file), "utf8")) as {
+			cases?: { raw?: unknown }[];
+		};
 		for (const c of data.cases ?? []) if (typeof c.raw === "string") texts.push(c.raw);
 	}
 
