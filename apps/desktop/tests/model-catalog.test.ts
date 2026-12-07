@@ -31,6 +31,7 @@ const { readSettings, writeSettings } = await import("../src/store/settings.ts")
 const { SETTINGS_FILE } = await import("../config.ts");
 const { effectiveSettings } = await import("../src/server/stores.ts");
 const { providerKeyPresent } = await import("../src/server/keys.ts");
+const { setClaudeExecutableCheckForTests } = await import("../src/agent/claude-code/binary.ts");
 
 // The model-control wave (2026-09-12): pi-ai owns the registry — these pins
 // hold our projection + validation honest against the shipped catalog, and
@@ -351,10 +352,14 @@ function withClaudeInstalled(installed: boolean, fn: () => void, enabled = true)
 	process.env.PATH = dir;
 	process.env.HOME = dir;
 	delete process.env.npm_config_prefix;
+	// Only the stub counts: a real CLI in a fixed directory (/opt/homebrew/bin)
+	// must not make "missing" look installed on a developer machine.
+	setClaudeExecutableCheckForTests((candidate) => path.dirname(candidate) === dir && fs.existsSync(candidate));
 
 	try {
 		fn();
 	} finally {
+		setClaudeExecutableCheckForTests(undefined);
 		for (const [name, value] of Object.entries(saved)) {
 			if (value === undefined) delete process.env[name];
 			else process.env[name] = value;
