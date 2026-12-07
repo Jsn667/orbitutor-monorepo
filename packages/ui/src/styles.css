@@ -1,0 +1,6 @@
+@import "tailwindcss";
+/* Scan this package's components: the consuming app's own source detection
+   starts at its cwd and never sees packages/ui. */
+@source "./";
+
+@custom-variant dark (&:is(.dark *));
