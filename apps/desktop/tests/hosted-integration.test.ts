@@ -50,6 +50,7 @@ describe("hosted integration: pg loader + leases + session + withUser", () => {
 			customProvider: await import("../app/api/custom-provider/route.ts"),
 			settings: await import("../app/api/settings/[section]/route.ts"),
 			plugins: await import("../app/api/plugins/route.ts"),
+			plugin: await import("../app/api/plugins/[id]/route.ts"),
 			ownership: await import("../src/server/hosted/ownership.ts"),
 			userData: await import("../src/server/hosted/user-data.ts"),
 			boot: await import("../src/server/hosted/boot.ts"),
@@ -144,6 +145,15 @@ describe("hosted integration: pg loader + leases + session + withUser", () => {
 		assert.equal("directory" in (JSON.parse(catalog) as object), false, catalog.slice(0, 500));
 		assert.equal(catalog.includes(directory), false, "no temp/scratch path in the catalog");
 
+		// Plugin enable/disable state is durable: flip one plugin, it survives eviction.
+		const listed = (JSON.parse(catalog) as { plugins: Array<{ id: string; enabled: boolean }> }).plugins;
+		assert.ok(listed.length > 0, "core plugins are listed");
+		const flipped = { id: listed[0]!.id, enabled: !listed[0]!.enabled };
+		const toggle = await routes.plugin.PUT(alice.request(`/api/plugins/${flipped.id}`, { method: "PUT", json: { enabled: flipped.enabled } }), { params: Promise.resolve({ id: flipped.id }) });
+		assert.equal(toggle.status, 200, await toggle.clone().text());
+		const pluginsState = async () => ((await (await (routes.plugins.GET as unknown as (request: Request) => Promise<Response>)(alice.request("/api/plugins"))).json()) as { plugins: Array<{ id: string; enabled: boolean }> }).plugins.find((p) => p.id === flipped.id)?.enabled;
+		assert.equal(await pluginsState(), flipped.enabled);
+
 		// Another user sees none of it.
 		assert.equal((await routes.chat.GET(bob.request(`/api/chats/${chatId}`), params)).status, 404);
 		const bobList = await (await (routes.chats.GET as unknown as (request: Request) => Promise<Response>)(bob.request("/api/chats"))).text();
@@ -160,6 +170,7 @@ describe("hosted integration: pg loader + leases + session + withUser", () => {
 		assert.equal(reloaded.status, 200);
 		assert.ok((await reloaded.text()).includes(REPLY), "history reloaded from Postgres");
 		assert.ok(routes.ownership.heldEpoch(alice.userId)! > epochBefore!, "a new lease epoch");
+		assert.equal(await pluginsState(), flipped.enabled, "plugin enable/disable state survived the machine change");
 		const keyState = (await (await routes.customProvider.GET(alice.request("/api/custom-provider"))).json()) as { keyPresent: boolean; baseUrl: string };
 		assert.equal(keyState.keyPresent, true, "the encrypted key reloaded");
 		assert.equal(keyState.baseUrl, model.baseUrl);
