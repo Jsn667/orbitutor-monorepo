@@ -240,7 +240,7 @@ async function claimAndLoad(m: Machine, userId: string, replayed: boolean, sessi
 
 	// Data left from an earlier lease of this process (self-fence, lost
 	// lease): flush what still can be, then drop it before the new epoch.
-	await dropUser(m, userId, { flush: true, release: false });
+	await dropUser(m, userId, { flush: "best-effort", release: false });
 
 	if (!(await makeRoom(machineControl(), userId))) return retryLater("This server is full. Try again in a moment.");
 
@@ -281,11 +281,52 @@ export async function routeToOwner(userId: string, request: Request): Promise<Re
 
 // ─── dropping users ─────────────────────────────────────────────────────────
 
-async function dropUser(m: Machine, userId: string, options: { flush: boolean; release: boolean }): Promise<void> {
+/** What happens to a user's machine state when it is unloaded (eviction,
+ * lease lost, shutdown). boot.ts installs lifecycle.ts's ordered steps; the
+ * default only flushes. Injected so this module (imported by proxy.ts) never
+ * loads the plugin runtime or the model layer. */
+export interface UnloadHooks {
+	/** Before the lease is released: stop the user's work, and when `durable`
+	 * make everything durable. Throws when that fails. */
+	quiesce(userId: string, data: UserData, durable: boolean): Promise<void>;
+	/** After the release, before the user is unregistered: free the user's
+	 * machine resources (secrets, scratch). */
+	teardown(userId: string, data: UserData): Promise<void>;
+}
+
+const DEFAULT_UNLOAD_HOOKS: UnloadHooks = {
+	async quiesce(_userId, data, durable) {
+		if (durable) await data.flush();
+	},
+	async teardown() {},
+};
+
+interface UnloadHooksGlobal { __lhHostedUnloadHooks?: UnloadHooks }
+const hooksGlobal = globalThis as typeof globalThis & UnloadHooksGlobal;
+
+/** Install the unload steps (boot.ts), or restore the default (undefined). */
+export function configureUnloadHooks(hooks: UnloadHooks | undefined): void {
+	hooksGlobal.__lhHostedUnloadHooks = hooks;
+}
+
+function unloadHooks(): UnloadHooks {
+	return hooksGlobal.__lhHostedUnloadHooks ?? DEFAULT_UNLOAD_HOOKS;
+}
+
+/** "required": a failed quiesce throws and the user stays loaded (eviction:
+ * nothing unconfirmed is dropped). "best-effort": logged. "none": the lease
+ * is gone, nothing more may be written. */
+type FlushMode = "required" | "best-effort" | "none";
+
+async function dropUser(m: Machine, userId: string, options: { flush: FlushMode; release: boolean }): Promise<void> {
 	const data = m.deps.loadedUser(userId);
-	if (data && options.flush) {
-		try { await data.flush(); }
-		catch (error) { console.error("[ownership] flush before unloading a user failed:", error); }
+	const hooks = unloadHooks();
+	if (data) {
+		try { await hooks.quiesce(userId, data, options.flush !== "none"); }
+		catch (error) {
+			if (options.flush === "required") throw error;
+			console.error("[ownership] flush before unloading a user failed:", error);
+		}
 	}
 	if (options.release && m.table.held.has(userId)) {
 		try { await m.table.release([userId]); }
@@ -297,6 +338,8 @@ async function dropUser(m: Machine, userId: string, options: { flush: boolean; r
 		m.table.forget(userId);
 	}
 	if (data) {
+		try { await hooks.teardown(userId, data); }
+		catch (error) { console.error("[ownership] freeing a user's machine resources failed:", error); }
 		m.deps.unloadUser(userId);
 		try { await data.dispose(); }
 		catch (error) { console.error("[ownership] disposing a user failed:", error); }
@@ -312,7 +355,7 @@ export function handleLeaseLost(userId: string, epoch: number): Promise<void> {
 	return withLock(m, userId, async () => {
 		const held = m.table.held.get(userId);
 		if (held && held.epoch !== epoch) return;
-		await dropUser(m, userId, { flush: false, release: false });
+		await dropUser(m, userId, { flush: "none", release: false });
 		for (const listener of m.lost) {
 			try { listener(userId); } catch (error) { console.error("[ownership] lease-lost listener failed:", error); }
 		}
@@ -340,8 +383,9 @@ export function machineControl(): MachineControl {
 		turnsRunning: (userId) => m.deps.turnsRunning(userId, epochOf(userId)),
 		jobsRunning: (userId) => m.deps.jobsRunning(userId, epochOf(userId)),
 		async flush(userId) {
+			// The drain's durable step: the full quiesce (lifecycle.ts), before the release.
 			const data = m.deps.loadedUser(userId);
-			if (data) await data.flush();
+			if (data) await unloadHooks().quiesce(userId, data, true);
 		},
 		async release(userIds) {
 			await m.table.release(userIds);
@@ -352,18 +396,14 @@ export function machineControl(): MachineControl {
 			m.idleTimer = undefined;
 		},
 		async dispose(userId) {
-			await dropUser(m, userId, { flush: false, release: false });
+			await dropUser(m, userId, { flush: "none", release: false });
 			forgetActivity(userId);
 		},
 		evict(userId) {
 			// Called from makeRoom inside the incoming user's lock, so only the
 			// evicted user's lock is taken here. A failed flush keeps the user
 			// loaded (throws): nothing unconfirmed is dropped.
-			return withLock(m, userId, async () => {
-				const data = m.deps.loadedUser(userId);
-				if (data) await data.flush();
-				await dropUser(m, userId, { flush: false, release: true });
-			});
+			return withLock(m, userId, () => dropUser(m, userId, { flush: "required", release: true }));
 		},
 		sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 	};

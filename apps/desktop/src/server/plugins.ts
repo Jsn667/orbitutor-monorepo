@@ -23,6 +23,8 @@ import { isHosted } from "./hosted/mode.ts";
 import { ensureHostedEventScope } from "./hosted/event-scope.ts";
 import { requireUser } from "./hosted/user-context.ts";
 import { getLoadedUserData } from "./hosted/user-data.ts";
+import { pluginDataRoot, syncPluginData } from "./hosted/scratch.ts";
+import type { PluginTransportHost } from "./plugin-transport.ts";
 
 export const pluginDirectory = path.join(/* turbopackIgnore: true */ PATHS.data, "plugins");
 // Explicitly staged by build-server, not discovered by Next's filesystem tracer.
@@ -45,19 +47,37 @@ interface PluginPaths {
 	dataDirectory: string;
 	/** The learning-data facade's directory. */
 	learningDirectory: string;
+	/** Hosted: the user's scratch dir (plugin data is mirrored from it to R2). */
+	scratchDir?: string;
 }
 
 /** Desktop: the data dir, as before. Hosted: the current user's scratch
  * directory on this machine (hosted/user-data.ts), so no plugin state,
- * enablement or data is shared between users. */
+ * enablement or data is shared between users. Core plugin data lives at
+ * `<scratch>/plugins/<pluginId>/` (hosted/scratch.ts mirrors it to R2), so
+ * the community package directory is `<scratch>/community` and
+ * plugins-state.json sits at `<scratch>/plugins-state.json`. */
 function pluginPaths(): PluginPaths {
 	if (!isHosted()) return { directory: pluginDirectory, dataDirectory: core.dataDirectory, learningDirectory: PATHS.data };
 	const { scratchDir } = getLoadedUserData(requireUser().userId);
 	return {
-		directory: path.join(/* turbopackIgnore: true */ scratchDir, "plugins"),
-		dataDirectory: path.join(/* turbopackIgnore: true */ scratchDir, "core-plugin-data"),
+		directory: path.join(/* turbopackIgnore: true */ scratchDir, "community"),
+		dataDirectory: pluginDataRoot(scratchDir),
 		learningDirectory: scratchDir,
+		scratchDir,
 	};
+}
+
+/** Hosted: mirror the user's plugin data to R2 after a plugin backend call
+ * (awaited, like a flush). Desktop: nothing. */
+async function syncAfterPluginCall<T>(work: () => Promise<T>): Promise<T> {
+	if (!isHosted()) return work();
+	const { userId } = requireUser();
+	try {
+		return await work();
+	} finally {
+		await syncPluginData(userId, { scratchDir: getLoadedUserData(userId).scratchDir });
+	}
 }
 
 function readMetadata(name: "render-settings.json" | "format.json"): unknown {
@@ -74,6 +94,11 @@ function readMetadata(name: "render-settings.json" | "format.json"): unknown {
 /** Build one plugin runtime over `paths`. `userId` (hosted) limits the
  * plugins' event subscriptions to that user's events. */
 function createRuntime(paths: PluginPaths, userId?: string): Runtime {
+	// Hosted: background plugin work (agents, workers) mirrors the user's
+	// plugin data to R2 when it changes state; not awaited by anyone.
+	const backgroundSync = userId === undefined || paths.scratchDir === undefined ? () => {} : () => {
+		void syncPluginData(userId, { scratchDir: paths.scratchDir }).catch((error: unknown) => console.error("[plugins] syncing plugin data failed:", error));
+	};
 	const coreForUser = { ...core, dataDirectory: paths.dataDirectory };
 	const coreData = { directory: paths.dataDirectory, ids: core.ids };
 	const learning = createPluginLearningData({
@@ -91,7 +116,7 @@ function createRuntime(paths: PluginPaths, userId?: string): Runtime {
 			const agents = createPluginAgentService({
 				store: stores.pluginRecordStores.createPluginAgentRecordStore(path.join(/* turbopackIgnore: true */ dataDirectory, "agents")),
 				engineFor: inference.engineFor, onUsage: inference.onUsage, signal,
-				onChange: () => { if (!signal.aborted) emit("plugin-message", { pluginId: manifest.id, topic: "agents-changed" }); },
+				onChange: () => { backgroundSync(); if (!signal.aborted) emit("plugin-message", { pluginId: manifest.id, topic: "agents-changed" }); },
 			});
 			const workerActivity = registerPluginWorkerActivity({
 				pluginId: manifest.id, pluginName: manifest.name, signal,
@@ -100,7 +125,10 @@ function createRuntime(paths: PluginPaths, userId?: string): Runtime {
 			const workers = createPluginWorkerService({
 				store: stores.pluginRecordStores.createPluginTaskRecordStore(path.join(/* turbopackIgnore: true */ dataDirectory, "tasks")),
 				engineFor: inference.engineFor, onUsage: inference.onUsage, signal,
-				onChange: workerActivity,
+				onChange: (metadata) => {
+					if (metadata.status !== "queued" && metadata.status !== "running") backgroundSync();
+					workerActivity(metadata);
+				},
 			});
 			return { learning, inference: inference.inference, agents, workers,
 				createBackgroundTool(context, definition) {
@@ -175,12 +203,42 @@ export async function getPluginHost(): Promise<Host> {
 	await ready;
 	return host;
 }
-/** Await startup once; actual factories run synchronously during per-turn Agent construction. */
+/** Await startup once; actual factories run synchronously during per-turn Agent construction.
+ * Hosted: each plugin tool call mirrors the user's plugin data to R2 before
+ * its result returns. */
 export async function getPluginAgentContributions(): Promise<NonNullable<AgentBuildOptions["pluginContributions"]>> {
-	return (await getPluginHost()).agentContributions;
+	const contributions = (await getPluginHost()).agentContributions;
+	if (!isHosted()) return contributions;
+	return (context, reservedToolNames) => {
+		const result = contributions(context, reservedToolNames);
+		return {
+			...result,
+			tools: result.tools.map((tool) => {
+				const wrapped = Object.create(Object.getPrototypeOf(tool), Object.getOwnPropertyDescriptors(tool)) as typeof tool;
+				wrapped.execute = (...args: Parameters<typeof tool.execute>) => syncAfterPluginCall(() => tool.execute(...args));
+				return wrapped;
+			}),
+		};
+	};
 }
 /** Await startup before reading canonical truth; the returned resolver itself is synchronous. */
 export async function getPluginQuestionTypeResolver(): Promise<Host["resolveQuestionType"]> {
 	return (await getPluginHost()).resolveQuestionType;
 }
-export const pluginTransport = createPluginTransport({ getHost: getPluginHost, directory: pluginDirectory });
+/** The transport's host. Hosted: every backend call (operations, enable,
+ * refresh, document conversion) mirrors plugin data to R2 before the
+ * response. */
+async function getTransportHost(): Promise<PluginTransportHost> {
+	const host = await getPluginHost();
+	if (!isHosted()) return host;
+	return {
+		list: () => host.list(),
+		conflicts: () => host.conflicts(),
+		asset: (id, segments) => host.asset(id, segments),
+		refresh: () => syncAfterPluginCall(() => host.refresh()),
+		setEnabled: (id, enabled) => syncAfterPluginCall(() => host.setEnabled(id, enabled)),
+		call: (id, operation, input) => syncAfterPluginCall(() => host.call(id, operation, input)),
+		convertDocument: (id, request) => syncAfterPluginCall(() => host.convertDocument(id, request)),
+	};
+}
+export const pluginTransport = createPluginTransport({ getHost: getTransportHost, directory: pluginDirectory });

@@ -431,7 +431,7 @@ describe("plugin runtimes (hosted)", () => {
 		assert.ok(!(hostA instanceof Error), String(hostA));
 		assert.ok(!(hostB instanceof Error), String(hostB));
 		assert.notEqual(hostA, hostB);
-		assert.ok(fs.existsSync(path.join(directory, "scratch", "user-a", "plugins")), "A's plugin dir is in A's scratch dir");
+		assert.ok(fs.existsSync(path.join(directory, "scratch", "user-a", "community")), "A's plugin package dir is in A's scratch dir (core plugin data: <scratch>/plugins)");
 		assert.ok(!fs.existsSync(path.join(process.env.LH_DATA_DIR!, "plugins")), "the machine data dir is untouched");
 		await disposeUserRuntime("user-a");
 		assert.equal(runtimes()!.has("user-a"), false);
