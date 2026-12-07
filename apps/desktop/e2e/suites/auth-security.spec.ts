@@ -10,13 +10,13 @@ import { AUTH, AUTH_TABLES, FLY, hostedEnv, MOCK_PROVIDER_ID, PAGES, PG_ROLES, S
 import { expect, test, USER_A, USER_B } from "../fixtures.ts";
 import { caseFor } from "../isolation/route-cases.ts";
 import { browserSignIn, CHAT_NEW_URL, pageFetch, sessionCookie, SIGN_IN_URL } from "../lib/browser.ts";
-import { ApiClient, authorizeAt, beginSignIn, signIn } from "../lib/http-client.ts";
+import { ApiClient, authorizeAt, beginSignIn, signIn, signInLimitExhausted, signInSlot } from "../lib/http-client.ts";
 import { pendingReason, waitsOn, withStack } from "../lib/product-gates.ts";
 import { fillPattern, routeInventory, APP_ROOT } from "../lib/route-inventory.ts";
 import { createAppInstance } from "../stack/app-instance.ts";
 import { freePort } from "../stack/ports.ts";
 
-const SAMPLE = { id: "x0", threadId: "t0", snapshotId: "s0", section: "appearance", segment: ["teacher"], file: ["index.js"], all: ["x"], token: "t0" };
+const SAMPLE = { id: "x0", threadId: "t0", snapshotId: "s0", section: "appearance", segment: ["teacher"], file: ["index.js"], all: ["x"], key: ["u", "x", "uploads", "u_0", "x.pdf"] };
 const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const inventory = routeInventory();
 /** Every route + method that needs a session (not exempt). `hostedOff`:
@@ -290,23 +290,55 @@ test.describe("login CSRF", () => {
 		expect(failures).toEqual([]);
 	});
 
-	test("a form on another site that auto-submits to the sign-in start does not sign the browser in", async ({ stack, page, context }) => {
-		const evil = "http://evil.example";
-		await page.route(`${evil}/**`, (route) =>
-			route.fulfill({
-				contentType: "text/html",
-				body: `<form id="f" method="POST" enctype="text/plain" action="${stack.url}${AUTH.signIn}"><input name='{"provider":"${MOCK_PROVIDER_ID}","callbackURL":"/chat/new","x":"' value='"}'></form><script>document.getElementById("f").submit()</script>`,
-			}),
-		);
-		const response = page.waitForResponse((r) => r.url().includes(AUTH.signIn));
-		await page.goto(`${evil}/login-csrf`);
-		const res = await response;
-		expect(res.status()).toBe(403);
-		await page.waitForLoadState();
-		expect(page.url()).not.toContain(new URL(stack.oidc.issuer).host);
-		expect(await sessionCookie(context)).toBeUndefined();
-		expect((await context.cookies(stack.url)).map((c) => c.name)).toEqual([]);
+	test("a cross-site POST to the sign-in form target is refused and starts no flow", async ({ stack, anon }) => {
+		const form = new URLSearchParams({ provider: MOCK_PROVIDER_ID, callbackURL: PAGES.chatNew }).toString();
+		const variants: Array<[string, string | null, Record<string, string>]> = [
+			["Origin: evil", "https://evil.example", {}],
+			["Origin: null", "null", {}],
+			["no Origin, Sec-Fetch-Site: cross-site", null, { "sec-fetch-site": "cross-site" }],
+			["no Origin", null, {}],
+		];
+		const failures: string[] = [];
+		for (const [label, origin, extra] of variants) {
+			const before = stack.oidc.authorizations.length;
+			const res = await anon.request(AUTH.signInStart, { method: "POST", body: form, headers: { "content-type": "application/x-www-form-urlencoded", ...extra }, origin });
+			await res.arrayBuffer();
+			const location = res.headers.get("location") ?? "";
+			if (res.status !== 403) failures.push(`${label} → ${res.status} ${location}`);
+			if (location.includes(new URL(stack.oidc.issuer).host)) failures.push(`${label}: redirected to the IdP`);
+			if (res.headers.getSetCookie().length) failures.push(`${label}: set cookies`);
+			if (stack.oidc.authorizations.length !== before) failures.push(`${label}: reached the IdP`);
+		}
+		expect(failures).toEqual([]);
+		// Control: the same form from our own origin starts the flow.
+		await signInSlot();
+		const ok = await anon.request(AUTH.signInStart, { method: "POST", body: form, headers: { "content-type": "application/x-www-form-urlencoded" } });
+		await ok.arrayBuffer();
+		expect(ok.status).toBe(302);
+		expect(new URL(ok.headers.get("location")!).origin).toBe(new URL(stack.oidc.issuer).origin);
 	});
+
+	for (const [label, target, enctype, fields] of [
+		["the sign-in form target", AUTH.signInStart, "application/x-www-form-urlencoded", `<input name="provider" value="${MOCK_PROVIDER_ID}"><input name="callbackURL" value="/chat/new">`],
+		["Better Auth's JSON start", AUTH.signIn, "text/plain", `<input name='{"provider":"${MOCK_PROVIDER_ID}","callbackURL":"/chat/new","x":"' value='"}'>`],
+	] as const) {
+		test(`a form on another site that auto-submits to ${label} does not sign the browser in`, async ({ stack, page, context }) => {
+			const evil = "http://evil.example";
+			await page.route(`${evil}/**`, (route) =>
+				route.fulfill({ contentType: "text/html", body: `<form id="f" method="POST" enctype="${enctype}" action="${stack.url}${target}">${fields}</form><script>document.getElementById("f").submit()</script>` }),
+			);
+			const before = stack.oidc.authorizations.length;
+			const response = page.waitForResponse((r) => r.url().startsWith(`${stack.url}${target}`));
+			await page.goto(`${evil}/login-csrf`);
+			const res = await response;
+			expect(res.status()).toBe(403);
+			await page.waitForLoadState();
+			expect(page.url()).not.toContain(new URL(stack.oidc.issuer).host);
+			expect(stack.oidc.authorizations.length, "the IdP was never reached").toBe(before);
+			expect(await sessionCookie(context)).toBeUndefined();
+			expect((await context.cookies(stack.url)).map((c) => c.name)).toEqual([]);
+		});
+	}
 });
 
 test.describe("concurrent sign-ins", () => {
@@ -425,7 +457,9 @@ test.describe("sign-in rate limit", () => {
 			await res.arrayBuffer();
 			return res.status;
 		};
+		signInLimitExhausted();
 		for (let i = 0; i < 30 && !statuses.includes(429); i++) statuses.push(await start());
+		signInLimitExhausted();
 		expect(statuses).toContain(429);
 		const spoofed = await anon.request(AUTH.signIn, { method: "POST", json: { provider: MOCK_PROVIDER_ID, callbackURL: PAGES.chatNew }, headers: { "x-forwarded-for": "203.0.113.77" } });
 		expect(spoofed.status).toBe(429);

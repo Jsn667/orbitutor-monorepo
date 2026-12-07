@@ -4,9 +4,8 @@
  * the `__Secure-` session cookie from the server, exactly as in
  * production), and read cookies back.
  *
- * The sign-in button is a client component: a click before React hydrates
- * it does nothing. `waitHydrated` waits until React has attached its props
- * to the element, so a click always starts the flow.
+ * `waitHydrated` waits until React has attached its props to an element
+ * (for client controls that do nothing before hydration).
  */
 import type { BrowserContext, Cookie, Page } from "@playwright/test";
 import { PAGES, SESSION_COOKIE, SIGN_IN_BUTTON } from "../contracts.ts";
@@ -28,20 +27,19 @@ export async function waitHydrated(page: Page, selector: string, timeout = 60_00
 	);
 }
 
-/** Open /sign-in and wait until its provider button is interactive. */
+/** Open /sign-in. Its provider buttons are plain HTML forms (they work
+ * before hydration), so a visible button is a clickable one. */
 export async function openSignIn(page: Page) {
 	await page.goto(PAGES.signIn);
 	await page.locator(SIGN_IN_BUTTON).waitFor();
-	await waitHydrated(page, SIGN_IN_BUTTON);
 }
 
-/** Sign `user` in through the sign-in page; resolves on /chat/new. On
- * failure the error lists the documents the page loaded (and which machine
- * served them) and its console errors. */
-export async function browserSignIn(page: Page, oidc: MockOidc, user: MockUser) {
+/** Run `body`; if it throws, rethrow with the documents and auth calls the
+ * page made (status, URL, the machine that served it) and console errors. */
+export async function withTrail<T>(page: Page, label: string, body: () => Promise<T>): Promise<T> {
 	const trail: string[] = [];
 	const onResponse = (r: import("@playwright/test").Response) => {
-		if (r.request().resourceType() === "document" || r.url().includes("/api/auth/")) trail.push(`${r.status()} ${r.request().method()} ${r.url()} [${r.headers()["x-e2e-served-by"] ?? "-"}]`);
+		if (r.request().resourceType() === "document" || r.url().includes("/api/auth/") || r.status() >= 400) trail.push(`${r.status()} ${r.request().method()} ${r.url()} [${r.headers()["x-e2e-served-by"] ?? "-"}]`);
 	};
 	const onConsole = (m: import("@playwright/test").ConsoleMessage) => {
 		if (m.type() === "error" || /reload|Fast Refresh/i.test(m.text())) trail.push(`console.${m.type()}: ${m.text().slice(0, 160)}`);
@@ -49,17 +47,24 @@ export async function browserSignIn(page: Page, oidc: MockOidc, user: MockUser) 
 	page.on("response", onResponse);
 	page.on("console", onConsole);
 	try {
+		return await body();
+	} catch (err) {
+		throw new Error(`${label}: ${(err as Error).message.split("\n")[0]}\n${trail.slice(-40).join("\n")}`);
+	} finally {
+		page.off("response", onResponse);
+		page.off("console", onConsole);
+	}
+}
+
+/** Sign `user` in through the sign-in page; resolves on /chat/new. */
+export async function browserSignIn(page: Page, oidc: MockOidc, user: MockUser) {
+	await withTrail(page, "browser sign-in failed", async () => {
 		await openSignIn(page);
 		oidc.nextUser(user);
 		await signInSlot();
 		await page.locator(SIGN_IN_BUTTON).click();
 		await page.waitForURL(CHAT_NEW_URL, { timeout: 60_000 });
-	} catch (err) {
-		throw new Error(`browser sign-in failed: ${(err as Error).message.split("\n")[0]}\n${trail.slice(-40).join("\n")}`);
-	} finally {
-		page.off("response", onResponse);
-		page.off("console", onConsole);
-	}
+	});
 }
 
 export async function sessionCookie(context: BrowserContext): Promise<Cookie | undefined> {

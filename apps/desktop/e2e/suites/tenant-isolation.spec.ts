@@ -6,8 +6,7 @@
  * Plus the cross-cutting checks: SSE (stream + events), model requests,
  * and presigned upload tampering.
  */
-import crypto from "node:crypto";
-import { AUTH, BETTER_AUTH_SECRET, UPLOADS } from "../contracts.ts";
+import { AUTH, UPLOADS } from "../contracts.ts";
 import { expect, test, USER_A, USER_B } from "../fixtures.ts";
 import { caseFor, pathValues, type IsolationCase } from "../isolation/route-cases.ts";
 import { expectNoMarkers, presignUpload, putPresigned, seedUser, userState, type Seeded } from "../lib/hosted-user.ts";
@@ -15,8 +14,6 @@ import { signIn, type ApiClient } from "../lib/http-client.ts";
 import { gated, waitsOn } from "../lib/product-gates.ts";
 import { fillPattern, routeInventory, type HttpMethod } from "../lib/route-inventory.ts";
 import { isDone, latestText, readSse } from "../lib/sse.ts";
-
-const FS_UPLOAD_PATH = "/api/uploads/fs/";
 
 interface World {
 	a: ApiClient;
@@ -222,56 +219,40 @@ test.describe("presigned uploads", () => {
 	waitsOn(test, "WS2", "WS6");
 
 	const pdf = Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.alloc(2048, 32), Buffer.from("\n%%EOF\n")]);
-	/** The filesystem driver (no R2_ENDPOINT, the local stack) signs a token
-	 * in the URL path; S3/MinIO (CI) signs the query (SigV4). */
-	const isFsDriver = (url: string) => new URL(url).pathname.startsWith(FS_UPLOAD_PATH);
-	const fsToken = (url: string) => new URL(url).pathname.slice(FS_UPLOAD_PATH.length);
-	const grantOf = (token: string) => JSON.parse(Buffer.from(token.split(".")[0]!, "base64url").toString("utf8")) as { k: string; n: number; t: string; e: number };
-	/** Sign a grant with the stack's key (derived from BETTER_AUTH_SECRET, as
-	 * blobs.ts does), to prove the server checks expiry, not only the MAC. */
-	const signFsGrant = (grant: object) => {
-		const key = crypto.createHmac("sha256", BETTER_AUTH_SECRET).update("orbitutor-fs-blob-upload-v1").digest();
-		const body = Buffer.from(JSON.stringify(grant)).toString("base64url");
-		return `${body}.${crypto.createHmac("sha256", key).update(body).digest("base64url")}`;
-	};
+	/** The object key as it appears in a presigned URL's path (S3 path style,
+	 * and the filesystem driver's /api/uploads/fs/<key>). */
+	const keyInPath = (url: URL, key: string) => url.pathname.endsWith(`/${key}`) || decodeURIComponent(url.pathname).endsWith(`/${key}`);
 
 	test("a presigned URL is scoped to its user and object", async ({ stack }) => {
 		const w = await getWorld(stack);
 		const mine = await presignUpload(w.a, "notes.pdf", "application/pdf", pdf.length);
 		expect(mine.status).toBe(200);
 		const { url, key } = mine.body;
-		expect(key).toMatch(/^u\/[^/]+\/uploads\//);
 		const userA = (await w.a.json<{ user: { id: string } }>(AUTH.getSession)).body.user.id;
 		const userB = (await w.b.json<{ user: { id: string } }>(AUTH.getSession)).body.user.id;
-		expect(key.startsWith(`u/${userA}/`)).toBe(true);
-		const bKey = (await presignUpload(w.b, "notes.pdf", "application/pdf", pdf.length)).body.key;
-		expect(bKey.startsWith(`u/${userB}/`)).toBe(true);
+		expect(key.startsWith(`u/${userA}/uploads/`), key).toBe(true);
+		const theirs = await presignUpload(w.b, "notes.pdf", "application/pdf", pdf.length);
+		const bKey = theirs.body.key;
+		expect(bKey.startsWith(`u/${userB}/uploads/`), bKey).toBe(true);
 
-		if (isFsDriver(url)) {
-			// Point A's grant at B's object, keeping A's signature.
-			const token = fsToken(url);
-			const forged = Buffer.from(JSON.stringify({ ...grantOf(token), k: bKey })).toString("base64url");
-			const tampered = new URL(url);
-			tampered.pathname = `${FS_UPLOAD_PATH}${forged}.${token.split(".")[1]}`;
-			expect((await fetch(tampered, { method: "PUT", body: pdf, headers: mine.body.headers })).status).toBe(403);
-			// A larger body, or another content type, than presigned.
-			expect((await fetch(url, { method: "PUT", body: Buffer.concat([pdf, Buffer.alloc(4096)]), headers: mine.body.headers })).status).toBe(403);
-			expect((await fetch(url, { method: "PUT", body: pdf, headers: { "content-type": "text/html" } })).status).toBe(403);
-			// The upload URL never reads an object back.
-			expect((await fetch(url)).status).toBeGreaterThanOrEqual(400);
-			// Nothing was written to B's key: B's finalize sees no bytes.
-			const bUpload = await presignUpload(w.b, "other.pdf", "application/pdf", pdf.length);
-			expect((await w.b.json(UPLOADS.finalize, { method: "POST", json: { uploadId: bUpload.body.uploadId } })).status).toBe(409);
-			return;
-		}
-		// S3 / MinIO: point A's signed URL at B's prefix: the signature must not cover it.
-		const tampered = url.replace(encodeURIComponent(key).replace(/%2F/g, "/"), bKey).replace(key, bKey);
-		expect(tampered).not.toBe(url);
+		// Point A's signed URL at B's object: the signature covers the key.
+		const signed = new URL(url);
+		expect(keyInPath(signed, key), `the key is in the URL path: ${signed.pathname}`).toBe(true);
+		const tampered = new URL(url);
+		tampered.pathname = decodeURIComponent(signed.pathname).replace(key, bKey);
+		expect(tampered.toString()).not.toBe(url);
 		expect((await fetch(tampered, { method: "PUT", body: pdf, headers: mine.body.headers })).status).toBe(403);
+		// A larger body, or another content type, than presigned.
 		expect((await fetch(url, { method: "PUT", body: Buffer.concat([pdf, Buffer.alloc(4096)]), headers: mine.body.headers })).status).toBeGreaterThanOrEqual(400);
+		expect((await fetch(url, { method: "PUT", body: pdf, headers: { "content-type": "text/html" } })).status).toBeGreaterThanOrEqual(400);
+		// The URL, signed or not, never reads an object back.
+		expect((await fetch(url)).status).toBeGreaterThanOrEqual(400);
 		const unsigned = new URL(tampered);
 		unsigned.search = "";
 		expect((await fetch(unsigned)).status).toBeGreaterThanOrEqual(400);
+		expect((await fetch(unsigned, { method: "PUT", body: pdf, headers: mine.body.headers })).status).toBeGreaterThanOrEqual(400);
+		// Nothing reached B's object: B's finalize still finds no bytes.
+		expect((await w.b.json(UPLOADS.finalize, { method: "POST", json: { uploadId: theirs.body.uploadId } })).status).toBe(409);
 	});
 
 	test("finalize with B's upload id is refused", async ({ stack }) => {
@@ -280,6 +261,7 @@ test.describe("presigned uploads", () => {
 		expect((await putPresigned(theirs.body, pdf)).status).toBe(200);
 		const res = await w.a.json(UPLOADS.finalize, { method: "POST", json: { uploadId: theirs.body.uploadId } });
 		expect(DENIED).toContain(res.status);
+		expectNoMarkers(JSON.stringify(res.body), [theirs.body.key], "finalize answer");
 		// B's upload still finalizes for B.
 		expect((await w.b.json(UPLOADS.finalize, { method: "POST", json: { uploadId: theirs.body.uploadId } })).status).toBe(200);
 	});
@@ -288,18 +270,16 @@ test.describe("presigned uploads", () => {
 		const w = await getWorld(stack);
 		const mine = await presignUpload(w.a, "notes.pdf", "application/pdf", pdf.length);
 		const u = new URL(mine.body.url);
-		if (isFsDriver(mine.body.url)) {
-			const grant = grantOf(fsToken(mine.body.url));
-			u.pathname = `${FS_UPLOAD_PATH}${signFsGrant({ ...grant, e: Date.now() - 1_000 })}`;
-			expect((await fetch(u, { method: "PUT", body: pdf, headers: mine.body.headers })).status).toBe(403);
-			// Control: the same grant, re-signed unexpired, is accepted (the 403 is the expiry).
-			u.pathname = `${FS_UPLOAD_PATH}${signFsGrant(grant)}`;
-			expect((await fetch(u, { method: "PUT", body: pdf, headers: mine.body.headers })).status).toBe(200);
-			return;
-		}
-		// SigV4: move the signing date back beyond the 5 minute expiry.
-		if (u.searchParams.has("X-Amz-Date")) u.searchParams.set("X-Amz-Date", "20200101T000000Z");
+		expect(u.searchParams.has("X-Amz-Date"), "SigV4-shaped URL").toBe(true);
+		// Move the signing date back beyond the 5 minute expiry.
+		u.searchParams.set("X-Amz-Date", "20200101T000000Z");
 		expect((await fetch(u, { method: "PUT", body: pdf, headers: mine.body.headers })).status).toBe(403);
+		// A longer lifetime than signed is refused too.
+		const longer = new URL(mine.body.url);
+		longer.searchParams.set("X-Amz-Expires", "604800");
+		expect((await fetch(longer, { method: "PUT", body: pdf, headers: mine.body.headers })).status).toBe(403);
+		// Control: the untouched URL works.
+		expect((await putPresigned(mine.body, pdf)).status).toBe(200);
 	});
 
 	test("A's message naming B's upload path never gives A's turn B's file", async ({ stack }) => {

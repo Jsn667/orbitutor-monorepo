@@ -123,21 +123,32 @@ export interface SignInTrace {
 	setCookies: SetCookie[];
 }
 
-/** Sign-in is rate limited to 20 per 10 s per client IP (decisions log) and
- * every e2e request comes from 127.0.0.1. Every helper that starts a
- * sign-in takes a slot first (at most 15 per rolling 10.5 s), so ordinary
- * tests never trip the limit; the rate-limit test calls the route directly. */
-const signInStarts: number[] = [];
+/** Sign-in is rate limited per client IP (decisions log: 20 per 10 s) and
+ * every e2e request comes from 127.0.0.1. Better Auth's limiter resets its
+ * count only after a quiet gap of a whole window since the last request
+ * (better-auth/dist/api/rate-limiter), so steady traffic at any rate trips
+ * it after 20. Every helper that starts a sign-in takes a slot first: after
+ * 16 starts without a gap, it waits for the gap. The rate-limit test calls
+ * the route directly. */
+const SIGN_IN_WINDOW_MS = 10_000;
+let signInBurst = 0;
+let lastSignInStart = 0;
 export async function signInSlot() {
-	for (;;) {
-		const now = Date.now();
-		while (signInStarts.length && now - signInStarts[0]! > 10_500) signInStarts.shift();
-		if (signInStarts.length < 15) {
-			signInStarts.push(now);
-			return;
-		}
-		await new Promise((r) => setTimeout(r, signInStarts[0]! + 10_500 - now + 10));
+	const quiet = Date.now() - lastSignInStart;
+	if (quiet > SIGN_IN_WINDOW_MS + 500) signInBurst = 0;
+	else if (signInBurst >= 16) {
+		await new Promise((r) => setTimeout(r, SIGN_IN_WINDOW_MS + 500 - quiet));
+		signInBurst = 0;
 	}
+	signInBurst++;
+	lastSignInStart = Date.now();
+}
+
+/** The rate-limit test exhausts the limit on purpose; later sign-ins must
+ * first wait out a full quiet window. */
+export function signInLimitExhausted() {
+	signInBurst = Number.POSITIVE_INFINITY;
+	lastSignInStart = Date.now();
 }
 
 /** Start a sign-in: returns the IdP authorize URL (state + PKCE inside). */

@@ -11,7 +11,7 @@
 import crypto from "node:crypto";
 import { AUTH, BUDGETS, COMPOSER, PAGES, PG_ROLES, SIGN_IN_BUTTON, USER_LOAD_TIMING } from "../contracts.ts";
 import { expect, test } from "../fixtures.ts";
-import { CHAT_NEW_URL, openSignIn } from "../lib/browser.ts";
+import { CHAT_NEW_URL, openSignIn, withTrail } from "../lib/browser.ts";
 import type { MockUser } from "../stack/mock-oidc.ts";
 import { connectFakeModel, fakeByokKey } from "../lib/hosted-user.ts";
 import { signIn, signInSlot, type ApiClient } from "../lib/http-client.ts";
@@ -53,14 +53,16 @@ test.describe("performance budgets", () => {
 			const context = await browser.newContext({ baseURL });
 			const page = await context.newPage();
 			try {
-				await openSignIn(page); // hydrated: the click starts the flow
+				await openSignIn(page);
 				stack.oidc.nextUser(PERF_USER);
 				await signInSlot(); // below the sign-in rate limit, outside the measured span
 				const t0 = performance.now();
-				await page.locator(SIGN_IN_BUTTON).click();
-				await page.waitForURL(CHAT_NEW_URL);
-				await page.locator(COMPOSER).waitFor({ timeout: 30_000 });
-				const took = performance.now() - t0;
+				const took = await withTrail(page, "returning sign-in", async () => {
+					await page.locator(SIGN_IN_BUTTON).click();
+					await page.waitForURL(CHAT_NEW_URL, { timeout: 30_000 });
+					await page.locator(COMPOSER).waitFor({ timeout: 30_000 });
+					return performance.now() - t0;
+				});
 				expect(await page.locator(ONBOARDING).count(), "a returning user never sees the onboarding").toBe(0);
 				return took;
 			} finally {
@@ -84,20 +86,23 @@ test.describe("performance budgets", () => {
 				stack.oidc.nextUser(user);
 				await signInSlot(); // below the sign-in rate limit, outside the measured span
 				const t0 = performance.now();
-				await page.locator(SIGN_IN_BUTTON).click();
-				await page.waitForURL(CHAT_NEW_URL);
-				await page.locator(ONBOARDING).waitFor({ timeout: 30_000 });
-				const providers = page.locator('[data-testid^="onboarding-provider-"]:not([data-testid="onboarding-provider-other"])');
-				await providers.first().waitFor({ timeout: 30_000 });
-				const t1 = performance.now();
-				const openai = page.locator('[data-testid="onboarding-provider-openai"]');
-				await ((await openai.count()) ? openai : providers.first()).click();
-				// A well-formed key that no provider will ever see: onboarding
-				// only stores it and reads the local catalog (no live ping).
-				await page.locator('[data-testid="onboarding-key-input"]').fill(`sk-proj-e2e${crypto.randomBytes(24).toString("hex")}`);
-				await page.locator('[data-testid="onboarding-continue"]').click();
-				await page.locator(COMPOSER).waitFor({ timeout: 30_000 });
-				const t2 = performance.now();
+				const { t1, t2 } = await withTrail(page, "first-time sign-in", async () => {
+					await page.locator(SIGN_IN_BUTTON).click();
+					await page.waitForURL(CHAT_NEW_URL, { timeout: 30_000 });
+					await page.locator(ONBOARDING).waitFor({ timeout: 30_000 });
+					const providers = page.locator('[data-testid^="onboarding-provider-"]:not([data-testid="onboarding-provider-other"])');
+					await providers.first().waitFor({ timeout: 30_000 });
+					const t1 = performance.now();
+					const openai = page.locator('[data-testid="onboarding-provider-openai"]');
+					await ((await openai.count()) ? openai : providers.first()).click();
+					// A well-formed key that no provider will ever see: onboarding
+					// only stores it and reads the local catalog (no live ping).
+					await page.locator('[data-testid="onboarding-key-input"]').fill(`sk-proj-e2e${crypto.randomBytes(24).toString("hex")}`);
+					await page.locator('[data-testid="onboarding-continue"]').click();
+					await page.locator(COMPOSER).waitFor({ timeout: 30_000 });
+					const t2 = performance.now();
+					return { t1, t2 };
+				});
 				if (i >= 0) {
 					toOnboarding.push(t1 - t0);
 					onboardingToComposer.push(t2 - t1);
@@ -159,19 +164,30 @@ test.describe("performance budgets", () => {
 		const size = Number(await stack.pg.sql(`SELECT coalesce(sum(pg_column_size(c.*)), 0) FROM chats c WHERE user_id = '${userId}'`, PG_ROLES.database));
 		expect(size).toBeGreaterThanOrEqual(1_000_000);
 
-		const samples = await measure(Math.min(PERF_N, 10), async () => {
-			// Release the lease the way a drain does, so the next request claims and loads.
-			await stack.pg.sql(`UPDATE user_leases SET expires_at = now() WHERE user_id = '${userId}'`, PG_ROLES.database);
-			await new Promise((r) => setTimeout(r, 5_500)); // past the ~5 s ownership cache
-			const t0 = performance.now();
-			const res = await client.request("/api/chats");
-			const total = performance.now() - t0;
-			await res.arrayBuffer();
-			expect(res.status).toBe(200);
-			const timing = res.headers.get("server-timing") ?? "";
-			const m = new RegExp(`${USER_LOAD_TIMING};dur=([\\d.]+)`).exec(timing);
-			expect(m, `the claiming request reports Server-Timing ${USER_LOAD_TIMING} (got "${timing}", request took ${total.toFixed(0)} ms)`).not.toBeNull();
-			return Number(m![1]);
+		// A real hand-over each time: SIGTERM-drain the owner (it flushes,
+		// releases the lease and drops the user from memory), so the other
+		// machine claims the lease and loads the user from Postgres on the
+		// next request. Expiring the lease row in SQL is not enough: the live
+		// owner keeps the user loaded and just renews.
+		const samples = await measure(Math.min(PERF_N, 6), async () => {
+			const before = await client.request("/api/chats");
+			await before.arrayBuffer();
+			const owner = stack.instance(before.headers.get("x-e2e-served-by") ?? "");
+			await owner.stop(60_000);
+			try {
+				const t0 = performance.now();
+				const res = await client.request("/api/chats");
+				const total = performance.now() - t0;
+				await res.arrayBuffer();
+				expect(res.status).toBe(200);
+				expect(res.headers.get("x-e2e-served-by")).not.toBe(owner.id);
+				const timing = res.headers.get("server-timing") ?? "";
+				const m = new RegExp(`${USER_LOAD_TIMING};dur=([\\d.]+)`).exec(timing);
+				expect(m, `the claiming request reports Server-Timing ${USER_LOAD_TIMING} (got "${timing}", request took ${total.toFixed(0)} ms)`).not.toBeNull();
+				return Number(m![1]);
+			} finally {
+				await owner.start();
+			}
 		}, 1);
 		report("user-load-on-claim", samples, BUDGETS.userDataLoadOnClaim);
 	});

@@ -39,6 +39,14 @@ test.describe("leases and failover", () => {
 		test.setTimeout(300_000);
 		await healStack(stack);
 	});
+	// Leave the stack as the suites after this one expect it: both dev
+	// servers freshly booted together (a dev server restarted next to a
+	// running one can leave open pages in Next's HMR reload loop).
+	test.afterAll(async ({ stack }) => {
+		test.setTimeout(300_000);
+		for (const instance of stack.instances) await instance.stop(60_000);
+		for (const instance of stack.instances) await instance.start();
+	});
 
 	test("one owner serves the user, whichever machine the request lands on", async ({ stack }) => {
 		const { client } = await signIn(stack.url, stack.oidc, USER_A);

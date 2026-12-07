@@ -102,7 +102,7 @@ export function pathValues(pattern: string, ids: ForeignIds): Record<string, str
 	v.segment = ["teacher"];
 	v.file = ["index.js"];
 	v.all = ["get-session"];
-	v.token = "e2e-not-a-real-upload-token";
+	v.key = ["u", "e2e-not-a-user", "uploads", "u_0", "x.pdf"];
 	return v;
 }
 
@@ -199,11 +199,12 @@ export const ROUTE_CASES: Record<string, RouteCases> = {
 	"/api/healthz": { methods: { "*": { kind: "exempt", resource: "health", reason: "Fly health check, no user data" } } },
 	"/api/uploads/presign": { methods: { GET: own("upload", ["WS6"], { note: "the upload policy, same for everyone" }), POST: own("upload", ["WS6"], { body: { name: "a.pdf", size: 64, mime: "application/pdf" } }) } },
 	"/api/uploads/finalize": { methods: { POST: { kind: "foreign-body", resource: "upload", waitsOn: ["WS6"], bodies: (ids) => [{ uploadId: ids.uploadId }] } } },
-	"/api/uploads/fs/[token]": {
+	"/api/uploads/fs/[...key]": {
 		methods: {
-			PUT: { kind: "exempt", resource: "upload", reason: "the filesystem driver's stand-in for a presigned S3 PUT: the HMAC-signed token is the grant, no session; tampering is covered by tenant-isolation's presigned uploads" },
+			PUT: { kind: "exempt", resource: "upload", reason: "the filesystem driver's stand-in for a presigned S3 PUT: the signed query (X-Amz-*) is the grant, no session; tampering and expiry are covered by tenant-isolation's presigned uploads" },
 		},
 	},
+	"/api/auth/sign-in/start": { methods: { POST: { kind: "exempt", resource: "auth", reason: "the sign-in page's form target (public, Origin-checked); covered by auth-security's login CSRF tests" } } },
 	"/api/account/export": { methods: { "*": own("account", ["WS11"]) } },
 	"/api/account/delete": { methods: { "*": own("account", ["WS11"], { note: "deletes A only; B's rows and objects untouched" }) } },
 };

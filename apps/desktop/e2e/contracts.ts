@@ -20,6 +20,9 @@ export const MOCK_PROVIDER_ID = "mock-oidc";
 export const AUTH = {
 	/** POST {provider, callbackURL} → {url} (the IdP authorize URL). */
 	signIn: "/api/auth/sign-in/social",
+	/** The sign-in page's form target (WS15): urlencoded provider +
+	 * callbackURL, Origin-checked, 302 to the IdP. */
+	signInStart: "/api/auth/sign-in/start",
 	/** GET ?code&state — the IdP redirects here. */
 	callback: `/api/auth/callback/${MOCK_PROVIDER_ID}`,
 	signOut: "/api/auth/sign-out",
@@ -108,7 +111,11 @@ export function hostedEnv(input: HostedEnvInput): Record<string, string> {
 		// ASSUMED (WS0/WS12): two `next dev` processes need separate dist
 		// dirs, because `next dev` locks `<distDir>/dev`. next.config.ts must
 		// read this variable (default ".next").
-		ORBITUTOR_NEXT_DIST_DIR: `.next-e2e/${input.machineId}`,
+		// The dirs live under the workspace's node_modules (Next allows a distDir
+		// anywhere inside the workspace root): inside apps/desktop each dev
+		// server's file watcher sees the other's build output and both keep
+		// rebuilding, which sends open pages into an HMR reload loop.
+		ORBITUTOR_NEXT_DIST_DIR: `../../node_modules/.cache/orbitutor-e2e/${input.machineId}`,
 	};
 }
 
@@ -149,6 +156,7 @@ export const AUTH_TABLES = { session: '"session"', sessionToken: '"token"', sess
  * that claimed the lease as `Server-Timing: user-load;dur=<ms>`. */
 export const USER_LOAD_TIMING = "user-load";
 
-/** Presign route (PLAN WS6). ASSUMED response: {uploadId, url, key,
- * headers?}, finalize body {uploadId}. */
+/** Presign route (PLAN WS6): {uploadId, url, key, headers}; finalize body
+ * {uploadId}. The URL is S3-shaped (X-Amz-* query) for both R2/MinIO and
+ * the local filesystem driver. */
 export const UPLOADS = { presign: "/api/uploads/presign", finalize: "/api/uploads/finalize" } as const;
