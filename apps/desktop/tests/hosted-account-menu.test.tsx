@@ -91,9 +91,9 @@ describe("pure helpers", () => {
 		assert.equal(initials(null), "?");
 	});
 	it("typed confirmation must match the phrase", () => {
-		assert.equal(deleteConfirmed(""), false);
-		assert.equal(deleteConfirmed("delete"), false);
-		assert.equal(deleteConfirmed(`  ${ACCOUNT_COPY.deletePhrase.toUpperCase()} `), true);
+		assert.equal(deleteConfirmed("", "ada@example.com"), false);
+		assert.equal(deleteConfirmed("ada@", "ada@example.com"), false);
+		assert.equal(deleteConfirmed("  ADA@example.com ", "ada@example.com"), true);
 	});
 	it("404s say the feature is not available yet; never server text", () => {
 		assert.equal(accountActionError("export", 404), ACCOUNT_COPY.errors.exportMissing);
@@ -186,12 +186,14 @@ describe("AccountMenu", () => {
 		assert.equal(confirm.disabled, true, "disabled until the phrase is typed");
 		await type(byTest("delete-account-input") as HTMLInputElement, "delete");
 		assert.equal(confirm.disabled, true);
-		await type(byTest("delete-account-input") as HTMLInputElement, ACCOUNT_COPY.deletePhrase);
+		await type(byTest("delete-account-input") as HTMLInputElement, SESSION.user.email);
 		assert.equal(confirm.disabled, false);
 		assert.ok(!calls.some((c) => c.path === "/api/account/delete"), "nothing is deleted before confirming");
 		await act(async () => { confirm.closest("form")!.dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true })); });
 		await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 		assert.ok(calls.some((c) => c.method === "POST" && c.path === "/api/account/delete"));
+		const sent = calls.find((c) => c.path === "/api/account/delete") as { body?: unknown } | undefined;
+		if (sent && "body" in sent && typeof sent.body === "string") assert.deepEqual(JSON.parse(sent.body), { confirm: SESSION.user.email });
 		assert.deepEqual(went, ["/sign-in"]);
 	});
 
@@ -201,7 +203,7 @@ describe("AccountMenu", () => {
 		await mount(<AccountMenu navigate={(u) => went.push(u)} />);
 		await click(byTest("account-menu-trigger")!);
 		await click(byTest("account-delete")!);
-		await type(byTest("delete-account-input") as HTMLInputElement, ACCOUNT_COPY.deletePhrase);
+		await type(byTest("delete-account-input") as HTMLInputElement, SESSION.user.email);
 		await act(async () => { byTest("delete-account-confirm")!.closest("form")!.dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true })); });
 		await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 		assert.deepEqual(went, []);
