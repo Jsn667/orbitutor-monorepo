@@ -12,13 +12,14 @@
  *  4. The Postgres user-data loader (WS2a) fenced by this process's lease
  *     (WS3), with blobs and scratch dirs from WS6, plus the plugin-data
  *     restore and the load/unload lifecycle (lifecycle.ts).
- *  5. The SIGTERM drain (WS3).
+ *  5. The SIGTERM drain (WS3) and the account purge sweeper (WS11).
  *
  * The plugin runtime is not started here: there is no user at boot. Each
  * user's runtime starts when their data loads (lifecycle.ts).
  */
 import pg from "pg";
 import { createPgUserDataLoader } from "../../store/pg/user-data-loader.ts";
+import { configureAccountPool, startPurgeSweeper } from "./account.ts";
 import { assertHostedAuthConfig } from "./auth-providers.ts";
 import { blobsFor } from "./blobs.ts";
 import { requireEnv } from "./env.ts";
@@ -55,6 +56,7 @@ export function bootHosted(): void {
 	const pool = new pg.Pool({ connectionString: requireEnv("DATABASE_URL") });
 	pool.on("error", (error) => console.error("[hosted] idle Postgres client error:", error));
 	configureUploadsPool(pool);
+	configureAccountPool(pool);
 	configureUserDataLoader(withPluginRestore(createPgUserDataLoader({
 		pool,
 		fence: leaseFence,
@@ -66,5 +68,6 @@ export function bootHosted(): void {
 	configureUserRecovery(onUserLoaded);
 	configureUnloadHooks(userUnloadHooks);
 	installShutdownHandler();
+	startPurgeSweeper(); // blob purges left by a crashed machine resume (WS11)
 	bootGlobal.__lhHostedBoot = { pool };
 }

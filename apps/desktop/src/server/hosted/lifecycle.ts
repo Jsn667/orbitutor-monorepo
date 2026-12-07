@@ -24,6 +24,7 @@
 import { defaultUserRecovery } from "./recovery.ts";
 import { disposeUserScratch, restorePluginData, syncPluginData } from "./scratch.ts";
 import { releaseUserSecrets } from "./secrets.ts";
+import { closeSseClients } from "./shutdown.ts";
 import type { UserContext } from "./user-context.ts";
 import type { UserDataLoader } from "./user-data.ts";
 import { disposeUserRuntime, initializeUserRuntime } from "./user-runtime.ts";
@@ -78,5 +79,17 @@ export async function onQueueDead(userId: string, error: unknown): Promise<void>
 	console.error("[lifecycle] a user's write queue failed; their data will reload from Postgres:", error);
 	try { await disposeUserRuntime(userId); }
 	catch (disposeError) { console.error("[lifecycle] disposing the user's runtime failed:", disposeError); }
+	releaseUserSecrets(userId);
+}
+
+/** Account deletion (WS11), before the user's rows are deleted: close their
+ * SSE streams, stop their work (the quiesce step without the plugin sync or
+ * flush: nothing of a deleted user is kept) and forget their keys. The lease
+ * stays held until the user row is gone; ownership's dispose then runs the
+ * rest of the unload (scratch, unregister). */
+export async function stopDeletedUserWork(userId: string): Promise<void> {
+	closeSseClients(userId);
+	try { await disposeUserRuntime(userId); }
+	catch (error) { console.error("[lifecycle] stopping a deleted user's runtime failed:", error); }
 	releaseUserSecrets(userId);
 }

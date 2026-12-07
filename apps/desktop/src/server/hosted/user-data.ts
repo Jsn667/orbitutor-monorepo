@@ -23,6 +23,9 @@ export type UserDataLoader = (userId: string) => Promise<UserData>;
 
 interface Registry {
 	loaded: Map<string, UserData>;
+	/** UserData objects whose user was deleted (account deletion): nothing of
+	 * theirs is flushed any more. */
+	deleted?: WeakSet<UserData>;
 	loading: Map<string, Promise<UserData>>;
 	loader?: UserDataLoader;
 }
@@ -71,4 +74,16 @@ export function ensureUserData(userId: string): Promise<UserData> {
 		});
 	registry.loading.set(userId, load);
 	return load;
+}
+
+/** Account deletion (WS11): mark the user's loaded data as belonging to a
+ * deleted user, so withUser does not flush it after the deleting request
+ * (its queue is closed, or died, and its rows are gone). */
+export function markUserDataDeleted(data: UserData): void {
+	(registry.deleted ??= new WeakSet()).add(data);
+}
+
+/** True when `data` belongs to a deleted user (markUserDataDeleted). */
+export function isUserDataDeleted(data: UserData): boolean {
+	return registry.deleted?.has(data) ?? false;
 }
