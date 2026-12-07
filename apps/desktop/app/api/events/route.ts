@@ -6,10 +6,11 @@
  * server seam (events-stream.ts); the framework route stays a thin
  * wrapper (the import law; tests drive the seam directly).
  */
+import { withUser } from "@/src/server";
 import { eventsResponse } from "@/src/server";
 
 export const dynamic = "force-dynamic";
 
-export function GET(): Response {
+export const GET = withUser(function GET(): Response {
 	return eventsResponse();
-}
+});
