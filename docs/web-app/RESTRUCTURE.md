@@ -137,3 +137,11 @@ Both packages export `"./*": "./src/*"`, plus named entries (`next-config`, `tes
 - **The spike's `apps/web` home page and the `data-root.ts` seam** are replaced or removed by D2.
 - **Plugin READMEs and `skills/orbitutor-plugins/SKILL.md` link to `../../docs/…`.** Stream E fixes these links.
 - **About 20 `.ts` tests that touch server code stayed in `apps/desktop`** (hosted, payload, plugin setup and build, plugin API reference). C and D2 re-home them with their code.
+
+### Follow-ups from stream D1 (coordinator defaults; D2 applies them)
+
+- **STT "no Deepgram key" reply** is chosen today by whether keys come from the environment. Make it an explicit hook installed by `apps/web`, not an inferred signal.
+- **`AppFacts.app` and `user`** exist only for the spike's chat-list page. Remove them with that page.
+- **Mode-named identifiers left in packages** (`lib/hosted-uploads.ts`, `hosted-uploads-probe.tsx`, the `__lhHostedPlugins` global): rename them to mode-free names (for example `uploads`, `__lhUserPlugins`), and update the test that reads the global.
+- **Once all hosted code lives in `apps/web`**, drop the per-call `isHosted()` checks inside the hook implementations: `apps/web` always installs them, and desktop never does.
+- **The registry scope no longer throws when it is unconfigured.** `apps/web` must install the hooks before any request; keep `tests/hosted-hooks.test.ts`'s ordering guard, re-homed to `apps/web`.
