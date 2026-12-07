@@ -133,7 +133,7 @@ describe("hosted integration: pg loader + leases + session + withUser", () => {
 
 		// Another user sees none of it.
 		assert.equal((await routes.chat.GET(bob.request(`/api/chats/${chatId}`), params)).status, 404);
-		const bobList = await (await routes.chats.GET(bob.request("/api/chats"))).text();
+		const bobList = await (await (routes.chats.GET as unknown as (request: Request) => Promise<Response>)(bob.request("/api/chats"))).text();
 		assert.equal(bobList.includes(chatId), false);
 
 		// Evict: the ordered unload, then the lease is released.

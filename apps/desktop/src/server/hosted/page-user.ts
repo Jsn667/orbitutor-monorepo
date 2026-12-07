@@ -18,13 +18,18 @@ import { isHosted } from "./mode.ts";
 import { ensureOwnership } from "./ownership.ts";
 import { runAsUser, type UserContext } from "./user-context.ts";
 
+/** The page request's validated session (null without one), once per render. */
+const pageSession = cache(async () => {
+	const [{ headers }, { getSession }] = await Promise.all([import("next/headers"), import("./auth.ts")]);
+	const requestHeaders = await headers();
+	return { session: await getSession(requestHeaders), headers: requestHeaders };
+});
+
 /** The page request's user context, or null when there is no valid session.
  * Throws when this machine cannot serve the user (another owner after the
  * proxy's replay, a full machine, a drain): the page's error boundary shows. */
 const pageUser = cache(async (): Promise<UserContext | null> => {
-	const [{ headers }, { getSession }] = await Promise.all([import("next/headers"), import("./auth.ts")]);
-	const requestHeaders = await headers();
-	const session = await getSession(requestHeaders);
+	const { session, headers: requestHeaders } = await pageSession();
 	if (!session) return null;
 	// ensureOwnership reads only the replay headers off the request.
 	const request = new Request("http://localhost/", { headers: new Headers(requestHeaders) });
@@ -32,6 +37,16 @@ const pageUser = cache(async (): Promise<UserContext | null> => {
 	if (ownership.kind === "response") throw new Error(`This server cannot serve the user right now (${ownership.response.status})`);
 	return { userId: session.userId, sessionId: session.sessionId, epoch: ownership.epoch };
 });
+
+/** The signed-in user's display fields (name, email, image) for the hosted
+ * UI (components/hosted/hosted-context.tsx), or undefined. */
+export async function hostedSessionUser(): Promise<{ name: string | null; email: string | null; image: string | null } | undefined> {
+	if (!isHosted()) return undefined;
+	const { session } = await pageSession();
+	if (!session) return undefined;
+	const text = (value: string | null | undefined) => (typeof value === "string" && value.trim() ? value : null);
+	return { name: text(session.user.name), email: text(session.user.email), image: text(session.user.image) };
+}
 
 /** Hosted: the signed-in user's context, or null. Desktop: null. */
 export async function optionalPageUser(): Promise<UserContext | null> {

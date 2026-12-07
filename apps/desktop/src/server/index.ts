@@ -72,7 +72,7 @@ export { customProviderGet, customProviderMutation } from "./custom-provider-htt
 // list and the Better Auth route handler. Auth code loads only when hosted.
 export { withUser } from "./hosted/with-user.ts";
 // Hosted server components (WS14): page reads as the signed-in user.
-export { optionalPageUser, withPageUser } from "./hosted/page-user.ts";
+export { hostedSessionUser, optionalPageUser, withPageUser } from "./hosted/page-user.ts";
 export { turnStreamResponse } from "./hosted/sse.ts";
 export { isHosted } from "./hosted/mode.ts";
 export { signInButtons } from "./hosted/auth-providers.ts";
