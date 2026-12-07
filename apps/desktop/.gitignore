@@ -33,3 +33,6 @@ xai-credentials.json*
 
 # hosted-mode throwaway Postgres cluster (npm run hosted:db)
 .hosted-dev/
+
+# hosted e2e: one `next dev` dist dir per instance (ORBITUTOR_NEXT_DIST_DIR)
+.next-e2e/
