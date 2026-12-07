@@ -98,7 +98,7 @@ This option does **not** add thinking text to the summarizer's input, strip
 signatures, rewrite saved history, or change the conversation meter. Regression
 coverage: [reasoning accounting](../tests/compaction-reasoning.test.ts),
 [both service entrypoints and an identical-snapshot on/off comparison](../tests/compaction-service.test.ts),
-[settings persistence/defaults](../tests/settings-store.test.ts), and
+[settings persistence/defaults](../tests/store-contract/settings-cases.ts), and
 [Settings toggle](../tests/render-settings.test.tsx). The comparison uses a fixed
 synthetic summary and saved usage; it does not measure real provider input.
 

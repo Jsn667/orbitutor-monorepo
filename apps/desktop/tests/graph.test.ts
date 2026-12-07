@@ -705,52 +705,8 @@ describe("the merger (mergeFindings)", () => {
 
 
 // ─── store primitives ────────────────────────────────────────────────────────
-
-describe("graph ledger store", () => {
-	it("round-trips lines and skips corrupt / foreign-shaped lines (strict reads)", () => {
-		const node = {
-			id: "n_storetest",
-			name: "Store test",
-			statement: "Store test, elaborated.",
-			aliases: [] as string[],
-			createdAt: "2026-08-22T00:00:00.000Z",
-			provenance: [{ chatId: "chat_c", messageId: "m1" }],
-		};
-		graphStore.appendNode(node);
-		// A torn append and a pre-name-pivot node (old schema: description, no
-		// name) — both skipped by the strict guard.
-		fs.appendFileSync(
-			LEDGER_FILES.nodes,
-			`{not json}\n${JSON.stringify({ id: "legacy", statement: "Legacy shape", description: "Old schema.", aliases: [], createdAt: "2026-08-22T00:00:00.000Z", provenance: [] })}\n`,
-			"utf-8",
-		);
-		const nodes = graphStore.readNodes().filter((n) => n.id === "n_storetest" || n.id === "legacy");
-		assert.equal(nodes.length, 1);
-		assert.equal(nodes[0]!.name, "Store test");
-		assert.equal(nodes[0]!.statement, "Store test, elaborated.");
-		assert.deepEqual(nodes[0]!.provenance, [{ chatId: "chat_c", messageId: "m1" }]);
-	});
-
-
-	it("returns RAW node lines — repeated ids (link-appends) are each their own line; getGraph merges", () => {
-		const line = (msgId: string) =>
-			JSON.stringify({
-				id: "n_linktest",
-				name: "Link test",
-				statement: `Phrasing ${msgId}`,
-				aliases: [],
-				createdAt: "2026-08-22T00:00:00.000Z",
-				provenance: [{ chatId: "chat_c", messageId: msgId }],
-			});
-		fs.appendFileSync(LEDGER_FILES.nodes, `${line("m1")}\n${line("m2")}\n`, "utf-8");
-		const lines = graphStore.readNodes().filter((n) => n.id === "n_linktest");
-		assert.equal(lines.length, 2, "the store returns raw lines, one per append");
-		const merged = getGraph(graphStore).nodes.find((n) => n.id === "n_linktest")!;
-		assert.equal(merged.statement, "Phrasing m1", "the FIRST line defines the node");
-		assert.ok(merged.aliases.includes("Phrasing m2"), "later phrasings join the aliases");
-		assert.deepEqual(merged.provenance.map((p) => p.messageId), ["m1", "m2"]);
-	});
-});
+// The ledger store's own contract (strict reads, raw link-append lines, the
+// rewrite seam) runs against every adapter in tests/store-contract-graph.test.ts.
 
 // ─── session deletion (wave 6 — the first destructive ledger operation) ─────
 
