@@ -370,9 +370,9 @@ and request an explicit host fix.
   and [`src/disclosure.ts`](src/disclosure.ts): bounded header/footer mounts and cleanup.
 - [`scripts/build.mjs`](scripts/build.mjs) and [`tests/`](tests/): bundles, licenses and fixtures.
 
-See the [example map](../../docs/plugin-examples.md),
-[authoring guide](../../docs/plugin-authoring.md) and
-[API reference](../../docs/plugin-api/README.md).
+See the [example map](../../../../apps/desktop/docs/plugin-examples.md),
+[authoring guide](../../../../apps/desktop/docs/plugin-authoring.md) and
+[API reference](../../../../apps/desktop/docs/plugin-api/README.md).
 
 ## License
 

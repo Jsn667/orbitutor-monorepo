@@ -2,12 +2,15 @@
 
 An open-source tutor for your Mac and iPhone, based on [LearnHarness](https://github.com/amosblomqvist/learnharness) by Amos Blomqvist. This monorepo holds every part of it:
 
-| Path            | What                                                                  | Stack                                    |
-| --------------- | --------------------------------------------------------------------- | ---------------------------------------- |
-| `apps/desktop`  | The desktop app (the LearnHarness fork with Phone Access)             | Next.js 16 + Electron                    |
-| `apps/mobile`   | The iPhone app, a remote for the desktop app                          | Expo 58 / React Native                   |
-| `apps/website`  | orbitutor.com                                                         | Next.js on Cloudflare Workers (OpenNext) |
-| `packages/core` | `@orbitutor/core`: the pure core that the desktop and the phone share | TypeScript source, no build step         |
+| Path              | What                                                                                                              | Stack                                    |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| `apps/desktop`    | The desktop app (the LearnHarness fork with Phone Access)                                                         | Next.js 16 + Electron                    |
+| `apps/mobile`     | The iPhone app, a remote for the desktop app                                                                      | Expo 58 / React Native                   |
+| `apps/web`        | The web app at app.orbitutor.com (sign-in, data in Postgres)                                                      | Next.js 16 on Fly.io                     |
+| `apps/website`    | orbitutor.com                                                                                                     | Next.js on Cloudflare Workers (OpenNext) |
+| `packages/core`   | `@orbitutor/core`: the pure core that the desktop, the web app and the phone share                                | TypeScript source, no build step         |
+| `packages/server` | `@orbitutor/server`: the Node app layer the desktop and the web app share (agent, tools, stores, routes, plugins) | TypeScript source, no build step         |
+| `packages/ui`     | `@orbitutor/ui`: the React app layer the desktop and the web app share (components, pages, styles)                | TypeScript source, no build step         |
 
 ## Setup
 
@@ -48,7 +51,7 @@ npx turbo run test --filter=orbitutor-mobile   # one workspace
 
 Run any other script of one workspace with `-w`, for example `npm run e2e:test -w apps/mobile`. Add a dependency to the workspace that uses it (`npm install <pkg> -w apps/desktop`; for the phone, `npx expo install <pkg>` inside `apps/mobile`). npm hoists the packages into the root `node_modules`, and the one root `package-lock.json` pins all of them.
 
-Each app keeps its own rules in its `AGENTS.md` and its docs: `apps/desktop/docs/`, `apps/mobile/docs/` and `apps/website/README.md`.
+Each app keeps its own rules in its `AGENTS.md` and its docs: `apps/desktop/docs/`, `apps/web/AGENTS.md` with `docs/web-app/`, `apps/mobile/docs/` and `apps/website/README.md`. The web app's local run (Postgres, mock sign-in, end-to-end tests) is section 6 of [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md).
 
 ## Upstream LearnHarness
 
