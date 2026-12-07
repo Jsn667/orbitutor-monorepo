@@ -22,6 +22,7 @@ import { recoverUserAfterLoad } from "./recovery.ts";
 import {
 	defaultJobsRunning,
 	defaultTurnsRunning,
+	BUSY_MESSAGE,
 	DRAIN_RETRY_AFTER_S,
 	forgetActivity,
 	IDLE_SWEEP_INTERVAL_MS,
@@ -164,10 +165,11 @@ function replayTo(machineId: string): OwnershipResult {
 	return { kind: "response", response: replayResponse(machineId) };
 }
 
-function retryLater(reason: string): OwnershipResult {
+/** Every busy refusal (owner busy, draining, full): one neutral message. */
+function retryLater(): OwnershipResult {
 	return {
 		kind: "response",
-		response: Response.json({ error: reason }, { status: 503, headers: { "Retry-After": String(RETRY_AFTER_S), "Cache-Control": "no-store" } }),
+		response: Response.json({ error: BUSY_MESSAGE }, { status: 503, headers: { "Retry-After": String(RETRY_AFTER_S), "Cache-Control": "no-store" } }),
 	};
 }
 
@@ -228,26 +230,26 @@ export async function ensureOwnership(userId: string, request: Request, options:
 	const row = await m.table.lookup(userId);
 	const me = m.deps.identity();
 	const claimable = !row || !row.live || row.machineId === me.machineId;
-	if (!claimable) return replayed ? retryLater("The user's server is busy. Try again in a moment.") : replayTo(row.machineId);
-	if (isDraining()) return retryLater("This server is restarting. Try again in a moment.");
+	if (!claimable) return replayed ? retryLater() : replayTo(row.machineId);
+	if (isDraining()) return retryLater();
 	return withLock(m, userId, () => claimAndLoad(m, userId, replayed, options.sessionId ?? ""));
 }
 
 async function claimAndLoad(m: Machine, userId: string, replayed: boolean, sessionId: string): Promise<OwnershipResult> {
 	const owned = ownedNow(m, userId);
 	if (owned) return owned; // another request claimed while this one waited
-	if (isDraining()) return retryLater("This server is restarting. Try again in a moment.");
+	if (isDraining()) return retryLater();
 
 	// Data left from an earlier lease of this process (self-fence, lost
 	// lease): flush what still can be, then drop it before the new epoch.
 	await dropUser(m, userId, { flush: "best-effort", release: false });
 
-	if (!(await makeRoom(machineControl(), userId))) return retryLater("This server is full. Try again in a moment.");
+	if (!(await makeRoom(machineControl(), userId))) return retryLater();
 
 	const claim = await m.table.claim(userId);
 	if (!claim.claimed) {
 		if (claim.lease.live && !replayed) return replayTo(claim.lease.machineId);
-		return retryLater("The user's server is busy. Try again in a moment.");
+		return retryLater();
 	}
 	const epoch = claim.lease.epoch;
 	startTimers(m);

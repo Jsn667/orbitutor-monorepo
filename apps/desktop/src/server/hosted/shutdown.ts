@@ -35,6 +35,8 @@ export const DEFAULT_KILL_TIMEOUT_S = 300;
 /** Time kept back from kill_timeout for flush + release + SSE close. */
 export const DRAIN_MARGIN_MS = 20_000;
 export const DRAIN_RETRY_AFTER_S = 2;
+/** The one message of every busy 503 (draining, full, owner busy), user decision. */
+export const BUSY_MESSAGE = "OrbiTutor is busy. Retrying…";
 
 interface ShutdownState {
 	draining: boolean;
@@ -105,7 +107,7 @@ export function isDraining(): boolean {
 /** For routes that start turns: a 503 while the machine drains, else null. */
 export function drainRefusal(): Response | null {
 	if (!state.draining) return null;
-	return Response.json({ error: "This server is restarting. Try again in a moment." }, {
+	return Response.json({ error: BUSY_MESSAGE }, {
 		status: 503,
 		headers: { "Retry-After": String(DRAIN_RETRY_AFTER_S), "Cache-Control": "no-store" },
 	});

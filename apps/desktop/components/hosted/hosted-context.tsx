@@ -10,6 +10,7 @@
  * Better Auth's `GET /api/auth/get-session` itself.
  */
 import { createContext, useContext } from "react";
+import { installBusyRetry } from "@/lib/busy-retry";
 
 /** The display fields of Better Auth's user row the UI shows. */
 export interface HostedUser {
@@ -26,6 +27,8 @@ interface HostedValue {
 const Context = createContext<HostedValue>({ hosted: false });
 
 export function HostedProvider({ hosted, user, children }: { hosted: boolean; user?: HostedUser; children: React.ReactNode }) {
+	// Before any child effect fetches: busy 503s retry automatically (idempotent).
+	if (hosted && typeof window !== "undefined") installBusyRetry(window);
 	return <Context.Provider value={{ hosted, user }}>{children}</Context.Provider>;
 }
 
