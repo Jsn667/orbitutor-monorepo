@@ -6,9 +6,13 @@
 	"type": "module",
 	"scripts": {
 		"dev": "next dev -H localhost",
-		"build": "next build",
-		"start": "next start -H localhost",
-		"typecheck": "tsc --noEmit"
+		"build": "next build && node scripts/standalone-assets.mjs",
+		"build:e2e": "ORBITUTOR_E2E_BUILD=1 ORBITUTOR_WEB_DIST_DIR=.next-e2e next build && ORBITUTOR_WEB_DIST_DIR=.next-e2e node scripts/standalone-assets.mjs",
+		"start": "node .next/standalone/apps/web/server.js",
+		"mount-routes": "node ../../packages/server/scripts/mount-routes.mjs .",
+		"mount-routes:check": "node ../../packages/server/scripts/mount-routes.mjs . --check",
+		"smoke": "tsx scripts/smoke.ts --mode",
+		"typecheck": "next typegen && tsc --noEmit"
 	},
 	"dependencies": {
 		"@orbitutor/core": "*",

@@ -6,10 +6,6 @@
  */
 export async function register() {
 	if (process.env.NEXT_RUNTIME !== "nodejs") return;
-	const path = await import("node:path");
-	const { configureChatsDir } = await import("@orbitutor/server/data-root");
-	const { requireUserId } = await import("./server/user.ts");
-	const root = path.resolve(process.env.LH_DATA_DIR ?? "data");
-	// Fail closed: no user context throws (requireUserId), never a shared folder.
-	configureChatsDir(() => path.join(root, "users", requireUserId(), "chats"));
+	const { bootWeb } = await import("./server/boot.ts");
+	bootWeb();
 }

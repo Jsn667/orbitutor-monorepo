@@ -4,3 +4,9 @@
 @source "./";
 
 @custom-variant dark (&:is(.dark *));
+
+/* The design tokens (in the full move: apps/desktop/app/globals.css's skin). */
+@theme inline {
+	--color-primary: oklch(0.55 0.2 260);
+	--color-primary-foreground: oklch(0.98 0 0);
+}
