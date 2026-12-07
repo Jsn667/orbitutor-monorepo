@@ -89,6 +89,7 @@ describe("SIGTERM drain", () => {
 		const refusal = drainRefusal();
 		assert.equal(refusal?.status, 503);
 		assert.equal(refusal?.headers.get("retry-after"), "2");
+		assert.deepEqual(await refusal?.json(), { error: "OrbiTutor is busy. Retrying…" });
 		const report = await draining;
 		assert.deepEqual(report.steps, ["refuse-turns", "await-turns", "flush", "release", "close-sse", "dispose"]);
 		assert.deepEqual(machine.log, ["sleep:500", "sleep:500", "flush:u1", "flush:u2", "release:u1,u2", "stop-renewing", "sse-closed:u1", "dispose:u1", "dispose:u2"]);
