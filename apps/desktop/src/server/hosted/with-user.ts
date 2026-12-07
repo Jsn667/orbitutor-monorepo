@@ -6,15 +6,14 @@
  *
  * Hosted: CSRF check on mutating methods (403) → session row validated (401
  * when missing, forged, expired or revoked) → `ensureOwnership` (WS3's lease;
- * may answer instead, e.g. fly-replay) → `ensureUserData` → the handler runs
+ * may answer instead, e.g. fly-replay; loads the user's data on claim) → the handler runs
  * inside `runAsUser` → mutating methods await `flush()` before the response
  * is returned. Auth code is imported lazily so the desktop never loads it.
  */
 import { isHosted } from "./mode.ts";
-import { ensureOwnership } from "./ownership.ts";
+import { ensureOwnership, withOwnerHeaders } from "./ownership.ts";
 import { hostedCsrfRefusal, isMutatingMethod } from "./request-guards.ts";
 import { runAsUser, type RouteHandler } from "./user-context.ts";
-import { ensureUserData } from "./user-data.ts";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -62,16 +61,17 @@ async function runHosted<C>(handler: RouteHandler<C>, request: Request, context:
 	}
 	if (!session) return jsonError(401, UNAUTHORIZED_MESSAGE);
 
-	const ownership = await ensureOwnership(session.userId);
-	if (!ownership.ok) return ownership.response;
-
-	let data: Awaited<ReturnType<typeof ensureUserData>>;
+	// WS3: claim or confirm this machine's lease (loads the user's data on
+	// claim), or answer with fly-replay / 503 when another machine owns it.
+	let ownership: Awaited<ReturnType<typeof ensureOwnership>>;
 	try {
-		data = await ensureUserData(session.userId);
+		ownership = await ensureOwnership(session.userId, request, { sessionId: session.sessionId });
 	} catch (error) {
 		console.error("[hosted] Loading user data failed:", error);
 		return jsonError(503, "Service unavailable.");
 	}
+	if (ownership.kind === "response") return ownership.response;
+	const data = ownership.data;
 
 	const mutating = isMutatingMethod(request.method);
 	const ctx = { userId: session.userId, sessionId: session.sessionId, epoch: ownership.epoch };
@@ -91,5 +91,5 @@ async function runHosted<C>(handler: RouteHandler<C>, request: Request, context:
 			return jsonError(503, "Service unavailable.");
 		}
 	}
-	return withCookies(response, session.setCookies);
+	return withOwnerHeaders(withCookies(response, session.setCookies), ownership);
 }

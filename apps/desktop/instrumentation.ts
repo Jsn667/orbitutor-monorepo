@@ -9,6 +9,14 @@ export async function register() {
 		}
 		const { initializeModelCatalog } = await import("./src/server/remote-model-catalog.ts");
 		initializeModelCatalog();
+		const { isHosted } = await import("./src/server/hosted/mode.ts");
+		if (isHosted()) {
+			// Hosted: no user exists at boot. The plugin/job recovery runs per
+			// user right after the user's data loads (src/server/hosted/recovery.ts).
+			const { installShutdownHandler } = await import("./src/server/hosted/shutdown.ts");
+			installShutdownHandler();
+			return;
+		}
 		const { initializePlugins } = await import("./src/server/plugins.ts");
 		try { await initializePlugins(); }
 		catch (error) { console.error("[plugins] Initialization failed; plugin management will report the error:", error); }

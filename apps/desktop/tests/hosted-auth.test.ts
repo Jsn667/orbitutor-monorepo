@@ -18,6 +18,7 @@ import { isSafeCallbackPath, unsafeCallbackField } from "../src/server/hosted/ca
 import { hasSessionCookie, hostedCsrfRefusal, SESSION_COOKIE_NAME } from "../src/server/hosted/request-guards.ts";
 import { requireUser } from "../src/server/hosted/user-context.ts";
 import { configureUserDataLoader, unregisterUserData } from "../src/server/hosted/user-data.ts";
+import { configureOwnershipForTests } from "../src/server/hosted/ownership.ts";
 import { withUser } from "../src/server/hosted/with-user.ts";
 import { startTestDb, type TestDb } from "./helpers/hosted-pg.ts";
 import { createInMemoryUserDataLoader } from "./helpers/in-memory-user-data.ts";
@@ -235,6 +236,8 @@ describe("sign-in through a mock OIDC provider (Better Auth + Postgres)", () => 
 		setAuthForTesting(auth);
 		users = createInMemoryUserDataLoader(() => desktopStores);
 		configureUserDataLoader(users.loader);
+		// WS3: real leases on the test database, no timers or recovery.
+		configureOwnershipForTests({ db: () => db.appPool, recover: async () => {} });
 	});
 
 	after(async () => {

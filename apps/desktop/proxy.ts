@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { apiRequestRefusal } from "./src/server/desktop-access.ts";
 import { hostedRouteRefusal } from "./src/server/hosted/capabilities.ts";
 import { isHosted } from "./src/server/hosted/mode.ts";
-import { proxyOwnershipHook } from "./src/server/hosted/ownership.ts";
+import { routeToOwner } from "./src/server/hosted/ownership.ts";
 import { hasSessionCookie, hostedCsrfRefusal } from "./src/server/hosted/request-guards.ts";
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -51,7 +51,8 @@ async function hostedProxy(request: NextRequest, pathname: string): Promise<Resp
 		if (csrf) return NextResponse.json({ error: csrf }, { status: 403, headers: NO_STORE });
 		if (PUBLIC_API.some((p) => pathname === p || pathname.startsWith(p))) return NextResponse.next();
 		if (!hasSessionCookie(request.headers)) return NextResponse.json({ error: "Sign-in required." }, { status: 401, headers: NO_STORE });
-		return (await proxyOwnershipHook(request)) ?? NextResponse.next();
+		// withUser validates the session and claims or replays (WS3) next to the data.
+		return NextResponse.next();
 	}
 
 	if (pathname === SIGN_IN) return NextResponse.next();
@@ -59,8 +60,10 @@ async function hostedProxy(request: NextRequest, pathname: string): Promise<Resp
 	const toSignIn = () => new Response(null, { status: 307, headers: { Location: SIGN_IN, ...NO_STORE } });
 	if (!hasSessionCookie(request.headers)) return toSignIn();
 	const { getSession } = await import("./src/server/hosted/auth.ts");
-	if (!(await getSession(request.headers))) return toSignIn();
-	return (await proxyOwnershipHook(request)) ?? NextResponse.next();
+	const session = await getSession(request.headers);
+	if (!session) return toSignIn();
+	// Pages render on the user's owner machine; never claims a lease here.
+	return (await routeToOwner(session.userId, request)) ?? NextResponse.next();
 }
 
 export const config = {

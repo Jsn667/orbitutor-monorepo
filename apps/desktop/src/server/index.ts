@@ -77,3 +77,5 @@ export { hostedAuthHandler } from "./hosted/auth-handler.ts";
 // Hosted uploads (web app, WS6): route-facing handlers.
 export { handleFinalize, handlePresign, handleUploadPolicy, readReadyUploads } from "./hosted/uploads.ts";
 export { handleFsUpload } from "./hosted/uploads-fs.ts";
+// Hosted health check (WS3): no auth, no database, no user data.
+export { healthResponse } from "./hosted/shutdown.ts";
