@@ -11,6 +11,11 @@
  *
  * Loaded only in hosted mode (withUser and the auth route import it lazily or
  * only run there), so the desktop never opens a Postgres pool.
+ *
+ * No-login mode (ORBITUTOR_STAGING_NO_LOGIN=1, no-login.ts): `getSession`
+ * answers every request on the app's host with the staging user, a real
+ * "user" row found by its email and created when missing (so after an
+ * account deletion the next request creates a new user with a new id).
  */
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
@@ -18,6 +23,7 @@ import { genericOAuth } from "better-auth/plugins";
 import pg from "pg";
 import { assertHostedAuthConfig, betterAuthProviderOptions, enabledProviders } from "./auth-providers.ts";
 import { unsafeCallbackField } from "./callback-url.ts";
+import { NO_LOGIN_SESSION_ID, NO_LOGIN_USER, noLoginEnabled, noLoginHostRefusal } from "./no-login.ts";
 import { appOrigin } from "./request-guards.ts";
 
 type Env = Record<string, string | undefined>;
@@ -113,8 +119,10 @@ export interface HostedSession {
 }
 
 /** Validate the request's session against the database. Null when there is
- * none, it is forged, expired or revoked. */
+ * none, it is forged, expired or revoked. In no-login mode: the staging
+ * user's session, or null when the request's Host is not the app's. */
 export async function getSession(headers: Headers, auth: HostedAuth = getAuth()): Promise<HostedSession | null> {
+	if (noLoginEnabled()) return noLoginHostRefusal(headers) ? null : noLoginSession(auth);
 	const result = await auth.api.getSession({ headers, query: { disableCookieCache: true }, returnHeaders: true });
 	const found = result.response;
 	if (!found) return null;
@@ -123,6 +131,36 @@ export async function getSession(headers: Headers, auth: HostedAuth = getAuth())
 		sessionId: found.session.id,
 		user: { id: found.user.id, email: found.user.email, name: found.user.name, image: found.user.image },
 		setCookies: result.headers.getSetCookie(),
+	};
+}
+
+type AuthUser = Awaited<ReturnType<Awaited<HostedAuth["$context"]>["internalAdapter"]["findUserById"]>> & {};
+
+/** No-login mode: the staging user's row, created when missing. Two
+ * requests (or machines) creating it at once race on the unique email; the
+ * loser reads the winner's row. */
+async function stagingUser(auth: HostedAuth): Promise<AuthUser> {
+	const { internalAdapter } = await auth.$context;
+	const found = await internalAdapter.findUserByEmail(NO_LOGIN_USER.email);
+	if (found) return found.user;
+	try {
+		return await internalAdapter.createUser({ ...NO_LOGIN_USER, emailVerified: true }, { method: "staging-no-login" });
+	} catch (error) {
+		const again = await internalAdapter.findUserByEmail(NO_LOGIN_USER.email);
+		if (again) return again.user;
+		throw error;
+	}
+}
+
+/** No-login mode: the staging user as a session. There is no session row
+ * and no cookie; sign-out has nothing to end. */
+export async function noLoginSession(auth: HostedAuth = getAuth()): Promise<HostedSession> {
+	const user = await stagingUser(auth);
+	return {
+		userId: user.id,
+		sessionId: NO_LOGIN_SESSION_ID,
+		user: { id: user.id, email: user.email, name: user.name, image: user.image },
+		setCookies: [],
 	};
 }
 

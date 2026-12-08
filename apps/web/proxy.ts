@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { unservedApiRefusal } from "./server/api-routes.ts";
 import { hostedRouteRefusal } from "./server/capabilities.ts";
+import { noLoginEnabled, noLoginHostRefusal } from "./server/no-login.ts";
 import { ensureOwnership, withOwnerHeaders } from "./server/ownership.ts";
 import { pageUnavailableResponse } from "./server/page-unavailable.ts";
 import { hasSessionCookie, hostedCsrfRefusal } from "./server/request-guards.ts";
@@ -21,11 +22,14 @@ const SIGN_IN = "/sign-in";
  * gate on mutating /api (403), then an optimistic session-cookie check (API
  * 401, pages → /sign-in), then WS3's ownership hook (fly-replay). API
  * sessions are validated by withUser; pages are validated here against the
- * database so an expired or revoked session goes back to /sign-in. */
+ * database so an expired or revoked session goes back to /sign-in.
+ * No-login mode (server/no-login.ts): no cookie is needed, a Host other than
+ * the app's is refused (403), and auth.ts resolves the staging user. */
 export async function proxy(request: NextRequest): Promise<Response> {
 	const { pathname } = request.nextUrl;
 	const capability = hostedRouteRefusal(pathname, request.method);
 	if (capability) return capability;
+	const noLogin = noLoginEnabled();
 
 	if (isApi(pathname)) {
 		const unserved = unservedApiRefusal(pathname);
@@ -33,17 +37,25 @@ export async function proxy(request: NextRequest): Promise<Response> {
 		const csrf = hostedCsrfRefusal(request);
 		if (csrf) return NextResponse.json({ error: csrf }, { status: 403, headers: NO_STORE });
 		if (PUBLIC_API.some((p) => pathname === p || pathname.startsWith(p))) return NextResponse.next();
+		if (noLogin) {
+			const wrongHost = noLoginHostRefusal(request.headers);
+			return wrongHost ? NextResponse.json({ error: wrongHost }, { status: 403, headers: NO_STORE }) : NextResponse.next();
+		}
 		if (!hasSessionCookie(request.headers)) return NextResponse.json({ error: "Sign-in required." }, { status: 401, headers: NO_STORE });
 		// withUser validates the session and claims or replays (WS3) next to the data.
 		return NextResponse.next();
 	}
 
+	if (noLogin) {
+		const wrongHost = noLoginHostRefusal(request.headers);
+		if (wrongHost) return new Response(wrongHost, { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8", ...NO_STORE } });
+	}
 	if (pathname === SIGN_IN) return NextResponse.next();
 	// Next's proxy adapter parses Location as an absolute URL (a relative one
 	// throws "Invalid URL") and rewrites a same-host target to a relative one,
 	// so the machine's own host never reaches the browser.
 	const toSignIn = () => new Response(null, { status: 307, headers: { Location: new URL(SIGN_IN, request.nextUrl).toString(), ...NO_STORE } });
-	if (!hasSessionCookie(request.headers)) return toSignIn();
+	if (!noLogin && !hasSessionCookie(request.headers)) return toSignIn();
 	const { getSession } = await import("./server/auth.ts");
 	const session = await getSession(request.headers);
 	if (!session) return toSignIn();

@@ -481,7 +481,7 @@ test.describe("mock-oidc in a production build", () => {
 		await runBuild("production");
 		const port = await freePort();
 		const home = path.join(stack.root, "prod-check");
-		const env = hostedEnv({ machineId: "e2e-prod-check", databaseUrl: stack.databaseUrl, migrationUrl: stack.migrationUrl, publicUrl: `http://127.0.0.1:${port}`, issuer: stack.oidc.issuer, scratchDir: path.join(home, "scratch"), dataDir: path.join(home, "data"), blobDir: path.join(home, "blobs"), modelBaseUrl: stack.model.baseUrl });
+		const env = hostedEnv({ machineId: "e2e-prod-check", databaseUrl: stack.databaseUrl, migrationUrl: stack.migrationUrl, publicUrl: `http://127.0.0.1:${port}`, issuer: stack.oidc.issuer, scratchDir: path.join(home, "scratch"), dataDir: path.join(home, "data"), blobDir: path.join(home, "blobs"), modelBaseUrl: stack.model.baseUrl, modelCatalogOrigin: stack.catalog.origin });
 		const prod = createAppInstance({ id: "e2e-prod-check", port, home, env, build: "production", bootTimeoutMs: 60_000 });
 		try {
 			await prod.start();

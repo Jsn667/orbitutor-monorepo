@@ -20,6 +20,7 @@ import { configureStoreScope } from "@orbitutor/server/server/active-stores.ts";
 import { configureApiRequestPolicy } from "@orbitutor/server/server/api-request-policy.ts";
 import { configureFileAccessPolicy } from "@orbitutor/server/server/file-access.ts";
 import { configureKeySource } from "@orbitutor/server/server/key-source.ts";
+import { configureModelCatalogOrigin } from "@orbitutor/server/server/model-catalog-origin.ts";
 import { configureModelFetch } from "@orbitutor/server/server/model-fetch.ts";
 import { configureOwnershipGates } from "@orbitutor/server/server/ownership-gates.ts";
 import { configurePluginScope } from "@orbitutor/server/server/plugin-scope.ts";
@@ -32,6 +33,7 @@ import { hostedCapabilityGate } from "./capabilities.ts";
 import { hostedDemoBrowser } from "./demo-checks.ts";
 import { hostedFileAccessPolicy } from "./file-access.ts";
 import { hostedOwnershipGates } from "./foreign-ids.ts";
+import { e2eModelCatalogOrigin } from "./model-catalog-origin.ts";
 import { hostedModelFetchPolicy } from "./model-fetch.ts";
 import { hostedModelsSourceHook } from "./models.ts";
 import { hostedPluginScope } from "./plugin-scope.ts";
@@ -55,6 +57,9 @@ export function installHostedHooks(): void {
 	configureModelsSource(hostedModelsSourceHook);
 	configureModelFetch(hostedModelFetchPolicy);
 	configureSttKeyMissing(savedSttKeyMissing);
+	// The model catalog refresh: pi.dev, or in e2e test mode only the
+	// stack's fake pi.dev (undefined, the default, everywhere else).
+	configureModelCatalogOrigin(e2eModelCatalogOrigin());
 	// 3 per-user registries.
 	configureRegistryScope(hostedRegistryScope);
 	// 4 events scoped by user; SSE pings, drain and reconnect.

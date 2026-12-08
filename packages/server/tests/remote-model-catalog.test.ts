@@ -206,3 +206,50 @@ test("wire behavior survives validated refresh and offline restore; mixed shard 
 	fs.writeFileSync(snapshot, "invalid json");
 	assert.deepEqual(startupModels(scratch), [null, null, null]);
 });
+
+test("OpenAI Responses rows with supportsTemperature (pi.dev feed) import; Pi never sees the key; other unknown keys still fail", async (t) => {
+	for (const key of ["BASETEN_API_KEY", "XAI_API_KEY"]) delete process.env[key];
+	process.env.OPENAI_API_KEY = "synthetic-openai-test-key";
+	const rows = [
+		{ ...row, id: "test-temperature-false", compat: { supportsTemperature: false, supportsStrictMode: true } },
+		{ ...row, id: "test-temperature-effort-none", compat: { supportsTemperature: "effort-none", supportsStrictMode: true } },
+	];
+	let body: unknown = rows;
+	t.mock.method(globalThis, "fetch", async (url: URL) => {
+		assert.equal(url.href, "https://pi.dev/api/models/providers/openai?types=chat");
+		return Response.json(body);
+	});
+	assert.equal(await refreshModelCatalog(), "updated");
+	for (const { id } of rows) {
+		const model = piModels().getModel("openai", id);
+		assert.ok(model, id);
+		assert.deepEqual(model.compat, { supportsStrictMode: true }, id);
+		assert.deepEqual(piEngineForSpec({ provider: "openai", id }).model.compat, { supportsStrictMode: true });
+	}
+	const good = fs.readFileSync(snapshot, "utf-8");
+	assert.ok(!good.includes("supportsTemperature"));
+
+	for (const compat of [{ supportsTemperature: "always" }, { supportsTemperature: 1 }, { supportsTopK: true }, { supportsTemperature: false, supportsTopK: true }]) {
+		body = [{ ...row, id: "test-unknown-compat", compat }];
+		await assert.rejects(refreshModelCatalog(), Error, JSON.stringify(compat));
+		assert.equal(fs.readFileSync(snapshot, "utf-8"), good);
+		assert.equal(piModels().getModel("openai", "test-unknown-compat"), undefined);
+	}
+});
+
+test("the catalog origin hook: an app may point the refresh at a stand-in; undefined restores pi.dev", async (t) => {
+	const { configureModelCatalogOrigin } = await import("../src/server/model-catalog-origin.ts");
+	const requests: string[] = [];
+	t.mock.method(globalThis, "fetch", async (url: URL) => {
+		requests.push(url.href);
+		return new Response(null, { status: 404 });
+	});
+	configureModelCatalogOrigin("http://127.0.0.1:9");
+	try {
+		assert.equal(await refreshModelCatalog(), "unchanged");
+	} finally {
+		configureModelCatalogOrigin(undefined);
+	}
+	assert.equal(await refreshModelCatalog(), "unchanged");
+	assert.deepEqual(requests, ["http://127.0.0.1:9/api/models/providers/openai?types=chat", "https://pi.dev/api/models/providers/openai?types=chat"]);
+});

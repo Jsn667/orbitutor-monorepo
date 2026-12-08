@@ -4,7 +4,8 @@
  * installing the server package's hooks (hooks.ts).
  *
  *  1. Refuse a bad environment: machine-wide model keys or proxies (WS4), a
- *     test-only sign-in provider in production (WS1), no scratch root (WS6).
+ *     test-only sign-in provider in production (WS1), no-login mode off a
+ *     loopback BETTER_AUTH_URL (no-login.ts), no scratch root (WS6).
  *  2. Scope the event bus by user (WS5) and install the per-user Models
  *     source (WS4).
  *  3. One app-role pool for user data and uploads; leases keep their own
@@ -26,6 +27,7 @@ import { requireEnv } from "./env.ts";
 import { ensureHostedEventScope } from "./event-scope.ts";
 import { installHostedHooks } from "./hooks.ts";
 import { leaseFence } from "./lease.ts";
+import { NO_LOGIN_ENV, noLoginEnabled } from "./no-login.ts";
 import { onQueueDead, onUserLoaded, userUnloadHooks, withPluginRestore } from "./lifecycle.ts";
 import { configureUnloadHooks, heldEpoch } from "./ownership.ts";
 import { configureUserRecovery } from "./recovery.ts";
@@ -52,6 +54,7 @@ export function bootHosted(): void {
 	installHostedHooks(); // already done by instrumentation.ts before this module loaded
 	installHostedSecrets(); // assertHostedBootEnv(), then the per-user Models source
 	assertHostedAuthConfig();
+	if (noLoginEnabled()) console.warn(`[auth] ${NO_LOGIN_ENV}=1: no sign-in; every request is the one staging user`);
 	scratchRoot(); // ORBITUTOR_SCRATCH_DIR must be set
 	ensureHostedEventScope();
 
