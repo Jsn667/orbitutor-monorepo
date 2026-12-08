@@ -154,8 +154,8 @@ Never set `ORBITUTOR_E2E` or `MOCK_OIDC_ISSUER` (test only), a model provider ke
 
 ### 7. GitHub
 
-- [ ] Create the environment `hosted` (Settings → Environments) with a required reviewer, and allow only the `main` branch to deploy, as for `website`.
-- [ ] Add the environment secret `FLY_API_TOKEN`: a deploy token for this app only (`flyctl tokens create deploy --config apps/web/fly.toml`).
+- [ ] Staging: create the environment `staging` (Settings → Environments) with no reviewer, and allow only the `main` branch to deploy. Add the environment secret `FLY_API_TOKEN`: a deploy token for `orbitutor-staging` only (`fly tokens create deploy -a orbitutor-staging`).
+- [ ] Production (when its deploy job is added back to `hosted.yml`): create the environment `hosted` with a required reviewer, and allow only the `main` branch to deploy, as for `website`. Add the environment secret `FLY_API_TOKEN`: a deploy token for the production app only (`fly tokens create deploy --config apps/web/fly.toml`).
 
 ## Staging without sign-in
 
@@ -173,16 +173,25 @@ Until staging has its Google OAuth client, `apps/web/fly.staging.toml` sets `ORB
 1. A push to `main` passes CI. `hosted.yml` checks out that exact commit.
 2. Job `image` builds `apps/web/Dockerfile` once and runs `npm run migrate` from the image twice against an empty Postgres 17 service container.
 3. Job `e2e` runs `npm run e2e -w @orbitutor/web` (the Playwright suite in `apps/web/e2e`, WS13): one e2e build, then the suites against several standalone servers of it.
-4. Job `deploy` waits for approval, pushes the same image to `registry.fly.io/<app>:<commit>` and runs `flyctl deploy --image`. Fly runs the migrations (`release_command`) once, then replaces the machines one at a time; each new machine must pass `/api/healthz` before the next is replaced. A machine being replaced gets `SIGTERM` and up to 300 s to drain.
+4. Job `staging` (no approval) pushes the same image to `registry.fly.io/orbitutor-staging:<commit>` and runs `flyctl deploy --config apps/web/fly.staging.toml --image … --no-public-ips`. Fly runs the migrations (`release_command`) once, then replaces the machines one at a time; each new machine must pass `/api/healthz` before the next is replaced. A machine being replaced gets `SIGTERM` and up to 300 s to drain.
 
-A manual deploy (for example the first one to staging) does the same from the repo root:
+Production has no deploy job yet (owner decision, 2026-12-08): it is added back to `hosted.yml`, after the staging job and behind the `hosted` environment's approval, once production's app, region and secrets exist.
+
+A manual deploy does the same from the repo root:
 
 ```sh
 docker buildx build --platform linux/amd64 -f apps/web/Dockerfile -t registry.fly.io/<app>:manual .
 fly auth docker
 docker push registry.fly.io/<app>:manual
 fly deploy --config <config> --image registry.fly.io/<app>:manual
-````
+```
+
+Without Docker locally, Fly's remote builder builds and deploys in one step (pass the ignore file: flyctl otherwise looks for `.dockerignore` at the root and would send `.env` files and `node_modules`):
+
+```sh
+fly deploy . --config <config> --dockerfile apps/web/Dockerfile \
+  --ignorefile apps/web/Dockerfile.dockerignore --remote-only
+```
 
 ## Automating the Cloudflare side
 
@@ -199,3 +208,4 @@ Wrangler's CORS file has its own shape (`{"rules": [{"allowed": {"origins": […
 ## Open questions
 
 - The website links to `https://app.orbitutor.com/sign-in`. The website deploy should wait until the hosted app is live there, or the link leads nowhere.
+````
