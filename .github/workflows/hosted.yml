@@ -1,5 +1,6 @@
-# Deploys the OrbiTutor web app (apps/web, app.orbitutor.com) to Fly.io.
-# docs/web-app/DEPLOY.md describes the setup and the secrets.
+# Deploys the OrbiTutor web app (apps/web) to its STAGING Fly app,
+# orbitutor-staging (apps/web/fly.staging.toml). docs/web-app/DEPLOY.md
+# describes the setup and the secrets.
 #
 # - On main, it starts only after the CI workflow passes for the same
 #   commit, and it builds and tests that exact commit.
@@ -8,11 +9,13 @@
 #   is retried must not fail on migrations already applied). "e2e" makes
 #   the e2e build (`build:e2e`) and runs the whole Playwright suite on N
 #   standalone servers of it. Neither job has secrets.
-# - "deploy" pushes THE SAME image to Fly's registry and deploys it. It
-#   WAITS for a manual approval: the GitHub environment "hosted" has a
-#   required reviewer and allows only main (repo settings, not this file).
-#   A merge alone never changes the live app.
-# - "Run workflow" on main deploys the current main again (also approved).
+# - "staging" pushes THE SAME image to Fly's registry and deploys it to
+#   staging, with no approval: every merge to main that passes reaches
+#   staging. Its GitHub environment "staging" allows only main and holds a
+#   deploy token for orbitutor-staging only (repo settings, not this file).
+# - "Run workflow" on main deploys the current main again.
+# - Production (app.orbitutor.com, apps/web/fly.toml) has no deploy job yet:
+#   it comes back, behind a manual approval, once production is set up.
 name: Hosted
 
 on:
@@ -122,16 +125,15 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  deploy:
-    name: Deploy to app.orbitutor.com
+  staging:
+    name: Deploy to staging
     needs: [image, e2e]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    environment:
-      name: hosted
-      url: https://app.orbitutor.com/
+    # Staging is private (no public IP): no environment URL.
+    environment: staging
     concurrency:
-      group: hosted-deploy
+      group: hosted-deploy-staging
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v7
@@ -145,16 +147,17 @@ jobs:
       - uses: superfly/flyctl-actions/setup-flyctl@v1
         with:
           version: 0.5.27
-      # Push the tested image (not a rebuild) and deploy it. fly.toml runs
+      # Push the tested image (not a rebuild) and deploy it. The config runs
       # the migrations (release_command) before it replaces any machine.
+      # --no-public-ips: staging keeps only its private Flycast address.
       - name: Push the tested image and deploy it
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         run: |
-          app="$(sed -n 's/^app = "\(.*\)"$/\1/p' apps/web/fly.toml)"
+          app="$(sed -n 's/^app = "\(.*\)"$/\1/p' apps/web/fly.staging.toml)"
           test -n "$app"
           image="registry.fly.io/$app:$DEPLOY_SHA"
           flyctl auth docker
           docker tag "orbitutor-hosted:$DEPLOY_SHA" "$image"
           docker push "$image"
-          flyctl deploy --config apps/web/fly.toml --image "$image"
+          flyctl deploy --config apps/web/fly.staging.toml --image "$image" --no-public-ips
