@@ -68,6 +68,8 @@ export interface HostedEnvInput {
 	 * for R2: a user handed to another machine must find their objects). */
 	blobDir: string;
 	modelBaseUrl: string;
+	/** The fake pi.dev's origin (stack/fake-model-catalog.ts). */
+	modelCatalogOrigin: string;
 }
 
 /** Seconds a SIGTERM drain may take on the e2e instances (fly.toml has 300;
@@ -106,6 +108,9 @@ export function hostedEnv(input: HostedEnvInput): Record<string, string> {
 		// 127.0.0.1, so e2e needs one allowed origin that is honoured only with
 		// ORBITUTOR_E2E=1 in an e2e build (never in the production build).
 		ORBITUTOR_E2E_ALLOWED_MODEL_ORIGIN: new URL(input.modelBaseUrl).origin,
+		// The manual model catalog refresh fetches the stack's fake pi.dev,
+		// never the real feed (same gate as the model origin).
+		ORBITUTOR_E2E_MODEL_CATALOG_ORIGIN: input.modelCatalogOrigin,
 	};
 }
 

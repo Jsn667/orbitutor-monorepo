@@ -3,7 +3,8 @@
  *
  *   browser / fetch ──> replay router (Fly stand-in) ──> instance A | B | … (standalone servers of
  *                                                          │  ONE `build:e2e` build, own port and dirs)
- *                                                          │  └─ BYOK endpoint: scripted fake model
+ *                                                          │  ├─ BYOK endpoint: scripted fake model
+ *                                                          │  └─ model catalog refresh: fake pi.dev
  *                                                          ├─ throwaway Postgres (initdb, temp dir),
  *                                                          │  migrated by apps/web's `migrate` script
  *                                                          └─ mock OIDC (oauth2-mock-server)
@@ -24,6 +25,7 @@ import os from "node:os";
 import path from "node:path";
 import { startFakeProvider, type FakeProvider, type FakeScript } from "@orbitutor/server/testing/helpers/fake-openai-provider.ts";
 import { hostedEnv, MIGRATE_COMMAND, PG_ROLES } from "../contracts.ts";
+import { startFakeModelCatalog, type FakeModelCatalog } from "./fake-model-catalog.ts";
 import { createAppInstance, REPO_ROOT, type AppBuild, type AppInstance } from "./app-instance.ts";
 import { startMockOidc, type MockOidc, type MockUser } from "../../dev/mock-oidc.ts";
 import { freePort } from "./ports.ts";
@@ -55,6 +57,8 @@ export interface Stack {
 	migrationUrl: string;
 	oidc: MockOidc;
 	model: FakeProvider;
+	/** The fake pi.dev the instances' model catalog refresh fetches. */
+	catalog: FakeModelCatalog;
 	router: ReplayRouter;
 	/** The public URL (the router), the app's BETTER_AUTH_URL. */
 	url: string;
@@ -123,6 +127,8 @@ export async function startStack(options: StackOptions = {}): Promise<Stack> {
 		stops.push(() => oidc.stop());
 		const model = await startFakeProvider({ script: options.script });
 		stops.push(() => model.close());
+		const catalog = await startFakeModelCatalog();
+		stops.push(() => catalog.close());
 		const router = await startReplayRouter();
 		stops.push(() => router.close());
 
@@ -144,6 +150,7 @@ export async function startStack(options: StackOptions = {}): Promise<Stack> {
 					dataDir: path.join(home, "data"),
 					blobDir: path.join(root, "blobs"),
 					modelBaseUrl: model.baseUrl,
+					modelCatalogOrigin: catalog.origin,
 				});
 				instances.push(createAppInstance({ id, port: await freePort(), home, env: { ...env, ...extra }, build: options.build }));
 			}
@@ -161,6 +168,7 @@ export async function startStack(options: StackOptions = {}): Promise<Stack> {
 			migrationUrl,
 			oidc,
 			model,
+			catalog,
 			router,
 			url: router.url,
 			instances,
