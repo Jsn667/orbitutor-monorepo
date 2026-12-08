@@ -46,8 +46,8 @@ kill_timeout = 300
   force_https = false
   auto_stop_machines = "off"
   auto_start_machines = false
-  # Run 2 machines (`flyctl scale count 2 --config apps/web/fly.staging.toml`)
-  # so staging exercises leases, fly-replay and failover like production.
+  # Run 2 machines so staging exercises leases, fly-replay and failover like
+  # production. A first deploy creates them (`--ha`, on by default).
   min_machines_running = 2
 
   [http_service.http_options]
