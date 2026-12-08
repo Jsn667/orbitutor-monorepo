@@ -29,12 +29,20 @@ ARG NODE_IMAGE=node:26.14.0-trixie-slim
 # standalone server payload.
 FROM ${NODE_IMAGE} AS build
 WORKDIR /repo
-# The server never runs Electron; skip its binary (the desktop's devDependency).
+# The server never runs Electron. The install below leaves out the desktop
+# (Electron is its devDependency); this guards the binary download anyway.
 ENV NEXT_TELEMETRY_DISABLED=1 \
     ELECTRON_SKIP_BINARY_DOWNLOAD=1
 
-# Dependencies first, so a source change reuses this layer. npm ci needs the
-# package.json of every workspace named in the lockfile.
+# Dependencies first, so a source change reuses this layer. Only the web app
+# and the workspaces it builds from are installed (with their devDependencies:
+# next build, tsc for the plugin types and @types/node); the desktop, the
+# phone, the website, the parity tests and the root's devDependencies (turbo,
+# prettier, tsx, concurrently: no build step here runs them) are left out.
+# What it keeps sits where the lockfile puts it, so Next traces the same
+# payload as from a full install, minus the desktop's electron stub (which
+# headless.ts already treats as absent without its binary). Every workspace's
+# package.json still comes along, as the lockfile links them all.
 COPY package.json package-lock.json .nvmrc ./
 COPY packages/core/package.json packages/core/
 COPY packages/server/package.json packages/server/
@@ -44,7 +52,8 @@ COPY apps/web/package.json apps/web/
 COPY apps/desktop/package.json apps/desktop/
 COPY apps/mobile/package.json apps/mobile/
 COPY apps/website/package.json apps/website/
-RUN npm ci
+RUN npm ci --workspace=@orbitutor/web --workspace=@orbitutor/server \
+           --workspace=@orbitutor/ui --workspace=@orbitutor/core
 
 COPY packages/core packages/core
 COPY packages/server packages/server

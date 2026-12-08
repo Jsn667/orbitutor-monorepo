@@ -1,7 +1,8 @@
 # Build context filter for apps/web/Dockerfile (context: the monorepo root).
 # BuildKit reads <Dockerfile>.dockerignore next to the Dockerfile.
 # Allow-list: only what the image build reads. apps/desktop, apps/mobile and
-# apps/website send only their package.json (npm ci needs every workspace's).
+# apps/website send only their package.json (npm ci reads every workspace's
+# manifest; the image installs none of their dependencies).
 *
 !package.json
 !package-lock.json
