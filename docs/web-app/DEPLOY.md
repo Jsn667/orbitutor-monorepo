@@ -14,16 +14,18 @@ Files:
 
 Each environment has its own Fly app, Postgres cluster, R2 bucket, OAuth client and secrets; nothing is shared. No secret value is written here.
 
-| Item                   | Staging                                                                                                  | Production                  |
-| ---------------------- | -------------------------------------------------------------------------------------------------------- | --------------------------- |
-| Fly config             | `apps/web/fly.staging.toml`                                                                              | `apps/web/fly.toml`         |
-| Fly app (personal org) | `orbitutor-staging`                                                                                      | not created                 |
-| Region                 | `iad`                                                                                                    | not chosen                  |
-| App machines           | `shared-cpu-2x`, 2 GB (a starting size to measure)                                                       | not chosen                  |
-| Postgres cluster       | `orbitutor-staging-db` (`3x9jv028m3e06qp7`), plan `dev-256`, 1 GB volume, Postgres 17, database `fly-db` | not created                 |
-| R2 bucket              | `orbitutor-staging`                                                                                      | not created                 |
-| Origin                 | not decided (see "Staging access" below)                                                                 | `https://app.orbitutor.com` |
-| KEK backup             | password manager (the owner's)                                                                           | —                           |
+Staging was torn down on 2026-12-08 to stop paying for it: the Fly app (with its machines, private IP, secrets and deploy token) and its Postgres cluster are destroyed, and `hosted.yml`'s "Deploy to staging" job is off (`if: false`). The R2 bucket `orbitutor-staging` and the GitHub environment `staging` (whose `FLY_API_TOKEN` no longer works) remain. To bring staging back, redo the checklist below for staging with fresh secrets and a new KEK, then re-enable the job.
+
+| Item                   | Staging                                                                           | Production                  |
+| ---------------------- | --------------------------------------------------------------------------------- | --------------------------- |
+| Fly config             | `apps/web/fly.staging.toml`                                                       | `apps/web/fly.toml`         |
+| Fly app (personal org) | `orbitutor-staging` (destroyed 2026-12-08)                                        | not created                 |
+| Region                 | `iad`                                                                             | not chosen                  |
+| App machines           | `shared-cpu-2x`, 2 GB (a starting size to measure)                                | not chosen                  |
+| Postgres cluster       | `orbitutor-staging-db` (`3x9jv028m3e06qp7`), plan `dev-256`, destroyed 2026-12-08 | not created                 |
+| R2 bucket              | `orbitutor-staging`                                                               | not created                 |
+| Origin                 | not decided (see "Staging access" below)                                          | `https://app.orbitutor.com` |
+| KEK backup             | password manager (the owner's)                                                    | —                           |
 
 ## Open decisions
 
