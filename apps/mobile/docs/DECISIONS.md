@@ -378,3 +378,22 @@ Status values: `proposed`, `accepted`, `done`, `reverted`, `replaced by D-NNN`.
 - Validation: `tests/palette.test.ts` (all themes) and `tests/app-appearance.test.tsx`.
 - Impact and trade-offs: some themes look a little different from the desktop. A new phone starts with the standard look.
 - Links: D-019, D-025, issue 12 slice E4.
+
+## D-028 Nobody but the learner can read the learner's keys (2026-12-08) `accepted`
+
+- Area: phone and desktop fork
+- Problem: learners give OrbiTutor their API keys and sign-ins. The user's rule (2026-12-08): the makers of OrbiTutor must have no way to get them.
+- How we found it: a check of where the keys go (2026-12-08).
+- Decision: a key stays on the device of the learner and goes only to its own provider. OrbiTutor has no server that gets keys, no analytics and no crash reports.
+- Facts checked on 2026-12-08:
+  - Phone: the keys are in the Keychain (`WHEN_UNLOCKED_THIS_DEVICE_ONLY`, so not in iCloud and not on a new phone). Only `src/lib/provider-keys.ts` reads them, and only `src/solo/phone-lessons.ts` and `src/components/providers.tsx` use it. A key goes only to the addresses of its provider (D-026).
+  - The phone gateway of the desktop has no route for the keys (`electron/phone-access.cjs`), so a paired phone cannot read the keys of the computer.
+  - Sync (issue 10) has no key in its outbox. Keys never sync.
+  - Neither app has an analytics or crash-report package.
+- Rules for new work:
+  - Sync (slice D) must never send a key, also not in a settings record or a log.
+  - A research page (slice F) and a demo never get a key, a token or a cookie.
+  - Never log a key or a provider error body that can hold one (the phone saves only a fixed text, `providerStreamError`).
+  - The desktop keeps the keys as plain text in `auth.json` (mode 600), as upstream does. Moving them to the macOS Keychain is a separate change (not planned yet).
+- Validation: `tests/provider-network.test.ts` (no address of another provider). A test for sync comes with slice D.
+- Links: D-024, D-026, issue 12.
