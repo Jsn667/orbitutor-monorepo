@@ -13,6 +13,8 @@
   },
   "dependencies": {
     "@orbitutor/core": "*",
+    "@orbitutor/server": "*",
+    "@orbitutor/ui": "*",
     "orbitutor": "*",
     "orbitutor-mobile": "*"
   },

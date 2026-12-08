@@ -8,13 +8,14 @@ import { parseHTML } from "linkedom";
 import { createRequire } from "node:module";
 import { generateKeyPair, exportJWK, SignJWT } from "jose";
 import { ChatGPTBackgroundAccess, ChatGPTConnection, ChatGPTUIProvider, CHATGPT_NOTICE, CHATGPT_DISCONNECT_COPY } from "../components/settings/chatgpt-connection.tsx";
-import { SettingsDialogBody } from "../components/settings/settings-dialog.tsx";
-import { KeysSection } from "../components/settings/keys-section.tsx";
-import { ModelControl } from "../components/model-picker.tsx";
+import { SettingsDialogBody } from "@orbitutor/ui/components/settings/settings-dialog.tsx";
+import { KeysSection } from "@orbitutor/ui/components/settings/keys-section.tsx";
+import { ModelControl } from "@orbitutor/ui/components/model-picker.tsx";
 import type { ChatGPTStatus, ChatGPTControlBridge } from "@orbitutor/core";
 import { completedWithin } from "./completion.ts";
-import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
-import { installModalDom } from "./modal-dom.ts";
+import { InteractionLayersProvider } from "@orbitutor/ui/components/interaction-layers.tsx";
+import { installModalDom } from "@orbitutor/ui/testing/modal-dom.ts";
+import { DesktopSlots } from "../components/desktop-slots.tsx";
 
 const dom = parseHTML("<html><body></body></html>");
 Object.assign(globalThis, { window: dom.window, document: dom.document, Element: dom.window.Element, HTMLElement: dom.window.HTMLElement, CustomEvent: dom.window.CustomEvent, IS_REACT_ACT_ENVIRONMENT: true, localStorage: { getItem: () => null, setItem() {} } });
@@ -58,7 +59,7 @@ function recoveryController({ writeFails = false, tokens = "valid" }: { writeFai
 }
 async function mount(children: React.ReactNode = <ChatGPTConnection />) {
  host = document.createElement("div"); document.body.append(host); root = createRoot(host);
- await act(async () => root!.render(<InteractionLayersProvider><ChatGPTUIProvider>{children}</ChatGPTUIProvider></InteractionLayersProvider>));
+ await act(async () => root!.render(<DesktopSlots><InteractionLayersProvider><ChatGPTUIProvider>{children}</ChatGPTUIProvider></InteractionLayersProvider></DesktopSlots>));
 }
 const byTest = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
 async function click(element: HTMLElement) { assert(element); await act(async () => element.click()); }
@@ -73,7 +74,7 @@ async function confirmDisconnect() { await click(byTest("chatgpt-disconnect")); 
 afterEach(async () => { await act(async () => root?.unmount()); host?.remove(); root = undefined; host = undefined; delete window.lh; globalThis.fetch = originalFetch; });
 
 test("Providers is the first/default page; General closes the native group before Core/Community plugins", () => {
- const html = renderToStaticMarkup(<SettingsDialogBody onClose={() => {}} />);
+ const html = renderToStaticMarkup(<DesktopSlots><SettingsDialogBody onClose={() => {}} /></DesktopSlots>);
  const ids = [...html.matchAll(/data-testid="settings-nav-([^"]+)"/g)].map((m) => m[1]);
  assert.deepEqual(ids, ["keys", "agent", "appearance", "graph", "keyboard", "general", "core-plugins", "plugins"]);
  assert.match(html, /settings-nav-keys[^>]*aria-current="true"/);

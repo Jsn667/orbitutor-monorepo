@@ -38,7 +38,7 @@ test("sandboxPaths: everything is in the temp folder, named for the checkout", (
 	assert.equal(p.data, "/tmp/orbitutor-sandbox/orbitutor-22c/data");
 	assert.equal(p.auth, "/tmp/orbitutor-sandbox/orbitutor-22c/auth.json");
 	assert.equal(p.electron, "/tmp/orbitutor-sandbox/orbitutor-22c/electron");
-	assert.equal(p.golden, "/dev/orbitutor-22c/tests/fixtures/golden-data");
+	assert.equal(p.golden, "/packages/server/tests/fixtures/golden-data");
 });
 
 test("realDataDirs: the installed app's folders, under the old and the new name", () => {

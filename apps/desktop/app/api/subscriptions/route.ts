@@ -1,6 +1,8 @@
-import { subscriptionControlsResponse } from "@/src/server";
+import { subscriptionControlsResponse } from "@/src/server/index.ts";
+import { mount } from "../../../server/mount.ts";
 
-export const runtime = "nodejs";
+/** Desktop-only route: the ChatGPT/subscription controls of the web/dev owner. */
+export const GET = mount(subscriptionControlsResponse);
+export const POST = mount(subscriptionControlsResponse);
 export const dynamic = "force-dynamic";
-export const GET = subscriptionControlsResponse;
-export const POST = subscriptionControlsResponse;
+export const runtime = "nodejs";

@@ -115,7 +115,9 @@ before(async () => {
 	// A COPY of the golden data in a new temp folder, ready before the server
 	// starts (the server reads the settings once). Never the real data folder.
 	dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "lh-int-golden-"));
-	fs.cpSync(path.join(FORK, "tests/fixtures/golden-data"), dataDir, { recursive: true });
+	fs.cpSync(path.join(FORK, "../../packages/server/tests/fixtures/golden-data"), dataDir, {
+		recursive: true,
+	});
 	fs.rmSync(path.join(dataDir, "README.md"), { force: true });
 	assert.ok(!dataDir.includes("Application Support"), "never the user's real data folder");
 	server = await startForkServer(FORK, {

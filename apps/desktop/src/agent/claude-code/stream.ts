@@ -26,7 +26,7 @@ import { parseStreamingJson, parseToolCallArguments } from "@earendil-works/pi-a
 
 import { externalCliEnv } from "@orbitutor/core/auth-env";
 import type { LhMessage } from "@orbitutor/core/native-messages";
-import { offerWorkerContinuation } from "../worker-request-admission.ts";
+import { offerWorkerContinuation } from "@orbitutor/server/agent/worker-request-admission.ts";
 import { ClaudeLaunchError, createClaudeLauncher } from "./launch.ts";
 import { parseCliLine, type CliBlock, type CliEvent, type CliUsage } from "./cli-events.ts";
 import { ClaudeCodeError } from "./constants.ts";

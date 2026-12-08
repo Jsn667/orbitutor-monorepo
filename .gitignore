@@ -3,3 +3,10 @@ node_modules/
 .DS_Store
 *.log
 .turbo/
+
+# Env files can hold keys: never commit them, in any workspace. Only the
+# examples (.env.example, .env.<name>.example) are tracked.
+.env
+.env.*
+!.env.example
+!.env.*.example

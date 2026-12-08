@@ -1,0 +1,160 @@
+# Deploys the OrbiTutor web app (apps/web, app.orbitutor.com) to Fly.io.
+# docs/web-app/DEPLOY.md describes the setup and the secrets.
+#
+# - On main, it starts only after the CI workflow passes for the same
+#   commit, and it builds and tests that exact commit.
+# - "image" builds apps/web/Dockerfile once and runs the image's database
+#   migrations twice against an empty, throwaway Postgres (a release that
+#   is retried must not fail on migrations already applied). "e2e" makes
+#   the e2e build (`build:e2e`) and runs the whole Playwright suite on N
+#   standalone servers of it. Neither job has secrets.
+# - "deploy" pushes THE SAME image to Fly's registry and deploys it. It
+#   WAITS for a manual approval: the GitHub environment "hosted" has a
+#   required reviewer and allows only main (repo settings, not this file).
+#   A merge alone never changes the live app.
+# - "Run workflow" on main deploys the current main again (also approved).
+name: Hosted
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+  # The commit CI tested (workflow_run) or the main commit run by hand.
+  DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+jobs:
+  image:
+    name: Build the image and run its migrations
+    # After a CI run on a push to main that passed, or by hand on main.
+    if: >-
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: orbitutor_owner
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: orbitutor
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U orbitutor_owner -d orbitutor"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      # Build the exact commit that CI tested.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
+      - uses: docker/setup-buildx-action@v4
+      - name: Build the web image (Fly runs linux/amd64)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          platforms: linux/amd64
+          tags: orbitutor-hosted:${{ env.DEPLOY_SHA }}
+          outputs: type=docker,dest=${{ runner.temp }}/orbitutor-hosted.tar
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,scope=web,mode=max
+      - run: docker load --input "$RUNNER_TEMP/orbitutor-hosted.tar"
+      # The fly.toml release_command, in the image, as the owner role.
+      - name: Migrate an empty database, then again
+        run: |
+          for run in 1 2; do
+            docker run --rm --network host \
+              -e DATABASE_MIGRATION_URL="postgres://orbitutor_owner:ci-only-password@127.0.0.1:5432/orbitutor" \
+              "orbitutor-hosted:$DEPLOY_SHA" npm run migrate
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: orbitutor-hosted-image
+          path: ${{ runner.temp }}/orbitutor-hosted.tar
+          retention-days: 1
+
+  # The Playwright suite of apps/web/e2e (WS13) on ONE e2e build
+  # (`build:e2e`: a production build with the test sign-in baked in). It
+  # brings up its own stack (Postgres, mock OIDC, fake model, replay router,
+  # N standalone instances), so it runs in its own job, away from the
+  # Postgres service above. The suite also makes the normal production
+  # build and checks it refuses the test sign-in.
+  e2e:
+    name: Playwright suite
+    needs: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run plugins:setup -w @orbitutor/server
+      - run: npx playwright install --with-deps chromium
+        working-directory: apps/web
+      # The e2e stack's throwaway Postgres (E2E_PG_BIN), not a service.
+      - uses: ./.github/actions/setup-postgres
+      # build:e2e, then the harness and hosted projects.
+      - run: npm run e2e -w @orbitutor/web
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-report
+          path: apps/web/e2e/.results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  deploy:
+    name: Deploy to app.orbitutor.com
+    needs: [image, e2e]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment:
+      name: hosted
+      url: https://app.orbitutor.com/
+    concurrency:
+      group: hosted-deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: orbitutor-hosted-image
+          path: ${{ runner.temp }}
+      - run: docker load --input "$RUNNER_TEMP/orbitutor-hosted.tar"
+      - uses: superfly/flyctl-actions/setup-flyctl@v1
+        with:
+          version: 0.5.27
+      # Push the tested image (not a rebuild) and deploy it. fly.toml runs
+      # the migrations (release_command) before it replaces any machine.
+      - name: Push the tested image and deploy it
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          app="$(sed -n 's/^app = "\(.*\)"$/\1/p' apps/web/fly.toml)"
+          test -n "$app"
+          image="registry.fly.io/$app:$DEPLOY_SHA"
+          flyctl auth docker
+          docker tag "orbitutor-hosted:$DEPLOY_SHA" "$image"
+          docker push "$image"
+          flyctl deploy --config apps/web/fly.toml --image "$image"

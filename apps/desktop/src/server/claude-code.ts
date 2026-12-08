@@ -1,10 +1,12 @@
 import { inspectClaudeInstallation } from "../agent/claude-code/installation.ts";
-import { initAuthEnv } from "./keys.ts";
-import { subscriptionRequestOrigin } from "./web-subscription-http.ts";
+import { initAuthEnv } from "@orbitutor/server/server/keys.ts";
+import { subscriptionRequestOrigin } from "@orbitutor/server/server/request-origin.ts";
 import { claudeCodeEnabled } from "./claude-code-config.ts";
+import { assertCapability } from "@orbitutor/server/capabilities.ts";
 
 /** The Settings status seam: initialize provenance before any child env is copied. */
 export async function claudeCodeInstallationStatus() {
+	assertCapability("claudeCode");
 	initAuthEnv();
 	return inspectClaudeInstallation();
 }

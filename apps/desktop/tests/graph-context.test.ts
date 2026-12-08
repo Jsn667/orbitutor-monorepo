@@ -29,9 +29,9 @@ const { toLlmMessages } = await import("@orbitutor/core/native-messages");
 import type { LhMessage } from "@orbitutor/core/native-messages";
 const { projectView } = await import("@orbitutor/core/view");
 const { POST } = await import("../app/api/chats/route.ts");
-const { initialPromptOwed } = await import("../components/chat.tsx");
-const { chatStore } = await import("../src/store/chats.ts");
-const { graphStore } = await import("../src/store/graph.ts");
+const { initialPromptOwed } = await import("@orbitutor/ui/components/chat.tsx");
+const { chatStore } = await import("@orbitutor/server/store/chats.ts");
+const { graphStore } = await import("@orbitutor/server/store/graph.ts");
 
 after(() => {
 	fs.rmSync(TMP_DATA, { recursive: true, force: true });

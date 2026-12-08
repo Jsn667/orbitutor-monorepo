@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import { NextRequest } from "next/server";
 import { proxy } from "../proxy.ts";
-import { createPluginDocumentRoute } from "../src/server/plugin-transport.ts";
+import { createPluginDocumentRoute } from "@orbitutor/server/server/plugin-transport.ts";
 
 it("streamed document route shares browser policy before params, plugin work or multipart body access", async t => {
 	const keys = ["LH_DESKTOP_SERVER", "LH_DESKTOP_API_SECRET", "LH_ALLOWED_HOSTS"] as const;

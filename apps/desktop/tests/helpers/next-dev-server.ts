@@ -17,6 +17,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
+import { sync as syncSharedPublic } from "@orbitutor/ui/sync-public";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..");
 // Resolved, not ROOT/node_modules: npm workspaces hoist next to the monorepo root.
@@ -73,6 +74,8 @@ export async function startDevServer(options: { env?: Record<string, string>; he
 	const port = await freePort();
 	const url = `http://127.0.0.1:${port}`;
 	let output = "";
+	// The shared static files (packages/ui/public) the app serves; `npm run dev` copies them too.
+	syncSharedPublic(ROOT);
 	const child: ChildProcess = spawn(process.execPath, [NEXT_BIN, "dev", "--hostname", "127.0.0.1", "--port", String(port)], {
 		cwd: ROOT,
 		// next dev sets NODE_ENV itself; the parent test env must not leak in.

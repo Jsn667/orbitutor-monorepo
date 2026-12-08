@@ -1,0 +1,35 @@
+# Postgres binaries (initdb, pg_ctl, psql, pg_dump) for apps/web's throwaway
+# clusters: the real-Postgres unit tests (tests/helpers/hosted-pg.ts) and the
+# e2e stack (e2e/stack/postgres.ts) both start their own cluster on a free
+# loopback port and find the binaries through E2E_PG_BIN.
+#
+# The runner image's preinstalled Postgres is older than the one the web app
+# is developed against (Homebrew postgresql@18, docs/DEVELOPMENT.md section
+# 6), so this installs that major version from the PostgreSQL apt repository
+# (PGDG). No cluster is created or started: the tests make their own. Any
+# failure here fails the job; the tests never skip without Postgres.
+name: Set up Postgres binaries
+description: Install Postgres from PGDG and export E2E_PG_BIN.
+inputs:
+  version:
+    description: Postgres major version.
+    default: "18"
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        PG_MAJOR: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        sudo apt-get install -y --no-install-recommends postgresql-common
+        sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+        # Binaries only: no "main" cluster, no service on 5432.
+        echo "create_main_cluster = false" | sudo tee -a /etc/postgresql-common/createcluster.conf > /dev/null
+        sudo apt-get install -y --no-install-recommends "postgresql-$PG_MAJOR"
+        bin="/usr/lib/postgresql/$PG_MAJOR/bin"
+        for exe in initdb pg_ctl psql pg_dump; do
+          test -x "$bin/$exe" || { echo "::error::$bin/$exe not found after installing postgresql-$PG_MAJOR"; exit 1; }
+        done
+        "$bin/initdb" --version
+        echo "E2E_PG_BIN=$bin" >> "$GITHUB_ENV"

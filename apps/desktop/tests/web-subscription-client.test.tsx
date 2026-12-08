@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test, { afterEach } from "node:test";
 import { parseHTML } from "linkedom";
-import { createNotifyHub } from "../components/server-events.tsx";
+import { createNotifyHub } from "@orbitutor/ui/components/server-events.tsx";
 import { createWebChatGPTBridge, createWebNativeBridge } from "../components/settings/subscription-client.ts";
 import { createRequire } from "node:module";
 

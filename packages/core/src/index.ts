@@ -4,10 +4,10 @@
  * no node builtins, no fs, no network.
  *
  * Server-side surfaces (chat streaming, store reads) live behind
- * src/server's barrel instead — the import law (eslint.config.mjs):
+ * the server barrel instead — the import law (apps/desktop/eslint.config.mjs):
  *
- *   components/**  →  "@/src/core"        (this barrel, ONLY)
- *   app/**         →  "@/src/core" + "@/src/server"
+ *   components/**  →  "@orbitutor/core"   (this barrel, ONLY)
+ *   app/**         →  "@orbitutor/core" + "@orbitutor/server/server/index.ts"
  *
  * Server-only core modules (core/graph.ts emission/derivation) are pure
  * but need storage ports passed in by a server caller, so they are
@@ -36,7 +36,7 @@ export * from "./render-settings.ts";
 export * from "./question-core.ts";
 // The event bus (push architecture, 2026-10-02): vocabulary + emit/subscribe
 // for every layer; the browser shell consumes the types + the runtime names
-// through this barrel (shell law: pure core via @/src/core only).
+// through this barrel (shell law: pure core via @orbitutor/core only).
 export * from "./events.ts";
 // clusters.ts (Louvain) is deliberately NOT re-exported: nothing in the
 // shell runs community detection — the snapshot carries the partition
@@ -100,6 +100,9 @@ export * from "./session-navigation.ts";
 // shape rules + masking — pure, browser-safe (the auth page binds to the
 // /api/keys routes built on it).
 export * from "./auth-keys.ts";
+// recommended-models.ts (WS10, hosted onboarding): the provisional per-provider
+// Strong/Cheap/Vision picks onboarding offers. Pure, browser-safe.
+export * from "./recommended-models.ts";
 // keyboard.ts: the shortcut registry + binding normalization (pure, browser-safe).
 export * from "./keyboard.ts";
 export * from "./plugin-shortcuts.ts";
@@ -119,3 +122,7 @@ export * from "./plugin-submissions.ts";
 export type * from "./plugin-ui.ts";
 export type * from "./plugin-tree.ts";
 export * from "./plugin-agents.ts";
+// Upload and notes-import limits: pure lists the client and the server both
+// check against (the picker's accept, the client check, the server check).
+export * from "./notes-import-limits.ts";
+export * from "./upload-types.ts";

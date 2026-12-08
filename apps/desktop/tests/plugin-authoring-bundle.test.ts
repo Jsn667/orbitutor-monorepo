@@ -4,7 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { it } from "node:test";
 import { execFileSync } from "node:child_process";
-import { AUTHORING_DOCS, AUTHORING_EXAMPLES, AUTHORING_PROJECTS, buildPluginAuthoring, createAuthoringZip } from "../scripts/build-plugin-authoring.mjs";
+import { AUTHORING_DOCS, AUTHORING_EXAMPLES, AUTHORING_PROJECTS, buildPluginAuthoring, bundledPluginReadme, createAuthoringZip } from "../scripts/build-plugin-authoring.mjs";
 import { markdownAnchors, markdownProse, seedAuthoringReferenceFixture } from "./helpers/plugin-authoring-fixture.ts";
 
 /** Independent bitwise CRC and ZIP reader, not the production encoder. */
@@ -67,7 +67,7 @@ function fixture(run: (root: string) => void) {
 		write("docs/archive/plugin-implementation-history.md", "REPOSITORY_ONLY_HISTORY_SENTINEL");
 		write("LICENSE", fs.readFileSync(path.join(source, "LICENSE"), "utf8"));
 		for (const doc of AUTHORING_DOCS) write(`docs/${doc}`, fs.readFileSync(path.join(source, "docs", doc), "utf8"));
-		for (const file of ["SKILL.md", "README.md"]) write(`skills/orbitutor-plugins/${file}`, fs.readFileSync(path.join(source, "skills/orbitutor-plugins", file), "utf8"));
+		for (const file of ["SKILL.md", "README.md"]) write(`skills/orbitutor-plugins/${file}`, fs.readFileSync(path.join(source, "../../packages/server/skills/orbitutor-plugins", file), "utf8"));
 		for (const id of AUTHORING_EXAMPLES) fs.cpSync(path.join(source, "examples/plugins", id), path.join(root, "examples/plugins", id), { recursive: true });
 		write("scripts/build-plugin-types.mjs", `import fs from 'node:fs';const p=process.argv[2];fs.mkdirSync(p,{recursive:true});fs.writeFileSync(p+'/package.json',JSON.stringify({name:'orbitutor-plugin-api',version:'1.0.0'}));fs.writeFileSync(p+'/index.d.ts','export interface Example {}');`);
 		write("docs/not-authoring.md", "not bundled"); write("data/private.json", "AUTHORING_PRIVATE_SENTINEL_9b1f"); write("auth.json", "AUTHORING_PRIVATE_SENTINEL_9b1f");
@@ -86,12 +86,14 @@ it("produces the complete rooted skill, matching versions, current example layou
 	for (const id of AUTHORING_PROJECTS) {
 		const prefix = `orbitutor-plugins/plugins/${id}/`;
 		const names = [...entries.keys()].filter(name => name.startsWith(prefix));
-		const tracked = execFileSync("git", ["ls-files", `plugins/${id}`], { cwd: path.resolve(import.meta.dirname, ".."), encoding: "utf8" }).trim().split("\n").filter(Boolean);
+		const tracked = execFileSync("git", ["ls-files", `plugins/${id}`], { cwd: path.resolve(import.meta.dirname, "../../../packages/server"), encoding: "utf8" }).trim().split("\n").filter(Boolean);
 		assert.deepEqual(names.map(name => name.slice("orbitutor-plugins/".length)).sort(), tracked.sort(), `Complete canonical project: ${id}`);
 		assert.ok(names.some(name => name.startsWith(prefix + "src/")), id);
 		for (const name of names) {
 			const relative = name.slice("orbitutor-plugins/".length);
-			assert.deepEqual(entries.get(name), fs.readFileSync(path.join(root, relative)), `Canonical source changed: ${relative}`);
+			const canonical = fs.readFileSync(path.join(root, relative));
+			// READMEs ship with their repo links pointed at the bundle's docs/.
+			assert.deepEqual(entries.get(name), relative.endsWith("/README.md") ? Buffer.from(bundledPluginReadme(canonical.toString())) : canonical, `Canonical source changed: ${relative}`);
 			assert.doesNotMatch(name.slice(prefix.length), /^(?:dist|data|node_modules|\.sdk|\.git)\//);
 		}
 	}

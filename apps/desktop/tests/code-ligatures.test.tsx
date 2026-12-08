@@ -4,10 +4,10 @@ import { readFileSync } from "node:fs";
 import { it } from "node:test";
 import { parseHTML } from "linkedom";
 import { DEFAULT_THEME, FACTORY_SETTINGS, resolveSettings, sanitizeUserSettings, type AppearanceSettings } from "@orbitutor/core";
-import { parseAppearanceSettingsBody } from "../src/server/settings-body.ts";
-import { AppearanceProvider, appearanceVars, resolveAppearance, useAppearance } from "../components/settings/appearance.tsx";
-import { AppearanceSection } from "../components/settings/appearance-section.tsx";
-import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
+import { parseAppearanceSettingsBody } from "@orbitutor/server/server/settings-body.ts";
+import { AppearanceProvider, appearanceVars, resolveAppearance, useAppearance } from "@orbitutor/ui/components/settings/appearance.tsx";
+import { AppearanceSection } from "@orbitutor/ui/components/settings/appearance-section.tsx";
+import { InteractionLayersProvider } from "@orbitutor/ui/components/interaction-layers.tsx";
 
 (globalThis as Record<string, unknown>).React = React;
 
@@ -50,8 +50,8 @@ it("the appearance mapping changes ONLY the shared code token, normal permits ra
 });
 
 it("native inline/fenced code and both CodeMirror modes opt in without changing prose or diagrams", () => {
-  const native = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
-  const plugin = readFileSync(new URL("../plugins/coding-questions/src/styles.css", import.meta.url), "utf8");
+  const native = readFileSync(new URL("../../../packages/ui/src/styles.css", import.meta.url), "utf8");
+  const plugin = readFileSync(new URL("../../../packages/server/plugins/coding-questions/src/styles.css", import.meta.url), "utf8");
   const rule = /([^{}]+)\{[^{}]*font-variant-ligatures:\s*var\(--lh-code-ligatures, none\);[^{}]*\}/g;
   const selectors = [...native.matchAll(rule)].map(match => match[1]!.replace(/\/\*[\s\S]*?\*\//g, "").trim());
   assert.deepEqual(selectors, ['[data-streamdown="inline-code"],\n[data-streamdown="code-block"] :is(pre, code)']);

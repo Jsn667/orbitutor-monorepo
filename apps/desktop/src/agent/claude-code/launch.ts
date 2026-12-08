@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { getClaudeBinary } from "./binary.ts";
 import { inspectClaudeInstallation, readClaudeVersion, type ReadClaudeVersion } from "./installation.ts";
 import type { RunClaude } from "./stream.ts";
+import { assertCapability } from "@orbitutor/server/capabilities.ts";
 
 export class ClaudeLaunchError extends Error {}
 
@@ -16,6 +17,7 @@ export function createClaudeLauncher({
 	spawnProcess?: typeof spawn;
 } = {}): RunClaude {
 	return async (args, options) => {
+		assertCapability("claudeCode"); // Never spawn the CLI where the app turned it off.
 		if (options.signal?.aborted) throw new ClaudeLaunchError("Request was aborted");
 		const binary = findBinary();
 		if (!binary) return null;

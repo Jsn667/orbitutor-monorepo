@@ -1,0 +1,8 @@
+node_modules/
+# Never commit learner data (tests and dev runs use LH_DATA_DIR or the desktop's data/).
+data/
+# Built Core plugin packages (npm run plugins:build-core) and their transactional staging.
+/core-plugins/
+/.core-plugins-*/
+# Generated plugin SDK declarations (scripts/build-plugin-types.mjs default output).
+/dist/

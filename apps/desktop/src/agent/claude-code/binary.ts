@@ -86,11 +86,20 @@ function isExecutableFile(filePath: string): boolean {
 	}
 }
 
+// Tests only: the lookup also searches fixed directories (/opt/homebrew/bin,
+// /usr/local/bin, …) that no PATH or HOME override can hide, so a test that
+// simulates "CLI missing" must decide which candidates count as executable.
+let executableCheckForTests: ((filePath: string) => boolean) | undefined;
+
+export function setClaudeExecutableCheckForTests(check: ((filePath: string) => boolean) | undefined): void {
+	executableCheckForTests = check;
+}
+
 export function getClaudeBinary(): string | null {
 	return resolveClaudeBinary({
 		env: process.env,
 		platform: process.platform,
 		homeDir: os.homedir(),
-		isExecutable: isExecutableFile,
+		isExecutable: executableCheckForTests ?? isExecutableFile,
 	});
 }

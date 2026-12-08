@@ -6,15 +6,16 @@ import React, { act } from "react";
 import assert from "node:assert/strict";
 import { describe, it, after, afterEach } from "node:test";
 import { readFileSync } from "node:fs";
-import { renderWithInteractionLayers as renderToStaticMarkup } from "./interaction-layer-render.tsx";
-import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
-import { installModalDom } from "./modal-dom.ts";
+import { renderWithInteractionLayers as renderToStaticMarkup } from "@orbitutor/ui/testing/interaction-layer-render.tsx";
+import { InteractionLayersProvider } from "@orbitutor/ui/components/interaction-layers.tsx";
+import { installModalDom } from "@orbitutor/ui/testing/modal-dom.ts";
 import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { UpdateSettings, updateStatusText, MANUAL_UPDATE_HINT, AUTO_UPDATE_HINT, type UpdateState } from "../components/settings/update-settings.tsx";
 import UpdateBanner from "../components/update-banner.tsx";
-import { SettingsDialogBody, SettingsDialogProvider } from "../components/settings/settings-dialog.tsx";
+import { SettingsDialogBody, SettingsDialogProvider } from "@orbitutor/ui/components/settings/settings-dialog.tsx";
 import nextConfig from "../next.config.ts";
+import { DesktopSlots } from "../components/desktop-slots.tsx";
 
 const dom = parseHTML("<html><body></body></html>");
 Object.assign(globalThis, { window: dom.window, document: dom.document, Element: dom.window.Element,
@@ -58,7 +59,7 @@ function bridge(initial = state(), snapshot = Promise.resolve(initial)) {
 async function mount(element: React.ReactElement) {
 	const host = document.createElement("div"); document.body.append(host);
 	const root = createRoot(host); roots.push({ root, host });
-	await act(async () => { root.render(<InteractionLayersProvider>{element}</InteractionLayersProvider>); });
+	await act(async () => { root.render(<DesktopSlots><InteractionLayersProvider>{element}</InteractionLayersProvider></DesktopSlots>); });
 	return host;
 }
 
@@ -263,5 +264,13 @@ describe("Settings integration", () => {
 		assert.equal(q(document, "settings-nav-general")!.getAttribute("aria-current"), "true");
 		assert.ok(q(document, "row-version")); assert.equal(b.calls.check, 0);
 		assert.ok(host.textContent!.includes("app"));
+	});
+});
+
+// Moved from @orbitutor/ui's tooltip-mechanism test with the update settings (restructure stream C).
+describe("spot-pins: the dev-speak cull (owner copy review at merge)", () => {
+	it("the auto-update hint is honest user language — no stream jargon", () => {
+		assert.equal(AUTO_UPDATE_HINT, "Check at startup and every 24 hours. Turning this off does not stop updates already in progress or ready to install.");
+		assert.ok(!AUTO_UPDATE_HINT.includes("wave"), "no stream vocabulary");
 	});
 });

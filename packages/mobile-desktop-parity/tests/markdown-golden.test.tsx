@@ -22,7 +22,7 @@ afterEach(() => {
 describe("golden fixtures", () => {
 	// The fork's recorded sessions: every teacher text must draw as Markdown,
 	// never fall back to plain text.
-	const dir = path.resolve(__dirname, "../../../apps/desktop/tests/fixtures/golden-data/chats");
+	const dir = path.resolve(__dirname, "../../server/tests/fixtures/golden-data/chats");
 	const texts: string[] = [];
 	for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".json"))) {
 		const record = JSON.parse(fs.readFileSync(path.join(dir, file), "utf8")) as {

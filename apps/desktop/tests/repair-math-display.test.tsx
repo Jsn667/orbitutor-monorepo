@@ -4,15 +4,15 @@ import React from "react";
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { renderWithInteractionLayers as renderToStaticMarkup } from "./interaction-layer-render.tsx";
+import { renderWithInteractionLayers as renderToStaticMarkup } from "@orbitutor/ui/testing/interaction-layer-render.tsx";
 import { parseHTML } from "linkedom";
 import { validateToolArguments } from "@earendil-works/pi-ai";
-import { problemInputObject } from "../src/agent/tools/practice.ts";
-import { PracticeDock } from "../components/practice-dock.tsx";
-import { QuestionDock } from "../components/question-dock.tsx";
-import { LatexGlyph } from "../components/latex-glyph.tsx";
-import { ProblemCard, ConcludeCard } from "../components/practice-cards.tsx";
-import { MessageResponse, ToolContentResponse } from "../components/ai-elements/message.tsx";
+import { problemInputObject } from "@orbitutor/server/agent/tools/practice.ts";
+import { PracticeDock } from "@orbitutor/ui/components/practice-dock.tsx";
+import { QuestionDock } from "@orbitutor/ui/components/question-dock.tsx";
+import { LatexGlyph } from "@orbitutor/ui/components/latex-glyph.tsx";
+import { ProblemCard, ConcludeCard } from "@orbitutor/ui/components/practice-cards.tsx";
+import { MessageResponse, ToolContentResponse } from "@orbitutor/ui/components/ai-elements/message.tsx";
 import {
 	repairMathForDisplay, healOverescapedCommands, restoreMathEscapes,
 	parseQuizInput, parseAskInput, parseExplainInput, activeProblemOf, projectView,

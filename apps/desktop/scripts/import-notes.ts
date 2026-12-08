@@ -12,11 +12,19 @@
  * status chips do NOT see them (registry is per-process) — the dev server
  * sees runs triggered through /api/graph/import.
  */
+// First: the desktop's folders (the stores read them while they load).
+import "../src/server/app-paths.ts";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { createExtractionPipeline } from "../src/agent/subagents/extraction.ts";
+import { createExtractionPipeline } from "@orbitutor/server/agent/subagents/extraction.ts";
 import { getGraph } from "@orbitutor/core/graph";
-import { effectiveSettings, stores } from "../src/server/stores.ts";
+import { effectiveSettings, stores } from "@orbitutor/server/server/stores.ts";
+import { installDesktopBasics } from "../src/server/basics.ts";
+import { bootDesktop } from "../src/server/boot.ts";
+
+// The desktop's registrations into the shared packages (app info, providers).
+installDesktopBasics();
+bootDesktop();
 
 async function main() {
 	const dir = process.argv[2] ?? "real-data-extraction/learn-sessions";

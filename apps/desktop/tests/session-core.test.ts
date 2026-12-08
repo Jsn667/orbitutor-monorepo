@@ -1393,6 +1393,37 @@ describe("resumeStream (the reattach path)", () => {
 		assert.deepEqual(texts, ["part one"], "the replayed turn appears exactly ONCE — no doubles");
 	});
 
+	it("the drain's `event: reconnect` reattaches at once (no backoff, no error), twice in a row too", async () => {
+		const urls: string[] = [];
+		const times: number[] = [];
+		let attaches = 0;
+		const reconnectFrame = "event: reconnect\ndata: {}\n\n";
+		globalThis.fetch = (async (input: RequestInfo | URL) => {
+			const url = String(input);
+			urls.push(url);
+			if (url === "/api/chats/chat_x") return Response.json({ messages: [] });
+			if (url === "/api/chats/chat_x/stream") {
+				times.push(Date.now());
+				attaches++;
+				// Two drains in a row, then the new owner's settled terminal.
+				if (attaches <= 2) return dripped(sse({ type: "agent_start" }) + reconnectFrame, 7);
+				return dripped(sse({ type: "turn-settled" }, "[DONE]"), 8);
+			}
+			throw new Error(`unexpected fetch: ${url}`);
+		}) as typeof globalThis.fetch;
+		let settled = 0;
+		const statuses: string[] = [];
+		const m: SessionModel = model({ onReattachSettled: () => settled++, onChange: () => statuses.push(m.getState().status) });
+		await m.resumeStream();
+		assert.equal(attaches, 3);
+		assert.deepEqual(urls, ["/api/chats/chat_x", "/api/chats/chat_x/stream", "/api/chats/chat_x", "/api/chats/chat_x/stream", "/api/chats/chat_x", "/api/chats/chat_x/stream", "/api/chats/chat_x"]);
+		assert.ok(times.at(-1)! - times[0]! < 500, "no backoff between reattaches");
+		assert.equal(statuses.includes("error"), false, "no error UI");
+		assert.equal(m.getState().error, null);
+		assert.equal(m.getState().status, "ready");
+		assert.equal(settled, 1);
+	});
+
 	it("turn-settled fires the settle hook and ends cleanly", async () => {
 		let settled = 0;
 		globalThis.fetch = (async (input: RequestInfo | URL) => {

@@ -28,12 +28,42 @@
       "outputs": []
     },
     "orbitutor#build": {
-      "outputs": [".next/**", "!.next/cache/**", "core-plugins/**", "public/plugin-authoring/**"]
+      "dependsOn": ["^build"],
+      "outputs": [
+        ".next/**",
+        "!.next/cache/**",
+        "$TURBO_ROOT$/packages/server/core-plugins/**",
+        "public/plugin-authoring/**"
+      ]
     },
     "orbitutor#test": {
       "dependsOn": ["^transit"],
       "outputs": [],
       "env": ["LH_DATA_DIR", "TEST_SHARD"]
+    },
+    "@orbitutor/server#test": {
+      "dependsOn": ["^transit"],
+      "outputs": [],
+      "env": ["LH_DATA_DIR", "TEST_SHARD"]
+    },
+    "@orbitutor/web#build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "!dev/**", "!e2e/**", "!tests/**"],
+      "outputs": [".next/**", "!.next/cache/**", "$TURBO_ROOT$/packages/server/core-plugins/**"]
+    },
+    "@orbitutor/web#build:e2e": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "!dev/**", "!e2e/**", "!tests/**"],
+      "outputs": [".next-e2e/**", "!.next-e2e/cache/**", "$TURBO_ROOT$/packages/server/core-plugins/**"]
+    },
+    "@orbitutor/web#test": {
+      "dependsOn": ["^transit"],
+      "outputs": [],
+      "env": ["LH_DATA_DIR", "TEST_SHARD"]
+    },
+    "@orbitutor/web#e2e": {
+      "cache": false,
+      "env": ["E2E_DATABASE_URL", "E2E_EXTRA_ENV", "E2E_PG_BIN", "E2E_PERF_N"]
     },
     "orbitutor#desktop:dev": {
       "cache": false,

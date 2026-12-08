@@ -12,7 +12,7 @@
  */
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { validateCorePackages } from "./build-core-plugins.mjs";
+import { pathToFileURL } from "node:url";
 import { buildPluginAuthoring } from "./build-plugin-authoring.mjs";
 import { findPayloadLeaks } from "./lib/payload-guard.mjs";
 import { payloadApp } from "./lib/payload-app.mjs";
@@ -33,6 +33,16 @@ const exists = (p) => fs.existsSync(p);
 // baked file paths ("apps/desktop/src/…") from the payload root. APP is the
 // app's folder in the payload; step 5 adds a root server.js that starts it.
 const APP = payloadApp(STANDALONE, ROOT);
+
+// The shared server package (@orbitutor/server, packages/server): the plugin
+// sources, the Core plugin build, the plugin loader sidecar and the prompts
+// the server opens by path. In a single-folder layout (the payload test
+// fixtures) the app holds them itself. SERVER_PAYLOAD is its folder in the
+// payload: Next traces packages/server/** to the same repo-relative place.
+// Restructure stream A keeps this script's steps; stream C re-points it.
+const SERVER = exists(path.join(ROOT, "scripts", "build-core-plugins.mjs")) ? ROOT : path.resolve(ROOT, "..", "..", "packages", "server");
+const SERVER_PAYLOAD = SERVER === ROOT ? APP : path.join(path.dirname(path.dirname(APP)), path.relative(path.dirname(path.dirname(ROOT)), SERVER));
+const LOADER = SERVER === ROOT ? path.join("scripts", "plugin-loader.cjs") : path.join("runtime", "plugin-loader.cjs");
 
 if (!exists(path.join(APP, "server.js"))) {
 	console.error("[build-server] .next/standalone/server.js missing — run `next build` first (output: 'standalone').");
@@ -78,13 +88,15 @@ for (const secret of ["auth.json", ...subscriptionSecrets, ".env", ".env.local"]
 // Runtime native plugin loader is deliberately outside Next's module graph.
 // Copy it explicitly: external plugin entries must be loaded by native Node,
 // not interpreted as build-time imports by webpack/Turbopack.
-copyTree(path.join(ROOT, "scripts", "plugin-loader.cjs"), path.join(APP, "scripts", "plugin-loader.cjs"));
+copyTree(path.join(SERVER, LOADER), path.join(SERVER_PAYLOAD, LOADER));
 try {
-	const core = path.join(ROOT, "core-plugins"), packagedCore = path.join(APP, "core-plugins");
-	validateCorePackages(ROOT, core);
+	const { validateCorePackages } = await import(pathToFileURL(path.join(SERVER, "scripts", "build-core-plugins.mjs")).href);
+	const appVersion = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).version;
+	const core = path.join(SERVER, "core-plugins"), packagedCore = path.join(SERVER_PAYLOAD, "core-plugins");
+	validateCorePackages(SERVER, core, appVersion);
 	fs.rmSync(packagedCore, { recursive: true, force: true });
 	copyTree(core, packagedCore);
-	validateCorePackages(ROOT, packagedCore);
+	validateCorePackages(SERVER, packagedCore, appVersion);
 } catch (error) {
 	console.error("[build-server] REFUSING: Core plugin payload is missing or unsafe. Run npm run plugins:build-core.", error);
 	process.exit(1);
@@ -92,7 +104,7 @@ try {
 
 // Reassemble from current source, never reuse a potentially stale dev download.
 // Ship the complete portable skill plus its static ZIP; no application toolchain.
-buildPluginAuthoring({ root: ROOT, standalone: APP === STANDALONE ? true : APP });
+buildPluginAuthoring({ root: ROOT, server: SERVER, standalone: APP === STANDALONE ? true : APP });
 
 // 2c) Payload curation (2026-10-11): the trace sweep can copy repo-root
 // plugins/ (authoring sources/tests), dist/ and dist-personal/ (previous builds), and the development Electron
@@ -105,7 +117,8 @@ buildPluginAuthoring({ root: ROOT, standalone: APP === STANDALONE ? true : APP }
 // tests/ (security follow-up 2, 0.9.0): the repo test suite and its fixtures,
 // including a test TLS key. Only the root folder goes: the authoring bundle
 // keeps the tests of its example plugins on purpose.
-for (const [dir, extra] of [...["plugins", "dist", "dist-personal", "tests", path.join("node_modules", "electron")].map((e) => [APP, e]), [STANDALONE, path.join("node_modules", "electron")]]) {
+const serverBuildOnly = SERVER_PAYLOAD === APP ? [] : ["plugins", "tests", "dist"].map((e) => [SERVER_PAYLOAD, e]);
+for (const [dir, extra] of [...["plugins", "dist", "dist-personal", "tests", path.join("node_modules", "electron")].map((e) => [APP, e]), ...serverBuildOnly, [STANDALONE, path.join("node_modules", "electron")]]) {
 	const target = path.join(dir, extra);
 	if (exists(target)) {
 		fs.rmSync(target, { recursive: true, force: true });
@@ -116,14 +129,14 @@ for (const [dir, extra] of [...["plugins", "dist", "dist-personal", "tests", pat
 // 3) Sanity: the runtime-read prompt assets must be present (the teacher
 //    agent reads them from disk at request time).
 for (const asset of [
-	path.join("scripts", "plugin-loader.cjs"),
-	path.join("public", "plugin-loader.js"),
-	path.join("src", "agent", "system-prompt.md"),
-	path.join("src", "agent", "prompts", "teacher", "20-teaching.md"),
-	path.join("src", "agent", "prompts", "side-chat", "00-base.md"),
-	path.join("src", "agent", "prompts", "side-chat", "90-style.md"),
+	path.join(SERVER_PAYLOAD, LOADER),
+	path.join(APP, "public", "plugin-loader.js"),
+	path.join(SERVER_PAYLOAD, "src", "agent", "system-prompt.md"),
+	path.join(SERVER_PAYLOAD, "src", "agent", "prompts", "teacher", "20-teaching.md"),
+	path.join(SERVER_PAYLOAD, "src", "agent", "prompts", "side-chat", "00-base.md"),
+	path.join(SERVER_PAYLOAD, "src", "agent", "prompts", "side-chat", "90-style.md"),
 ]) {
-	if (!exists(path.join(APP, asset))) {
+	if (!exists(asset)) {
 		console.error(`[build-server] prompt asset missing from the trace: ${asset}`);
 		process.exit(1);
 	}

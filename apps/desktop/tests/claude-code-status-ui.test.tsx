@@ -6,8 +6,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { parseHTML } from "linkedom";
 import { ClaudeCodeInstallationStatus, claudeCodeStatusLabel } from "../components/settings/claude-code-status.tsx";
-import { ConnectionRow } from "../components/settings/connection-controls.tsx";
-import { useModelCatalog } from "../components/model-catalog.ts";
+import { ConnectionRow } from "@orbitutor/ui/components/settings/connection-controls.tsx";
+import { useModelCatalog } from "@orbitutor/ui/components/model-catalog.ts";
 import type { ClaudeCodeStatus } from "@orbitutor/core/contracts/claude-code";
 
 const dom = parseHTML("<html><body></body></html>");

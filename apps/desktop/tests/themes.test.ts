@@ -94,7 +94,7 @@ function cssBlock(css: string, selector: string): Map<string, string> {
 
 describe("themeVars — the adapter", () => {
 	it("Default reproduces app/globals.css's literals exactly", () => {
-		const css = fs.readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+		const css = fs.readFileSync(new URL("../../../packages/ui/src/styles.css", import.meta.url), "utf8");
 		const block = cssBlock(css, ":root,\n.dark");
 		for (const [token, value] of Object.entries(themeVars(DEFAULT_THEME.colors, "dark", DEFAULT_THEME.buttons))) {
 			assert.equal(block.get(token), value, token);
@@ -203,7 +203,7 @@ describe("graph edges", () => {
 		for (const t of BUILTIN_THEMES) {
 			assert.equal(themeVars(t.colors, t.mode)["--muted-foreground"], t.colors.textMuted, t.id);
 		}
-		const view = fs.readFileSync(new URL("../components/graph-view.tsx", import.meta.url), "utf8");
+		const view = fs.readFileSync(new URL("../../../packages/ui/src/components/graph-view.tsx", import.meta.url), "utf8");
 		assert.match(view, /edge: tokenHex\("--muted-foreground"\)/);
 	});
 });

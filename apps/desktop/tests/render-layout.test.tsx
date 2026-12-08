@@ -18,8 +18,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 const TMP_DATA = fs.mkdtempSync(path.join(os.tmpdir(), "lh-layout-theme-"));
 process.env.LH_DATA_DIR = TMP_DATA;
 
-const { readThemeBoot, writeSettingsRecord, themeStore } = await import("../src/server/index.ts");
-const { AnsweredCard } = await import("../components/answered-card.tsx");
+const { readThemeBoot, writeSettingsRecord, themeStore } = await import("@orbitutor/server/server/index.ts");
+const { AnsweredCard } = await import("@orbitutor/ui/components/answered-card.tsx");
 
 after(() => fs.rmSync(TMP_DATA, { recursive: true, force: true }));
 

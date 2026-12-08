@@ -4,12 +4,13 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { after, beforeEach, describe, it } from "node:test";
 import React from "react";
-import { renderWithInteractionLayers as renderToStaticMarkup } from "./interaction-layer-render.tsx";
+import { renderWithInteractionLayers as renderToStaticMarkup } from "@orbitutor/ui/testing/interaction-layer-render.tsx";
 import { createCanvas } from "@napi-rs/canvas";
 import { createFauxCore } from "@earendil-works/pi-ai";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import type { ChatStore, JobStore } from "@orbitutor/core/ports";
-import type { FileAccessPolicy } from "../src/agent/tools/file-access.ts";
+import type { FileAccessPolicy } from "@orbitutor/server/agent/tools/file-access.ts";
+import { FIXTURES_DIR } from "@orbitutor/server/testing/fixtures.ts";
 
 (globalThis as Record<string, unknown>).React = React;
 const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "lh-folder-access-")));
@@ -38,28 +39,28 @@ await write(path.join(root, "private", "logs", "main.log"), "ordinary applicatio
 const png = createCanvas(2, 2).toBuffer("image/png");
 await write(path.join(a, "image.png"), png);
 await write(path.join(outside, "image.png"), png);
-await fs.copyFile(path.join(import.meta.dirname, "fixtures", "sample-3page.pdf"), path.join(a, "sample.pdf"));
+await fs.copyFile(path.join(FIXTURES_DIR, "sample-3page.pdf"), path.join(a, "sample.pdf"));
 await fs.copyFile(path.join(a, "sample.pdf"), path.join(outside, "sample.pdf"));
 const dirLink = async (target: string, alias: string) => fs.symlink(target, alias, process.platform === "win32" ? "junction" : "dir");
 await dirLink(outside, path.join(a, "escape"));
 await dirLink(a, path.join(root, "alias-a"));
 await dirLink(b, path.join(a, "other-root"));
 
-const { guardSourcePath, isWithin, resolvePolicy, setFileAccessPolicy } = await import("../src/agent/tools/file-access.ts");
-const { resolveSourcePath, sourceSearchRoots, walkFiles, WALK_TIMEOUT_MS } = await import("../src/agent/tools/fs-shared.ts");
-const { readTool, createReadTool } = await import("../src/agent/tools/read.ts");
-const { lsTool } = await import("../src/agent/tools/ls.ts");
-const { findTool } = await import("../src/agent/tools/find.ts");
-const { grepTool } = await import("../src/agent/tools/grep.ts");
-const { runPdfReaderAgent } = await import("../src/agent/subagents/pdf-reader.ts");
-const { createShowImageTool } = await import("../src/agent/tools/show-image.ts");
-const { loadLearnerImage } = await import("../src/agent/tools/learner-image.ts");
-const { createProberTools, createTeacherTools } = await import("../src/agent/tools.ts");
-const { practiceTools } = await import("../src/agent/tools/practice.ts");
-const { parseAgentSettingsBody } = await import("../src/server/settings-body.ts");
+const { guardSourcePath, isWithin, resolvePolicy, setFileAccessPolicy } = await import("@orbitutor/server/agent/tools/file-access.ts");
+const { resolveSourcePath, sourceSearchRoots, walkFiles, WALK_TIMEOUT_MS } = await import("@orbitutor/server/agent/tools/fs-shared.ts");
+const { readTool, createReadTool } = await import("@orbitutor/server/agent/tools/read.ts");
+const { lsTool } = await import("@orbitutor/server/agent/tools/ls.ts");
+const { findTool } = await import("@orbitutor/server/agent/tools/find.ts");
+const { grepTool } = await import("@orbitutor/server/agent/tools/grep.ts");
+const { runPdfReaderAgent } = await import("@orbitutor/server/agent/subagents/pdf-reader.ts");
+const { createShowImageTool } = await import("@orbitutor/server/agent/tools/show-image.ts");
+const { loadLearnerImage } = await import("@orbitutor/server/agent/tools/learner-image.ts");
+const { createProberTools, createTeacherTools } = await import("@orbitutor/server/agent/tools.ts");
+const { practiceTools } = await import("@orbitutor/server/agent/tools/practice.ts");
+const { parseAgentSettingsBody } = await import("@orbitutor/server/server/settings-body.ts");
 const { sanitizeUserSettings } = await import("@orbitutor/core/settings");
-const { expandFolder } = await import("../src/server/file-access.ts");
-const { AgentSection, composeAddFolder, composeRemoveFolder, composeFileRestriction, isFolderEntry } = await import("../components/settings/agent-section.tsx");
+const { expandFolder } = await import("@orbitutor/server/server/file-access.ts");
+const { AgentSection, composeAddFolder, composeRemoveFolder, composeFileRestriction, isFolderEntry } = await import("@orbitutor/ui/components/settings/agent-section.tsx");
 let policy: FileAccessPolicy = { restricted: false, folders: [] };
 beforeEach(() => { policy = { restricted: false, folders: [] }; setFileAccessPolicy(() => policy); });
 after(async () => {
@@ -240,10 +241,10 @@ describe("live policy and all learner-source surfaces", () => {
 		assert.equal((await readTool.execute!("x", { path: path.join(a, "image.png") })).content[1]?.type, "image");
 	});
 	it("queued PDF/annotation starts use fresh permissions, preserving raw inputs and replay IDs", async () => {
-		const { chatStore } = await import("../src/store/chats.ts");
-		const { jobStore } = await import("../src/store/jobs.ts");
-		const { jobTools } = await import("../src/agent/tools/jobs.ts");
-		const { createJobRunner } = await import("../src/agent/subagents/runner.ts");
+		const { chatStore } = await import("@orbitutor/server/store/chats.ts");
+		const { jobStore } = await import("@orbitutor/server/store/jobs.ts");
+		const { jobTools } = await import("@orbitutor/server/agent/tools/jobs.ts");
+		const { createJobRunner } = await import("@orbitutor/server/agent/subagents/runner.ts");
 		const faux = createFauxCore({ tokenSize: { min: 64, max: 64 } });
 		let calls = 0;
 		const engine = { model: faux.getModel(), streamFn: (() => { calls++; throw new Error("must not call model"); }) as typeof faux.streamSimple };
@@ -276,7 +277,7 @@ describe("live policy and all learner-source surfaces", () => {
 	});
 	it("the researcher's job-scoped PDF tools retain their own independent boundary", async () => {
 		policy = { restricted: true, folders: [] };
-		const { createPdfReadTools } = await import("../src/agent/tools/pdf-read.ts");
+		const { createPdfReadTools } = await import("@orbitutor/server/agent/tools/pdf-read.ts");
 		const tools = createPdfReadTools(outside);
 		assert.match(await text(tools.pdf_info!, { path: path.join(outside, "sample.pdf") }), /"page_count":\s*3/);
 		assert.match(await text(tools.pdf_info!, { path: path.join(a, "sample.pdf") }), /path must stay inside this job/);

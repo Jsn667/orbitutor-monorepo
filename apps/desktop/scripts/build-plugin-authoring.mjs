@@ -16,6 +16,11 @@ export const AUTHORING_PROJECTS = ["flashcards", "coding-questions", "drawing-pa
 const PROJECT_FILES = [".gitignore", "README.md", "LICENSE", "THIRD-PARTY.md", "FSRS-LICENSE.txt", "manifest.json", "package.json", "package-lock.json", "tsconfig.json"];
 const PROJECT_DIRECTORIES = ["src", "scripts", "tests", "licenses"];
 export const AUTHORING_ZIP = "orbitutor-plugins.zip";
+// In the repo, the skill and the plugin READMEs (packages/server) link to
+// the desktop's docs and examples; in the skill bundle those sit at its root.
+const REPO_DOCS = "../../../../apps/desktop/docs/", REPO_EXAMPLES = "../../../../apps/desktop/examples/";
+/** A plugin README as the bundle ships it: its repo links point at the bundle's docs/. */
+export const bundledPluginReadme = (text) => text.replaceAll(REPO_DOCS, "../../docs/").replaceAll(REPO_EXAMPLES, "../../examples/");
 
 /** Admit every component below the intended source root before dereferencing it.
  * Final-component checks alone miss linked parent directories. */
@@ -99,8 +104,9 @@ function ownedOutput(root, destination) {
 	}
 }
 
-export function buildPluginAuthoring({ root = path.resolve(import.meta.dirname, ".."), standalone = false } = {}) {
+export function buildPluginAuthoring({ root = path.resolve(import.meta.dirname, ".."), server = root, standalone = false } = {}) {
 	// standalone: true = the payload root; a path = the app folder inside the payload (monorepo layout, scripts/build-server.mjs).
+	// server: the folder holding plugins/, skills/ and scripts/build-plugin-types.mjs (@orbitutor/server); the app root in single-folder fixtures.
 	const base = typeof standalone === "string" ? standalone : standalone ? path.join(root, ".next", "standalone") : root;
 	const directory = path.join(base, standalone ? "plugin-authoring" : "dist/plugin-authoring");
 	const publicDirectory = path.join(base, "public", "plugin-authoring");
@@ -123,15 +129,16 @@ export function buildPluginAuthoring({ root = path.resolve(import.meta.dirname, 
 		}
 		// Export canonical source references, never local builds, SDKs, dependencies or learner data.
 		for (const id of AUTHORING_PROJECTS) {
-			const source = sourcePath(root, path.join(root, "plugins", id), "directory"), destination = path.join(stage, "plugins", id);
-			for (const filename of PROJECT_FILES) if (fs.lstatSync(path.join(source, filename), { throwIfNoEntry: false })) copyFile(root, path.join(source, filename), path.join(destination, filename));
-			for (const dirname of PROJECT_DIRECTORIES) if (fs.lstatSync(path.join(source, dirname), { throwIfNoEntry: false })) copyDirectory(root, path.join(source, dirname), path.join(destination, dirname));
+			const source = sourcePath(server, path.join(server, "plugins", id), "directory"), destination = path.join(stage, "plugins", id);
+			for (const filename of PROJECT_FILES) if (fs.lstatSync(path.join(source, filename), { throwIfNoEntry: false })) copyFile(server, path.join(source, filename), path.join(destination, filename));
+			for (const dirname of PROJECT_DIRECTORIES) if (fs.lstatSync(path.join(source, dirname), { throwIfNoEntry: false })) copyDirectory(server, path.join(source, dirname), path.join(destination, dirname));
 			for (const filename of ["README.md", "LICENSE", "manifest.json", "package.json", "package-lock.json"]) sourcePath(stage, path.join(destination, filename), "file");
+			fs.writeFileSync(path.join(destination, "README.md"), bundledPluginReadme(fs.readFileSync(path.join(destination, "README.md"), "utf8")));
 		}
-		const skill = fs.readFileSync(sourcePath(root, path.join(root, "skills", "orbitutor-plugins", "SKILL.md"), "file"), "utf8").replaceAll("../../docs/", "./docs/").replaceAll("../../examples/", "./examples/");
+		const skill = fs.readFileSync(sourcePath(server, path.join(server, "skills", "orbitutor-plugins", "SKILL.md"), "file"), "utf8").replaceAll(REPO_DOCS, "./docs/").replaceAll(REPO_EXAMPLES, "./examples/");
 		fs.writeFileSync(path.join(stage, "SKILL.md"), skill);
-		copyFile(root, path.join(root, "skills", "orbitutor-plugins", "README.md"), path.join(stage, "README.md"));
-		const types = spawnSync(process.execPath, [sourcePath(root, path.join(root, "scripts", "build-plugin-types.mjs"), "file"), path.join(stage, "types")], { cwd: root, stdio: "inherit" });
+		copyFile(server, path.join(server, "skills", "orbitutor-plugins", "README.md"), path.join(stage, "README.md"));
+		const types = spawnSync(process.execPath, [sourcePath(server, path.join(server, "scripts", "build-plugin-types.mjs"), "file"), path.join(stage, "types")], { cwd: server, stdio: "inherit" });
 		if (types.error || types.status !== 0) throw Error(`Authoring API declaration emission failed: ${types.error ?? types.status}`);
 		const reference = spawnSync(process.execPath, [sourcePath(root, path.join(root, "scripts", "build-plugin-api-reference.mjs"), "file"), path.join(stage, "types"), path.join(stage, "docs", "plugin-api")], { cwd: root, stdio: "inherit" });
 		if (reference.error || reference.status !== 0) throw Error(`Authoring API reference generation failed: ${reference.error ?? reference.status}`);
@@ -153,5 +160,5 @@ export function buildPluginAuthoring({ root = path.resolve(import.meta.dirname, 
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
 	if (process.argv.slice(2).some(argument => argument !== "--standalone")) throw Error("Usage: node scripts/build-plugin-authoring.mjs [--standalone]");
-	buildPluginAuthoring({ standalone: process.argv.includes("--standalone") });
+	buildPluginAuthoring({ server: path.resolve(import.meta.dirname, "..", "..", "..", "packages", "server"), standalone: process.argv.includes("--standalone") });
 }

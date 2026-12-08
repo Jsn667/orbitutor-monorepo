@@ -1,6 +1,6 @@
 /** Child-process fixture: owned profile only; every upstream fetch is synthetic. */
 import fs from "node:fs";
-import { AUTH_FILE, SETTINGS_FILE } from "../../config.ts";
+import { AUTH_FILE, SETTINGS_FILE } from "@orbitutor/server/config.ts";
 const [mode, action = "key", fault = "none"] = process.argv.slice(2);
 const requests: { url: string; authorization: string | null }[] = [];
 globalThis.fetch = async (url, init) => {
@@ -27,9 +27,9 @@ fs.readFileSync = ((...args: Parameters<typeof read>) => {
 	if (args[0] === AUTH_FILE && fault === "unreadable") throw Object.assign(new Error("fixture unreadable auth"), { code: "EACCES" });
 	return read(...args);
 }) as typeof read;
-await import("../../src/server/keys.ts");
+await import("@orbitutor/server/server/keys.ts");
 if (mode === "inspect") {
-	const { piModels, piEngineForSpec } = await import("../../src/agent/models.ts");
+	const { piModels, piEngineForSpec } = await import("@orbitutor/server/agent/models.ts");
 	const { normalizeContext } = await import("@earendil-works/pi-ai");
 	const enabled = Boolean(piModels().getProvider("custom"));
 	let reason: string | undefined;
@@ -37,7 +37,7 @@ if (mode === "inspect") {
 		const engine = piEngineForSpec({ provider: "custom", id: "m" });
 		reason = (await engine.streamFn(engine.model, normalizeContext({ messages: [{ role: "user", content: "fixture", timestamp: 0 }] }), {}).result()).stopReason;
 	} catch { reason = "refused"; }
-	const { keyStatuses } = await import("../../src/server/keys.ts");
+	const { keyStatuses } = await import("@orbitutor/server/server/keys.ts");
 	console.log(JSON.stringify({ enabled, reason, requests, statusIds: keyStatuses().map(row => row.id), metadataInEnv: process.env.__learnharness_custom_provider_binding !== undefined }));
 } else {
 	const route = await import("../../app/api/custom-provider/route.ts");

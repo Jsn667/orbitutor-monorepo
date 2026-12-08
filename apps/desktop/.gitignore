@@ -17,6 +17,12 @@ dist/
 dist-personal/
 # Generated offline authoring-skill download (dev/build preparation).
 /public/plugin-authoring/
+# Shared static files copied from packages/ui/public before dev/build
+# (packages/ui/scripts/sync-public.mjs); the source of truth is packages/ui/public.
+/public/fonts/
+/public/plugin-loader.js
+/public/siwc/
+/public/worklets/
 
 # Generated app-owned plugin packages and transactional staging.
 /core-plugins/

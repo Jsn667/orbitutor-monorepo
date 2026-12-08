@@ -6,6 +6,7 @@ interface Runtime {
 	request?: <T>(channel: SubscriptionRuntimeChannel, op: string, fields: Record<string, unknown>) => Promise<T>;
 	listeners: Map<SubscriptionRuntimeChannel, Set<(packet: SubscriptionRuntimePacket) => void>>;
 }
+import { capabilityOn } from "@orbitutor/server/capabilities.ts";
 const KEY = Symbol.for("lh.webSubscriptionRuntime");
 function runtime(): Runtime {
 	const global = globalThis as typeof globalThis & { [KEY]?: Runtime };
@@ -13,6 +14,9 @@ function runtime(): Runtime {
 }
 export function configureWebSubscriptionRuntime(request: NonNullable<Runtime["request"]>): void { runtime().request = request; }
 export function webSubscriptionsEnabled(): boolean {
+	// The machine-local file owner never serves the web app (WS7): ChatGPT is
+	// "coming soon" there, Copilot and xAI are out of v1.
+	if (!capabilityOn("chatgptSubscription") && !capabilityOn("copilotSubscription") && !capabilityOn("xaiSubscription")) return false;
 	return process.env.LH_DESKTOP_SERVER !== "1" && !process.env.LH_DESKTOP_API_SECRET && !!runtime().request;
 }
 export function onWebSubscriptionPacket(channel: SubscriptionRuntimeChannel, listener: (packet: SubscriptionRuntimePacket) => void): void {

@@ -1,9 +1,9 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CLAUDE_CODE_MINIMUM_VERSION, type ClaudeCodeStatus, type UserSettings } from "@orbitutor/core";
-import { notifySettingsSaved, useSettingsSaved } from "@/components/settings-signal";
-import { Button } from "@/components/ui/button";
-import { Toggle } from "./controls";
+import { notifySettingsSaved, useSettingsSaved } from "@orbitutor/ui/components/settings-signal.ts";
+import { Button } from "@orbitutor/ui/components/ui/button.tsx";
+import { Toggle } from "@orbitutor/ui/components/settings/controls.tsx";
 
 export function claudeCodeStatusLabel(status: ClaudeCodeStatus | null): string {
 	switch (status?.state) {

@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
+import { subscriptionRequestOrigin } from "@orbitutor/server/server/request-origin.ts";
 
 /** Browser-only mode: `next dev` / `next start` without the desktop shell's
  * per-launch secret. */
@@ -24,19 +25,6 @@ export function desktopAPIAuthorized(
 	return actual.length === wanted.length && timingSafeEqual(actual, wanted);
 }
 
-/** Same-origin browser controls, not user authentication. Web/dev deliberately
- * retains the existing shared-server/API-key trust model. Never trust forwarded
- * origins or add CORS grants here. A public deployment needs its own access gate. */
-export function subscriptionRequestOrigin(request: Request): string | undefined {
-	try {
-		const url = new URL(request.url);
-		const host = request.headers.get("host") ?? url.host;
-		const addressed = new URL(`${url.protocol}//${host}`);
-		if (!["http:", "https:"].includes(addressed.protocol) || addressed.username || addressed.password || addressed.pathname !== "/" || addressed.search || addressed.hash) return;
-		return addressed.origin;
-	} catch { return; }
-}
-
 /** DNS rebinding needs an attacker-owned DNS name, so localhost names and IP
  * literals are always safe. Any other name must be listed in LH_ALLOWED_HOSTS
  * (comma-separated, case-insensitive, port ignored). */
@@ -54,9 +42,12 @@ export function browserHostAllowed(host: string | null, env: Record<string, stri
 	return allowed.includes(hostname);
 }
 
-/** Shared by Proxy and the streamed document route that deliberately bypasses
- * Proxy's truncated body clone. Check before any route-specific work. */
-export function apiRequestRefusal(request: Request, env: Record<string, string | undefined> = process.env): string | undefined {
+type Env = Record<string, string | undefined>;
+
+/** The desktop API policy (configureApiRequestPolicy, installed by
+ * installDesktopBasics; Proxy applies it to every /api request): the trusted
+ * window's capability, or the browser-only Host and cross-site checks. */
+export function desktopApiRequestRefusal(request: Request, env: Env = process.env): string | undefined {
 	if (browserOnlyMode(env)) return browserAPIRefusal(request, env);
 	if (!desktopAPIAuthorized(request.headers, env)) return "Desktop API access requires the trusted OrbiTutor window.";
 }
@@ -76,4 +67,12 @@ export function browserAPIRefusal(request: Request, env: Record<string, string |
 	if ((site !== null && site !== "same-origin") || (origin !== null && origin !== subscriptionRequestOrigin(request))) {
 		return "Cross-site requests to the OrbiTutor API are not allowed.";
 	}
+}
+
+/** For the shared routes with a same-origin rule (the custom endpoint
+ * editor; configureApiTrustedClient, installed by installDesktopBasics): when
+ * the desktop shell launched this server, its window capability decides. */
+export function desktopTrustedClient(request: Request, env: Env = process.env): boolean | undefined {
+	const desktop = env.LH_DESKTOP_SERVER === "1" || Boolean(env.LH_DESKTOP_API_SECRET);
+	return desktop ? desktopAPIAuthorized(request.headers, env) : undefined;
 }

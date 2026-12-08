@@ -1,13 +1,12 @@
 "use client";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { NATIVE_SUBSCRIPTIONS, type NativeSubscriptionProviderId, type NativeSubscriptionStatus } from "@orbitutor/core";
-import { Button } from "@/components/ui/button";
-import { notifySettingsSaved } from "@/components/settings-signal";
-import { ConnectionDialog, ConnectionFooter, ConnectionRow } from "./connection-controls";
-import { ChatGPTConnection } from "./chatgpt-connection";
-import { Toggle } from "./controls";
-import { useNativeSubscriptionBridge } from "./subscription-client";
-import type { CloseOutcome } from "@/components/interaction-layers";
+import { Button } from "@orbitutor/ui/components/ui/button.tsx";
+import { notifySettingsSaved } from "@orbitutor/ui/components/settings-signal.ts";
+import { ConnectionDialog, ConnectionFooter, ConnectionRow } from "@orbitutor/ui/components/settings/connection-controls.tsx";
+import { Toggle } from "@orbitutor/ui/components/settings/controls.tsx";
+import { useNativeSubscriptionBridge } from "./subscription-client.ts";
+import type { CloseOutcome } from "@orbitutor/ui/components/interaction-layers.tsx";
 
 export const COPILOT_POLICY_NOTICE = "Pi's native Copilot sign-in may enable additional models whose policy is not yet configured. Models explicitly disabled by policy are not enabled. Organization restrictions still apply.";
 export const SUBSCRIPTION_BACKGROUND_HINT = "Allow OrbiTutor helper agents and automatic follow-ups to use this connection.";
@@ -128,12 +127,6 @@ export function NativeSubscriptionConnection({ providerId, labelClassName }: { p
 		<ConnectionRow label={descriptor.label} labelClassName={labelClassName} action={status.connectionId ? "Manage…" : "Connect"} disabled={ui.busy || !status.available || ui.statuses.some((s) => s.pending)} onAction={() => ui.open(providerId)} />
 		{status.error && <p role="alert" className="text-xs text-error">{status.error}</p>}
 	</div>;
-}
-export function SubscriptionConnections({ setup = false }: { setup?: boolean }) {
-	// Providers uses ordinary settings-label typography. The setup surface
-	// keeps its existing compact labels; dialogs and actions are untouched.
-	const labelClassName = setup ? undefined : "font-prose text-(length:--lh-prose-size) text-foreground";
-	return <div className="space-y-3" data-testid="subscription-connections"><ChatGPTConnection setup={setup} labelClassName={labelClassName} />{NATIVE_SUBSCRIPTIONS.map((p) => <NativeSubscriptionConnection key={p.providerId} providerId={p.providerId} labelClassName={labelClassName} />)}</div>;
 }
 export function NativeSubscriptionBackgroundAccess({ provider }: { provider: string | undefined }) {
 	const ui = useContext(Context), descriptor = NATIVE_SUBSCRIPTIONS.find((p) => p.logicalId === provider);

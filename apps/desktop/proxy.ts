@@ -1,11 +1,17 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { apiRequestRefusal } from "./src/server/desktop-access.ts";
+import { apiRequestRefusal } from "@orbitutor/server/server/api-request-policy.ts";
+
+function isApi(pathname: string): boolean {
+	return pathname === "/api" || pathname.startsWith("/api/");
+}
 
 /** Protects API methods, including SSE and spending/settings routes. The one
  * streamed document route enforces the identical all-method request policy
  * inside its handler, avoiding Next's silently truncated Proxy body clone.
- * No public callback or worker bypass: legitimate self-HTTP still needs the capability. */
-export function proxy(request: NextRequest) {
+ * No public callback or worker bypass: legitimate self-HTTP still needs the capability.
+ * Anything else (the matcher covers /api only) passes straight through. */
+export function proxy(request: NextRequest): NextResponse {
+	if (!isApi(request.nextUrl.pathname)) return NextResponse.next();
 	const refusal = apiRequestRefusal(request);
 	if (refusal) {
 		return NextResponse.json(

@@ -1,6 +1,9 @@
-# CI for the OrbiTutor monorepo. On pull requests, each app's jobs run when
-# its folder, the shared core (packages/core) or the root workspace files
-# change, and Turborepo runs tasks only for affected packages (--affected).
+# CI for the OrbiTutor monorepo. On pull requests, each job runs when the
+# workspaces it checks change: its app's folder, the shared app layer it
+# builds on (packages/server, packages/ui), the shared core (packages/core)
+# or the root workspace files. A desktop-only change skips the web jobs and
+# a web-only change skips the desktop jobs; a change to packages/* runs
+# both. Turborepo then runs tasks only for affected packages (--affected).
 # On main and manual runs, every job and task runs. Checks run through
 # Turborepo (turbo.json), with its local cache kept between runs. Every job
 # installs through .github/actions/setup-deps (npm ci with npm's download cache).
@@ -32,7 +35,9 @@ jobs:
     timeout-minutes: 5
     outputs:
       core: ${{ steps.filter.outputs.core }}
+      packages: ${{ steps.filter.outputs.packages }}
       desktop: ${{ steps.filter.outputs.desktop }}
+      web: ${{ steps.filter.outputs.web }}
       mobile: ${{ steps.filter.outputs.mobile }}
       parity: ${{ steps.filter.outputs.parity }}
       website: ${{ steps.filter.outputs.website }}
@@ -52,9 +57,24 @@ jobs:
               - ".github/actions/**"
             core:
               - *shared
+            # The shared app layer both apps build on.
+            app-layer: &app-layer
+              - "packages/server/**"
+              - "packages/ui/**"
+            packages:
+              - *shared
+              - *app-layer
             desktop:
               - *shared
+              - *app-layer
               - "apps/desktop/**"
+            # The web app, its image (apps/web/Dockerfile, fly.toml) and its
+            # deploy workflow.
+            web:
+              - *shared
+              - *app-layer
+              - "apps/web/**"
+              - ".github/workflows/hosted.yml"
             mobile:
               - *shared
               - "apps/mobile/**"
@@ -62,6 +82,7 @@ jobs:
             # run the desktop's code, the desktop's fixtures, its server.
             parity:
               - *shared
+              - *app-layer
               - "apps/desktop/**"
               - "apps/mobile/**"
               - "packages/mobile-desktop-parity/**"
@@ -90,6 +111,55 @@ jobs:
           key: turbo-${{ github.job }}-${{ runner.os }}-${{ github.sha }}
           restore-keys: turbo-${{ github.job }}-${{ runner.os }}-
       - run: npx turbo run typecheck --filter=@orbitutor/core $TURBO_AFFECTED
+
+  # The shared app layer (packages/server, packages/ui) that both apps
+  # build on: its own typecheck, lint and tests, once, whichever app the
+  # change is for. Server tests split across runners like the desktop's.
+  packages:
+    name: Shared packages ${{ matrix.name }}
+    needs: changes
+    if: needs.changes.outputs.packages == 'true' || github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: typecheck, lint
+            id: checks
+            tasks: typecheck lint
+            filter: --filter=@orbitutor/server --filter=@orbitutor/ui
+          - name: ui test
+            id: ui-test
+            tasks: test
+            filter: --filter=@orbitutor/ui
+          # node --test-shard (packages/server/package.json reads TEST_SHARD).
+          - name: server test 1/2
+            id: test-1
+            tasks: test
+            filter: --filter=@orbitutor/server
+            shard: 1/2
+          - name: server test 2/2
+            id: test-2
+            tasks: test
+            filter: --filter=@orbitutor/server
+            shard: 2/2
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      # Full history (without file contents) so --affected can diff against the base.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/setup-deps
+      - uses: actions/cache@v4
+        with:
+          path: .turbo/cache
+          key: turbo-${{ github.job }}-${{ matrix.id }}-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ github.job }}-${{ matrix.id }}-${{ runner.os }}-
+      - run: npm run plugins:setup -w @orbitutor/server
+      - run: npx turbo run ${{ matrix.tasks }} ${{ matrix.filter }} $TURBO_AFFECTED
+        env:
+          TEST_SHARD: ${{ matrix.shard }}
 
   # Core is typechecked once, in its own job; the transit task in turbo.json
   # keeps core's sources in these tasks' cache keys without running it here.
@@ -186,8 +256,10 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-deps
       - run: npm run plugins:setup
+      # The renderers live in packages/server; Electron is the desktop's runtime.
       - name: Native renderer tests on this OS
         run: npx electron --import tsx --test tests/pdf-native-render.test.ts tests/pdf-ops.test.ts tests/svg-native-render.test.ts tests/browser-service.test.ts
+        working-directory: packages/server
         env:
           NODE_ENV: test
           ELECTRON_RUN_AS_NODE: "1"
@@ -229,6 +301,67 @@ jobs:
           name: plan-labels-${{ matrix.platform }}
           path: ${{ runner.temp }}/plan-labels
           if-no-files-found: ignore
+
+  # The web app (apps/web): typecheck and tests, the generated route mounts,
+  # then ONE e2e build (`build:e2e`) and the e2e harness self-tests on it
+  # (Postgres launcher, mock IdP, replay router, route classification, N
+  # instances of the build that change no tracked file). The full suites
+  # run before a deploy, in hosted.yml.
+  web:
+    name: Web typecheck, tests, e2e harness
+    needs: changes
+    if: needs.changes.outputs.web == 'true' || github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      # Full history (without file contents) so --affected can diff against the base.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/setup-deps
+        with:
+          skip-electron: "true"
+      - uses: actions/cache@v4
+        with:
+          path: .turbo/cache
+          key: turbo-${{ github.job }}-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ github.job }}-${{ runner.os }}-
+      # Postgres binaries (E2E_PG_BIN) for the throwaway clusters of the
+      # real-Postgres tests and the e2e harness, not a service.
+      - uses: ./.github/actions/setup-postgres
+      - run: npm run plugins:setup -w @orbitutor/server
+      - run: npx turbo run typecheck lint test --filter=@orbitutor/web $TURBO_AFFECTED
+      - run: npm run mount-routes:check -w @orbitutor/web
+      # Turbopack's build cache (next build, on by default since Next.js 16).
+      - uses: actions/cache@v4
+        with:
+          path: apps/web/.next-e2e/cache
+          key: next-build-e2e-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: next-build-e2e-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+      - run: npx turbo run build:e2e --filter=@orbitutor/web
+      - run: npm run e2e:harness -w @orbitutor/web
+
+  # The web app's image builds (no push, no secrets), so a broken
+  # apps/web/Dockerfile or payload fails here and not after the merge in
+  # hosted.yml.
+  web-image:
+    name: Web image build
+    needs: changes
+    if: needs.changes.outputs.web == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          platforms: linux/amd64
+          push: false
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,scope=web,mode=max
 
   # One runner for all four tasks: each takes well under a job's setup time.
   mobile:

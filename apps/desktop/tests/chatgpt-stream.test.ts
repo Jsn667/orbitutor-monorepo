@@ -5,10 +5,13 @@ import { Type } from "typebox";
 import * as fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { backgroundCaptureDir, backgroundCaptureStream, createBackgroundCapture } from "../src/agent/background-capture.ts";
-import { piModels, piEngineForSpec } from "../src/agent/models.ts";
+import { backgroundCaptureDir, backgroundCaptureStream, createBackgroundCapture } from "@orbitutor/server/agent/background-capture.ts";
+import { piModels, piEngineForSpec } from "@orbitutor/server/agent/models.ts";
 import { chatGPTAbortController, chatGPTModels, refreshChatGPTModels } from "../src/agent/chatgpt-bridge.ts";
 import { chatGPTHistory, chatGPTPayload } from "../src/agent/chatgpt-stream.ts";
+// The desktop boot installs the subscription connections (after LH_DATA_DIR is set).
+const { bootDesktop } = await import("../src/server/boot.ts");
+bootDesktop();
 
 const originalSend = Object.getOwnPropertyDescriptor(process, "send");
 const originalConnected = Object.getOwnPropertyDescriptor(process, "connected");
@@ -140,12 +143,12 @@ test("payload sanitizer omits unsupported fields and rejects unsupported hosted 
 });
 
 test("native identity/session/cache/fetch and awaited caller observers survive enforcement; terminal outcome exactly once", async () => {
-	const { APP_IDENTITY } = await import("../src/agent/models.ts");
+	const { appIdentity } = await import("@orbitutor/server/agent/models.ts");
 	const engine = piEngineForSpec({ provider: "chatgpt", id: model.id }, false);
 	let headers = new Headers(), payload: any, observed = 0, responses = 0, delegated = 0;
 	responseEvents = [complete()];
 	const stream = engine.streamFn(engine.model, context(), {
-		identity: APP_IDENTITY, sessionId: "exact-native-chat-session", timeoutMs: 12345,
+		identity: appIdentity(), sessionId: "exact-native-chat-session", timeoutMs: 12345,
 		headers: { "x-native-observer": "retained", "x-suppressed": null },
 		fetch: async (input, init) => { delegated++; const req = new Request(input, init); headers = req.headers; payload = JSON.parse(await req.text()); return new Response(`data: ${JSON.stringify(complete())}\n\n`, { headers: { "content-type": "text/event-stream" } }); },
 		onPayload: async (raw, native) => { await Promise.resolve(); assert.equal(native.provider, "openai"); return { ...raw as object, model: "not-the-selected-model", store: true, metadata: { forbidden: true } }; },
@@ -154,7 +157,7 @@ test("native identity/session/cache/fetch and awaited caller observers survive e
 	});
 	const events = []; for await (const event of stream) events.push(event);
 	assert.equal(delegated, 1); assert.equal(observed, 1); assert.equal(responses, 1);
-	assert.equal(headers.get("user-agent"), APP_IDENTITY.userAgent.custom);
+	assert.equal(headers.get("user-agent"), appIdentity().userAgent.custom);
 	assert.equal(headers.get("session-id"), "exact-native-chat-session");
 	assert.equal(headers.get("x-client-request-id"), "exact-native-chat-session");
 	assert.equal(headers.get("x-native-observer"), "retained"); assert.equal(headers.get("x-suppressed"), null);

@@ -51,7 +51,7 @@ it("refuses source and output links and writing over the input SDK", () => fixtu
 
 it("the committed reference covers every real SDK public type/member and exactly matches fresh generation", () => fixture(root => {
 	const sdk = path.join(root, "sdk");
-	const build = spawnSync(process.execPath, [path.resolve("scripts/build-plugin-types.mjs"), sdk], { encoding: "utf8" });
+	const build = spawnSync(process.execPath, [path.resolve("../../packages/server/scripts/build-plugin-types.mjs"), sdk], { encoding: "utf8" });
 	assert.equal(build.status, 0, build.stderr);
 	const reference = createPluginApiReference({ sdk });
 	// Independent export traversal and AST member inventory; do not rely on the generator's count.

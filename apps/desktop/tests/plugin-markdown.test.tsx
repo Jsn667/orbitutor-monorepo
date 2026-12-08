@@ -4,12 +4,12 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import { parseHTML } from "linkedom";
 import { createRoot } from "react-dom/client";
-import { createPluginUiStore, PluginUiHost } from "../components/plugin-ui-host.tsx";
-import { InteractionLayersProvider } from "../components/interaction-layers.tsx";
-import { installModalDom } from "./modal-dom.ts";
+import { createPluginUiStore, PluginUiHost } from "@orbitutor/ui/components/plugin-ui-host.tsx";
+import { InteractionLayersProvider } from "@orbitutor/ui/components/interaction-layers.tsx";
+import { installModalDom } from "@orbitutor/ui/testing/modal-dom.ts";
 import type { PluginUi } from "@orbitutor/core/plugin-ui";
-import { mountModelSolution } from "../plugins/coding-questions/src/solution-view.ts";
-import { mountSavedQuestion } from "../plugins/coding-questions/src/question-view.ts";
+import { mountModelSolution } from "../../../packages/server/plugins/coding-questions/src/solution-view.ts";
+import { mountSavedQuestion } from "../../../packages/server/plugins/coding-questions/src/question-view.ts";
 
 async function withHost(run: (fixture: {
 	ui: PluginUi;

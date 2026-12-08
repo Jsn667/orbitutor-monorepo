@@ -8,7 +8,12 @@ process.env.LH_DATA_DIR = scratch;
 process.env.LH_AUTH_FILE = path.join(scratch, "auth.json");
 fs.writeFileSync(process.env.LH_AUTH_FILE, "{}", { mode: 0o600 });
 process.env.OPENAI_API_KEY = "sk-fixture-not-used-for-generation";
-const { GET } = await import("../app/api/models/route.ts");
+// The desktop boot installs the subscription connections (after LH_DATA_DIR is set).
+const { bootDesktop } = await import("../src/server/boot.ts");
+bootDesktop();
+// As instrumentation.ts does: the web/dev owner installs the subscription runtime.
+await import("../src/server/web-subscriptions.ts");
+const { GET } = await import("@orbitutor/server/routes/models.ts");
 const { chatGPTRequest, chatGPTConnected, chatGPTModels } = await import("../src/agent/chatgpt-bridge.ts");
 after(() => fs.rmSync(scratch, { recursive: true, force: true }));
 

@@ -68,11 +68,33 @@ export type ServerEvent<K extends ServerEventType = ServerEventType> = {
 	[T in K]: { type: T } & ServerEvents[T];
 }[K];
 
-export type ServerEventListener = (event: ServerEvent) => void;
+/** What `emit` stamps on a notification besides its payload. `scope` is the
+ * value the configured scope resolver returned at emit time (see
+ * `configureEventScope`); it is absent when no resolver is configured or the
+ * resolver returned undefined. Kept out of the event object so the payload a
+ * consumer serializes never changes. */
+export interface EventMeta {
+	readonly scope?: string;
+}
+
+export type ServerEventListener = (event: ServerEvent, meta: EventMeta) => void;
+
+/** Returns the scope of the code that is emitting (for example the signed-in
+ * user of a multi-user server), or undefined when it has none. */
+export type EventScopeResolver = () => string | undefined;
+
+export interface SubscribeOptions {
+	/** Deliver only the events whose stamped scope passes this test. Omitted:
+	 * every event, scoped or not. */
+	scope?: (scope: string | undefined) => boolean;
+}
 
 interface LhEventsGlobal {
 	__lhEventBus?: Set<ServerEventListener>;
+	__lhEventScope?: EventScopeResolver;
 }
+
+const UNSCOPED: EventMeta = Object.freeze({});
 
 /** The shared listener set — globalThis-backed so every Next module entry
  *  (and every layer) sees ONE bus. Ephemeral by design: a process restart
@@ -82,24 +104,60 @@ function listeners(): Set<ServerEventListener> {
 	return (g.__lhEventBus ??= new Set());
 }
 
+/** Install (or, with undefined, remove) the resolver `emit` stamps each
+ * notification's scope from. globalThis-backed like the bus. Unconfigured
+ * (the desktop and the phone), no event carries a scope. */
+export function configureEventScope(resolver: EventScopeResolver | undefined): void {
+	const g = globalThis as typeof globalThis & LhEventsGlobal;
+	if (resolver) g.__lhEventScope = resolver;
+	else delete g.__lhEventScope;
+}
+
+/** The scope `emit` would stamp right now. A resolver that throws yields
+ * undefined: an unscoped event, which scope-filtered subscribers never get. */
+export function currentEventScope(): string | undefined {
+	const resolver = (globalThis as typeof globalThis & LhEventsGlobal).__lhEventScope;
+	if (!resolver) return undefined;
+	try {
+		const scope = resolver();
+		return typeof scope === "string" ? scope : undefined;
+	} catch (err) {
+		console.error("[events] scope resolver failed:", err);
+		return undefined;
+	}
+}
+
 /** Listen. Returns the unsubscribe function — the SSE route's cancel and
- *  any test cleanup call it; a dropped listener leaks nothing. */
-export function subscribe(listener: ServerEventListener): () => void {
+ *  any test cleanup call it; a dropped listener leaks nothing. With
+ *  `options.scope`, only events whose stamped scope passes the test reach
+ *  the listener. */
+export function subscribe(listener: ServerEventListener, options?: SubscribeOptions): () => void {
 	const set = listeners();
-	set.add(listener);
-	return () => set.delete(listener);
+	const accepts = options?.scope;
+	const entry: ServerEventListener = accepts
+		? (event, meta) => {
+			if (accepts(meta.scope)) listener(event, meta);
+		}
+		: listener;
+	set.add(entry);
+	return () => set.delete(entry);
 }
 
 /** Notify every listener. Zero subscribers is a no-op (no window open —
  *  the emission was for the stores' own bookkeeping anyway). One
  *  listener throwing must never break the others or the emitter: each
- *  call is isolated, the failure logged, the loop continues. */
+ *  call is isolated, the failure logged, the loop continues. The scope
+ *  is resolved once per emission and stamped on the listener's `meta`. */
 export function emit<K extends ServerEventType>(type: K, payload: ServerEvents[K]): void {
 	// Snapshot: a listener that unsubscribes (or subscribes) mid-emit must
 	// not mutate the set under iteration.
-	for (const listener of [...listeners()]) {
+	const subscribers = [...listeners()];
+	if (subscribers.length === 0) return;
+	const scope = currentEventScope();
+	const meta: EventMeta = scope === undefined ? UNSCOPED : Object.freeze({ scope });
+	for (const listener of subscribers) {
 		try {
-			listener({ type, ...payload } as ServerEvent);
+			listener({ type, ...payload } as ServerEvent, meta);
 		} catch (err) {
 			console.error(`[events] listener failed on ${type}:`, err);
 		}

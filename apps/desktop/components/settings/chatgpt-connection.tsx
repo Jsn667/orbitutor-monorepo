@@ -2,11 +2,11 @@
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { ChatGPTStatus } from "@orbitutor/core";
-import { ConnectionDialog, ConnectionFooter, ConnectionRow } from "./connection-controls";
-import { Button } from "@/components/ui/button";
-import { Toggle } from "./controls";
-import { useChatGPTBridge } from "./subscription-client";
-import type { CloseOutcome } from "@/components/interaction-layers";
+import { ConnectionDialog, ConnectionFooter, ConnectionRow } from "@orbitutor/ui/components/settings/connection-controls.tsx";
+import { Button } from "@orbitutor/ui/components/ui/button.tsx";
+import { Toggle } from "@orbitutor/ui/components/settings/controls.tsx";
+import { useChatGPTBridge } from "./subscription-client.ts";
+import type { CloseOutcome } from "@orbitutor/ui/components/interaction-layers.tsx";
 
 export const CHATGPT_NOTICE = "OrbiTutor stores your ChatGPT account details and credentials in an unencrypted local file on this device. When this connection is used, relevant conversation context, learning material, and tool results are sent directly to OpenAI. ChatGPT plan limits apply; any additional credits are authorized and managed in ChatGPT, not OrbiTutor.";
 export function chatGPTNotice(web = false): string { return web ? `${CHATGPT_NOTICE.replace("on this device", "on the machine running OrbiTutor")} Complete ChatGPT sign-in in a browser on that same machine.` : CHATGPT_NOTICE; }

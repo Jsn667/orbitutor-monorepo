@@ -3,13 +3,13 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { it, type TestContext } from "node:test";
-import { PluginFrontendManager } from "../components/plugin-manager.ts";
+import { PluginFrontendManager } from "@orbitutor/ui/components/plugin-manager.ts";
 import type { PluginFrontendContext } from "@orbitutor/core/plugins";
-import { createPluginHost } from "../src/server/plugin-host.ts";
-import { createPluginDocumentRoute, createPluginTransport } from "../src/server/plugin-transport.ts";
-import { createPluginDocumentConverter } from "../src/server/plugin-documents.ts";
-import { convertPdf } from "../src/agent/subagents/pdf-ops.ts";
-import { tinyPdf } from "./helpers/tiny-pdf.ts";
+import { createPluginHost } from "@orbitutor/server/server/plugin-host.ts";
+import { createPluginDocumentRoute, createPluginTransport } from "@orbitutor/server/server/plugin-transport.ts";
+import { createPluginDocumentConverter } from "@orbitutor/server/server/plugin-documents.ts";
+import { convertPdf } from "@orbitutor/server/agent/subagents/pdf-ops.ts";
+import { tinyPdf } from "@orbitutor/server/testing/helpers/tiny-pdf.ts";
 
 const tick = async () => { for (let i = 0; i < 16; i++) await Promise.resolve(); };
 function deferred<T>() {

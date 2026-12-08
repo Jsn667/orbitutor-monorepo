@@ -2,10 +2,10 @@ import React from "react";
 (globalThis as Record<string, unknown>).React = React;
 import assert from "node:assert/strict";
 import test from "node:test";
-import { renderWithInteractionLayers as renderToStaticMarkup } from "./interaction-layer-render.tsx";
-import { GraphCostControl } from "../components/graph-view.tsx";
+import { renderWithInteractionLayers as renderToStaticMarkup } from "@orbitutor/ui/testing/interaction-layer-render.tsx";
+import { GraphCostControl } from "@orbitutor/ui/components/graph-view.tsx";
 import { graphCostSummary } from "@orbitutor/core/cost-summary";
-import { callCost } from "../src/server/pricing.ts";
+import { callCost } from "@orbitutor/server/server/pricing.ts";
 import type { CallUsage, ExtractionRunUsage } from "@orbitutor/core/contracts";
 
 const usage = (over: Partial<CallUsage> = {}): CallUsage => ({ inputTokens: 1000, outputTokens: 100, cacheReadTokens: 0, cacheWriteTokens: 20_000, reasoningTokens: 0, ...over });

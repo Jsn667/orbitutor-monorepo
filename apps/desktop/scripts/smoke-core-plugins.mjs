@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { createHash } from "node:crypto";
-import { readCoreCatalog } from "./build-core-plugins.mjs";
+import { readCoreCatalog } from "../../../packages/server/scripts/build-core-plugins.mjs";
 
 function hashes(root) {
 	const result = {};
@@ -19,7 +19,10 @@ function hashes(root) {
 	walk(root); return result;
 }
 export async function verifyCorePlugins({ root, standalone, dataDirectory, url }) {
-	const ids = readCoreCatalog(root), code = path.join(standalone, "core-plugins"), before = hashes(code);
+	// The Core plugins ship in @orbitutor/server (packages/server), at the same
+	// repo-relative place in the payload as in the checkout.
+	const server = path.resolve(root, "..", "..", "packages", "server");
+	const ids = readCoreCatalog(server), code = path.join(standalone, "..", "..", "packages", "server", "core-plugins"), before = hashes(code);
 	const request = async (route, body) => {
 		const response = await fetch(`${url}${route}`, body === undefined ? undefined : { method: route === "/api/plugins" ? "POST" : "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 		const value = await response.json(); assert.equal(response.status, 200, JSON.stringify(value)); return value;

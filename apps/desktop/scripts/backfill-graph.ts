@@ -5,11 +5,19 @@
  *
  *   npx tsx --env-file=.env.local scripts/backfill-graph.ts
  */
-import { chatStore } from "../src/store/chats.ts";
-import { graphStore } from "../src/store/graph.ts";
-import { createExtractionPipeline } from "../src/agent/subagents/extraction.ts";
+// First: the desktop's folders (the stores read them while they load).
+import "../src/server/app-paths.ts";
+import { chatStore } from "@orbitutor/server/store/chats.ts";
+import { graphStore } from "@orbitutor/server/store/graph.ts";
+import { createExtractionPipeline } from "@orbitutor/server/agent/subagents/extraction.ts";
 import { getGraph } from "@orbitutor/core/graph";
-import { effectiveSettings } from "../src/server/stores.ts";
+import { effectiveSettings } from "@orbitutor/server/server/stores.ts";
+import { installDesktopBasics } from "../src/server/basics.ts";
+import { bootDesktop } from "../src/server/boot.ts";
+
+// The desktop's registrations into the shared packages (app info, providers).
+installDesktopBasics();
+bootDesktop();
 
 async function main() {
 	const only = process.argv[2]; // optional: extract just one chat id

@@ -15,6 +15,8 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "lh-phone-store-"));
 fs.cpSync(path.join(fork, "tests/fixtures/golden-data"), tmp, { recursive: true });
 // The data folder seam: set before any import that reads the config.
 process.env.LH_DATA_DIR = tmp;
+// The desktop's app identity, as its boot installs it.
+await (await import("./fork-app-info.mts")).configureForkAppInfo(fork);
 
 try {
 	const { chatStore } = await import(path.join(fork, "src/store/chats.ts"));

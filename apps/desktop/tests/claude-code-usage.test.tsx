@@ -2,15 +2,15 @@ import React from "react";
 (globalThis as Record<string, unknown>).React = React;
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { renderWithInteractionLayers as renderToStaticMarkup } from "./interaction-layer-render.tsx";
+import { renderWithInteractionLayers as renderToStaticMarkup } from "@orbitutor/ui/testing/interaction-layer-render.tsx";
 import { CLAUDE_CODE_MODELS } from "../src/agent/claude-code/provider.ts";
 import { isSubscriptionModel, sumSteps, type TurnUsage } from "@orbitutor/core";
 import { graphCostSummary } from "@orbitutor/core/cost-summary";
 import { accumulateJobUsage } from "@orbitutor/core/contracts/jobs";
-import { callCost, jobCost, sessionCost } from "../src/server/pricing.ts";
-import { toModelDto } from "../src/server/model-catalog.ts";
-import { ModelMenuList } from "../components/settings/model-menu.tsx";
-import { StatsBar } from "../components/stats-bar.tsx";
+import { callCost, jobCost, sessionCost } from "@orbitutor/server/server/pricing.ts";
+import { toModelDto } from "@orbitutor/server/server/model-catalog.ts";
+import { ModelMenuList } from "@orbitutor/ui/components/settings/model-menu.tsx";
+import { StatsBar } from "@orbitutor/ui/components/stats-bar.tsx";
 
 const step = { inputTokens: 1000, outputTokens: 100, cacheReadTokens: 50, cacheWriteTokens: 0, reasoningTokens: undefined };
 for (const model of CLAUDE_CODE_MODELS) test(`${model.id}: token usage is retained but dollars are unpriced, not free or subscription use`, () => {

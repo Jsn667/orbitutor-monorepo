@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { type Model } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
 import type { AgentEvent, AgentMessage } from "@earendil-works/pi-agent-core";
-import { piModels, piEngineForSpec, APP_IDENTITY } from "../src/agent/models.ts";
+import { piModels, piEngineForSpec, appIdentity } from "@orbitutor/server/agent/models.ts";
 import { refreshChatGPTModels, chatGPTScopeCurrent } from "../src/agent/chatgpt-bridge.ts";
 import { ChatGPTRequestCycle } from "../src/agent/chatgpt-request-cycle.ts";
-import { createTeacherAgent } from "../src/agent/teacher-agent.ts";
+import { createTeacherAgent } from "@orbitutor/server/agent/teacher-agent.ts";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -14,8 +14,11 @@ const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "lh-chatgpt-native-"));
 process.env.LH_DATA_DIR = path.join(scratch, "data");
 process.env.LH_AUTH_FILE = path.join(scratch, "auth.json");
 fs.writeFileSync(process.env.LH_AUTH_FILE, "{}");
-const { runPiTurn } = await import("../src/server/pi/ui-stream.ts");
-const { projectedContextTokens } = await import("../src/server/compaction.ts");
+// The desktop boot installs the subscription connections (after LH_DATA_DIR is set).
+const { bootDesktop } = await import("../src/server/boot.ts");
+bootDesktop();
+const { runPiTurn } = await import("@orbitutor/server/server/pi/ui-stream.ts");
+const { projectedContextTokens } = await import("@orbitutor/server/server/compaction.ts");
 import { newUserMessage, newNextMessage, newThinkingMessage, newAnswerResult, reconstructRequestCause, concludedByDismissalPair, type LhMessage } from "@orbitutor/core/native-messages";
 
 const originalSend = Object.getOwnPropertyDescriptor(process, "send");
@@ -48,7 +51,7 @@ before(() => {
   const request = new Request(input, init);
   assert.equal(request.url, "https://api.openai.com/v1/responses");
   assert.equal(request.headers.get("authorization"), "Bearer dummy-oauth-native");
-  assert.equal(request.headers.get("user-agent"), APP_IDENTITY.userAgent.custom);
+  assert.equal(request.headers.get("user-agent"), appIdentity().userAgent.custom);
   const body = JSON.parse(await request.text()); assert.equal(body.model, model.id); assert.equal(body.store, false);
   fetches++;
   if (cut === "afterFetch") { cut = "none"; revoke(); throw new Error("admitted local abort"); }
@@ -193,9 +196,9 @@ for (const phase of ["first", "internal"] as const) test(`actual ${phase}-cycle 
 for (const admission of ["accepted", "denied"] as const) test(`handler publishes side delivery only after native admission: ${admission}`, async () => {
  epoch++; revision++; background = true; cut = admission === "denied" ? "lease" : "none"; leases = []; fetches = 0; toolFirst = false;
  await refreshChatGPTModels([model]);
- const { chatStore } = await import("../src/store/chats.ts");
- const { handleChatInput } = await import("../src/server/chat-handler.ts");
- const { runningTurn } = await import("../src/server/turn-runs.ts");
+ const { chatStore } = await import("@orbitutor/server/store/chats.ts");
+ const { handleChatInput } = await import("@orbitutor/server/server/chat-handler.ts");
+ const { runningTurn } = await import("@orbitutor/server/server/turn-runs.ts");
  const { sideConversationEntries } = await import("@orbitutor/core/side-chat");
  const chat = chatStore.createChat(`Native side admission ${admission}`);
  chatStore.saveSettings(chat.id, { model: { provider: "chatgpt", id: model.id } });

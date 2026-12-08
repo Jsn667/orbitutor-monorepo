@@ -41,9 +41,9 @@ import { authEnvRecord } from "@orbitutor/core/auth-env";
 import { ClaudeLaunchError } from "../src/agent/claude-code/launch.ts";
 import { createClaudeCodeStreamFunction, toClaudeArgs, toEffort, type RunClaude } from "../src/agent/claude-code/stream.ts";
 import { toStreamJsonLine } from "../src/agent/claude-code/transcript.ts";
-import { runSubagent } from "../src/agent/subagents/pi-run.ts";
-import { runResearcherAgent } from "../src/agent/subagents/researcher.ts";
-import { configureWorkerRequestAdmission, createWorkerRequestScope, workerRequestStream } from "../src/agent/worker-request-admission.ts";
+import { runSubagent } from "@orbitutor/server/agent/subagents/pi-run.ts";
+import { runResearcherAgent } from "@orbitutor/server/agent/subagents/researcher.ts";
+import { configureWorkerRequestAdmission, createWorkerRequestScope, workerRequestStream } from "@orbitutor/server/agent/worker-request-admission.ts";
 
 const FAKE_CLAUDE = fileURLToPath(new URL("./fixtures/claude-code/fake-claude.mjs", import.meta.url));
 const FIXTURES = fileURLToPath(new URL("./fixtures/claude-code/", import.meta.url));
