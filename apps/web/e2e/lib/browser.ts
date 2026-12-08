@@ -9,7 +9,7 @@
  */
 import type { BrowserContext, Cookie, Page } from "@playwright/test";
 import { PAGES, SESSION_COOKIE, SIGN_IN_BUTTON } from "../contracts.ts";
-import type { MockOidc, MockUser } from "../stack/mock-oidc.ts";
+import type { MockOidc, MockUser } from "../../dev/mock-oidc.ts";
 import { signInSlot } from "./http-client.ts";
 
 export const CHAT_NEW_URL = new RegExp(`${PAGES.chatNew.replace(/\//g, "\\/")}$`);

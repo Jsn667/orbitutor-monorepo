@@ -1,7 +1,6 @@
 import crypto from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { MOCK_CLIENT_ID } from "../contracts.ts";
-import { startMockOidc, USER_A, USER_B, type MockOidc } from "../stack/mock-oidc.ts";
+import { MOCK_CLIENT_ID, startMockOidc, USER_A, USER_B, type MockOidc } from "../../dev/mock-oidc.ts";
 
 let oidc: MockOidc;
 test.beforeAll(async () => {

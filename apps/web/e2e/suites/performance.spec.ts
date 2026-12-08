@@ -11,7 +11,7 @@ import crypto from "node:crypto";
 import { AUTH, BUDGETS, COMPOSER, PAGES, PG_ROLES, SIGN_IN_BUTTON, USER_LOAD_TIMING } from "../contracts.ts";
 import { expect, test } from "../fixtures.ts";
 import { CHAT_NEW_URL, openSignIn, withTrail } from "../lib/browser.ts";
-import type { MockUser } from "../stack/mock-oidc.ts";
+import type { MockUser } from "../../dev/mock-oidc.ts";
 import { connectFakeModel, fakeByokKey } from "../lib/hosted-user.ts";
 import { signIn, signInSlot, type ApiClient } from "../lib/http-client.ts";
 import { waitsOn } from "../lib/product-gates.ts";

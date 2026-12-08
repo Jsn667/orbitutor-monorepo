@@ -1,6 +1,6 @@
 /**
- * Mock OpenID Connect provider for e2e (oauth2-mock-server), never real
- * Google. Its `/authorize` redirects at once with a code, so a sign-in needs
+ * Mock OpenID Connect provider (oauth2-mock-server), never real Google: the
+ * local sign-in of `npm run dev:web` and `dev-idp`, and the e2e harness's. Its `/authorize` redirects at once with a code, so a sign-in needs
  * no IdP UI. Which user the code belongs to is set before the flow with
  * `nextUser(...)`; the token, id_token and userinfo then carry that user.
  *
@@ -14,7 +14,10 @@
 import crypto from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import { OAuth2Server } from "oauth2-mock-server";
-import { MOCK_CLIENT_ID } from "../contracts.ts";
+
+/** The OAuth client the app signs in with (MOCK_OIDC_CLIENT_ID/_SECRET). */
+export const MOCK_CLIENT_ID = "orbitutor-e2e";
+export const MOCK_CLIENT_SECRET = "orbitutor-e2e-secret";
 
 export interface MockUser {
 	sub: string;

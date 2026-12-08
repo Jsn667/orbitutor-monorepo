@@ -6,6 +6,7 @@
  * a different name, change it here, not in the suites. Names taken from
  * docs/web-app/PLAN.md or a spike note are marked PLAN or SPIKE.
  */
+import { MOCK_CLIENT_ID, MOCK_CLIENT_SECRET } from "../dev/mock-oidc.ts";
 
 /** Better Auth session cookie. ASSUMED (WS1): Better Auth's default name with
  * the `__Secure-` prefix that `useSecureCookies` adds. PLAN fixes the prefix
@@ -76,8 +77,6 @@ export const E2E_KILL_TIMEOUT_S = 60;
 export const BETTER_AUTH_SECRET = "e2e-better-auth-secret-0123456789abcdef0123456789abcdef";
 /** 32 random-looking bytes, base64. ASSUMED (WS4): KEK env value is base64. */
 export const KEK_V1 = Buffer.from("e2e-kek-v1-0123456789abcdef01234").toString("base64");
-export const MOCK_CLIENT_ID = "orbitutor-e2e";
-export const MOCK_CLIENT_SECRET = "orbitutor-e2e-secret";
 
 export function hostedEnv(input: HostedEnvInput): Record<string, string> {
 	return {

@@ -1,12 +1,24 @@
 {
   "extends": "./tsconfig.json",
+  "include": [
+    "next-env.d.ts",
+    "*.ts",
+    "app/**/*.ts",
+    "app/**/*.tsx",
+    "components/**/*.ts",
+    "components/**/*.tsx",
+    "server/**/*.ts",
+    "server/**/*.tsx",
+    "../../packages/ui/src/**/*.ts",
+    "../../packages/ui/src/**/*.tsx",
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts",
+    ".next-e2e/types/**/*.ts",
+    ".next-e2e/dev/types/**/*.ts"
+  ],
   "exclude": [
     "node_modules",
     ".next",
-    ".next-e2e",
-    "e2e",
-    "tests",
-    "scripts/dev-idp.ts",
-    "scripts/smoke.ts"
+    ".next-e2e"
   ]
 }

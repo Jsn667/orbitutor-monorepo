@@ -1,7 +1,7 @@
 /**
  * TEST-ONLY signed-in sessions for hosted route tests: Better Auth on a
  * throwaway Postgres (tests/helpers/hosted-pg.ts) and a mock OIDC provider
- * (e2e/stack/mock-oidc.ts, oauth2-mock-server), driven through Better Auth's
+ * (dev/mock-oidc.ts, oauth2-mock-server), driven through Better Auth's
  * own handler, so a test gets a real session cookie that `withUser` accepts.
  *
  *   const sessions = await startHostedSessions(db);

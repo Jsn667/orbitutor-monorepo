@@ -31,7 +31,7 @@ import {
 	MOCK_CLIENT_SECRET,
 	startMockOidc,
 	type MockOidc,
-} from "../tests/helpers/e2e-stack.ts";
+} from "../dev/mock-oidc.ts";
 
 const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DEV_DIR = path.join(APP, ".hosted-dev");

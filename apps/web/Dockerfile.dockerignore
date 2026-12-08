@@ -38,6 +38,7 @@ packages/server/.core-plugins-*
 packages/server/dist
 packages/server/plugins/*/dist
 packages/server/plugins/*/.sdk
+apps/web/dev
 apps/web/e2e
 apps/web/public/fonts
 apps/web/public/plugin-loader.js

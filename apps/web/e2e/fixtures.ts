@@ -7,7 +7,7 @@
  */
 import { test as base, expect } from "@playwright/test";
 import { ApiClient, signIn } from "./lib/http-client.ts";
-import { USER_A, USER_B, type MockUser } from "./stack/mock-oidc.ts";
+import { USER_A, USER_B, type MockUser } from "../dev/mock-oidc.ts";
 import { startStack, type Stack } from "./stack/stack.ts";
 
 export interface Fixtures {

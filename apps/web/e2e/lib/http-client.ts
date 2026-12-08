@@ -6,7 +6,7 @@
  * browser fetch; pass `origin: null` to omit it or a string to forge it.
  */
 import { AUTH, MOCK_PROVIDER_ID, PAGES, SESSION_COOKIE } from "../contracts.ts";
-import type { MockOidc, MockUser } from "../stack/mock-oidc.ts";
+import type { MockOidc, MockUser } from "../../dev/mock-oidc.ts";
 
 export interface SetCookie {
 	name: string;
