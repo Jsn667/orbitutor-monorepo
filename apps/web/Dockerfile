@@ -106,8 +106,11 @@ FROM ${NODE_IMAGE} AS runtime
 #   demo checks fail there unless the run allows user namespaces (a seccomp
 #   profile that permits CLONE_NEWUSER).
 # fonts-liberation: a basic font set for Chromium and the renderers.
-# tini: PID 1 that forwards SIGTERM to Node (drain, WS3) and reaps
-# Chromium's child processes when the image runs outside Fly.
+# tini: forwards SIGTERM to Node (drain, WS3) and reaps Chromium's orphaned
+# child processes. On Fly, Fly's init is PID 1 and starts tini as its child,
+# so tini runs with -s (ENTRYPOINT below) to register as a child subreaper:
+# orphans are reparented to tini, not to Fly's init. Under plain `docker run`
+# tini is PID 1 and -s changes nothing.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends chromium fonts-liberation tini ca-certificates \
  && rm -rf /var/lib/apt/lists/*
@@ -139,5 +142,5 @@ USER node
 # from the payload's apps/web/package.json.
 WORKDIR /app/apps/web
 EXPOSE 3000
-ENTRYPOINT ["/usr/bin/tini", "--"]
+ENTRYPOINT ["/usr/bin/tini", "-s", "--"]
 CMD ["node", "server.js"]
