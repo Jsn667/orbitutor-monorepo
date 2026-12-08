@@ -1,11 +1,10 @@
 /**
- * The e2e stack pieces the unit tests and scripts share (the mock OIDC
- * provider, the throwaway Postgres cluster, the mock client credentials,
- * the isolation matrix), from apps/web/e2e.
+ * The stack pieces the unit tests and the smoke script share: the mock OIDC
+ * provider (apps/web/dev), the throwaway Postgres cluster and the isolation
+ * matrix (apps/web/e2e).
  */
-export { startMockOidc, USER_A, USER_B, type MockOidc, type MockUser } from "../../e2e/stack/mock-oidc.ts";
+export { startMockOidc, USER_A, USER_B, type MockOidc, type MockUser } from "../../dev/mock-oidc.ts";
 export { createAppDatabase, startPostgres, type PgCluster } from "../../e2e/stack/postgres.ts";
-export { MOCK_CLIENT_ID, MOCK_CLIENT_SECRET } from "../../e2e/contracts.ts";
 
 /** The e2e isolation matrix (route-cases.ts), by path: imported dynamically,
  * because it imports @playwright/test, whose types do not belong in this

@@ -1,7 +1,7 @@
 /**
  * `npm run dev-idp -w @orbitutor/web`: a local stand-in for Google sign-in, so the web
  * app can be tried in a browser without creating an OAuth client. It runs the
- * e2e harness's mock OpenID Connect provider (oauth2-mock-server) on a fixed
+ * mock OpenID Connect provider (dev/mock-oidc.ts, oauth2-mock-server) on a fixed
  * port and signs every login in as one dev user, with no login screen.
  *
  * Add the printed variables to apps/web/.env.local, then run
@@ -12,7 +12,7 @@
  * Env: DEV_IDP_PORT (default 54330), DEV_USER_EMAIL, DEV_USER_NAME.
  * Stop with Ctrl-C.
  */
-import { MOCK_CLIENT_ID, MOCK_CLIENT_SECRET, startMockOidc, type MockUser } from "../tests/helpers/e2e-stack.ts";
+import { MOCK_CLIENT_ID, MOCK_CLIENT_SECRET, startMockOidc, type MockUser } from "../dev/mock-oidc.ts";
 
 const port = Number(process.env.DEV_IDP_PORT ?? 54330);
 const email = process.env.DEV_USER_EMAIL ?? "dev@orbitutor.test";

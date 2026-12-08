@@ -48,12 +48,12 @@
     },
     "@orbitutor/web#build": {
       "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", "!e2e/**", "!tests/**"],
+      "inputs": ["$TURBO_DEFAULT$", "!dev/**", "!e2e/**", "!tests/**"],
       "outputs": [".next/**", "!.next/cache/**", "$TURBO_ROOT$/packages/server/core-plugins/**"]
     },
     "@orbitutor/web#build:e2e": {
       "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", "!e2e/**", "!tests/**"],
+      "inputs": ["$TURBO_DEFAULT$", "!dev/**", "!e2e/**", "!tests/**"],
       "outputs": [".next-e2e/**", "!.next-e2e/cache/**", "$TURBO_ROOT$/packages/server/core-plugins/**"]
     },
     "@orbitutor/web#test": {

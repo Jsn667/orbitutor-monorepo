@@ -28,10 +28,11 @@ const nextConfig: NextConfig = {
 		ORBITUTOR_E2E_BUILD: e2eBuildFlag(),
 	},
 	poweredByHeader: false,
-	// The build's type check covers the app only: tsconfig.build.json leaves
-	// out tests/, e2e/ and the dev scripts that import them (the image's
-	// build context has no e2e/). `npm run typecheck` still checks them all
-	// through tsconfig.json. Next resolves this path from the app folder.
+	// The build's type check covers the app only: tsconfig.build.json lists
+	// the app's folders, so tests/, e2e/, dev/ and scripts/ stay out (the
+	// image's build context has no e2e/ or dev/). `npm run typecheck` still
+	// checks them all through tsconfig.json. Next resolves this path from the
+	// app folder.
 	typescript: { tsconfigPath: "tsconfig.build.json" },
 };
 

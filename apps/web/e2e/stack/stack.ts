@@ -25,7 +25,7 @@ import path from "node:path";
 import { startFakeProvider, type FakeProvider, type FakeScript } from "@orbitutor/server/testing/helpers/fake-openai-provider.ts";
 import { hostedEnv, MIGRATE_COMMAND, PG_ROLES } from "../contracts.ts";
 import { createAppInstance, REPO_ROOT, type AppBuild, type AppInstance } from "./app-instance.ts";
-import { startMockOidc, type MockOidc, type MockUser } from "./mock-oidc.ts";
+import { startMockOidc, type MockOidc, type MockUser } from "../../dev/mock-oidc.ts";
 import { freePort } from "./ports.ts";
 import { createAppDatabase, startPostgres, type PgCluster } from "./postgres.ts";
 import { startReplayRouter, type ReplayRouter } from "./replay-router.ts";
