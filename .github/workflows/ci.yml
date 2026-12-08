@@ -44,7 +44,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - id: filter
-        uses: dorny/paths-filter@v3
+        uses: dorny/paths-filter@v4
         with:
           filters: |
             shared: &shared
@@ -105,7 +105,7 @@ jobs:
       - uses: ./.github/actions/setup-deps
         with:
           skip-electron: "true"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: .turbo/cache
           key: turbo-${{ github.job }}-${{ runner.os }}-${{ github.sha }}
@@ -151,7 +151,7 @@ jobs:
           fetch-depth: 0
           filter: blob:none
       - uses: ./.github/actions/setup-deps
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: .turbo/cache
           key: turbo-${{ github.job }}-${{ matrix.id }}-${{ runner.os }}-${{ github.sha }}
@@ -198,7 +198,7 @@ jobs:
           fetch-depth: 0
           filter: blob:none
       - uses: ./.github/actions/setup-deps
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: .turbo/cache
           key: turbo-${{ github.job }}-${{ matrix.id }}-${{ runner.os }}-${{ github.sha }}
@@ -264,7 +264,7 @@ jobs:
           NODE_ENV: test
           ELECTRON_RUN_AS_NODE: "1"
       # Turbopack's build cache (next build, on by default since Next.js 16).
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: apps/desktop/.next/cache
           key: next-build-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
@@ -322,7 +322,7 @@ jobs:
       - uses: ./.github/actions/setup-deps
         with:
           skip-electron: "true"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: .turbo/cache
           key: turbo-${{ github.job }}-${{ runner.os }}-${{ github.sha }}
@@ -334,7 +334,7 @@ jobs:
       - run: npx turbo run typecheck lint test --filter=@orbitutor/web $TURBO_AFFECTED
       - run: npm run mount-routes:check -w @orbitutor/web
       # Turbopack's build cache (next build, on by default since Next.js 16).
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: apps/web/.next-e2e/cache
           key: next-build-e2e-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
@@ -384,7 +384,7 @@ jobs:
       - uses: ./.github/actions/setup-deps
         with:
           skip-electron: "true"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: .turbo/cache
           key: turbo-${{ github.job }}-${{ runner.os }}-${{ github.sha }}
@@ -410,7 +410,7 @@ jobs:
       - uses: ./.github/actions/setup-deps
         with:
           skip-electron: "true"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: .turbo/cache
           key: turbo-${{ github.job }}-${{ runner.os }}-${{ github.sha }}
@@ -438,7 +438,7 @@ jobs:
       - uses: ./.github/actions/setup-deps
         with:
           skip-electron: "true"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: .turbo/cache
           key: turbo-${{ github.job }}-${{ runner.os }}-${{ github.sha }}
