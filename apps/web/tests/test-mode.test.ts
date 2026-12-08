@@ -19,12 +19,15 @@ const { e2eBuildFlag } = await import("../next.config.ts");
 const { testBuildAllowed, testModeAllowed } = await import("../server/test-mode.ts");
 const { enabledProviders, testProvidersAllowed } = await import("../server/auth-providers.ts");
 const { e2eAllowedModelOrigin } = await import("../server/model-fetch.ts");
+const { e2eModelCatalogOrigin } = await import("../server/model-catalog-origin.ts");
+const { installHostedHooks } = await import("../server/hooks.ts");
+const { modelCatalogOrigin, PI_DEV_ORIGIN } = await import("@orbitutor/server/server/model-catalog-origin.ts");
 const { createBlobStoreFromEnv } = await import("../server/blobs.ts");
 const { fsUploadRouteEnabled } = await import("../server/uploads-fs.ts");
 
 /** Run `fn` as a server of one build: NODE_ENV, the (here runtime) build flag
  * and ORBITUTOR_E2E, with no S3 endpoint. */
-const SAVED = ["NODE_ENV", "ORBITUTOR_E2E", "ORBITUTOR_E2E_BUILD", "R2_ENDPOINT"].map((k) => [k, process.env[k]] as const);
+const SAVED = ["NODE_ENV", "ORBITUTOR_E2E", "ORBITUTOR_E2E_BUILD", "R2_ENDPOINT", "ORBITUTOR_E2E_MODEL_CATALOG_ORIGIN"].map((k) => [k, process.env[k]] as const);
 afterEach(() => { for (const [k, v] of SAVED) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } });
 function asServer(env: { NODE_ENV: string; ORBITUTOR_E2E?: string; build: boolean }) {
 	const target = process.env as Record<string, string | undefined>;
@@ -63,6 +66,14 @@ describe("a normal production build: mock sign-in is impossible", () => {
 		assert.equal(testProvidersAllowed({ ...PROD, ORBITUTOR_E2E: "1" }, false), false);
 		assert.throws(() => enabledProviders({ ...PROD, ORBITUTOR_E2E: "1", ...MOCK }), /test-only/);
 		assert.equal(e2eAllowedModelOrigin({ ...PROD, ORBITUTOR_E2E: "1", ORBITUTOR_E2E_ALLOWED_MODEL_ORIGIN: "http://127.0.0.1:2" }), undefined);
+		assert.equal(e2eModelCatalogOrigin({ ...PROD, ORBITUTOR_E2E: "1", ORBITUTOR_E2E_MODEL_CATALOG_ORIGIN: "http://127.0.0.1:3" }), undefined);
+	});
+
+	it("the model catalog refresh keeps pi.dev, also with ORBITUTOR_E2E=1 and a catalog origin", () => {
+		asServer({ NODE_ENV: "production", ORBITUTOR_E2E: "1", build: false });
+		process.env.ORBITUTOR_E2E_MODEL_CATALOG_ORIGIN = "http://127.0.0.1:3";
+		installHostedHooks();
+		assert.equal(modelCatalogOrigin(), PI_DEV_ORIGIN);
 	});
 
 	it("the filesystem blob driver and its upload route are refused, also with ORBITUTOR_E2E=1", () => {
@@ -87,6 +98,15 @@ describe("a build:e2e build: allowed only with ORBITUTOR_E2E=1", () => {
 		assert.equal(createBlobStoreFromEnv().kind, "fs");
 		assert.equal(fsUploadRouteEnabled(), true);
 		assert.equal(e2eAllowedModelOrigin({ ...process.env, ORBITUTOR_E2E_ALLOWED_MODEL_ORIGIN: "http://127.0.0.1:2/v1" }), "http://127.0.0.1:2");
+		assert.equal(e2eModelCatalogOrigin({ ...process.env, ORBITUTOR_E2E_MODEL_CATALOG_ORIGIN: "http://127.0.0.1:3/x" }), "http://127.0.0.1:3");
+		assert.equal(e2eModelCatalogOrigin({ ...process.env, ORBITUTOR_E2E_MODEL_CATALOG_ORIGIN: "file:///etc" }), undefined);
+		assert.equal(e2eModelCatalogOrigin({ ...process.env, ORBITUTOR_E2E_MODEL_CATALOG_ORIGIN: "not a url" }), undefined);
+		process.env.ORBITUTOR_E2E_MODEL_CATALOG_ORIGIN = "http://127.0.0.1:3";
+		installHostedHooks();
+		assert.equal(modelCatalogOrigin(), "http://127.0.0.1:3");
+		delete process.env.ORBITUTOR_E2E_MODEL_CATALOG_ORIGIN;
+		installHostedHooks();
+		assert.equal(modelCatalogOrigin(), PI_DEV_ORIGIN);
 		assert.equal(enabledProviders({ ...process.env, ...MOCK }).map((p) => p.id).join(), "mock-oidc");
 	});
 
@@ -95,6 +115,7 @@ describe("a build:e2e build: allowed only with ORBITUTOR_E2E=1", () => {
 		assert.throws(() => createBlobStoreFromEnv(), /not allowed in production/);
 		assert.equal(fsUploadRouteEnabled(), false);
 		assert.equal(e2eAllowedModelOrigin({ ...process.env, ORBITUTOR_E2E_ALLOWED_MODEL_ORIGIN: "http://127.0.0.1:2" }), undefined);
+		assert.equal(e2eModelCatalogOrigin({ ...process.env, ORBITUTOR_E2E_MODEL_CATALOG_ORIGIN: "http://127.0.0.1:3" }), undefined);
 		assert.throws(() => enabledProviders({ ...process.env, ...MOCK }), /test-only/);
 	});
 

@@ -11,6 +11,7 @@ import type { ModelCatalogRefreshOutcome } from "@orbitutor/core/contracts/model
 import { writeFileAtomicSync } from "./active-stores.ts";
 import { keyValue } from "./keys.ts";
 import { readBoundedJson } from "./custom-provider-body.ts";
+import { modelCatalogOrigin } from "./model-catalog-origin.ts";
 
 const FILE = path.join(/* turbopackIgnore: true */ PATHS.data, "model-catalog.json");
 const MAX_SHARD_BYTES = 2 * 1024 * 1024;
@@ -87,6 +88,10 @@ const responsesCompat = z.strictObject({
 	supportsMidConvoEffort: flag, supportsMaxOutputTokens: flag,
 	// Present in bundled data for xAI, even though today's Responses adapter ignores it.
 	supportsReasoningEffort: flag,
+	// pi.dev's OpenAI feed (2026-12) sends it on gpt-5+/o3 rows, newer than
+	// any published Pi (1.8.0 has it on Anthropic Messages only). Pi 1.5.2's
+	// Responses adapter does not read it, so checkedCompat drops it.
+	supportsTemperature: z.union([z.boolean(), z.literal("effort-none")]).optional(),
 });
 const anthropicCompat = z.strictObject({
 	forceAdaptiveThinking: flag, supportsTemperature: flag, supportsEagerToolInputStreaming: flag, supportsCacheControlOnTools: flag,
@@ -130,7 +135,12 @@ function checkedCompat(api: Api, baselines: readonly Model<Api>[], raw: unknown)
 		}
 		default:
 			if (chatTemplateArgs !== undefined || chatTemplateKwargs !== undefined) throw new Error("Unexpected pi.dev model template");
-			if (api === "openai-responses") return responsesCompat.parse(claims);
+			if (api === "openai-responses") {
+				// supportsTemperature is validated by the schema, then dropped: no Pi
+				// Responses compat has it, so Pi never sees it.
+				const { supportsTemperature: _temperature, ...flags } = responsesCompat.parse(claims);
+				return flags;
+			}
 			if (api === "anthropic-messages") return anthropicCompat.parse(claims);
 			if (api === "mistral-conversations") return mistralCompat.parse(claims);
 			noCompat.parse(claims);
@@ -200,7 +210,7 @@ export function initializeModelCatalog(): void {
 }
 
 async function fetchShard(provider: string, signal: AbortSignal): Promise<Model<Api>[]> {
-	const url = new URL(`https://pi.dev/api/models/providers/${encodeURIComponent(provider)}?types=chat`);
+	const url = new URL(`/api/models/providers/${encodeURIComponent(provider)}?types=chat`, modelCatalogOrigin());
 	const response = await fetch(url, {
 		cache: "no-store", credentials: "omit", redirect: "error", signal,
 		headers: { accept: "application/json" },
