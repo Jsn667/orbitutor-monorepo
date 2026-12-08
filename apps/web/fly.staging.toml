@@ -1,0 +1,72 @@
+# Fly.io config of the OrbiTutor web app's STAGING environment
+# (app orbitutor-staging). It mirrors fly.toml, which explains every setting:
+# change both files together. Staging has its own Postgres, R2 bucket
+# (orbitutor-staging), OAuth client and secrets (docs/web-app/DEPLOY.md).
+# Deployed by hand from the monorepo root:
+#
+#   flyctl deploy --config apps/web/fly.staging.toml --image <image> --no-public-ips
+#
+# Private only: the app has no public IP, just a private Flycast address
+# (`flyctl ips allocate-v6 --private`), so requests still go through Fly's
+# proxy (fly-replay, checks) but only from the org's private network. Reach it
+# from a laptop with
+#
+#   flyctl proxy 3000:80 orbitutor-staging.flycast --config apps/web/fly.staging.toml
+#
+# and open http://localhost:3000 (BETTER_AUTH_URL is that origin).
+
+app = "orbitutor-staging"
+
+# Fly Managed Postgres of staging is in this same region.
+primary_region = "iad"
+
+kill_signal = "SIGTERM"
+kill_timeout = 300
+
+[deploy]
+  strategy = "rolling"
+  max_unavailable = 1
+  release_command = "npm run migrate"
+
+[env]
+  AUTH_PROVIDERS = "google"
+  # No sign-in for now (no OAuth client yet): every request is one shared
+  # staging user, and AUTH_PROVIDERS above is not read. The server refuses to
+  # boot with it unless BETTER_AUTH_URL is a loopback origin (the flyctl proxy
+  # URL above). Remove this line once Google sign-in is set up
+  # (docs/web-app/DEPLOY.md, "Staging without sign-in"). Never in fly.toml.
+  ORBITUTOR_STAGING_NO_LOGIN = "1"
+  HOSTNAME = "0.0.0.0"
+  PORT = "3000"
+
+[http_service]
+  internal_port = 3000
+  # Flycast is plain HTTP on port 80 inside the private network; a redirect
+  # to HTTPS would lead nowhere.
+  force_https = false
+  auto_stop_machines = "off"
+  auto_start_machines = false
+  # Run 2 machines so staging exercises leases, fly-replay and failover like
+  # production. A first deploy creates them (`--ha`, on by default).
+  min_machines_running = 2
+
+  [http_service.http_options]
+    idle_timeout = 300
+
+  # Unset limits mean Fly's defaults (soft 20, hard 25); load test here
+  # before choosing production's.
+  [http_service.concurrency]
+    type = "requests"
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/api/healthz"
+    interval = "15s"
+    timeout = "5s"
+    grace_period = "30s"
+
+# A starting size to measure memory per loaded user and Chromium on, not a
+# measured choice. Production's size is decided from these numbers.
+[[vm]]
+  size = "shared-cpu-2x"
+  memory = "2048"

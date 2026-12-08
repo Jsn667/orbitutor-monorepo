@@ -1,7 +1,8 @@
 # Fly.io config of the OrbiTutor web app (apps/web, app.orbitutor.com).
-# Setup and secrets: docs/web-app/DEPLOY.md. Deploys run from the monorepo
-# root through .github/workflows/hosted.yml, which builds apps/web/Dockerfile
-# once, tests that image and deploys it:
+# Setup and secrets: docs/web-app/DEPLOY.md. .github/workflows/hosted.yml
+# builds apps/web/Dockerfile once and tests that image; it deploys only to
+# staging (fly.staging.toml) for now. Production's deploy job comes back
+# once production is set up, and will run:
 #
 #   flyctl deploy --config apps/web/fly.toml --image <tested image>
 #
