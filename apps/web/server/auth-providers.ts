@@ -9,8 +9,12 @@
  * `ORBITUTOR_E2E=1` and the server is not production or is an e2e build
  * (test-mode.ts); `assertHostedAuthConfig` runs at boot (boot.ts) and again
  * when the auth instance is built.
+ *
+ * With ORBITUTOR_STAGING_NO_LOGIN=1 (no-login.ts) AUTH_PROVIDERS is not
+ * read: no provider is enabled and none needs credentials.
  */
 
+import { noLoginEnabled } from "./no-login.ts";
 import { e2eBuild, testModeAllowed } from "./test-mode.ts";
 
 export type ProviderKind = "google" | "apple" | "facebook" | "oidc";
@@ -73,9 +77,11 @@ function value(env: Env, name: string): string | undefined {
 /**
  * The providers `AUTH_PROVIDERS` turns on, with their credentials. Throws on
  * an unknown id, a missing credential, or a test-only provider where it is
- * not allowed (the message names the provider and ORBITUTOR_E2E).
+ * not allowed (the message names the provider and ORBITUTOR_E2E). None in
+ * no-login mode.
  */
 export function enabledProviders(env: Env = process.env): EnabledProvider[] {
+	if (noLoginEnabled(env)) return [];
 	const out: EnabledProvider[] = [];
 	for (const id of new Set(listed(env))) {
 		const entry = PROVIDER_REGISTRY.find((p) => p.id === id);
@@ -97,11 +103,13 @@ export function enabledProviders(env: Env = process.env): EnabledProvider[] {
 	return out;
 }
 
-/** Boot check: the provider configuration is valid. Throws otherwise. */
+/** Boot check: the provider configuration is valid, or no-login mode is on
+ * with its guards met (no-login.ts). Throws otherwise. */
 export function assertHostedAuthConfig(env: Env = process.env): void {
 	if (listed(env).includes(MOCK_OIDC_ID) && !testProvidersAllowed(env)) {
 		throw new Error(`Refusing to start: AUTH_PROVIDERS includes ${MOCK_OIDC_ID}, which needs ORBITUTOR_E2E=1 and NODE_ENV other than production (or a build:e2e build)`);
 	}
+	if (noLoginEnabled(env)) return;
 	if (enabledProviders(env).length === 0) throw new Error("AUTH_PROVIDERS enables no sign-in provider");
 }
 
