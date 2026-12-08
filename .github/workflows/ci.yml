@@ -360,8 +360,13 @@ jobs:
           file: apps/web/Dockerfile
           platforms: linux/amd64
           push: false
+          # Only main writes the layer cache (here and in hosted.yml). A
+          # pull request's cache is visible to that pull request alone, so
+          # its export (~80 s, GBs) would only crowd main's caches out of
+          # the repo's 10 GB; pull requests read main's. An empty cache-to
+          # exports nothing.
           cache-from: type=gha,scope=web
-          cache-to: type=gha,scope=web,mode=max
+          cache-to: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'type=gha,scope=web,mode=max' || '' }}
 
   # One runner for all four tasks: each takes well under a job's setup time.
   mobile:
