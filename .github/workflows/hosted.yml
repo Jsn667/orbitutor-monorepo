@@ -128,6 +128,10 @@ jobs:
   staging:
     name: Deploy to staging
     needs: [image, e2e]
+    # OFF: staging (the Fly app orbitutor-staging and its Postgres cluster)
+    # was torn down on 2026-12-08 to stop paying for it. Re-create it
+    # (docs/web-app/DEPLOY.md), then delete this line to deploy again.
+    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     # Staging is private (no public IP): no environment URL.
