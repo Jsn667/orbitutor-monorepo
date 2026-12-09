@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.10.0](https://github.com/Jsn667/orbitutor-monorepo/compare/mobile-v0.9.0...mobile-v0.10.0) (2026-12-09)
+
+
+### Features
+
+* faster dev onboarding (toolchain prompt, .env.example, startup guide) ([7d717ce](https://github.com/Jsn667/orbitutor-monorepo/commit/7d717ce25519e6278e65ebef67420cd2f89aa4af))
+* **release:** release, update and link from the monorepo repo ([194615c](https://github.com/Jsn667/orbitutor-monorepo/commit/194615c47dee735d276bae1a95a6c077d214f724))
+* **web:** OrbiTutor on the web, with shared server and UI packages ([751c85a](https://github.com/Jsn667/orbitutor-monorepo/commit/751c85ac71f5b89a8b65cfb6ecd9bc2ab9283297))
+
+
+### Bug Fixes
+
+* **desktop:** build the standalone server payload in the monorepo ([0d2485f](https://github.com/Jsn667/orbitutor-monorepo/commit/0d2485f8d47453c2a6188515a1c216d0f6e52b64))
+
 ## [0.9.0](https://github.com/cnovelles/orbitutor-mobile/releases/tag/v0.9.0) (2026-12-04)
 
 This version uses pairing protocol 3. It works with the OrbiTutor Mac app 0.9.0 (protocol 3) and 0.8.0 (protocol 2).
