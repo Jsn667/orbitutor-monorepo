@@ -11,7 +11,7 @@
  * diagram itself does not change.
  */
 import { useEffect, useState } from "react";
-import { parsePracticeStepsResponse, ringText, type PracticeStepView, type StrengthLevel } from "@orbitutor/core";
+import { STEP_LESSON_DELETED, parsePracticeStepsResponse, ringText, type PracticeStepView, type StrengthLevel } from "@orbitutor/core";
 import type { LayoutNode, PlanLayout } from "#ui/components/plan-layout.ts";
 import { useNotifyHub } from "#ui/components/server-events.tsx";
 
@@ -35,7 +35,7 @@ const LOAD_ERROR = "Step strength could not load.";
 export async function loadPlanStrength(fetchImpl: typeof fetch, chatId: string): Promise<PlanStrength> {
 	try {
 		const res = await fetchImpl(`/api/practice/steps?lesson=${encodeURIComponent(chatId)}`);
-		if (res.status === 404) return { views: new Map(), error: LOAD_ERROR, deleted: true };
+		if (res.status === 404) return { views: new Map(), error: STEP_LESSON_DELETED, deleted: true };
 		const body = res.ok ? parsePracticeStepsResponse(await res.json()) : null;
 		if (!body) return { views: new Map(), error: LOAD_ERROR };
 		return { views: new Map(body.steps.map((step) => [step.stepId, step])), error: null };

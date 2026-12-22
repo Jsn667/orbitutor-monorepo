@@ -178,7 +178,7 @@ export function StepCard({
 					) : null}
 					{practice.error ? <ErrorText testID="step-card-error">{practice.error}</ErrorText> : null}
 				</>
-			) : strength?.error && strength.updatedAt === null ? (
+			) : strength?.deleted ? null : strength?.error && strength.updatedAt === null ? (
 				// Nothing is known about the step: do not say that it is not complete.
 				canPractice(strength) ? (
 					<ErrorText testID="step-card-load-error">{strength.error}</ErrorText>

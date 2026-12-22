@@ -63,6 +63,6 @@ it("draws one anchor for each teacher message, also when the message is only an 
 	assert.match(between("message-m2", "message-m3"), /Question two\?/);
 	// The opaque card covers a background: its anchor gets the highlight over it (styles.css).
 	assert.match(html, /id="message-m2" class="lh-source-card /);
-	assert.match(readFileSync(new URL("../src/styles.css", import.meta.url), "utf8"), /\.lh-source-card\.lh-source-highlight::after \{/);
+	assert.match(readFileSync(new URL("../src/styles.css", import.meta.url), "utf8"), /\.lh-source-card\.lh-source-highlight::after \{[^}]*var\(--foreground\)/);
 	assert.doesNotMatch(between("message-m2", "message-m3"), /Question one\?/);
 });

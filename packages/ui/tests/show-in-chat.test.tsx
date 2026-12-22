@@ -118,6 +118,8 @@ it("goes to the nearest message and says so (error state: the first message does
 	await click("step-card-show-in-chat");
 	assert.deepEqual(spotlit(), ["message-m2"]);
 	assert.equal(find("show-in-chat-notice")!.textContent, STEP_NEAREST_MESSAGE);
+	// m2 is at 200 (m0, m2). The notice is over the first 96 px, so the message is under it.
+	assert.deepEqual(scrolls, [200 - 96]);
 	await act(async () => find("show-in-chat-notice")!.querySelector("button")!.click());
 	assert.ok(!find("show-in-chat-notice"), "no show-in-chat-notice");
 });
@@ -133,7 +135,10 @@ it("says that it could not scroll (error state: the transcript does not draw the
 it("says that the lesson was deleted, with no button (error state)", async () => {
 	await mount({ answer: () => Response.json({ error: "The lesson does not exist." }, { status: 404 }) });
 	await click("plan-step-target-a");
-	assert.equal(find("step-card-no-chat")!.textContent, STEP_LESSON_DELETED);
+	// One message, not also "could not load".
+	assert.equal(find("step-card-load-error")!.textContent, STEP_LESSON_DELETED);
+	assert.ok(!find("step-card-no-chat"), "no step-card-no-chat");
+	assert.doesNotMatch(document.body.textContent!, /could not load/);
 	assert.ok(!find("step-card-show-in-chat"), "no step-card-show-in-chat");
 });
 

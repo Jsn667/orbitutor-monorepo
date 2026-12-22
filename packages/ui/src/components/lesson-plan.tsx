@@ -14,6 +14,8 @@ import { PlanPopup } from "#ui/components/plan-block.tsx";
 import { revealMessage, type SessionScrollContext } from "#ui/components/session-navigation.tsx";
 
 const NOTICE_MS = 8_000;
+/** The space over the nearest message: the notice shows there. */
+const NOTICE_SPACE = 96;
 
 export function LessonPlan({
 	open,
@@ -40,7 +42,7 @@ export function LessonPlan({
 	}, [notice]);
 	const show = (target: StepChatTarget) => {
 		onClose();
-		const shown = revealMessage(target.messageId, transcript, scrollRef.current);
+		const shown = revealMessage(target.messageId, transcript, scrollRef.current, target.kind === "nearest" ? NOTICE_SPACE : undefined);
 		const text = !shown ? STEP_SCROLL_FAILED : target.kind === "nearest" ? STEP_NEAREST_MESSAGE : null;
 		setNotice(text === null ? null : { chatId, text });
 	};

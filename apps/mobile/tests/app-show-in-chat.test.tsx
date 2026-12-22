@@ -168,6 +168,9 @@ it("says that the lesson was deleted (error state)", async () => {
 	deleted = true;
 	await openCard("a");
 	expect(await screen.findByText(STEP_LESSON_DELETED)).toBeTruthy();
+	// One message in the card, not also the text of the computer.
+	expect(screen.queryByTestId("step-card-load-error")).toBeNull();
+	expect(screen.queryByTestId("step-card-not-complete")).toBeNull();
 	expect(screen.queryByTestId("step-card-show-in-chat")).toBeNull();
 });
 

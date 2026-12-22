@@ -6,7 +6,6 @@
  */
 import {
 	SHOW_IN_CHAT,
-	STEP_LESSON_DELETED,
 	STEP_NOT_IN_CHAT,
 	stepChatTarget,
 	type LhMessage,
@@ -25,11 +24,13 @@ export interface StepChat {
 }
 
 export function ShowInChat({ chat, tree, stepId, deleted }: { chat: StepChat; tree: PlanTree; stepId: string; deleted: boolean }) {
-	const target = deleted ? null : stepChatTarget(tree, chat.nativeMessages, chat.messages, stepId);
+	// The card's error line says it (plan-strength.tsx).
+	if (deleted) return null;
+	const target = stepChatTarget(tree, chat.nativeMessages, chat.messages, stepId);
 	if (!target) {
 		return (
 			<p className="mt-3 text-xs text-muted-foreground" data-testid="step-card-no-chat">
-				{deleted ? STEP_LESSON_DELETED : STEP_NOT_IN_CHAT}
+				{STEP_NOT_IN_CHAT}
 			</p>
 		);
 	}

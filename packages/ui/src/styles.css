@@ -658,11 +658,15 @@ body {
 	position: relative;
 	scroll-margin-top: 1rem;
 }
+.lh-source-card.lh-source-highlight {
+	border-radius: var(--radius-xl);
+	background-color: transparent;
+}
 .lh-source-card.lh-source-highlight::after {
 	position: absolute;
 	inset: 0;
 	border-radius: inherit;
-	background-color: color-mix(in oklab, var(--primary) 14%, transparent);
+	background-color: color-mix(in oklab, var(--foreground) 9%, transparent);
 	content: "";
 	pointer-events: none;
 }
