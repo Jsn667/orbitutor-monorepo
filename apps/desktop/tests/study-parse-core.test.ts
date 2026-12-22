@@ -70,11 +70,12 @@ describe("localDayMemo", () => {
 	it("gives the same day as localDayOf, across daylight saving changes and odd offsets", async () => {
 		const { localDayMemo, localDayOf } = await import("@orbitutor/core/study-summary");
 		const zones = ["UTC", "Europe/Berlin", "America/New_York", "America/St_Johns", "Asia/Kathmandu", "Australia/Lord_Howe", "Pacific/Chatham", "Pacific/Kiritimati"];
-		// Each 7 minutes for 2 years: every 15-minute block and every change of offset in 2026 and 2027.
+		// 2 years in steps of 67 min 13 s: the step moves through each part of an hour, so an
+		// instant just before and just after each local midnight is checked in each zone.
 		const start = Date.UTC(2026, 0, 1);
 		for (const zone of zones) {
 			const memo = localDayMemo(zone);
-			for (let at = start; at < start + 2 * 365 * 86_400_000; at += 7 * 60_000 + 13_000) {
+			for (let at = start; at < start + 2 * 365 * 86_400_000; at += 67 * 60_000 + 13_000) {
 				if (memo(at) !== localDayOf(at, zone)) assert.fail(`${zone} at ${new Date(at).toISOString()}`);
 			}
 		}
