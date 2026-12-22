@@ -14,7 +14,7 @@
  * plan-block.tsx mounts three parts: usePlanPractice, PlanPracticeBar (the
  * header) and PlanStepLayer (the rings and the click targets).
  */
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { XIcon } from "lucide-react";
 import {
@@ -26,6 +26,7 @@ import {
 	type PracticeSource,
 	type PracticeStepView,
 } from "@orbitutor/core";
+import { useInteractionLayer } from "#ui/components/interaction-layers.tsx";
 import type { LayoutNode, PlanLayout } from "#ui/components/plan-layout.ts";
 import { StrengthNotice, StrengthRings, usePlanStrength, RingIcon, type PlanStrength } from "#ui/components/plan-strength.tsx";
 import { OPENING_PROMPT_FAILURE, stashOpeningPrompt } from "#ui/components/opening-prompt.ts";
@@ -115,8 +116,12 @@ export function StepCard({
 	showInChat?: ReactNode;
 	now?: number;
 }) {
+	// A child of the plan view: Escape closes the card first.
+	const rootRef = useRef<HTMLDivElement>(null);
+	useInteractionLayer({ kind: "popup", enabled: true, rootRef, onClose: () => { onClose(); return "closed"; } });
 	return (
 		<div
+			ref={rootRef}
 			role="dialog"
 			aria-label={`Step: ${node.title}`}
 			data-testid="step-card"
@@ -237,6 +242,7 @@ export function PlanStepLayer({ practice, layout, nodes, pad }: { practice: Plan
 						<button
 							key={node.id}
 							type="button"
+							data-plan-step="" // plan-block.tsx: a drag from here still pans
 							aria-label={`Open the card of the step ${node.title}`}
 							aria-pressed={practice.selected === node.id}
 							data-testid={`plan-step-target-${node.id}`}
