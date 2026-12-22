@@ -43,16 +43,6 @@ after(async () => {
 	restoreModalDom();
 });
 
-/** The live size observers, with the element that each one watches. */
-const resizes: { element: Element; call: () => void }[] = [];
-globalThis.ResizeObserver = class {
-	#call: () => void;
-	constructor(call: () => void) { this.#call = call; }
-	observe(element: Element) { resizes.push({ element, call: this.#call }); }
-	unobserve() {}
-	disconnect() { for (let i = resizes.length - 1; i >= 0; i--) if (resizes[i]!.call === this.#call) resizes.splice(i, 1); }
-} as unknown as typeof ResizeObserver;
-
 const DAY = 86_400_000;
 const tree: PlanTree = {
 	version: 1,
@@ -88,9 +78,6 @@ describe("WelcomeBackCard", () => {
 		local.map.clear();
 		storageFails = false;
 		scrolls = 0;
-		atEnd = true;
-		ends = [];
-		resizes.length = 0;
 		transcript.remove();
 		transcript = document.createElement("div");
 		transcript.innerHTML = '<p id="message-m2">b</p><p id="message-m3">b again</p>';
@@ -107,13 +94,11 @@ describe("WelcomeBackCard", () => {
 	/** A transcript with an anchor for m2 and m3, and its scroll calls. */
 	let transcript = document.createElement("div");
 	let scrolls = 0;
-	let atEnd = true;
-	let ends: string[] = [];
 	const element = ({ messages = lesson(3), ...props }: Props) => (
 		<TestRouter router={router.router}><InteractionLayersProvider>
 			<WelcomeBackCard
 				chatId="chat_1" lesson tree={tree} nativeMessages={messages} messages={projectView(messages)}
-				transcript={transcript} scrollRef={{ current: { scrollRef: { current: transcript }, stopScroll: () => { scrolls++; }, state: { get isAtBottom() { return atEnd; } }, scrollToBottom: (how: string) => { ends.push(how); } } as unknown as StickToBottomContext }}
+				transcript={transcript} scrollRef={{ current: { scrollRef: { current: transcript }, stopScroll: () => { scrolls++; } } as unknown as StickToBottomContext }}
 				{...props}
 			/>
 		</InteractionLayersProvider></TestRouter>
@@ -149,73 +134,6 @@ describe("WelcomeBackCard", () => {
 		assert.ok(lit().includes("message-m3"));
 		assert.equal(scrolls, 2);
 		assert.ok(!find(host, "welcome-back-notice"));
-	});
-
-	it("keeps the end of the transcript in view when the card takes space, not after the reader scrolled up", async () => {
-		const host = await mount();
-		assert.equal(resizes.length, 1);
-		assert.ok(resizes[0]!.element === find(host, "welcome-back"));
-		await act(async () => resizes[0]!.call());
-		assert.deepEqual(ends, ["instant"]);
-		atEnd = false;
-		await act(async () => resizes[0]!.call());
-		assert.equal(ends.length, 1);
-		await click(host, "welcome-back-close");
-		assert.equal(resizes.length, 0, "the closed card does not watch its size");
-	});
-
-	it("keeps the end in view when the scroll state says that the reader left it, but the reader is at the end", async () => {
-		// The browser moves the scroll position back when the view gets taller, and use-stick-to-bottom reads that as a scroll up.
-		atEnd = false;
-		const size = (height: number, view: number, scrollTop: number) => {
-			Object.defineProperty(find(document.body, "welcome-back")!, "offsetHeight", { configurable: true, value: height });
-			Object.assign(transcript, { scrollTop });
-			for (const [key, value] of Object.entries({ scrollHeight: 1000, clientHeight: view })) Object.defineProperty(transcript, key, { configurable: true, value });
-		};
-		await mount();
-		size(170, 430, 399);
-		act(() => resizes[0]!.call());
-		assert.deepEqual(ends, ["instant"], "the card took 170 px and the reader was 1 px from the end");
-		size(194, 406, 569);
-		act(() => resizes[0]!.call());
-		assert.equal(ends.length, 2, "the error line took 24 px");
-		size(194, 406, 500);
-		act(() => resizes[0]!.call());
-		size(218, 382, 500);
-		act(() => resizes[0]!.call());
-		assert.equal(ends.length, 2, "the reader is 94 px over the end");
-		size(218, 382, 618);
-		act(() => resizes[0]!.call());
-		ends = [];
-		size(194, 406, 594);
-		act(() => resizes[0]!.call());
-		await act(async () => { await new Promise((resolve) => setTimeout(resolve, 80)); });
-		assert.deepEqual(ends, ["instant", "instant"], "the error line went away: at once, and after the library read the scroll event");
-		// The timer of the unmount must not reach the next test.
-		await unmount();
-		await new Promise((resolve) => setTimeout(resolve, 80));
-	});
-
-	it("follows the lesson again after the card closed at the end, and not when the reader is over the end", async () => {
-		const size = (scrollTop: number) => {
-			for (const [key, value] of Object.entries({ scrollHeight: 1000, clientHeight: 600, scrollTop })) Object.defineProperty(transcript, key, { configurable: true, value });
-		};
-		const later = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 80)); });
-		// The browser moved the position back, and the library read it as a scroll up.
-		atEnd = false;
-		let host = await mount();
-		size(400);
-		await click(host, "welcome-back-close");
-		await later();
-		assert.deepEqual(ends, ["instant"]);
-		await unmount();
-		local.map.clear();
-		ends = [];
-		host = await mount();
-		size(300);
-		await click(host, "welcome-back-close");
-		await later();
-		assert.deepEqual(ends, []);
 	});
 
 	it("says that the chat could not go to the message (error state)", async () => {

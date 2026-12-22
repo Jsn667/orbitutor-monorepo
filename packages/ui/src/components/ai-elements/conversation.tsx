@@ -2,6 +2,7 @@
 
 import { Button } from "#ui/components/ui/button.tsx";
 import { cn } from "#ui/lib/utils.ts";
+import { useFollowEnd } from "./use-follow-end.ts";
 import type { LhViewMessage, LhViewPart } from "@orbitutor/core";
 import { ArrowDownIcon, DownloadIcon } from "lucide-react";
 import type { ComponentProps } from "react";
@@ -27,12 +28,17 @@ export type ConversationContentProps = ComponentProps<
 export const ConversationContent = ({
   className,
   ...props
-}: ConversationContentProps) => (
-  <StickToBottom.Content
-    className={cn("flex flex-col gap-8 p-4", className)}
-    {...props}
-  />
-);
+}: ConversationContentProps) => {
+  // Here, because this component draws the scroll element: its ref is set
+  // before the effect of the hook runs.
+  useFollowEnd();
+  return (
+    <StickToBottom.Content
+      className={cn("flex flex-col gap-8 p-4", className)}
+      {...props}
+    />
+  );
+};
 
 export type ConversationEmptyStateProps = ComponentProps<"div"> & {
   title?: string;
