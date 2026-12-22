@@ -35,7 +35,9 @@ const out = (result) => console.log(JSON.stringify(result));
 ${body}
 `;
 
-/** Runs `body` in a child with the guard; kills it after KILL_MS. */
+/** Runs `body` in a child with the guard. The child starts in its own process
+ *  group, and the test kills the whole group after KILL_MS, so no process of
+ *  the child stays as an orphan. */
 function run(body) {
 	return new Promise((resolve) => {
 		const child = spawn(
@@ -43,6 +45,7 @@ function run(body) {
 			["--max-old-space-size=512", "--import", GUARD, "--input-type=module", "-e", program(body)],
 			{
 				cwd: ROOT,
+				detached: true,
 				stdio: ["ignore", "pipe", "pipe"],
 			},
 		);
@@ -50,9 +53,17 @@ function run(body) {
 		let stderr = "";
 		child.stdout.on("data", (d) => (stdout += d));
 		child.stderr.on("data", (d) => (stderr += d));
-		const timer = setTimeout(() => child.kill("SIGKILL"), KILL_MS);
+		const killGroup = () => {
+			try {
+				process.kill(-child.pid, "SIGKILL");
+			} catch {
+				// The group has already ended.
+			}
+		};
+		const timer = setTimeout(killGroup, KILL_MS);
 		child.on("close", (code, signal) => {
 			clearTimeout(timer);
+			killGroup();
 			const line = stdout.trim().split("\n").pop() ?? "";
 			resolve({ code, signal, stderr, result: /^[[{]/.test(line) ? JSON.parse(line) : null });
 		});
@@ -92,6 +103,17 @@ describe("dom-assert-guard", () => {
 			assert.match(r.message, /<button/);
 		});
 	}
+
+	it("document.activeElement against another element fails fast with a short message", async () => {
+		const r = ok(
+			await run(`const a = (await import("node:assert/strict")).default;
+el.focus?.();
+${check("a.equal(document.activeElement, other)")}`),
+		);
+		assert.equal(r.threw, true);
+		assert.equal(r.name, "AssertionError");
+		assert.ok(r.length < 1000, `message has ${r.length} characters`);
+	});
 
 	it("keeps a custom message", async () => {
 		const r = ok(
