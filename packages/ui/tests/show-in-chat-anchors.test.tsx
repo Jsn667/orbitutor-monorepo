@@ -5,6 +5,7 @@
  */
 import { it } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime.js";
 import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime.js";
@@ -60,5 +61,8 @@ it("draws one anchor for each teacher message, also when the message is only an 
 	const between = (from: string, to: string) => html.slice(html.indexOf(`id="${from}"`), html.indexOf(`id="${to}"`));
 	assert.match(between("message-m1", "message-m2"), /Opening words\./);
 	assert.match(between("message-m2", "message-m3"), /Question two\?/);
+	// The opaque card covers a background: its anchor gets the highlight over it (styles.css).
+	assert.match(html, /id="message-m2" class="lh-source-card /);
+	assert.match(readFileSync(new URL("../src/styles.css", import.meta.url), "utf8"), /\.lh-source-card\.lh-source-highlight::after \{/);
 	assert.doesNotMatch(between("message-m2", "message-m3"), /Question one\?/);
 });

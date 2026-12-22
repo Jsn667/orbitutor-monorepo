@@ -653,3 +653,16 @@ body {
 	outline: 1px solid var(--border);
 	border-radius: 0.25rem;
 }
+/* A question card has its own opaque background, so its spotlight is over it. */
+.lh-source-card {
+	position: relative;
+	scroll-margin-top: 1rem;
+}
+.lh-source-card.lh-source-highlight::after {
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	background-color: color-mix(in oklab, var(--primary) 14%, transparent);
+	content: "";
+	pointer-events: none;
+}
