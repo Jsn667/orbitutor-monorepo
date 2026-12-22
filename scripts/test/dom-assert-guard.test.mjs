@@ -40,14 +40,20 @@ const out = (result) => console.log("RESULT " + JSON.stringify(result));
 ${body}
 `;
 
-/** Runs `body` in a child with the guard. The child starts in its own process
- *  group, and the test kills the whole group after KILL_MS, so no process of
- *  the child stays as an orphan. */
-function run(body) {
+/** Runs `body` in a child with the guard (or, for a value with no DOM node,
+ *  without it). The child starts in its own process group, and the test kills
+ *  the whole group after KILL_MS, so no process of the child stays as an orphan. */
+function run(body, { guard = true } = {}) {
 	return new Promise((resolve) => {
 		const child = spawn(
 			process.execPath,
-			["--max-old-space-size=512", "--import", GUARD, "--input-type=module", "-e", program(body)],
+			[
+				"--max-old-space-size=512",
+				...(guard ? ["--import", GUARD] : []),
+				"--input-type=module",
+				"-e",
+				program(body),
+			],
 			{
 				cwd: ROOT,
 				detached: true,
@@ -186,6 +192,72 @@ try { a.equal(1, 2); } catch (e) { out({ first: e.stack.split("\\n").find((l) =>
 		);
 		assert.doesNotMatch(r.first, /dom-assert-guard/);
 		assert.match(r.head, /AssertionError/);
+	});
+
+	describe("calls no getter of the checked values", () => {
+		// A plain object whose getter counts its reads (like a test's spy on a store).
+		const counter = `
+const a = (await import("node:assert/strict")).default;
+const loose = (await import("node:assert")).default;
+let reads = 0;
+const spy = () => ({ get content() { reads++; return [1]; }, id: 1 });
+const history = spy();
+const run = (f) => { const before = reads; try { f(); } catch {} return reads - before; };`;
+
+		it("reads nothing in a passing equal, strictEqual, notEqual or notStrictEqual", async () => {
+			const r = ok(
+				await run(`${counter}
+out([
+	run(() => a.notEqual({ messages: [] }, history)), run(() => a.notStrictEqual(history, spy())),
+	run(() => loose.equal(history, history)), run(() => a.strictEqual(history, history)),
+]);`),
+			);
+			assert.deepEqual(r, [0, 0, 0, 0]);
+		});
+
+		it("reads nothing in a failing check with an element, and no more than node:assert without one", async () => {
+			const r = ok(
+				await run(
+					`${counter}\nout([run(() => a.equal(el, history)), run(() => a.notEqual(el, el))]);`,
+				),
+			);
+			assert.deepEqual(r, [0, 0]);
+			const body = `${counter}\nout([run(() => a.notEqual(history, history)), run(() => a.equal(history, {}))]);`;
+			assert.deepEqual(ok(await run(body)), ok(await run(body, { guard: false })));
+		});
+
+		it("reads no more in deepEqual and deepStrictEqual than node:assert itself", async () => {
+			const body = `${counter}
+out([
+	run(() => a.deepEqual(history, spy())), run(() => loose.deepEqual(history, spy())),
+	run(() => a.deepStrictEqual({ h: history }, { h: spy() })),
+]);`;
+			assert.deepEqual(ok(await run(body)), ok(await run(body, { guard: false })));
+		});
+
+		it("reads no getter of a container that holds an element", async () => {
+			const r = ok(
+				await run(`${counter}
+out([
+	run(() => a.deepEqual({ el, history }, { el, history })), run(() => a.deepEqual({ el, history }, { el: other, history })),
+	run(() => a.deepEqual([el, history], [el, history])),
+]);`),
+			);
+			assert.deepEqual(r, [0, 0, 0]);
+		});
+
+		it("keeps the loose rule of equal and notEqual for plain values", async () => {
+			const r = ok(
+				await run(`
+const loose = (await import("node:assert")).default;
+const passes = (f) => { try { f(); return true; } catch { return false; } };
+out([
+	passes(() => loose.equal(1, "1")), passes(() => loose.equal(null, undefined)), passes(() => loose.equal(NaN, NaN)),
+	passes(() => loose.notEqual(1, "1")), passes(() => loose.notEqual(1, 2)), passes(() => loose.equal(1, 2)),
+]);`),
+			);
+			assert.deepEqual(r, [true, true, true, false, true, false]);
+		});
 	});
 
 	it("keeps a custom message", async () => {

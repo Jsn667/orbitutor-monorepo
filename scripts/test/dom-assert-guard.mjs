@@ -57,12 +57,27 @@ function isPlainObject(value) {
 	return proto === Object.prototype || proto === null;
 }
 
-/** The items of a list or a plain object, or null for another value. */
+/** True for a property with a getter or a setter. The guard never calls one. */
+const isAccessor = (descriptor) => !("value" in descriptor);
+
+/**
+ * The own data properties of an array or a plain object, as [key, descriptor]
+ * pairs (enumerable ones only, like node:assert). It reads descriptors, so it
+ * calls no getter.
+ */
+function propertiesOf(value) {
+	return Object.entries(Object.getOwnPropertyDescriptors(value)).filter(
+		([key, descriptor]) => descriptor.enumerable && !(Array.isArray(value) && key === "length"),
+	);
+}
+
+/** The data items of a list or a plain object (no getter runs), or null for another value. */
 function itemsOf(value) {
-	if (Array.isArray(value)) return value;
 	if (isNodeList(value)) return Array.from(value);
-	if (isPlainObject(value)) return Object.values(value);
-	return null;
+	if (!Array.isArray(value) && !isPlainObject(value)) return null;
+	return propertiesOf(value)
+		.filter(([, descriptor]) => !isAccessor(descriptor))
+		.map(([, descriptor]) => descriptor.value);
 }
 
 /** True when `value` is a DOM node or holds one within MAX_DEPTH. */
@@ -87,9 +102,10 @@ function sameDeep(a, b, originalDeep, depth = 0) {
 	if (Object.is(a, b)) return true;
 	if (isDomNode(a) || isDomNode(b)) return false;
 	if (depth >= MAX_DEPTH) return false;
-	const listA = Array.isArray(a) || isNodeList(a);
-	const listB = Array.isArray(b) || isNodeList(b);
-	if (listA || listB) {
+	if (isNodeList(a) || isNodeList(b)) {
+		// A NodeList holds only nodes: compare it with a list item by item.
+		const listA = isNodeList(a) || Array.isArray(a);
+		const listB = isNodeList(b) || Array.isArray(b);
 		if (!listA || !listB) return false;
 		const x = Array.from(a);
 		const y = Array.from(b);
@@ -97,13 +113,22 @@ function sameDeep(a, b, originalDeep, depth = 0) {
 			x.length === y.length && x.every((item, i) => sameDeep(item, y[i], originalDeep, depth + 1))
 		);
 	}
-	if (isPlainObject(a) || isPlainObject(b)) {
-		if (!isPlainObject(a) || !isPlainObject(b)) return false;
-		const keys = Object.keys(a);
-		if (keys.length !== Object.keys(b).length) return false;
-		return keys.every(
-			(key) => Object.hasOwn(b, key) && sameDeep(a[key], b[key], originalDeep, depth + 1),
-		);
+	const containerA = Array.isArray(a) || isPlainObject(a);
+	const containerB = Array.isArray(b) || isPlainObject(b);
+	if (containerA || containerB) {
+		if (!containerA || !containerB || Array.isArray(a) !== Array.isArray(b)) return false;
+		if (Array.isArray(a) && a.length !== b.length) return false;
+		const x = propertiesOf(a);
+		const y = new Map(propertiesOf(b));
+		if (x.length !== y.size) return false;
+		return x.every(([key, da]) => {
+			const db = y.get(key);
+			if (!db) return false;
+			// A getter is never called: two accessors are equal when they are the same functions.
+			if (isAccessor(da) || isAccessor(db))
+				return isAccessor(da) && isAccessor(db) && da.get === db.get && da.set === db.set;
+			return sameDeep(da.value, db.value, originalDeep, depth + 1);
+		});
 	}
 	try {
 		originalDeep(a, b);
@@ -134,7 +159,7 @@ function brief(value) {
  * The checks to wrap.
  * - `negate`: the check passes when the two values differ.
  * - `deep`: compare containers item by item (else only by identity).
- * - `strict`: the original deep check to use for leaves without a node.
+ * - `leaf`: the original deep check to use for values without a node.
  */
 const CHECKS = [
 	{ name: "equal", negate: false, deep: false },
@@ -148,13 +173,25 @@ const CHECKS = [
 	{ name: "partialDeepStrictEqual", negate: false, deep: true, leaf: "deepStrictEqual" },
 ];
 
-function guard(target) {
+/** The result of equal, strictEqual, notEqual or notStrictEqual, as node:assert
+ *  decides it, without a look into the values. */
+function shallowPasses(name, negate, strict, actual, expected) {
+	const same =
+		strict || name === "strictEqual" || name === "notStrictEqual"
+			? Object.is(actual, expected)
+			: actual == expected || (Number.isNaN(actual) && Number.isNaN(expected));
+	return same !== negate;
+}
+
+function guard(target, strict) {
 	const originals = Object.fromEntries(CHECKS.map(({ name }) => [name, target[name]]));
 	for (const { name, negate, deep, leaf } of CHECKS) {
 		const original = originals[name];
 		if (typeof original !== "function" || original.domAssertGuard) continue;
 		const wrapped = function (...args) {
 			const [actual, expected, message] = args;
+			// equal and the like compare by identity (or loose ==): a pass needs no look into the values.
+			if (!deep && shallowPasses(name, negate, strict, actual, expected)) return;
 			if (!holdsDom(actual) && !holdsDom(expected)) {
 				try {
 					// The same arguments: Node refuses an explicit `undefined` message.
@@ -165,10 +202,7 @@ function guard(target) {
 					throw error;
 				}
 			}
-			const same = deep
-				? sameDeep(actual, expected, originals[leaf] ?? assert.deepStrictEqual)
-				: Object.is(actual, expected);
-			if (same !== negate) return;
+			if (deep && sameDeep(actual, expected, originals[leaf]) !== negate) return;
 			if (message instanceof Error) throw message;
 			throw new assert.AssertionError({
 				message: message ?? `${name}: got ${brief(actual)}, expected ${brief(expected)}`,
@@ -185,7 +219,7 @@ function guard(target) {
 }
 
 // node:assert/strict is assert.strict (the same object), with its own copies of the checks.
-guard(assert);
-guard(assert.strict);
+guard(assert, false);
+guard(assert.strict, true);
 // Named imports (`import { equal } from "node:assert"`) read the ESM exports.
 syncBuiltinESMExports();
