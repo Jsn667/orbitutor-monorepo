@@ -109,6 +109,16 @@ describe("POST /api/chats with practiceSource", () => {
 		assert.equal(practiceCount(), before);
 	});
 
+	it("keeps the problem limit of a warm-up on the record and in the context (slice L5)", async () => {
+		configured();
+		const lessonId = lesson();
+		const res = await post({ practiceSource: { lessonChatId: lessonId, stepIds: ["pull"], maxProblems: 3 } });
+		assert.equal(res.status, 200);
+		const record = chatStore.getChat(((await res.json()) as { id: string }).id)!;
+		assert.deepEqual(record.practiceSource, { lessonChatId: lessonId, stepIds: ["pull"], maxProblems: 3 });
+		assert.match(String((record.messages[0] as { content?: unknown }).content), /at most 3 problems/);
+	});
+
 	it("does not practice a practice session", async () => {
 		configured();
 		const practice = chatStore.createChat("Practice", "practice");

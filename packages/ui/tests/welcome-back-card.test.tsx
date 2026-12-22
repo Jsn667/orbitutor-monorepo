@@ -1,0 +1,220 @@
+/**
+ * Slice L5: the welcome back card of the desktop and the web app
+ * (src/components/welcome-back-card.tsx, docs/practice/PLAN.md 4.8).
+ */
+import { act } from "react";
+import assert from "node:assert/strict";
+import { after, afterEach, beforeEach, describe, it } from "node:test";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createRoot, type Root } from "react-dom/client";
+import { parseHTML } from "linkedom";
+import type { PlanTree } from "@orbitutor/core/contracts";
+import type { LhMessage } from "@orbitutor/core/native-messages";
+import { projectView } from "@orbitutor/core/view";
+import { InteractionLayersProvider } from "../src/components/interaction-layers.tsx";
+import type { SessionScrollContext } from "../src/components/session-navigation.tsx";
+import { WelcomeBackCard } from "../src/components/welcome-back-card.tsx";
+import { TestRouter, testRouter } from "./helpers/test-router.tsx";
+import { installModalDom } from "./helpers/modal-dom.ts";
+
+const dom = parseHTML("<html><body></body></html>");
+const memory = () => {
+	const map = new Map<string, string>();
+	return { map, getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => void map.set(k, v), removeItem: (k: string) => void map.delete(k) };
+};
+const local = memory();
+let storageFails = false;
+Object.assign(globalThis, {
+	window: dom.window,
+	document: dom.document,
+	Element: dom.window.Element,
+	HTMLElement: dom.window.HTMLElement,
+	IS_REACT_ACT_ENVIRONMENT: true,
+	sessionStorage: memory(),
+	localStorage: {
+		getItem: (k: string) => { if (storageFails) throw new Error("denied"); return local.getItem(k); },
+		setItem: (k: string, v: string) => { if (storageFails) throw new Error("quota"); local.setItem(k, v); },
+	},
+});
+const restoreModalDom = installModalDom(dom);
+after(() => restoreModalDom());
+
+const DAY = 86_400_000;
+const tree: PlanTree = {
+	version: 1,
+	nodes: [{ id: "a", title: "Uneven pull", summary: "Near side." }, { id: "b", title: "Two bulges", summary: "One on each side." }, { id: "c", title: "Spring tides" }],
+	edges: [{ from: "a", to: "b" }, { from: "b", to: "c" }],
+};
+const teach = (id: string, at: number, step: string): LhMessage =>
+	({ id, role: "assistant", stopReason: "toolUse", timestamp: at, content: [{ type: "text", text: `About ${step}` }, { type: "toolCall", id: `c-${id}`, name: "quiz", arguments: { nodeId: step } }] }) as unknown as LhMessage;
+const lesson = (daysAgo: number): LhMessage[] => {
+	const at = Date.now() - daysAgo * DAY;
+	return [teach("m1", at - 3000, "a"), teach("m2", at - 2000, "b"), teach("m3", at - 1000, "b"), { id: "m4", role: "user", content: "ok", timestamp: at } as unknown as LhMessage];
+};
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+describe("WelcomeBackCard", () => {
+	let posts: unknown[] = [];
+	let answer: () => Response = () => json({ id: "chat_w", title: "x" });
+	const originalFetch = globalThis.fetch;
+	globalThis.fetch = (async (url: string, init?: RequestInit) => {
+		if (String(url) !== "/api/chats") return json({ error: "no" }, 404);
+		posts.push(JSON.parse(String(init!.body)));
+		return answer();
+	}) as typeof fetch;
+	after(() => { globalThis.fetch = originalFetch; });
+
+	let root: Root | undefined;
+	let router = testRouter();
+	beforeEach(() => {
+		posts = [];
+		local.map.clear();
+		storageFails = false;
+		scrolls = 0;
+		transcript.remove();
+		transcript = document.createElement("div");
+		transcript.innerHTML = '<p id="message-m2">b</p><p id="message-m3">b again</p>';
+		for (const el of [transcript, ...transcript.children]) (el as HTMLElement).getBoundingClientRect = () => ({ top: 0 }) as DOMRect;
+		transcript.scrollTo = () => {};
+		document.body.appendChild(transcript);
+		router = testRouter();
+		answer = () => json({ id: "chat_w", title: "x" });
+	});
+	const unmount = async () => { await act(async () => root?.unmount()); root = undefined; };
+	afterEach(unmount);
+
+	type Props = { chatId?: string; lesson?: boolean; tree?: PlanTree | null; messages?: LhMessage[] };
+	/** A transcript with an anchor for m2 and m3, and its scroll calls. */
+	let transcript = document.createElement("div");
+	let scrolls = 0;
+	const element = ({ messages = lesson(3), ...props }: Props) => (
+		<TestRouter router={router.router}><InteractionLayersProvider>
+			<WelcomeBackCard
+				chatId="chat_1" lesson tree={tree} nativeMessages={messages} messages={projectView(messages)}
+				transcript={transcript} scrollRef={{ current: { scrollRef: { current: transcript }, stopScroll: () => { scrolls++; } } as unknown as SessionScrollContext }}
+				{...props}
+			/>
+		</InteractionLayersProvider></TestRouter>
+	);
+	async function mount(props: Props = {}) {
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		root = createRoot(host);
+		await act(async () => root!.render(element(props)));
+		return host;
+	}
+	const find = (host: Element, id: string) => host.querySelector(`[data-testid="${id}"]`) as HTMLElement | null;
+	const click = async (host: Element, id: string) => {
+		const el = find(host, id);
+		assert.ok(el, `${id} is there`);
+		await act(async () => el.click());
+	};
+
+	it("shows the last step, its summary, the next step and both links after 3 days", async () => {
+		const host = await mount();
+		assert.match(find(host, "welcome-back-days")!.textContent!, /3 days ago/);
+		assert.match(find(host, "welcome-back-current")!.textContent!, /Two bulges.*One on each side\./);
+		assert.match(find(host, "welcome-back-next")!.textContent!, /Spring tides/);
+		assert.deepEqual(posts, [], "the card makes no call");
+	});
+
+	it("goes to the start of the current step and to the last message", async () => {
+		const host = await mount();
+		const lit = () => [...transcript.querySelectorAll(".lh-source-highlight")].map((el) => el.id);
+		await click(host, "welcome-back-step-link");
+		assert.deepEqual(lit(), ["message-m2"]);
+		await click(host, "welcome-back-last-link");
+		assert.ok(lit().includes("message-m3"));
+		assert.equal(scrolls, 2);
+		assert.equal(find(host, "welcome-back-notice"), null);
+	});
+
+	it("says that the chat could not go to the message (error state)", async () => {
+		transcript.innerHTML = "";
+		const host = await mount();
+		await click(host, "welcome-back-last-link");
+		assert.equal(find(host, "welcome-back-notice")!.textContent, "The chat could not go to this message. Try again.");
+	});
+
+	it("does not show after 1 day, in a practice session, or in the server's HTML", async () => {
+		assert.equal(find(await mount({ messages: lesson(1) }), "welcome-back"), null);
+		await unmount();
+		assert.equal(find(await mount({ lesson: false }), "welcome-back"), null);
+		assert.doesNotMatch(renderToStaticMarkup(element({})), /welcome-back/);
+	});
+
+	it("goes when the learner sends a message", async () => {
+		const host = await mount();
+		await act(async () => root!.render(element({ messages: [...lesson(3), { id: "m9", role: "user", content: "hi", timestamp: Date.now() } as unknown as LhMessage] })));
+		assert.equal(find(host, "welcome-back"), null);
+	});
+
+	it("stays closed when the lesson opens again, and shows after a newer gap", async () => {
+		const old = lesson(9);
+		const host = await mount({ messages: old });
+		await click(host, "welcome-back-close");
+		assert.equal(find(host, "welcome-back"), null);
+		await unmount();
+		assert.equal(find(await mount({ messages: old }), "welcome-back"), null);
+		await unmount();
+		assert.ok(find(await mount({ messages: old, chatId: "chat_2" }), "welcome-back"), "the close is for one lesson");
+		await unmount();
+		assert.ok(find(await mount({ messages: [...old, ...lesson(3)] }), "welcome-back"));
+	});
+
+	it("closes when the browser storage fails, also after the window gets the focus (error state)", async () => {
+		storageFails = true;
+		const host = await mount();
+		await click(host, "welcome-back-close");
+		assert.equal(find(host, "welcome-back"), null);
+		await act(async () => { window.dispatchEvent(new dom.window.Event("focus") as unknown as Event); });
+		assert.equal(find(host, "welcome-back"), null);
+	});
+
+	it("shows when the learner comes back to a window that stayed open", async () => {
+		const realNow = Date.now;
+		const messages = lesson(0);
+		const host = await mount({ messages });
+		assert.equal(find(host, "welcome-back"), null);
+		try {
+			Date.now = () => realNow() + 3 * DAY;
+			await act(async () => { window.dispatchEvent(new dom.window.Event("focus") as unknown as Event); });
+			assert.ok(find(host, "welcome-back"));
+		} finally {
+			Date.now = realNow;
+		}
+	});
+
+	it("shows only the last message link in a lesson with no plan (error state)", async () => {
+		const host = await mount({ tree: null });
+		assert.ok(find(host, "welcome-back-last-link"));
+		for (const id of ["welcome-back-current", "welcome-back-next", "welcome-back-step-link", "welcome-back-warm-up"]) assert.equal(find(host, id), null, id);
+	});
+
+	it("Warm me up starts a practice of the last steps with at most 3 problems", async () => {
+		const host = await mount();
+		await click(host, "welcome-back-warm-up");
+		assert.deepEqual(posts, [{
+			title: "Practice these steps of the lesson with me: Uneven pull, Two bulges. Give me at most 3 problems.",
+			kind: "practice",
+			practiceSource: { lessonChatId: "chat_1", stepIds: ["a", "b"], maxProblems: 3 },
+		}]);
+		assert.deepEqual(router.pushes, ["/chat/chat_w"]);
+	});
+
+	it("shows a clear message when a step left the plan (error state)", async () => {
+		answer = () => json({ error: "A step is no longer in the lesson plan. Open the plan again." }, 409);
+		const host = await mount();
+		await click(host, "welcome-back-warm-up");
+		assert.equal(find(host, "welcome-back-error")!.textContent, "A step is no longer in the lesson plan. Open the plan again.");
+		assert.deepEqual(router.pushes, []);
+	});
+
+	it("opens the setup without model access (error state)", async () => {
+		answer = () => json({ error: "No model configured", code: "models_not_configured", missing: ["strong"] }, 503);
+		const host = await mount();
+		await click(host, "welcome-back-warm-up");
+		assert.ok(document.querySelector('[data-testid="setup-close"]'));
+		assert.deepEqual(router.pushes, []);
+	});
+});

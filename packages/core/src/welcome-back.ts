@@ -7,8 +7,10 @@
  * the learner's time zone and the stored close).
  */
 import { planRunsLh, type PlanNode, type PlanTree } from "./contracts/plan.ts";
-import { failedOutputCallIds, userFacingTextOf, type LhMessage } from "./native-messages.ts";
+import type { LhMessage } from "./native-messages.ts";
+import { messageAnchorParts, type StepChatTarget } from "./step-chat-target.ts";
 import { localDayOf, resolveTimeZone } from "./study-summary.ts";
+import type { LhViewMessage } from "./view.ts";
 
 /** The card shows when the last message is this many local calendar days old. */
 export const WELCOME_BACK_GAP_DAYS = 2;
@@ -16,6 +18,8 @@ export const WELCOME_BACK_GAP_DAYS = 2;
 export const WARM_UP_MAX_STEPS = 3;
 /** The most problems in one warm-up. */
 export const WARM_UP_MAX_PROBLEMS = 3;
+/** The text when a link of the card cannot scroll the chat. */
+export const MESSAGE_SCROLL_FAILED = "The chat could not go to this message. Try again.";
 
 export interface WelcomeBack {
 	/** Epoch ms of the lesson's last message. A close stores this value. */
@@ -26,8 +30,6 @@ export interface WelcomeBack {
 	current: PlanNode | null;
 	/** The next step; null with no plan or after the last step. */
 	next: PlanNode | null;
-	/** The last tutor message with text: the link target; null when none. */
-	lastMessageId: string | null;
 	/** The steps of the warm-up in lesson order, the current step last. */
 	warmUpStepIds: string[];
 }
@@ -68,11 +70,12 @@ export function warmUpSteps(visits: readonly string[]): string[] {
 	return latestFirst.slice(0, WARM_UP_MAX_STEPS).reverse();
 }
 
-/** The last tutor message with text: only these messages have an anchor. */
-function lastTextMessageId(messages: readonly LhMessage[]): string | null {
-	const failed = failedOutputCallIds(messages);
-	const message = messages.findLast((m) => m.role === "assistant" && userFacingTextOf(m.content, failed).length > 0);
-	return message?.id ?? null;
+/** Where the "Last message" link goes: the last message that the transcript
+ *  can show (messageAnchorParts, slice L4). Null when there is none. */
+export function lastChatTarget(messages: readonly LhMessage[], view: readonly LhViewMessage[]): StepChatTarget | null {
+	const anchors = messageAnchorParts(view);
+	const last = messages.filter((message) => anchors.has(message.id)).at(-1);
+	return last ? { kind: "first", messageId: last.id } : null;
 }
 
 /**
@@ -100,7 +103,6 @@ export function welcomeBack(input: {
 		days,
 		current: tree?.nodes.find((node) => node.id === currentId) ?? null,
 		next: tree ? nextStep(tree, new Set(visits), currentId) : null,
-		lastMessageId: lastTextMessageId(messages),
 		warmUpStepIds: warmUpSteps(visits),
 	};
 }

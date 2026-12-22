@@ -1,0 +1,166 @@
+/**
+ * The welcome back card (slice L5, docs/practice/PLAN.md 4.8): after a gap
+ * of 2 or more days, it shows the last step, the next step, links into the
+ * chat and "Warm me up". It sits over the transcript, not in it, because a
+ * lesson opens at its end. It makes no model call.
+ *
+ * Practice runs on the computer only: a lesson that runs on this phone
+ * shows the card with no "Warm me up".
+ */
+import { router } from "expo-router";
+import { useMemo } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+
+import { useOptionalMacFetch } from "@/lib/connection-context";
+import { useMode } from "@/lib/flags-context";
+import {
+	WARM_UP_MAX_PROBLEMS,
+	lastChatTarget,
+	stepChatTarget,
+	welcomeBack,
+	type PlanTree,
+	type WelcomeBack,
+} from "@/lib/shared";
+import { useOpening } from "@/lib/welcome-back";
+import type { StepChat } from "./show-in-chat";
+import { usePracticeStart } from "./step-card";
+import { Button, ErrorText, FONT, Icon, TYPE, usePalette } from "./ui";
+import { SPACE } from "./spacing";
+
+interface Props {
+	chatId: string;
+	/** False in a practice session. */
+	lesson: boolean;
+	tree: PlanTree | null;
+	chat: StepChat;
+}
+
+export function WelcomeBackCard(props: Props) {
+	const { chatId, lesson, tree, chat } = props;
+	const { opening, close } = useOpening(chatId);
+	const messages = chat.nativeMessages;
+	const card = useMemo(
+		() =>
+			opening && lesson
+				? welcomeBack({
+						tree,
+						messages,
+						now: opening.now,
+						timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+						closedAt: opening.closedAt,
+					})
+				: null,
+		[opening, lesson, tree, messages],
+	);
+	if (!card) return null;
+	return <CardBody {...props} card={card} onClose={() => close(card.lastAt)} />;
+}
+
+function CardBody({
+	chatId,
+	tree,
+	chat,
+	card,
+	onClose,
+}: Props & { card: WelcomeBack; onClose: () => void }) {
+	const c = usePalette();
+	const macFetch = useOptionalMacFetch();
+	const onPhone = useMode() === "onPhone";
+	const titleOf = (id: string) => tree?.nodes.find((n) => n.id === id)?.title ?? id;
+	const practice = usePracticeStart(onPhone ? null : macFetch, chatId, titleOf, (id) =>
+		router.push({ pathname: "/session/[id]", params: { id } }),
+	);
+	const { current, next } = card;
+	const step =
+		tree && current ? stepChatTarget(tree, chat.nativeMessages, chat.messages, current.id) : null;
+	const last = lastChatTarget(chat.nativeMessages, chat.messages);
+	return (
+		<View
+			style={[styles.card, { backgroundColor: c.panel, borderColor: c.line }]}
+			testID="welcome-back"
+		>
+			<View style={styles.header}>
+				<View style={styles.heading}>
+					<Text style={[styles.title, { color: c.text }]} accessibilityRole="header">
+						Welcome back
+					</Text>
+					<Text style={[styles.text, { color: c.muted }]} testID="welcome-back-days">
+						You were last here {card.days} days ago.
+					</Text>
+				</View>
+				<Pressable
+					onPress={onClose}
+					accessibilityRole="button"
+					accessibilityLabel="Close the welcome back card"
+					hitSlop={SPACE.md}
+					testID="welcome-back-close"
+				>
+					<Icon name="xmark" size={14} color={c.muted} />
+				</Pressable>
+			</View>
+			{current ? (
+				<View testID="welcome-back-current">
+					<Text style={[styles.text, { color: c.text }]}>Your last step: {current.title}</Text>
+					{current.summary ? (
+						<Text style={[styles.text, { color: c.muted }]} numberOfLines={3}>
+							{current.summary}
+						</Text>
+					) : null}
+				</View>
+			) : null}
+			{next ? (
+				<Text style={[styles.text, { color: c.text }]} testID="welcome-back-next">
+					Next: {next.title}
+				</Text>
+			) : null}
+			<View style={styles.actions}>
+				{card.warmUpStepIds.length > 0 && !onPhone ? (
+					<Button
+						title="Warm me up"
+						size="sm"
+						onPress={() => practice.start(card.warmUpStepIds, WARM_UP_MAX_PROBLEMS)}
+						busy={practice.busy}
+						testID="welcome-back-warm-up"
+					/>
+				) : null}
+				{step ? (
+					<Button
+						title="Start of this step"
+						kind="plain"
+						size="sm"
+						onPress={() => chat.show(step)}
+						testID="welcome-back-step-link"
+					/>
+				) : null}
+				{last ? (
+					<Button
+						title="Last message"
+						kind="plain"
+						size="sm"
+						onPress={() => chat.show(last)}
+						testID="welcome-back-last-link"
+					/>
+				) : null}
+			</View>
+			{practice.error ? (
+				<ErrorText testID="welcome-back-error">{practice.error}</ErrorText>
+			) : null}
+		</View>
+	);
+}
+
+const styles = StyleSheet.create({
+	card: {
+		gap: SPACE.sm,
+		marginHorizontal: SPACE.lg,
+		marginTop: SPACE.sm,
+		padding: SPACE.md,
+		borderWidth: 1,
+		borderRadius: 12,
+	},
+	header: { flexDirection: "row", alignItems: "flex-start", gap: SPACE.sm },
+	heading: { flex: 1 },
+	title: { ...TYPE.prose, fontFamily: FONT.prose, fontWeight: "600" },
+	text: { ...TYPE.base, fontFamily: FONT.prose },
+	actions: { flexDirection: "row", flexWrap: "wrap", gap: SPACE.sm },
+});

@@ -1,7 +1,9 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { projectView } from "@orbitutor/core/view";
 import {
 	daysSince,
+	lastChatTarget,
 	lastMessageAt,
 	nextStep,
 	warmUpSteps,
@@ -115,7 +117,6 @@ describe("welcomeBack", () => {
 			days: 3,
 			current: CHAIN.nodes[1],
 			next: CHAIN.nodes[2],
-			lastMessageId: "m2",
 			warmUpStepIds: ["a", "b"],
 		});
 	});
@@ -137,26 +138,27 @@ describe("welcomeBack", () => {
 	it("holds only the last message in a lesson with no plan", () => {
 		for (const tree of [null, undefined]) {
 			const shown = card({ tree });
-			assert.deepEqual([shown?.current, shown?.next, shown?.warmUpStepIds, shown?.lastMessageId], [null, null, [], "m2"]);
+			assert.deepEqual([shown?.lastAt, shown?.current, shown?.next, shown?.warmUpStepIds], [LAST, null, null, []]);
 		}
 	});
 	it("holds the first step as the next one when the plan did not start", () => {
 		const shown = card({ messages: [learner("m1", LAST)] });
-		assert.deepEqual([shown?.current, shown?.next?.id, shown?.warmUpStepIds, shown?.lastMessageId], [null, "a", [], null]);
+		assert.deepEqual([shown?.current, shown?.next?.id, shown?.warmUpStepIds], [null, "a", []]);
 	});
 	it("ignores the steps that a changed plan dropped", () => {
 		const shown = card({ tree: plan(["a", "z"], [["a", "z"]]) });
 		assert.deepEqual([shown?.current?.id, shown?.next?.id, shown?.warmUpStepIds], ["a", "z", ["a"]]);
 	});
-	it("links to the last tutor message with text, not to one with only a call", () => {
-		const shown = card({ messages: [...LESSON, tutor("m4", LAST, "", "b")] });
-		assert.equal(shown?.lastMessageId, "m2");
+});
+
+describe("lastChatTarget", () => {
+	const target = (messages: LhMessage[]) => lastChatTarget(messages, projectView(messages));
+	it("is the last message that the transcript can show", () => {
+		assert.deepEqual(target(LESSON), { kind: "first", messageId: "m2" });
+		assert.deepEqual(target([...LESSON, tutor("m4", LAST, "", "b")]), { kind: "first", messageId: "m2" }, "an open question has no anchor");
 	});
-	it("does not link to an answer that failed", () => {
-		const failed = {
-			id: "m4", role: "assistant", timestamp: LAST, stopReason: "error",
-			content: [{ type: "toolCall", id: "s", name: "send_to_user", arguments: { message: "partial" } }],
-		} as unknown as LhMessage;
-		assert.equal(card({ messages: [...LESSON, failed] })?.lastMessageId, "m2");
+	it("is null when no message shows (error state)", () => {
+		assert.equal(target([learner("m1", LAST)]), null);
+		assert.equal(target([]), null);
 	});
 });
