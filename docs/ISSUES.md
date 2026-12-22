@@ -101,3 +101,18 @@ State (2026-12-22): built on branch `feat/l7-onboarding`, PR #38 ready for the m
 ### L8. Onboarding wizard, phone
 
 The phone wizard: welcome, pairing (the existing screen), dictation, first lesson. Check on the Simulator (SE and Pro Max).
+
+State: PR #39 (`feat/l8-phone-onboarding`), ready for the merge. Tester, reviewer and security-auditor ran; the review findings are fixed. Simulator: checked on an iPhone 17 (the welcome page also on an iPhone SE). The check found that the pairing message was under the footer; the wizard now shows it in the footer. Not checked yet: the iPhone SE and Pro Max sizes for pages 2 to 4 (the Simulator panel needs the owner's approval for each new device), and a real pairing with a test computer in the wizard (the Jest tests cover it).
+
+Design: the wizard is the route `/onboarding` of the phone (`apps/mobile/src/app/onboarding.tsx`). Its pages are welcome, pair with a computer (`phone`), dictation and lesson. The phone keeps the page statuses in its own Keychain record (D-029 in `apps/mobile/docs/DECISIONS.md`) and uses the `@orbitutor/core/onboarding` rules. "Run setup again" is in the header of Settings, as on the desktop.
+
+Error states (each has a message and a test):
+
+1. The pairing fails or the code expired: the pairing panel shows the existing refusal text, for example "The pairing code is not valid or has expired. Show a new QR code on the computer." The page stays, and Skip stays on.
+2. No network while the phone pairs: "The phone cannot reach <computer>. Check that the phone and the computer are on the same Wi-Fi or both on Tailscale." The page stays.
+3. The learner cancels the "Allow this phone?" wait: no message; the page is ready for a new code.
+4. The Deepgram key fails its check (lessons on this phone): the key row's text "This is not a complete key. Copy the full key, and then paste it again." Nothing is saved.
+5. The learner denies microphone access: "Microphone access is off for OrbiTutor." with an Open Settings button. The page stays usable, and Next stays on.
+6. The phone cannot save a page status (Keychain error): "The phone could not save this step. Try again." The page stays.
+7. The phone cannot read the saved statuses at start: the wizard does not show by itself, and the app starts as before. "Run setup again" still opens it.
+8. The lesson page with no computer and no lessons on this phone: "Pair with a computer before your first lesson. The next screen shows how." The button is "Finish setup".

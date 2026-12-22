@@ -8,6 +8,7 @@ import path from "node:path";
 import { ChatGPTError, type Account } from "@/lib/chatgpt-auth";
 import { makeTestStore } from "../helpers/local-store";
 import { inTab } from "../helpers/tabs";
+import { ONBOARDING_FINISHED, ONBOARDING_KEY } from "../helpers/onboarding";
 
 const mockKeychain = new Map<string, string>();
 const mockPhone = {
@@ -77,6 +78,8 @@ const open = (initialUrl: string) => renderRouter(APP, { initialUrl });
 mockPhone.store = makeTestStore();
 beforeEach(() => {
 	mockKeychain.clear();
+	// The wizard is over: these tests start after it (slice L8).
+	mockKeychain.set(ONBOARDING_KEY, ONBOARDING_FINISHED);
 	mockKeychain.set(
 		"lh.flags.v1",
 		JSON.stringify({ v: 1, overrides: { onPhone: true }, chosen: "onPhone" }),

@@ -4,13 +4,14 @@
 
 This section is the source of truth for work done and work left in the monorepo. Update it at the end of each logical step. Keep it under 7000 characters. Each app keeps its own detailed history (for example `apps/mobile/docs/PRD.md`, which still describes the time before the monorepo).
 
-Updated 2026-12-22, after PR #35 (the port) was merged and PR #36 (the learning features plan) was opened.
+Updated 2026-12-22, after PR #38 (slice L7) was merged and the PR of slice L8 was opened.
 
 ### Done
 
 | Branch          | What                                                                                                                                                             |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| PR #38 (ready, not merged) | Slice L7: the onboarding wizard for the desktop and the web app (ADR 0004). It replaces the web app's old first-run screen. Validator, reviewer and security-auditor findings are fixed. State: issue L7 in `docs/ISSUES.md`. |
+| PR #39 (ready, not merged) | Slice L8: the phone's onboarding wizard (welcome, pairing, dictation, first lesson) and "Run setup again" in Settings. Statuses in the phone's own Keychain record (D-029). Review findings fixed. Open: the Simulator check on the SE and Pro Max sizes (needs the owner's device approval). State: issue L8 in `docs/ISSUES.md`. |
+| PR #38 (merged) | Slice L7: the onboarding wizard for the desktop and the web app (ADR 0004). It replaces the web app's old first-run screen. State: issue L7 in `docs/ISSUES.md`. |
 | PR #35 (merged) | The whole port of the two old repos (merge `629a42da`). CI 21/21. Simulator: a paired lesson passes on iPhone 17 (x86_64); solo mode not run (needs a real key). |
 | PR #34 (merged) | Threat model, `security-auditor` agent, read-only Bash hook (112 tests), ADR 0001 (who can read learner keys).                                                   |
 | PR #34 (merged) | This PRD, the worktree, port and sandbox rules, the CI gate job, the quality checks and the project agents.                                                      |
@@ -38,7 +39,7 @@ After the port: close the old PRs with a link to the monorepo PR, archive the tw
 
 ### Next
 
-1. Learning features (owner's main priority): issues L1 to L8 in `docs/ISSUES.md`, design `docs/practice/PLAN.md`, ADR 0003. L1 (step completion and the ring), L6 (streak) and L7 (onboarding, PR #38 waits for the merge) run in parallel, each on its own branch from `main`. L8 (phone wizard) can use L7's `onboarding` settings section.
+1. Learning features (owner's main priority): issues L1 to L8 in `docs/ISSUES.md`, design `docs/practice/PLAN.md`, ADR 0003. L1 (step completion and the ring) and L6 (streak) run in parallel, each on its own branch from `main`. L7 is merged. L8 (phone wizard) waits for the merge (PR #39).
 2. Slice F (the assistants on the phone) and slice D (two-way sync) are the next phone work, in `apps/mobile/docs/ISSUES.md`. Never release the solo version without two-way sync.
 3. Close the old PRs (`cnovelles/orbitutor` #21, `cnovelles/orbitutor-mobile` #47 to #54) and archive the two old repos (owner's yes first).
 4. The one-time quality audit (`docs/ISSUES.md`, issue Q1).
