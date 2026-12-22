@@ -183,6 +183,7 @@ export const ROUTE_CASES: Record<string, RouteCases> = {
 		},
 	},
 	"/api/models": { methods: { GET: own("model", ["WS4"]), POST: own("model", ["WS4"]) } },
+	"/api/practice/due": { methods: { GET: own("chat", ["WS2", "WS5"], { note: "slice L3: the due steps come from A's own ledger and lessons only" }) } },
 	"/api/practice/steps": { methods: { GET: { kind: "foreign-query", resource: "chat", waitsOn: ["WS2", "WS5"], note: "slice L1: the steps of B's lesson are a 404", query: (ids) => ({ lesson: ids.chatId }) } } },
 	"/api/plugins": { methods: { GET: own("plugin", ["WS5", "WS6"]), POST: { kind: "hosted-off", resource: "plugin", owner: "WS7", note: "rescan of the community plugins directory is out of web v1" } } },
 	"/api/plugins/[id]": { methods: { PUT: own("plugin", ["WS5", "WS6"], { note: "enabling a plugin for A must not enable it for B" }) } },

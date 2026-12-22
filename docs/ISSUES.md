@@ -96,6 +96,26 @@ Done when: a practice from a step asks about that step, and its result changes t
 
 Done when: a step that is due today shows in all three apps, and it leaves the list after the practice.
 
+Rules of this slice:
+
+- "Due" is a local calendar day, the same as the ring text "Due today". The server does not know that day. It sends the steps that are due in the next two days too, and each client keeps the steps of its own day (`dueToday` in `packages/core/src/practice-due.ts`).
+- One request reads the ledger one time, and then only the lessons that have a step in that window.
+- With no due steps, the home section, the sidebar count and the phone section do not show.
+- The phone keeps the last known list in memory, for one pairing (the same rule as the rings of L1).
+
+Error states (each has a test):
+
+| State | Behaviour |
+| --- | --- |
+| Lesson deleted | Its steps leave the list. The ledger keeps the lines. |
+| Step not in the plan | The step does not show. |
+| Broken ledger line | Skipped and logged; the good lines give their steps. |
+| Ledger cannot be read | `500 "The practice data could not be read."` Desktop and web: "The due practice could not be read." with "Try again", and the last list stays. |
+| Phone cannot reach the computer | The last known list with "Last updated …" and "Practice needs your computer."; the rows are off. |
+| Older computer (403 or 404) | The phone says "Update OrbiTutor on your computer to see your due practice." |
+| Body not valid | The phone asks for an update of the computer; the desktop and the web app show the read error. |
+| No model access when opened | The setup dialog (desktop, web) or the setup message (phone); no session is made. |
+
 ### L4. Show in chat
 
 **Show in chat** on the step card closes the plan view and scrolls the lesson to the first message of the step span (desktop, web and phone, with the phone's existing message param).
