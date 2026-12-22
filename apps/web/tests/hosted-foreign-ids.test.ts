@@ -37,7 +37,7 @@ const p = <T>(value: T): Params<T> => ({ params: Promise.resolve(value) });
 async function loadRoutes() {
 	return {
 		chats: await import("../app/api/chats/route.ts"),
-		models: await import("../app/api/settings/models/route.ts"),
+		settings: await import("../app/api/settings/[section]/route.ts"),
 		chat: await import("../app/api/chats/[id]/route.ts"),
 		sideChats: await import("../app/api/chats/[id]/side-chats/route.ts"),
 		sideThread: await import("../app/api/chats/[id]/side-chats/[threadId]/route.ts"),
@@ -110,7 +110,7 @@ describe("hosted: foreign ids answer 404", () => {
 
 	it("POST /api/chats with a practice from another user's lesson is 404, as a missing lesson, and makes no session (slice L2)", async () => {
 		const strong = { model: { provider: "openrouter", id: "m-1" } };
-		const saved = await routes.models.PUT(alice.request("/api/settings/models", { method: "PUT", json: { strong } }));
+		const saved = await routes.settings.PUT(alice.request("/api/settings/models", { method: "PUT", json: { strong } }), p({ section: "models" }));
 		assert.equal(saved.status, 200, await saved.clone().text());
 		const count = async () => ((await (await (routes.chats.GET as unknown as (r: Request) => Promise<Response>)(alice.request("/api/chats"))).json()) as { chats: unknown[] }).chats.length;
 		const before = await count();
