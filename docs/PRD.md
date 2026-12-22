@@ -4,7 +4,7 @@
 
 This section is the source of truth for work done and work left in the monorepo. Update it at the end of each logical step. Keep it under 7000 characters. Each app keeps its own detailed history (for example `apps/mobile/docs/PRD.md`, which still describes the time before the monorepo).
 
-Updated 2026-12-21, after the port of all old-repo changes.
+Updated 2026-12-21, after PR #35 (the port) was opened.
 
 ### Done
 
@@ -37,7 +37,7 @@ After the port: close the old PRs with a link to the monorepo PR, archive the tw
 
 ### Next
 
-1. Open a PR for `feat/port-old-repos` and check CI. The owner has push access; work goes on feature branches, never straight to `main`.
+1. PR #35 (`feat/port-old-repos`, the whole port): read its CI result and fix any failure. Then run one lesson on the phone in the iOS Simulator with the monorepo build. Merge only with the owner's yes (merge commit, author email `278555343+cnovelles@users.noreply.github.com`). The owner has push access; work goes on feature branches, never straight to `main`.
 2. Slice F (the assistants on the phone) and slice D (two-way sync) are the next phone work, in `apps/mobile/docs/ISSUES.md`. Never release the solo version without two-way sync.
 3. Close and archive the old repos (owner's yes first).
 4. The one-time quality audit (`docs/ISSUES.md`, issue Q1).
