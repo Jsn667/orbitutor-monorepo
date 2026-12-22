@@ -110,7 +110,8 @@ export function StudySummaryPill({ state, open, onToggle }: { state: StudySummar
 	);
 }
 
-const SHADE_CLASS = ["bg-muted", "bg-primary/30", "bg-primary/60", "bg-primary"] as const;
+/** Shade 0 must show on the card in the dark and the light theme (bg-muted does not). */
+const SHADE_CLASS = ["bg-foreground/10", "bg-primary/30", "bg-primary/60", "bg-primary"] as const;
 
 function MonthGrid({ summary }: { summary: StudySummary }) {
 	const { calendar } = summary;
