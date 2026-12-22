@@ -40,10 +40,18 @@ jest.mock("expo-camera", () => ({
 
 /** The fake computer: what /phone/v1/pair answers, or "offline" for no network.
  *  "allow": a protocol 3 computer that waits for "Allow this phone?". */
-let mockPair: "ok" | "expired" | "offline" | "allow" = "ok";
+let mockPair: "ok" | "expired" | "offline" | "allow" | "slow" = "ok";
+/** What /phone/v1/ping answers (401: the computer removed this phone). */
+let mockPing = 200;
+/** Ends a "slow" pairing answer. */
+let mockFinishPair: (() => void) | null = null;
 jest.mock("@/lib/native-pinned-fetch", () => ({
 	nativePinnedFetch: () => async (url: string) => {
 		if (mockPair === "offline") throw new TypeError("Network request failed");
+		if (url.endsWith("/ping") && mockPing !== 200)
+			return new Response(JSON.stringify({ error: "unknown device" }), { status: mockPing });
+		if (url.endsWith("/pair") && mockPair === "slow")
+			await new Promise<void>((resolve) => (mockFinishPair = resolve));
 		if (mockPair === "allow" && /\/pair(\/[^/]+)?$/.test(url))
 			return new Response(
 				JSON.stringify({
@@ -133,6 +141,8 @@ beforeEach(() => {
 	mockRefuseRead.clear();
 	mockWriteOptions.clear();
 	mockPair = "ok";
+	mockPing = 200;
+	mockFinishPair = null;
 	mockMicThrows = false;
 	mockMic = "undetermined";
 	mockMicAnswer = true;
@@ -179,9 +189,7 @@ it("Skip on each page saves skipped, and an unpaired phone ends on the pairing s
 	await step("Step 4 of 4");
 	expect(screen.getByTestId("onboarding-no-computer")).toBeTruthy();
 	expect(
-		screen.getByText(
-			"Pair with a computer before your first lesson. The pairing screen opens after this step.",
-		),
+		screen.getByText("Pair with a computer before your first lesson. The next screen shows how."),
 	).toBeTruthy();
 	expect(screen.getByText("Finish setup")).toBeTruthy();
 	await fireEvent.press(screen.getByTestId("onboarding-skip"));
@@ -486,5 +494,75 @@ describe("more error states and ends (tester)", () => {
 			dictation: "skipped",
 			lesson: "skipped",
 		});
+	});
+});
+
+describe("review fixes", () => {
+	it("a phone that was paired before the wizard existed and is then removed opens the pairing screen", async () => {
+		mockKeychain.set("lh.connection.v1", CONNECTION);
+		mockPing = 401;
+		await renderRouter(APP, { initialUrl: "/" });
+		expect(await screen.findByTestId("removed-message")).toHaveTextContent(
+			"This phone was removed on the computer. Pair again.",
+		);
+		expect(screen).toHavePathname("/pair");
+		expect(screen.queryByTestId("onboarding-step")).toBeNull();
+	});
+
+	it("a phone that was set up before the wizard existed gets each page as skipped, so a later start is no first start", async () => {
+		mockKeychain.set("lh.connection.v1", CONNECTION);
+		await renderRouter(APP, { initialUrl: "/" });
+		await waitFor(() =>
+			expect(saved()).toEqual({
+				v: 1,
+				pages: { welcome: "skipped", phone: "skipped", dictation: "skipped", lesson: "skipped" },
+			}),
+		);
+	});
+
+	it("the first run: Start your first lesson keeps the home screen below it", async () => {
+		await renderRouter(APP, { initialUrl: "/" });
+		await fireEvent.press(await screen.findByTestId("onboarding-next"));
+		await pair();
+		await step("Step 3 of 4");
+		await fireEvent.press(screen.getByTestId("onboarding-skip"));
+		await step("Step 4 of 4");
+		await fireEvent.press(screen.getByTestId("onboarding-next"));
+		expect(await screen.findByText("What do you want to learn?")).toBeTruthy();
+		expect(router.canGoBack()).toBe(true);
+	});
+
+	it("a pairing that ends after the learner skipped the page does not save it again", async () => {
+		mockPair = "slow";
+		await renderRouter(APP, { initialUrl: "/" });
+		await fireEvent.press(await screen.findByTestId("onboarding-next"));
+		await pair();
+		await waitFor(() => expect(mockFinishPair).not.toBeNull());
+		await fireEvent.press(screen.getByTestId("onboarding-skip"));
+		await step("Step 3 of 4");
+		await act(async () => mockFinishPair!());
+		await act(async () => {});
+		await step("Step 3 of 4");
+		expect(saved().pages).toEqual({ welcome: "done", phone: "skipped" });
+	});
+
+	it("the microphone status follows a change in the iPhone settings", async () => {
+		mockMic = "denied";
+		const listeners: ((state: string) => void)[] = [];
+		const { AppState } = jest.requireActual("react-native");
+		jest.spyOn(AppState, "addEventListener").mockImplementation((...args: unknown[]) => {
+			const [type, fn] = args as [string, (state: string) => void];
+			if (type === "change") listeners.push(fn);
+			return { remove: () => {} };
+		});
+		mockKeychain.set(
+			RECORD,
+			JSON.stringify({ v: 1, pages: { welcome: "done", phone: "skipped" } }),
+		);
+		await renderRouter(APP, { initialUrl: "/" });
+		expect(await screen.findByText("Microphone access is off for OrbiTutor.")).toBeTruthy();
+		mockMic = "granted";
+		await act(async () => listeners.forEach((fn) => fn("active")));
+		expect(await screen.findByText("Microphone access is on.")).toBeTruthy();
 	});
 });

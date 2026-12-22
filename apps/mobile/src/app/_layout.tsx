@@ -12,7 +12,7 @@ import { startAppearance } from "@/lib/appearance";
 import { ConnectionProvider, useConnection } from "@/lib/connection-context";
 import { DictationProvider } from "@/lib/dictation-context";
 import { FlagsProvider, useFlags } from "@/lib/flags-context";
-import { phoneOnboardingDue } from "@/lib/onboarding";
+import { needsSkipAll, phoneOnboardingDue } from "@/lib/onboarding";
 import { OnboardingProvider, useOnboarding } from "@/lib/onboarding-context";
 import { ServerEventsProvider } from "@/lib/server-events-context";
 import { phoneLessons } from "@/solo";
@@ -29,7 +29,7 @@ function RootStack() {
 	const { state } = useConnection();
 	const options = useStackOptions();
 	const flags = useFlags().state;
-	const onboarding = useOnboarding().snapshot;
+	const { snapshot: onboarding, store: onboardingStore } = useOnboarding();
 	// Lessons moved to this phone, and it has no model yet: set one up now.
 	// The pairing can be read before the learner's choice: wait for both.
 	const status = flags.ready ? state.status : "loading";
@@ -45,14 +45,28 @@ function RootStack() {
 				(e: unknown) => console.warn("the connections were not read", e),
 			);
 	}, [status]);
-	if (status === "loading" || !onboarding.loaded) return <Loading />;
+	// Whether the phone was set up (paired, or a choice of where lessons run)
+	// when this app start read its state. Kept for the whole run: a phone that
+	// loses its computer later is not at its first start (slice L8, D-029).
+	const ready = status !== "loading" && onboarding.loaded;
+	const setUpNow = status !== "unpaired" || flags.chosen !== null;
+	const [savedAtStart, setSavedAtStart] = useState<boolean | null>(null);
+	if (ready && savedAtStart === null) setSavedAtStart(setUpNow);
+	const setUpAtStart = savedAtStart ?? (ready && setUpNow);
+	const skipAll = ready && needsSkipAll(onboarding, { setUp: setUpAtStart });
+	useEffect(() => {
+		// A phone that was set up before the wizard existed: each page "skipped",
+		// so the next app start after "Forget this computer" is no first start.
+		if (skipAll) void onboardingStore.skipAll();
+	}, [skipAll, onboardingStore]);
+	if (!ready) return <Loading />;
 	const paired = status !== "unpaired";
 	// Lessons without a computer are not for learners before sync works (issue 12 D):
 	// with the flag off, an unpaired phone opens on the pairing, as before.
 	const choice = flags.flags.onPhone;
 	// The onboarding wizard (slice L8) at the first start, and until each page
-	// has a status. Paired, or a choice of where lessons run: not a first start.
-	const due = phoneOnboardingDue(onboarding, { setUp: paired || flags.chosen !== null });
+	// has a status.
+	const due = phoneOnboardingDue(onboarding, { setUp: setUpAtStart || setUpNow });
 	const firstScreen = due ? "/onboarding" : choice ? "/welcome" : "/pair";
 	return (
 		<Stack screenOptions={options}>
@@ -77,8 +91,7 @@ function RootStack() {
 			<Stack.Protected guard={(!paired && !due) || status === "onPhone"}>
 				<Stack.Screen name="pair" options={{ title: "Pair with your computer" }} />
 			</Stack.Protected>
-			{/* Last, so it is not the fallback screen of a guard. Not protected:
-			    the first run ends on it, and Settings opens it again. */}
+			{/* Not protected: the first run ends on it, and Settings opens it again. */}
 			<Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
 		</Stack>
 	);

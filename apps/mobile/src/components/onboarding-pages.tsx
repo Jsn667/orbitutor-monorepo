@@ -5,8 +5,8 @@
  * stores, logs or shows a key: the Dictation section's key row does, as in
  * Settings (ADR 0001).
  */
-import { useState } from "react";
-import { Linking, StyleSheet, View } from "react-native";
+import { useEffect, useState } from "react";
+import { AppState, Linking, StyleSheet, View } from "react-native";
 
 import type { PhoneOnboardingPage } from "@/lib/onboarding";
 import { DICTATION_MESSAGES } from "@/lib/dictation";
@@ -51,7 +51,7 @@ export const ONBOARDING_COPY = {
 
 export const MICROPHONE_ON = userMessage("Microphone access is on.");
 export const NO_COMPUTER = userMessage(
-	"Pair with a computer before your first lesson. The pairing screen opens after this step.",
+	"Pair with a computer before your first lesson. The next screen shows how.",
 );
 
 export function pageCopy(page: PhoneOnboardingPage): { title: string; lead: string } {
@@ -65,6 +65,14 @@ function MicrophoneCheck() {
 	const engine = settings?.onDevice;
 	const [state, setState] = useState(() => engine?.microphone() ?? "denied");
 	const [busy, setBusy] = useState(false);
+	// Back from the iPhone settings: read the permission again.
+	useEffect(() => {
+		if (!engine) return;
+		const sub = AppState.addEventListener("change", (next) => {
+			if (next === "active") setState(engine.microphone());
+		});
+		return () => sub.remove();
+	}, [engine]);
 	if (!engine) return null;
 
 	async function ask() {

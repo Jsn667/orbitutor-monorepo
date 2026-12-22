@@ -9,10 +9,11 @@
  * - It stores only "done" (Next, or a pairing that works) or "skipped" (Skip)
  *   for each page, in the phone's own record (D-029). Back stores nothing.
  * - At the end of the first run, the root layout's guards decide the next
- *   screen: the home screen, or the first screen of an unpaired phone.
+ *   screen: the home screen, or the first screen of an unpaired phone. The
+ *   first lesson opens on top of the home screen.
  */
 import { router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -37,6 +38,13 @@ export default function OnboardingScreen() {
 	const [index, setIndex] = useState(() => (again ? 0 : firstOpenPage(snapshot.section, PAGES)));
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<UserMessage | null>(null);
+	/** The page and the save of now. A pairing result can come from an older
+	 *  render, after the learner left the page. */
+	const now = useRef({ index, busy: false });
+	function go(next: number) {
+		now.current.index = next;
+		setIndex(next);
+	}
 
 	const page = PAGES[index]!;
 	const last = index === PAGES.length - 1;
@@ -45,24 +53,34 @@ export default function OnboardingScreen() {
 	const lessonsReady = pairedWith !== null || onPhone;
 	const allowed = page !== "phone" || lessonsReady;
 
-	async function complete(status: OnboardingPageStatus) {
-		if (busy) return;
+	async function complete(status: OnboardingPageStatus, from = index) {
+		// One save at a time, and only for the page that shows now.
+		if (now.current.busy || now.current.index !== from) return;
+		now.current.busy = true;
 		setBusy(true);
 		setError(null);
 		const saved = await store.setPage(page, status);
+		now.current.busy = false;
 		setBusy(false);
 		if (!saved) {
 			setError(ONBOARDING_SAVE_FAILED);
 			return;
 		}
 		if (!last) {
-			setIndex(index + 1);
+			go(index + 1);
 			return;
 		}
-		if (status === "done" && lessonsReady) router.replace("/new-session");
-		else if (again) router.back();
-		// The first run: the root layout's guards open the right screen.
-		else router.replace("/");
+		const lesson = status === "done" && lessonsReady;
+		if (again) {
+			// From Settings: the stack below is the home screen and Settings.
+			if (lesson) router.replace("/new-session");
+			else router.back();
+			return;
+		}
+		// The first run: the root layout's guards open the right screen. A
+		// lesson opens on top of the home screen, so Back goes there.
+		router.replace("/");
+		if (lesson) router.push("/new-session");
 	}
 
 	const primary = !last
@@ -97,7 +115,7 @@ export default function OnboardingScreen() {
 						page={page}
 						pairedWith={pairedWith}
 						lessonsReady={lessonsReady}
-						onPaired={() => void complete("done")}
+						onPaired={() => void complete("done", PAGES.indexOf("phone"))}
 					/>
 				</View>
 			</ScrollView>
@@ -116,7 +134,7 @@ export default function OnboardingScreen() {
 						disabled={busy || index === 0}
 						onPress={() => {
 							setError(null);
-							setIndex(index - 1);
+							go(index - 1);
 						}}
 						testID="onboarding-back"
 					/>

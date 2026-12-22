@@ -115,4 +115,4 @@ Error states (each has a message and a test):
 5. The learner denies microphone access: "Microphone access is off for OrbiTutor." with an Open Settings button. The page stays usable, and Next stays on.
 6. The phone cannot save a page status (Keychain error): "The phone could not save this step. Try again." The page stays.
 7. The phone cannot read the saved statuses at start: the wizard does not show by itself, and the app starts as before. "Run setup again" still opens it.
-8. The lesson page with no computer and no lessons on this phone: "Pair with a computer before your first lesson. The pairing screen opens after this step." The button is "Finish setup".
+8. The lesson page with no computer and no lessons on this phone: "Pair with a computer before your first lesson. The next screen shows how." The button is "Finish setup".

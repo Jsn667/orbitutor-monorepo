@@ -62,6 +62,16 @@ export function createOnboardingStore(storage: OnboardingStorage) {
 		snapshot = next;
 		for (const l of listeners) l();
 	}
+	async function save(base: OnboardingSnapshot, section: Required<OnboardingSettings>) {
+		try {
+			await storage.write(JSON.stringify({ v: RECORD_VERSION, ...section }));
+		} catch (e) {
+			console.warn("the onboarding step was not saved", e);
+			return false;
+		}
+		publish({ ...base, section });
+		return true;
+	}
 	return {
 		getSnapshot: () => snapshot,
 		subscribe(listener: () => void) {
@@ -80,15 +90,25 @@ export function createOnboardingStore(storage: OnboardingStorage) {
 		},
 		/** Saves first, then shows the new status. False when the save failed. */
 		async setPage(page: PhoneOnboardingPage, status: OnboardingPageStatus): Promise<boolean> {
-			const section = sanitizeOnboarding(withPageStatus(snapshot.section, page, status));
-			try {
-				await storage.write(JSON.stringify({ v: RECORD_VERSION, ...section }));
-			} catch (e) {
-				console.warn("the onboarding step was not saved", e);
-				return false;
+			// After a failed read, read again first: a save must not replace the
+			// statuses that are on the phone with a part of them.
+			let base = snapshot;
+			if (base.failed) {
+				try {
+					base = { loaded: true, failed: false, section: parse(await storage.read()) };
+				} catch (e) {
+					console.warn("the onboarding record was not read again", e);
+				}
 			}
-			publish({ ...snapshot, section });
-			return true;
+			return save(base, sanitizeOnboarding(withPageStatus(base.section, page, status)));
+		},
+		/** Marks each page "skipped": for a phone that was set up before the
+		 *  wizard existed, so a later start (after "Forget this computer") is
+		 *  not a first start. */
+		async skipAll(): Promise<boolean> {
+			let section: OnboardingSettings = snapshot.section;
+			for (const page of PHONE_ONBOARDING_PAGES) section = withPageStatus(section, page, "skipped");
+			return save(snapshot, sanitizeOnboarding(section));
 		},
 	};
 }
@@ -103,4 +123,15 @@ export type OnboardingStore = ReturnType<typeof createOnboardingStore>;
 export function phoneOnboardingDue(snapshot: OnboardingSnapshot, { setUp }: { setUp: boolean }) {
 	if (!snapshot.loaded || snapshot.failed) return false;
 	return onboardingDue(snapshot.section, setUp, PHONE_ONBOARDING_PAGES);
+}
+
+/** A phone that was set up before the wizard existed, with no status saved:
+ *  its pages get "skipped" (D-029). */
+export function needsSkipAll(snapshot: OnboardingSnapshot, { setUp }: { setUp: boolean }) {
+	return (
+		setUp &&
+		snapshot.loaded &&
+		!snapshot.failed &&
+		PHONE_ONBOARDING_PAGES.every((page) => snapshot.section.pages[page] === undefined)
+	);
 }

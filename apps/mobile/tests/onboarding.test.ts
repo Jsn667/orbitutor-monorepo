@@ -188,3 +188,39 @@ describe("edges of the record (tester)", () => {
 		expect(phoneOnboardingDue(snapshot, { setUp: false })).toBe(true);
 	});
 });
+
+describe("review fixes", () => {
+	it("reads the record again before a save after a failed read, so the old statuses stay", async () => {
+		const storage = memory(
+			JSON.stringify({
+				v: 1,
+				pages: { welcome: "done", phone: "done", dictation: "done", lesson: "skipped" },
+			}),
+		);
+		storage.readFails = true;
+		const store = createOnboardingStore(storage);
+		await store.load();
+		storage.readFails = false;
+		expect(await store.setPage("welcome", "skipped")).toBe(true);
+		expect(JSON.parse(storage.value()!).pages).toEqual({
+			welcome: "skipped",
+			phone: "done",
+			dictation: "done",
+			lesson: "skipped",
+		});
+		expect(store.getSnapshot().failed).toBe(false);
+	});
+
+	it("marks each page skipped for a phone that was set up before the wizard", async () => {
+		const storage = memory();
+		const store = createOnboardingStore(storage);
+		await store.load();
+		await store.skipAll();
+		expect(JSON.parse(storage.value()!).pages).toEqual({
+			welcome: "skipped",
+			phone: "skipped",
+			dictation: "skipped",
+			lesson: "skipped",
+		});
+	});
+});

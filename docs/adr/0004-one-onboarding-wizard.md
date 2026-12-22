@@ -23,5 +23,5 @@ The issue says that the wizard replaces or wraps the old first-run flow, so that
 
 - The web app's first key now goes through the Providers section's add-provider row, not a featured-provider form. The client-side key shape check of `HostedOnboarding` is gone; the server's shape check (`PUT /api/keys`) stays and its message shows inline.
 - The web app's Playwright performance test drives the wizard (`apps/web/e2e/suites/performance.spec.ts`).
-- The phone wizard (L8) can use the same `onboarding` section and `@orbitutor/core/onboarding` rules.
+- The phone wizard (L8) uses the `@orbitutor/core/onboarding` rules, but not the `onboarding` settings section: the phone is not paired at its first start, so it keeps its statuses in its own Keychain record (`apps/mobile/docs/DECISIONS.md`, D-029).
 - A learner who set up models before the wizard existed does not see it. "Run setup again" in Settings opens it.
