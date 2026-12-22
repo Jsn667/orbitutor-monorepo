@@ -8,20 +8,20 @@ Updated 2026-12-22. Owner rule: the learning slices merge into the integration b
 
 ### Done
 
-| Branch          | What                                                                                                                                                                                                               |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| PR #37 (open)   | Slice L6: the calm streak, the study calendar and the counts (with "steps complete" from the L1 ledger) in all three apps. Targets `feat/learning`.                                                                |
-| PR #39 (merged) | Slice L8: the phone's onboarding wizard and "Run setup again" in Settings (D-029). Open: the Simulator check on the SE and Pro Max sizes (needs the owner's device approval). State: issue L8 in `docs/ISSUES.md`. |
-| PR #38 (merged) | Slice L7: the onboarding wizard for the desktop and the web app (ADR 0004). It replaces the web app's old first-run screen. State: issue L7 in `docs/ISSUES.md`.                                                   |
-| PR #35 (merged) | The whole port of the two old repos (merge `629a42da`). CI 21/21. Simulator: a paired lesson passes on iPhone 17 (x86_64); solo mode not run (needs a real key).                                                   |
-| PR #34 (merged) | Threat model, `security-auditor` agent, read-only Bash hook (112 tests), ADR 0001 (who can read learner keys).                                                                                                     |
-| PR #34 (merged) | This PRD, the worktree, port and sandbox rules, the CI gate job, the quality checks and the project agents.                                                                                                        |
+| Branch                               | What                                                                                                                                                                                                               |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| PR #37 (merged into `feat/learning`) | Slice L6: the calm streak, the study calendar and the counts (with "steps complete" from the L1 ledger) in all three apps. The owner accepted its rules (2026-12-22).                                              |
+| PR #39 (merged)                      | Slice L8: the phone's onboarding wizard and "Run setup again" in Settings (D-029). Open: the Simulator check on the SE and Pro Max sizes (needs the owner's device approval). State: issue L8 in `docs/ISSUES.md`. |
+| PR #38 (merged)                      | Slice L7: the onboarding wizard for the desktop and the web app (ADR 0004). It replaces the web app's old first-run screen. State: issue L7 in `docs/ISSUES.md`.                                                   |
+| PR #35 (merged)                      | The whole port of the two old repos (merge `629a42da`). CI 21/21. Simulator: a paired lesson passes on iPhone 17 (x86_64); solo mode not run (needs a real key).                                                   |
+| PR #34 (merged)                      | Threat model, `security-auditor` agent, read-only Bash hook (112 tests), ADR 0001 (who can read learner keys).                                                                                                     |
+| PR #34 (merged)                      | This PRD, the worktree, port and sandbox rules, the CI gate job, the quality checks and the project agents.                                                                                                        |
 
 The port of the two old repos is done (PR #35). Its inventory is in "Port history" below.
 
 ### Next
 
-1. Learning features (owner's main priority): issues L1 to L8 in `docs/ISSUES.md`, design `docs/practice/PLAN.md`, ADR 0003. L1 (PR #40), L7 and L8 are on `main`. L6 (streak, PR #37) targets `feat/learning`. L2 (step card) is in progress.
+1. Learning features (owner's main priority): issues L1 to L8 in `docs/ISSUES.md`, design `docs/practice/PLAN.md`, ADR 0003. L1 (PR #40), L7 and L8 are on `main`. L6 (streak, PR #37) and the phone's plan graph fit (PR #42) are merged into `feat/learning`. L2 (step card, practice from a step, review events) is PR #44. State: issue L2, and the L2 amendment in ADR 0003.
 2. Slice F (the assistants on the phone) and slice D (two-way sync) are the next phone work, in `apps/mobile/docs/ISSUES.md`. Never release the solo version without two-way sync.
 3. Close the old PRs (`cnovelles/orbitutor` #21, `cnovelles/orbitutor-mobile` #47 to #54) and archive the two old repos (owner's yes first).
 4. The one-time quality audit (`docs/ISSUES.md`, issue Q1).
@@ -43,6 +43,7 @@ The port of the two old repos is done (PR #35). Its inventory is in "Port histor
 
 ### Known risks
 
+- A failing assert on a page element (`assert.equal(element, null)`) can use all memory (87 GB seen). `scripts/test/dom-assert-guard.mjs` guards the ui, web and desktop tests, but it is a second guard: compare a boolean, a text or a count (`AGENTS.md`).
 - The read-only hook is a hand-written shell parser. Four review rounds found bypasses. The operating-system sandbox or a container must be the main guard (`AGENTS.md`, "Agents").
 - No branch protection on `main` is visible to the owner's account. The new `CI passed` job is ready to be the one required check (issue Q3).
 - `npm run quality:mutate` runs StrykerJS in place. A crash can leave a mutant in a source file; the script warns, and `git status` shows it.

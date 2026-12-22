@@ -1,6 +1,9 @@
 import { chainsForSelection, formatChainLine } from "@orbitutor/core";
 import { newGraphContextMessage, type GraphContextPick } from "@orbitutor/core";
-import { compactionInFlight, createChat, isTurnRunning, listChats, readSettingsRecord, stores, titleFromPrompt } from "#server/server/index.ts";
+import { compactionInFlight, createChat, foreignChatRefusal, isTurnRunning, listChats, readSettingsRecord, stores, titleFromPrompt } from "#server/server/index.ts";
+import { LESSON_NOT_FOUND, startStepPractice } from "#server/server/practice-start.ts";
+import { modelsNotConfigured } from "@orbitutor/core/settings";
+import { parsePracticeSource } from "@orbitutor/core/practice-source";
 import type { ChatListItem } from "@orbitutor/core";
 
 /** The session picker's list: record-derived summaries (phase, pending
@@ -19,8 +22,24 @@ export async function GET() {
 	return Response.json({ chats });
 }
 
+/** A practice from plan steps (slice L2, docs/practice/PLAN.md 4.6): the
+ *  session and its context marker, no model call. 400 bad body, 404 not
+ *  this user's lesson, 503 no model (the setup envelope), 404 no lesson, 409 a step left the plan,
+ *  500 the start failed. No session stays after a refusal. */
+function postStepPractice(raw: unknown): Response {
+	const source = parsePracticeSource(raw);
+	if (!source) return Response.json({ error: "The practice steps are not valid." }, { status: 400 });
+	const foreign = foreignChatRefusal(source.lessonChatId, { error: LESSON_NOT_FOUND });
+	if (foreign) return foreign;
+	const strong = readSettingsRecord()?.models?.strong;
+	if (!strong?.model) return Response.json(modelsNotConfigured(["strong"]), { status: 503 });
+	const result = startStepPractice({ chatStore: stores.chatStore, graphStore: stores.graphStore, strong }, source);
+	return Response.json(result.body, { status: result.status });
+}
+
 export async function POST(req: Request) {
-	const body = (await req.json().catch(() => ({}))) as { title?: unknown; kind?: unknown; graphContext?: unknown };
+	const body = (await req.json().catch(() => ({}))) as { title?: unknown; kind?: unknown; graphContext?: unknown; practiceSource?: unknown };
+	if (typeof body === "object" && body !== null && "practiceSource" in body) return postStepPractice(body.practiceSource);
 	const title = typeof body.title === "string" ? body.title : "";
 	// Practice sessions (owner, 2026-10-04): kind "practice" marks the
 	// record — the practice agent + its tools from turn 1, no extraction.

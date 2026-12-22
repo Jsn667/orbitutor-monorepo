@@ -180,11 +180,44 @@ describe("replayLedger", () => {
 	it("counts elapsed whole days between reviews", () => {
 		const r1 = T0 + DAY_MS;
 		// 2.9 days later is 2 whole days: the same state as exactly 2 days.
-		const a = replayLedger([completed("a", T0), review("a", "good", r1), review("a", "good", r1 + 2.9 * DAY_MS)]).get(stepKey("lesson-1", "a"))!;
-		const b = replayLedger([completed("a", T0), review("a", "good", r1), review("a", "good", r1 + 2 * DAY_MS)]).get(stepKey("lesson-1", "a"))!;
+		const a = replayLedger([completed("a", T0), review("a", "good", r1), review("a", "good", r1 + 2.9 * DAY_MS, "p2")]).get(stepKey("lesson-1", "a"))!;
+		const b = replayLedger([completed("a", T0), review("a", "good", r1), review("a", "good", r1 + 2 * DAY_MS, "p2")]).get(stepKey("lesson-1", "a"))!;
 		assert.equal(a.memory!.stability, b.memory!.stability);
-		const c = replayLedger([completed("a", T0), review("a", "good", r1), review("a", "good", r1 + 3 * DAY_MS)]).get(stepKey("lesson-1", "a"))!;
+		const c = replayLedger([completed("a", T0), review("a", "good", r1), review("a", "good", r1 + 3 * DAY_MS, "p2")]).get(stepKey("lesson-1", "a"))!;
 		assert.ok(c.memory!.stability > b.memory!.stability);
+	});
+
+	it("counts one review for each step in each session: the lowest grade at the time of the first line (slice L2)", () => {
+		const r1 = T0 + DAY_MS;
+		const lowered = replayLedger([completed("a", T0), review("a", "good", r1), review("a", "again", r1 + 3_600_000)]).get(stepKey("lesson-1", "a"))!;
+		const single = replayLedger([completed("a", T0), review("a", "again", r1)]).get(stepKey("lesson-1", "a"))!;
+		assert.deepEqual(lowered, single);
+		assert.equal(lowered.sessions, 1);
+		assert.equal(lowered.lastReviewAt, r1);
+	});
+
+	it("lowers an old session's grade at its own time, also after a newer session", () => {
+		const r1 = T0 + DAY_MS;
+		const r2 = r1 + 3 * DAY_MS;
+		const late = replayLedger([completed("a", T0), review("a", "good", r1, "p1"), review("a", "good", r2, "p2"), review("a", "again", r2 + DAY_MS, "p1")]).get(stepKey("lesson-1", "a"))!;
+		const direct = replayLedger([completed("a", T0), review("a", "again", r1, "p1"), review("a", "good", r2, "p2")]).get(stepKey("lesson-1", "a"))!;
+		assert.deepEqual(late, direct);
+		assert.equal(late.sessions, 2);
+	});
+
+	it("never raises the grade of a session with a later line", () => {
+		const r1 = T0 + DAY_MS;
+		const raised = replayLedger([completed("a", T0), review("a", "hard", r1), review("a", "good", r1 + 1)]).get(stepKey("lesson-1", "a"))!;
+		const single = replayLedger([completed("a", T0), review("a", "hard", r1)]).get(stepKey("lesson-1", "a"))!;
+		assert.deepEqual(raised, single);
+	});
+
+	it("keeps the reviews of two sessions, and of two steps in one session, apart", () => {
+		const r1 = T0 + DAY_MS;
+		const r2 = r1 + 3 * DAY_MS;
+		const states = replayLedger([completed("a", T0), completed("b", T0), review("a", "good", r1, "p1"), review("b", "again", r1, "p1"), review("a", "good", r2, "p2")]);
+		assert.equal(states.get(stepKey("lesson-1", "a"))!.sessions, 2);
+		assert.equal(states.get(stepKey("lesson-1", "b"))!.sessions, 1);
 	});
 
 	it("sorts events by time before the replay", () => {

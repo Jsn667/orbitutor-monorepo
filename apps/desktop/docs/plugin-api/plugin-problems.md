@@ -212,6 +212,7 @@ export interface PluginProblemInput<Q = JsonValue> {
     statement: string;
     mode: "recall" | "discrimination" | "composition";
     target?: string[];
+    step?: string;
     modelSolution: string;
     payload: Q;
 }
@@ -224,6 +225,7 @@ export interface PluginProblemInput<Q = JsonValue> {
 - [statement](#pluginprobleminput-statement)
 - [mode](#pluginprobleminput-mode)
 - [target](#pluginprobleminput-target)
+- [step](#pluginprobleminput-step)
 - [modelSolution](#pluginprobleminput-modelsolution)
 - [payload](#pluginprobleminput-payload)
 
@@ -243,6 +245,14 @@ mode: "recall" | "discrimination" | "composition";
 
 ```ts
 target?: string[];
+```
+
+### PluginProblemInput step
+
+The plan step of a practice from lesson steps.
+
+```ts
+step?: string;
 ```
 
 ### PluginProblemInput modelSolution

@@ -90,6 +90,54 @@ const CONCLUDE_INPUT = {
 
 // ── the gating law ───────────────────────────────────────────────────────────
 
+describe("the problem's step field (slice L2)", () => {
+	const stepCtx = (stepIds?: string[]) => ({
+		chatId: "c1",
+		chatStore: { getChat: (_id: string) => ({ messages: [] as LhMessage[], kind: "practice", ...(stepIds ? { practiceSource: { lessonChatId: "L", stepIds } } : {}) }) },
+	});
+
+	it("accepts a step of the session", async () => {
+		const result = await problemTool(createPracticeGate(stepCtx(["pull", "bulges"]))).execute("call_x", { ...PROBLEM_INPUT, step: "bulges" } as never);
+		assert.equal(result.isError, undefined);
+	});
+
+	it("refuses a step that is not in the session, with the session's steps (error state)", async () => {
+		const gate = createPracticeGate(stepCtx(["pull", "bulges"]));
+		const result = await problemTool(gate).execute("call_x", { ...PROBLEM_INPUT, step: "tides" } as never);
+		assert.equal(result.isError, true);
+		assert.deepEqual((result.details as { problems: string[] }).problems, [
+			'step "tides" is not a step of this session — use one of: pull, bulges',
+		]);
+		assert.equal(gate.problemActive, false, "a refused pose does not take the slot");
+	});
+
+	it("refuses a step in a session that is not from plan steps", async () => {
+		const result = await problemTool(createPracticeGate(stepCtx())).execute("call_x", { ...PROBLEM_INPUT, step: "pull" } as never);
+		assert.equal(result.isError, true);
+		assert.deepEqual((result.details as { problems: string[] }).problems, ["this session has no plan steps — omit step"]);
+	});
+
+	it("accepts a problem with no step in a one-step session and in a session with no steps", async () => {
+		for (const ids of [["pull"], undefined]) {
+			const result = await problemTool(createPracticeGate(stepCtx(ids))).execute("call_x", PROBLEM_INPUT as never);
+			assert.equal(result.isError, undefined);
+		}
+	});
+
+	it("refuses a problem with no step in a session of more steps: its result would count for no step (error state)", async () => {
+		const gate = createPracticeGate(stepCtx(["pull", "bulges"]));
+		const result = await problemTool(gate).execute("call_x", PROBLEM_INPUT as never);
+		assert.equal(result.isError, true);
+		assert.deepEqual((result.details as { problems: string[] }).problems, ["step is missing — this session practices more than one plan step; use one of: pull, bulges"]);
+		assert.equal(gate.problemActive, false);
+	});
+
+	it("the practice prompt explains the step field", () => {
+		const base = readFileSync(new URL("../src/agent/prompts/practice/00-base.md", import.meta.url), "utf8");
+		assert.match(base, /\*\*`problem`\*\*[^\n]*step takes the id of the plan step/);
+	});
+});
+
 describe("the practice tool gating law", () => {
 	it("problem acks on a quiet record and ends the turn (terminate)", async () => {
 		const result = await problemTool(createPracticeGate(ctxOf([]))).execute("call_x", PROBLEM_INPUT as never);

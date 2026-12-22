@@ -88,6 +88,26 @@ Error states (each has a test):
 
 Done when: a practice from a step asks about that step, and its result changes the ring and the due date in all three apps.
 
+State: PR #44 into `feat/learning` (2026-12-22). The tester, the validator (desktop and phone), the reviewer and the security-auditor are done, and their findings are fixed.
+
+Error states (PLAN.md section 6). Each has a test.
+
+| State | Behaviour and message |
+| --- | --- |
+| No model access when the learner starts a practice | Desktop and web: the setup dialog opens, and no session is made. The server refuses too: `503` with the `models_not_configured` envelope, and it makes no session. The phone shows its message for that envelope. |
+| The practice start fails on the server | `500 "The practice could not start. Try again."` The server deletes the session that it made, so no empty practice stays in the list. |
+| The lesson does not exist | `404 "The lesson does not exist."` No session. |
+| A step is no longer in the plan | `409 "A step is no longer in the lesson plan. Open the plan again."` No session. |
+| The practice body is not valid (no step, more than 5 steps, a bad id) | `400 "The practice steps are not valid."` No session. |
+| The phone cannot reach the computer | The step card shows the last known ring and "Practice needs your computer. Connect to it, and then try again." The practice buttons are off. |
+| The model poses a problem with a `step` that is not in the session | The tool refuses the call with the list of the session's steps. The model poses again. |
+| A problem has no `step` in a session with more than one step | The tool refuses the call with the list of the session's steps, so that no result is lost. One step: the problem counts for that step. |
+| The step strengths did not load | The card shows the read error, not "not complete". While they load, it shows "Loading…" (desktop and web). |
+| The learner closes the plan during a slow start | The practice does not open. Desktop and web: the app deletes it. Phone: it stays in the session list (the gateway has no delete). |
+| The browser cannot keep the first message | "The practice could not start. Try again." The app deletes the session. |
+| The ledger cannot be written at the end of a practice turn | Logged. The turn is saved. The next turn writes the missing reviews (idempotent). |
+| A problem is dismissed | No review (PLAN.md 4.4). |
+
 ### L3. Due list
 
 1. Route `GET /api/practice/due` (gateway allow list, `security-auditor`).
@@ -131,11 +151,11 @@ The card at the top of a lesson after a gap of 2 or more days, with the last ste
 3. Desktop and web: on the home screen. Phone: at the top of the Practice tab.
 4. No notifications and no loss text.
 
-State: built on branch `feat/l6-streak` (PR #37). "Steps complete" reads the review ledger of slice L1 through its store and the core replay (`replayLedger`). It counts the first completion of each step of the lessons that still exist. A completion is no study day. The summary runs the L1 one-time backfill first, so old lessons count. Solo mode on the phone has no ledger, so it shows no "Steps complete" row.
+State: done. PR #37 is merged into `feat/learning`. "Steps complete" reads the review ledger of slice L1 through its store and the core replay (`replayLedger`). It counts the first completion of each step of the lessons that still exist. A completion is no study day. The summary runs the L1 one-time backfill first, so old lessons count. Solo mode on the phone has no ledger, so it shows no "Steps complete" row.
 
 Cost: the server keeps the activities of each chat in a per-user cache (`registryState`) with the chat's `updatedAt` and message count. It reads a full chat again only when the chat changed. One summary does one Intl call for each 15-minute block (`localDayMemo`), not for each activity. Measured CPU time for 200 chats with 40,000 messages: about 670 ms before, about 110 to 165 ms after (`listChats` alone: 65 to 90 ms). The desktop and the web app read again on focus at most once a minute while the panel is closed. The phone reads again on pull to refresh. "Steps complete" adds the cost of the L1 steps route to each summary: two full ledger reads (the backfill check and the replay), one parse, one sort and one FSRS replay. This is some milliseconds for a few thousand ledger lines.
 
-Rules that the code uses (not in PLAN.md 4.9 before):
+Rules that the code uses. The owner accepted them and the text "No rest days left this week" (2026-12-22); they are now in PLAN.md 4.9:
 
 - A dismissed practice problem is no study (it gives no review either, PLAN.md 4.4).
 - A practice session counts in "Practice sessions" when it has at least one concluded problem. A lesson counts in "Lessons started" when it has at least one learner message. Each one counts in the week of its first activity.

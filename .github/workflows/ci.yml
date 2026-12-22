@@ -55,6 +55,8 @@ jobs:
               - ".nvmrc"
               - ".github/workflows/ci.yml"
               - ".github/actions/**"
+              # The test preload of ui, web and desktop (dom-assert-guard.mjs).
+              - "scripts/test/**"
             core:
               - *shared
             # The shared app layer both apps build on.

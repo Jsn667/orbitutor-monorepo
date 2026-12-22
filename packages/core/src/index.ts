@@ -137,5 +137,6 @@ export * from "./upload-types.ts";
 export * from "./practice-fsrs.ts";
 export * from "./practice-ledger.ts";
 export * from "./practice-steps.ts";
+export * from "./practice-source.ts";
 // Slice L3: the due list of GET /api/practice/due.
 export * from "./practice-due.ts";

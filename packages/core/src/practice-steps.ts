@@ -90,6 +90,12 @@ export function parsePracticeStepsResponse(body: unknown): PracticeStepsResponse
 	return { lessonChatId: body.lessonChatId, steps };
 }
 
+/** The number of practice sessions of a step, for its card (slice L2). */
+export function sessionsText(count: number): string {
+	if (count === 0) return "No practice sessions yet";
+	return count === 1 ? "1 practice session" : `${count} practice sessions`;
+}
+
 /** "New · Due tomorrow": the ring's text at `now` (local calendar days). */
 export function ringText(view: PracticeStepView, now: number): string {
 	return `${strengthLabel(view.level)} · ${dueText(daysUntilDue(Date.parse(view.dueAt), now))}`;

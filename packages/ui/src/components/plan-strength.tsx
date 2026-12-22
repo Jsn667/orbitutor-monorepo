@@ -20,9 +20,12 @@ export interface PlanStrength {
 	views: ReadonlyMap<string, PracticeStepView>;
 	/** A message for the learner when the data could not load. */
 	error: string | null;
+	/** True until the first read ends: a step with no view is not known yet. */
+	loading?: boolean;
 }
 
 const NONE: PlanStrength = { views: new Map(), error: null };
+const LOADING: PlanStrength = { ...NONE, loading: true };
 const LOAD_ERROR = "Step strength could not load.";
 
 /** One read of the lesson's step strengths. Never throws: a refusal, a bad
@@ -65,7 +68,7 @@ export function usePlanStrength(chatId: string | undefined): PlanStrength {
 			live = false;
 		};
 	}, [chatId, settled]);
-	return read && read.chatId === chatId ? read.strength : NONE;
+	return read && read.chatId === chatId ? read.strength : chatId ? LOADING : NONE;
 }
 
 /** The filled part of the ring for each level (0 to 1). */
@@ -83,28 +86,47 @@ const RADIUS = 7;
 const STROKE = 2.5;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
-function Ring({ view, title, x, y, now }: { view: PracticeStepView; title: string; x: number; y: number; now: number }) {
-	const arc = ringArc(view.level);
+/** The circles of one ring, centred on (0, 0). */
+function RingShape({ level }: { level: StrengthLevel }) {
+	const arc = ringArc(level);
 	return (
-		<g transform={`translate(${x}, ${y})`} className="pointer-events-auto" data-testid={`plan-ring-${view.stepId}`} data-level={view.level}>
-			<title>{`${title}: ${ringText(view, now)}`}</title>
+		<>
 			<circle r={RADIUS + STROKE} className="fill-background" />
 			<circle
 				r={RADIUS}
-				className={`fill-none ${view.level === "new" ? RING_COLOR.new : "stroke-border"}`}
+				className={`fill-none ${level === "new" ? RING_COLOR.new : "stroke-border"}`}
 				strokeWidth={STROKE}
-				strokeDasharray={view.level === "new" ? "3 2.5" : undefined}
+				strokeDasharray={level === "new" ? "3 2.5" : undefined}
 			/>
 			{arc > 0 && (
 				<circle
 					r={RADIUS}
-					className={`fill-none ${RING_COLOR[view.level]}`}
+					className={`fill-none ${RING_COLOR[level]}`}
 					strokeWidth={STROKE}
 					strokeDasharray={`${arc * CIRCUMFERENCE} ${CIRCUMFERENCE}`}
 					transform="rotate(-90)"
 				/>
 			)}
+		</>
+	);
+}
+
+function Ring({ view, title, x, y, now }: { view: PracticeStepView; title: string; x: number; y: number; now: number }) {
+	return (
+		<g transform={`translate(${x}, ${y})`} className="pointer-events-auto" data-testid={`plan-ring-${view.stepId}`} data-level={view.level}>
+			<title>{`${title}: ${ringText(view, now)}`}</title>
+			<RingShape level={view.level} />
 		</g>
+	);
+}
+
+/** One ring as an inline icon (the step card). */
+export function RingIcon({ level }: { level: StrengthLevel }) {
+	const size = 2 * (RADIUS + STROKE);
+	return (
+		<svg width={size} height={size} viewBox={`${-size / 2} ${-size / 2} ${size} ${size}`} aria-hidden="true" data-testid="ring-icon" data-level={level}>
+			<RingShape level={level} />
+		</svg>
 	);
 }
 
