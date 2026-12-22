@@ -3,6 +3,7 @@ import { fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-li
 import path from "node:path";
 
 import { inTab } from "./helpers/tabs";
+import { ONBOARDING_FINISHED, ONBOARDING_KEY } from "./helpers/onboarding";
 
 const mockKeychain = new Map<string, string>();
 /** The Keychain refuses to save the choice. */
@@ -51,6 +52,8 @@ const saved = () => JSON.parse(mockKeychain.get("lh.flags.v1")!);
 /** A build that offers lessons on this phone. */
 function setUp(chosen?: string) {
 	mockKeychain.clear();
+	// The wizard is over: these tests start after it (slice L8).
+	mockKeychain.set(ONBOARDING_KEY, ONBOARDING_FINISHED);
 	mockSaveFails = false;
 	mockKeychain.set("lh.flags.v1", JSON.stringify({ v: 1, overrides: { onPhone: true }, chosen }));
 }

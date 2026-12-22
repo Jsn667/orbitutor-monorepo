@@ -398,3 +398,18 @@ Status values: `proposed`, `accepted`, `done`, `reverted`, `replaced by D-NNN`.
 - Validation: `tests/provider-network.test.ts` (no address of another provider). A test for sync comes with slice D.
 - Scope (2026-12-21): the monorepo's ADR 0001 (`docs/adr/0001-who-can-read-learner-keys.md`) keeps this rule for the phone and the desktop. The web app has a different rule there: it stores keys encrypted on the server and tells users so.
 - Links: D-024, D-026, issue 12, ADR 0001.
+
+## D-029 The phone keeps its onboarding statuses in its own Keychain record (2026-12-22) `accepted`
+
+- Area: phone
+- Problem: the onboarding wizard (slice L8, `docs/practice/PLAN.md` 4.10) stores "done" or "skipped" for each page. At the first start the phone is not paired, so it cannot use the computer's `onboarding` settings section (ADR 0004).
+- How we found it: the design of slice L8.
+- Options:
+  1. The phone's SQLite settings record (`src/store/settings-store.ts`). Each write there goes into the sync outbox, so two-way sync (slice D) would send the phone's statuses to the computer. The desktop would then see its own wizard as started, with the wrong pages.
+  2. A new Keychain record on the phone, as the feature flags (`lh.flags.v1`) and the dictation choice (`lh.dictation.engine`).
+- Decision: option 2. The record is `lh.onboarding.v1` (`AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`): `{ v: 1, pages: { <page>: "done" | "skipped" } }`. It never syncs. The rules come from `@orbitutor/core/onboarding` (`sanitizeOnboarding`, `onboardingDue`, `firstOpenPage`, `withPageStatus`). The record holds no secret; the Keychain is used because the app already reads it at start and it survives restarts.
+- The pages: `welcome`, `phone` (pair with a computer: the same id as the desktop's "Pair your phone" page), `dictation`, `lesson`.
+- When the wizard shows by itself: the record is empty and the phone is not set up (not paired, and no choice of where lessons run); or a started wizard has a page with no status. A phone that was paired before this build does not see it. A record that cannot be read shows no wizard. "Run setup again" in the header of Settings opens it at its first page, as on the desktop.
+- Keys stay in the Keychain under ADR 0001 and D-028: the wizard's dictation page reuses the Dictation section of Settings and stores no key itself.
+- Validation: `tests/onboarding.test.ts`, `tests/app-onboarding.test.tsx`, and the Simulator check on an iPhone SE and an iPhone Pro Max size.
+- Links: ADR 0004, issue L8 in `docs/ISSUES.md`.

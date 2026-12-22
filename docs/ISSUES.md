@@ -48,6 +48,8 @@ The design is `docs/practice/PLAN.md` (agreed with the owner 2026-12-21). The da
 
 ### L1. Step completion and the strength ring
 
+State: PR #40 (`feat/l1-strength-ring`, 2026-12-22), ready for the merge. Mutation score of the core files 98.09 % (the survivors are equivalent). The validator passed the desktop. The phone criteria 5 and 6 passed in the Simulator (iPhone 17, paired with a test computer). Replay time: ADR 0003 amendment.
+
 1. `packages/core`: FSRS (check that `ts-fsrs` bundles with Metro; else write the formulas), the grade map, the replay of the ledger, the 4 levels and the due text. Mutation tested.
 2. `packages/server`: the review ledger store (desktop file, interface for the web app), `completed` events at the end of a turn that moves past a step, and the one-time backfill for old lessons.
 3. `apps/web`: the `practice_reviews` table and migration.
@@ -56,6 +58,26 @@ The design is `docs/practice/PLAN.md` (agreed with the owner 2026-12-21). The da
 6. Measure the replay time for 10,000 ledger lines (ADR 0003).
 
 Done when: a lesson that moves past a step shows the "New" ring on that step in all three apps, and old lessons show rings after the backfill.
+
+Error states (each has a test):
+
+| State | Behaviour |
+| --- | --- |
+| Ledger missing or empty | No events. The backfill writes the old lessons' events. |
+| Broken ledger line or row | Skipped and logged; the good lines give their steps. |
+| Last ledger line cut | The next append starts a new line. |
+| Ledger cannot be read | `500 "The practice data could not be read."`; the phone says "The computer could not read the practice data. Try again later." |
+| Ledger write fails at the end of a turn | Logged; the turn is saved. The next turn writes the missing events. |
+| A lesson cannot be read during the backfill | Logged and skipped; the backfill finishes. |
+| The backfill cannot be written | Logged; the route answers from the ledger as it is and tries again at the next read. |
+| Plan changed (step not in the plan) | The step keeps its lines and shows no ring. |
+| Lesson deleted | `404 "The lesson does not exist."`; the lines stay. |
+| Bad or missing lesson id | `400 "The lesson id is missing or not valid."` |
+| Another user's lesson (web) | 404, the same answer as a missing lesson. |
+| Desktop or web read fails | No rings; the popup says "Step strength could not load." |
+| Phone cannot reach the computer | The last known rings with "Last updated …" (with the date when it is not today) and the connection error. |
+| Phone gets a body that is not valid | "The computer sent step data that the phone cannot read. Update OrbiTutor on the computer." |
+| Lessons that run on the phone | No ring and no read (solo mode is out of scope). |
 
 ### L2. Step card and practice from a step
 
@@ -122,6 +144,26 @@ Error states (each has a message and a test):
 
 The full-screen wizard (PLAN.md 4.10) at the first start, with Skip and Back on each page, and "Run setup again" in Settings. It uses the existing settings components.
 
+State (2026-12-22): built on branch `feat/l7-onboarding`, PR #38 ready for the merge. The validator passed 7 of 7 criteria on desktop and web. The reviewer and security-auditor findings are fixed (masked key inputs, own section names in the settings route, the lesson page warnings, a fixed model save message). Decision: ADR 0004 (one wizard replaces the web app's old first-run screen).
+
+- Code: `packages/core/src/onboarding.ts` (pages, "done" or "skipped" for each page, when it shows), `packages/server/src/server/onboarding-body.ts` (`PUT /api/settings/onboarding`), `packages/ui/src/components/onboarding/` (wizard, pages, "Run setup again"). The desktop fills the new `PhonePairing` slot.
+- Error states, each with a test: a key that fails its check (the Providers section's inline message, Next stays off), no model access (Next off with a hint), a failed status write (alert, the page stays), a settings record that cannot load (no wizard), a model catalog that cannot load and a failed model save (the setup flow's messages), and the lesson page after skipped model access or skipped model slots (a warning for each, Finish opens no lesson). A cancelled ChatGPT sign-in keeps the desktop row's own message.
+
 ### L8. Onboarding wizard, phone
 
 The phone wizard: welcome, pairing (the existing screen), dictation, first lesson. Check on the Simulator (SE and Pro Max).
+
+State: PR #39 (`feat/l8-phone-onboarding`), ready for the merge. Tester, reviewer and security-auditor ran; the review findings are fixed. Simulator: checked on an iPhone 17 (the welcome page also on an iPhone SE). The check found that the pairing message was under the footer; the wizard now shows it in the footer. Not checked yet: the iPhone SE and Pro Max sizes for pages 2 to 4 (the Simulator panel needs the owner's approval for each new device), and a real pairing with a test computer in the wizard (the Jest tests cover it).
+
+Design: the wizard is the route `/onboarding` of the phone (`apps/mobile/src/app/onboarding.tsx`). Its pages are welcome, pair with a computer (`phone`), dictation and lesson. The phone keeps the page statuses in its own Keychain record (D-029 in `apps/mobile/docs/DECISIONS.md`) and uses the `@orbitutor/core/onboarding` rules. "Run setup again" is in the header of Settings, as on the desktop.
+
+Error states (each has a message and a test):
+
+1. The pairing fails or the code expired: the pairing panel shows the existing refusal text, for example "The pairing code is not valid or has expired. Show a new QR code on the computer." The page stays, and Skip stays on.
+2. No network while the phone pairs: "The phone cannot reach <computer>. Check that the phone and the computer are on the same Wi-Fi or both on Tailscale." The page stays.
+3. The learner cancels the "Allow this phone?" wait: no message; the page is ready for a new code.
+4. The Deepgram key fails its check (lessons on this phone): the key row's text "This is not a complete key. Copy the full key, and then paste it again." Nothing is saved.
+5. The learner denies microphone access: "Microphone access is off for OrbiTutor." with an Open Settings button. The page stays usable, and Next stays on.
+6. The phone cannot save a page status (Keychain error): "The phone could not save this step. Try again." The page stays.
+7. The phone cannot read the saved statuses at start: the wizard does not show by itself, and the app starts as before. "Run setup again" still opens it.
+8. The lesson page with no computer and no lessons on this phone: "Pair with a computer before your first lesson. The next screen shows how." The button is "Finish setup".

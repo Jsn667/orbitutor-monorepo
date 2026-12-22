@@ -12,7 +12,7 @@ Read by the security-guidance plugin (edit, turn and commit reviews) and by the 
 
 ## Rules (a change that breaks one is a finding)
 
-1. **Keys (`docs/adr/0001-who-can-read-learner-keys.md`).** Phone and desktop: a key stays on the device and goes only to its own provider, never to an OrbiTutor server, sync, analytics or a crash report (phone: iOS Keychain; desktop: `packages/server/src/store/auth.ts`, `auth.json` mode 0600). Web app: a key is encrypted at rest, decrypted only in memory for one request to its own provider, used only by its owner's requests, and deleted with the account. Everywhere: a key never goes to a log, a research page, a demo, a figure or another provider. OrbiTutor's own provider keys (subscriptions) are server secrets, never in the database or a browser.
+1. **Keys (`docs/adr/0001-who-can-read-learner-keys.md`).** Phone and desktop: a key stays on the device and goes only to its own provider, never to an OrbiTutor server, sync, analytics or a crash report (phone: iOS Keychain; desktop: `packages/server/src/store/auth.ts`, `auth.json` mode 0600). Web app: a key is encrypted at rest, decrypted only in memory for one request to its own provider, used only by its owner's requests, and deleted with the account. Everywhere: a key never goes to a log, a research page, a demo, a figure or another provider. OrbiTutor's own provider keys (subscriptions) are server secrets, never in the database or a browser. A key input is a password field with autocomplete and spellcheck off.
 2. **No key or provider error body in a log or in text for the user.** Show a fixed message. Error bodies can echo a key.
 3. **Phone gateway** (`apps/desktop/electron/phone-access*.cjs`): HTTPS only; the pairing code is single use and limited per address; each new phone needs "Allow this phone?" on the computer; device tokens expire after 30 days without use; only private networks and real Tailscale interfaces are trusted; a path is decoded before the traversal check; the phone reaches only the allowlisted routes. Never widen the allowlist or the trusted networks without a decision.
 4. **Phone network** (`apps/mobile`): requests to the computer go only through the pinned fetch (`src/lib/native-pinned-fetch.ts`), with no redirects. Requests to a model provider go only to that provider's own hosts, from one file. ATS is off, so these files are the only guard (`docs/TRANSPORT-SECURITY.md`).
@@ -23,7 +23,12 @@ Read by the security-guidance plugin (edit, turn and commit reviews) and by the 
 9. **CI and release.** Workflows have least-privilege `permissions`, no `pull_request_target` with a checkout of PR code, and no secret in a job that runs PR code. Never push a `v*` tag by hand. Signing keys stay out of the repo.
 10. **Dependencies.** A new dependency or a new install script needs a reason in the PR. Do not add one for a few lines of code.
 
-### Phone allowlist: study summary (slice L6)
+## Practice ledger (slice L1, ADR 0003)
+
+- Asset: the review ledger (when the learner completed and practiced each plan step). Desktop: `<dataDir>/practice/reviews.jsonl` (mode 0600). Web app: table `practice_reviews` (RLS, in the account export).
+- Entry point: `GET /api/practice/steps?lesson=<chatId>` (read only; the first call writes the one-time backfill). It is on the phone gateway allowlist for GET only. It checks the id shape and answers 404 for another user's lesson (web ownership gate). The ledger is written only by the server (end of a turn, backfill); no route takes ledger events from a client.
+
+## Phone allowlist: study summary (slice L6)
 
 - `GET /api/study/summary?tz=<IANA>` is on the allowlist (decision: `docs/practice/PLAN.md` section 5). It only reads the learner's own chats and returns counts, dates, flags and the canonical time zone name, no chat text, titles or ids. `tz` goes only to `Intl.DateTimeFormat`; a missing, empty or not valid name, or one longer than 64 characters, gives UTC. The formatter cache is keyed by Intl's canonical names, never by the request text. In the web app the route uses the signed-in user's stores (`withUser`).
 

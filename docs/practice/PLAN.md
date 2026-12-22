@@ -52,7 +52,7 @@ The server writes a `completed` event to the review ledger (4.4) at the end of t
 
 - Algorithm: FSRS (the current Anki algorithm), default parameters, desired retention 0.9, no short-term learning steps (all intervals in whole days).
 - The first practice is due **1 day** after the step is complete (the owner asked for about 1 day). After that, FSRS sets each gap from the results. With good results the gaps grow (about 3, 8, 20 days and more). After a miss the gap gets short again.
-- Library: `ts-fsrs` (MIT, version 6.0.1 on 2026-12-21). Slice L1 must confirm that it bundles with Metro and has no `node:` import, because `packages/core` must stay pure. If it fails, L1 writes the FSRS-6 formulas in `packages/core` (they are public and short) and tests them against published values.
+- Library: slice L1 wrote the FSRS-6 formulas in `packages/core/src/practice-fsrs.ts` and tests them against reference values from `ts-fsrs` 6.0.1. The repo does not use `ts-fsrs` (ADR 0003, amendment of slice L1).
 - The ledger keeps every review (4.4). Thus a later change of the parameters, or a fit of the parameters to the learner's own history, is a replay. No data migration is necessary.
 
 ### 4.4 Grades from practice results

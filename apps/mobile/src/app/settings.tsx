@@ -3,12 +3,12 @@
  * order (issue 12 E). A paired computer has its own Providers, Agent and Graph
  * settings, so they show only while lessons run on this phone.
  */
-import { router } from "expo-router";
+import { Stack, router } from "expo-router";
 
 import { DictationSection } from "@/components/dictation-settings";
 import { LEARNER_MODES } from "@/components/modes-section";
 import { SettingRow } from "@/components/setting-controls";
-import { Screen, Section } from "@/components/ui";
+import { Button, Screen, Section } from "@/components/ui";
 import { useMode } from "@/lib/flags-context";
 
 const SETTINGS = [
@@ -29,6 +29,20 @@ export default function SettingsScreen() {
 	const onPhone = mode === "onPhone";
 	return (
 		<Screen>
+			{/* As on the desktop: "Run setup again" in the header of Settings (slice L8). */}
+			<Stack.Screen
+				options={{
+					headerRight: () => (
+						<Button
+							title="Run setup again"
+							kind="plain"
+							size="sm"
+							onPress={() => router.push("/onboarding?again=1")}
+							testID="settings-run-setup"
+						/>
+					),
+				}}
+			/>
 			<Section title="Where lessons run" first testID="modes-section">
 				<SettingRow
 					label={LEARNER_MODES[mode].title}

@@ -78,7 +78,7 @@ const ROUTES = [
 	{ methods: ["GET"], pattern: /^\/api\/models$/ },
 	{ methods: ["GET"], pattern: /^\/api\/settings$/ },
 	{ methods: ["GET"], pattern: /^\/api\/graph(\/(status|sources|costs))?$/ },
-	{ methods: ["GET"], pattern: /^\/api\/(stt\/token|study\/summary)$/ },
+	{ methods: ["GET"], pattern: /^\/api\/(stt\/token|study\/summary|practice\/steps)$/ }, // L1 step strength and L6 study summary: read only
 ];
 
 /** Folder ids and names: at most this many characters. */

@@ -106,6 +106,9 @@ export * from "./auth-keys.ts";
 // recommended-models.ts (WS10, hosted onboarding): the provisional per-provider
 // Strong/Cheap/Vision picks onboarding offers. Pure, browser-safe.
 export * from "./recommended-models.ts";
+// onboarding.ts (slice L7): the wizard's pages and its saved "done" or
+// "skipped" state. Pure, browser-safe.
+export * from "./onboarding.ts";
 // keyboard.ts: the shortcut registry + binding normalization (pure, browser-safe).
 export * from "./keyboard.ts";
 export * from "./plugin-shortcuts.ts";
@@ -129,3 +132,8 @@ export * from "./plugin-agents.ts";
 // check against (the picker's accept, the client check, the server check).
 export * from "./notes-import-limits.ts";
 export * from "./upload-types.ts";
+// Spaced practice (slice L1, ADR 0003): FSRS-6, the review ledger and the
+// step views of GET /api/practice/steps. Pure, browser-safe.
+export * from "./practice-fsrs.ts";
+export * from "./practice-ledger.ts";
+export * from "./practice-steps.ts";

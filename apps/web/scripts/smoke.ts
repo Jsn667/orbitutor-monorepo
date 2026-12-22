@@ -287,8 +287,8 @@ async function main() {
 		const newChatHtml = await newChat.text();
 		check(newChat.status === 200, `/chat/new renders (${newChat.status})`);
 		if (newChat.status !== 200) console.log(newChatHtml.slice(0, 2000));
-		// The onboarding (WS10) is a client component: report what the server HTML shows.
-		ok(`server HTML ${newChatHtml.includes('data-testid="hosted-onboarding"') ? "includes" : "does not include"} the onboarding (data-testid="hosted-onboarding")`);
+		// The onboarding wizard (slice L7) is a client component: report what the server HTML shows.
+		ok(`server HTML ${newChatHtml.includes('data-testid="onboarding-wizard"') ? "includes" : "does not include"} the onboarding wizard (data-testid="onboarding-wizard")`);
 		fs.writeFileSync(path.join(os.tmpdir(), "orbitutor-smoke-chat-new.html"), newChatHtml);
 
 		step("Connect the fake model as the custom endpoint, with a key");
@@ -304,7 +304,7 @@ async function main() {
 
 		const configured = await browser.request("/chat/new");
 		const configuredHtml = await configured.text();
-		check(configured.status === 200 && !configuredHtml.includes('data-testid="hosted-onboarding"'), "with the slots filled, /chat/new renders without the onboarding");
+		check(configured.status === 200 && !configuredHtml.includes('data-testid="onboarding-wizard"'), "with the slots filled, /chat/new renders without the onboarding wizard");
 
 		step("Server runtime: native bindings, the Photon worker and the Core plugins");
 		const rc = await browser.json<{ resvg?: { bytes: number }; photonWorker?: { width: number; wasResized: boolean } | null; plugins?: { id: string; backend: string }[] }>("/api/runtime-check");

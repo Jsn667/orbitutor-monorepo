@@ -115,20 +115,21 @@ The shared React layer reads no mode. The app passes **facts** (data) and
 |---|---|---|---|
 | `facts.sidebarDrawer` | `boolean` | off | `SidebarProvider`: below `DRAWER_BELOW` (768 px) the sidebar is an overlay drawer |
 | `facts.barePaths` | `readonly string[]` | none | `AppShell`: these pathnames render without sidebar, plugin widgets and shortcuts |
-| `slots.Onboarding` | `ComponentType<{ onDone?(): void }>` | none | Home and New session render it instead of the setup call to action while the model slots are not configured; Home passes `onDone` (→ `/chat/new`) |
 | `slots.AccountMenu` | `ComponentType` | none | the sidebar footer, below Settings |
 | `slots.SubscriptionProviders` | `ComponentType<{ children }>` | none | `SettingsDialogProvider` wraps its tree in it when a subscription sign-in can run (`subscriptionsAvailable`) |
 | `slots.ChatGPTConnection` | `ComponentType<{ setup?; labelClassName? }>` | none | the Subscriptions group (Providers, setup) when `chatgptSubscription` is on |
 | `slots.NativeSubscriptionConnection` | `ComponentType<{ providerId; labelClassName? }>` | none | the Subscriptions group, per native subscription that is on |
 | `slots.SubscriptionBackgroundAccess` | `ComponentType<{ provider }>` | none | under each background model slot (Settings → Agent, setup) |
 | `slots.ClaudeCodeStatus` | `ComponentType` | none | Providers → External CLI when `claudeCode` is on |
+| `slots.PhonePairing` | `ComponentType` | none | the onboarding wizard's phone page (slice L7); without it the wizard has no phone page |
 | `slots.UpdateSettings` | `ComponentType<{ autoUpdate; onAutoUpdateChange(on) }>` | none | Settings → General |
 
-The desktop fills the last six in `apps/desktop/components/desktop-slots.tsx`
+The desktop fills the last seven in `apps/desktop/components/desktop-slots.tsx`
 (`DesktopSlots`, rendered by its root layout). Settings → General shows only
 when `UpdateSettings` is filled.
 
 Slots are client components, so the app passes them from a client component
 (the web app: `apps/web/components/hosted-app-facts.tsx`, rendered by its
-root layout inside `HostedProvider`, with `HostedOnboarding` and
-`AccountMenu`). The capability map stays a prop of `CapabilitiesProvider`.
+root layout inside `HostedProvider`, with `AccountMenu`). Both apps use the
+same first-run flow: the onboarding wizard that `AppShell` mounts
+(`packages/ui/src/components/onboarding/`). The capability map stays a prop of `CapabilitiesProvider`.

@@ -30,9 +30,10 @@ function report(name: string, samples: number[], budget?: number) {
 }
 
 /** The returning perf user: their key and model slots are set before any
- * measurement, so /chat/new shows the composer, not the onboarding. */
+ * measurement, so /chat/new shows the composer, not the onboarding wizard. */
 const PERF_USER: MockUser = { sub: "e2e-user-perf", email: "perf@e2e.orbitutor.test", name: "Perf E2E", email_verified: true };
-const ONBOARDING = '[data-testid="hosted-onboarding"]';
+const ONBOARDING = '[data-testid="onboarding-wizard"]';
+const WIZARD = (id: string) => `[data-testid="${id}"]`;
 
 
 
@@ -89,15 +90,23 @@ test.describe("performance budgets", () => {
 					await page.locator(SIGN_IN_BUTTON).click();
 					await page.waitForURL(CHAT_NEW_URL, { timeout: 30_000 });
 					await page.locator(ONBOARDING).waitFor({ timeout: 30_000 });
-					const providers = page.locator('[data-testid^="onboarding-provider-"]:not([data-testid="onboarding-provider-other"])');
-					await providers.first().waitFor({ timeout: 30_000 });
 					const t1 = performance.now();
-					const openai = page.locator('[data-testid="onboarding-provider-openai"]');
-					await ((await openai.count()) ? openai : providers.first()).click();
-					// A well-formed key that no provider will ever see: onboarding
-					// only stores it and reads the local catalog (no live ping).
-					await page.locator('[data-testid="onboarding-key-input"]').fill(`sk-proj-e2e${crypto.randomBytes(24).toString("hex")}`);
-					await page.locator('[data-testid="onboarding-continue"]').click();
+					// The wizard (slice L7): welcome, model access, model slots,
+					// dictation, first lesson. The web app has no phone page.
+					await page.locator(WIZARD("onboarding-next")).click();
+					await page.locator(WIZARD("add-provider")).click();
+					await page.locator(WIZARD("provider-option-openai")).click();
+					// A well-formed key that no provider will ever see: the keys
+					// API only stores it and the catalog is local (no live ping).
+					await page.locator(WIZARD("key-openai-input")).fill(`sk-proj-e2e${crypto.randomBytes(24).toString("hex")}`);
+					await page.locator(WIZARD("key-openai-save")).click();
+					await page.locator(`${WIZARD("onboarding-next")}:not([disabled])`).click();
+					// The model pickers open with OpenAI's recommended models.
+					await page.locator(`${WIZARD("setup-save")}:not([disabled])`).click();
+					await page.locator(WIZARD("onboarding-page-dictation")).waitFor({ timeout: 30_000 });
+					await page.locator(WIZARD("onboarding-skip")).click();
+					await page.locator(WIZARD("onboarding-page-lesson")).waitFor({ timeout: 30_000 });
+					await page.locator(WIZARD("onboarding-next")).click();
 					await page.locator(COMPOSER).waitFor({ timeout: 30_000 });
 					const t2 = performance.now();
 					return { t1, t2 };

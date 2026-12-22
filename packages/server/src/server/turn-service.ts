@@ -17,12 +17,14 @@
 
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { ToolResultMessage } from "@earendil-works/pi-ai";
+import type { ChatRecord } from "@orbitutor/core/contracts";
 import type { LhMessage } from "@orbitutor/core/native-messages";
 import { newMessageId } from "@orbitutor/core/native-messages";
 import { QUESTION_TOOLS } from "@orbitutor/core/pending";
 import { planBlocksFor } from "@orbitutor/core/plan-blocks";
 import { coverageOf } from "@orbitutor/core/coverage";
-import type { ChatStore, GraphStore } from "@orbitutor/core/ports";
+import type { ChatStore, GraphStore, PracticeReviewStore } from "@orbitutor/core/ports";
+import { recordStepCompletions } from "./practice.ts";
 import type { ExtractionPipeline } from "../agent/subagents/extraction.ts";
 import { ModelsNotConfiguredError, ProviderKeyMissingError } from "@orbitutor/core/settings";
 
@@ -52,6 +54,10 @@ export class TurnPersistenceError extends Error {
  *   context.
  * - Plan blocks: one frozen snapshot per successful plan_init call,
  *   idempotent (persist replays are safe).
+ * - Practice (slice L1): after the save, a teach turn that moved past a
+ *   plan step writes its `completed` event to `practiceStore`. A ledger
+ *   failure is logged and never fails the turn; the next turn writes the
+ *   missing events (recordStepCompletions is idempotent).
  *
  * Returns the stamped new messages (usage provenance reads them). Throws
  * TurnPersistenceError on failure so the runner can report it before DONE.
@@ -62,7 +68,9 @@ export function persistTurn(
 	baseCount: number,
 	turnMessages: readonly AgentMessage[],
 	isAborted: boolean,
+	practiceStore?: PracticeReviewStore,
 ): LhMessage[] {
+	let saved: { stamped: LhMessage[]; record: ChatRecord; messages: LhMessage[] };
 	try {
 		const record = chatStore.getChat(chatId);
 		if (!record) throw new Error(`Chat not found: ${chatId}`);
@@ -84,12 +92,22 @@ export function persistTurn(
 			...record.messages,
 			...stamped,
 		]);
-		chatStore.saveMessages(chatId, [...record.messages, ...stamped, ...blocks]);
-		return stamped;
+		const messages = [...record.messages, ...stamped, ...blocks];
+		chatStore.saveMessages(chatId, messages);
+		saved = { stamped, record, messages };
 	} catch (err) {
 		console.error(`[chat ${chatId}] persist failed:`, err, { isAborted });
 		throw new TurnPersistenceError(err);
 	}
+	const { record, messages } = saved;
+	if (practiceStore && record.kind !== "practice" && record.tree) {
+		try {
+			recordStepCompletions(practiceStore, chatId, record.tree, messages);
+		} catch (err) {
+			console.error(`[practice] [chat ${chatId}] completed events not written:`, err);
+		}
+	}
+	return saved.stamped;
 }
 
 /**
