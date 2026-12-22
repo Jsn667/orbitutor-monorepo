@@ -2,7 +2,7 @@
 
 OrbiTutor is an AI tutor that starts from what you already understand. It plans a path to your goal and teaches it one step at a time.
 
-This repository has the iPhone app. The app pairs with the [OrbiTutor desktop app](https://github.com/cnovelles/orbitutor), which runs the lessons. You can read, answer and practice on your phone, and explore your knowledge graph.
+This folder (`apps/mobile` in the OrbiTutor monorepo) has the iPhone app. The app pairs with the OrbiTutor desktop app (`apps/desktop`), which runs the lessons. You can read, answer and practice on your phone, and explore your knowledge graph.
 
 The app is in beta. See [orbitutor.com](https://orbitutor.com) for the desktop download.
 
@@ -10,15 +10,13 @@ The app is in beta. See [orbitutor.com](https://orbitutor.com) for the desktop d
 
 You need a Mac with Xcode 26.4 or later, and the Node version in [`.nvmrc`](.nvmrc).
 
-The app uses code from the desktop repository, so the two folders must be next to each other:
+The app uses the shared core in `packages/core`. Install from the root of the monorepo (see the root `docs/DEVELOPMENT.md`):
 
 ```bash
-git clone -b mobile/phone-access https://github.com/cnovelles/orbitutor.git
-git clone https://github.com/cnovelles/orbitutor-mobile.git
-(cd orbitutor && npm ci)
-cd orbitutor-mobile
+git clone https://github.com/Jsn667/orbitutor-monorepo.git
+cd orbitutor-monorepo
 npm ci
-npm run ios
+npm run ios -w orbitutor-mobile
 ```
 
 The last command builds the app and opens it in the iOS Simulator. Expo Go does not work, because the app has its own native code.
