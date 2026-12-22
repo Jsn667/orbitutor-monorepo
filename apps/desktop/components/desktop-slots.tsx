@@ -5,6 +5,12 @@ import { ChatGPTBackgroundAccess, ChatGPTConnection, ChatGPTUIProvider } from ".
 import { NativeSubscriptionBackgroundAccess, NativeSubscriptionConnection, NativeSubscriptionUIProvider } from "./settings/subscription-connections.tsx";
 import { ClaudeCodeInstallationStatus } from "./settings/claude-code-status.tsx";
 import { UpdateSettings } from "./settings/update-settings.tsx";
+import { PhoneSettings } from "./settings/phone-settings.tsx";
+
+/** Settings, General: the update rows, then Phone Access (Windows and Linux hide the app menu). */
+function GeneralSettings(props: { autoUpdate: boolean; onAutoUpdateChange: (on: boolean) => void }) {
+	return <><UpdateSettings {...props} /><PhoneSettings /></>;
+}
 
 /** The desktop's UI in the shared screens' slots (@orbitutor/ui providers.tsx AppSlots). */
 export const DESKTOP_SLOTS: AppSlots = {
@@ -13,7 +19,7 @@ export const DESKTOP_SLOTS: AppSlots = {
 	NativeSubscriptionConnection,
 	SubscriptionBackgroundAccess: ({ provider }) => <><ChatGPTBackgroundAccess provider={provider} /><NativeSubscriptionBackgroundAccess provider={provider} /></>,
 	ClaudeCodeStatus: ClaudeCodeInstallationStatus,
-	UpdateSettings,
+	UpdateSettings: GeneralSettings,
 };
 
 /** Adds the desktop slots to the facts and slots already provided above. */
