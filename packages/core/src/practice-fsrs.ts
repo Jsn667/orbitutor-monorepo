@@ -7,7 +7,8 @@
  * the published FSRS-6 formulas
  * (https://expertium.github.io/Algorithm.html). They give the same values as
  * ts-fsrs 6.0.1 with the model "fsrs-6" and enableShortTerm false
- * (packages/server/tests/practice-fsrs.test.ts). This file does not use
+ * (packages/server/tests/practice-fsrs.test.ts), and `scheduleReview` gives
+ * the scheduled days of its long-term scheduler. This file does not use
  * ts-fsrs: its version 6 has an async scheduler factory and adds about
  * 1.6 MB to the phone bundle, and the formulas are short.
  *
@@ -102,4 +103,24 @@ export function nextMemoryState(state: MemoryState | null, elapsedDays: number, 
 			? clamp(state.stability, S_MIN, forgetStability(state.difficulty, state.stability, recall))
 			: recallStability(state.difficulty, state.stability, recall, grade);
 	return { difficulty: nextDifficulty(state.difficulty, grade), stability };
+}
+
+/** The state and the scheduled days after one review. */
+export interface ScheduledReview {
+	memory: MemoryState;
+	intervalDays: number;
+}
+
+/**
+ * One review as the FSRS long-term scheduler gives it: the next state, and
+ * an interval that keeps Again < Hard < Good by at least one day (the same
+ * rule as ts-fsrs without short-term steps). For a new step, Good is thus
+ * 3 days, not round(S0 Good) = 2.
+ */
+export function scheduleReview(state: MemoryState | null, elapsedDays: number, grade: FsrsGrade): ScheduledReview {
+	const memories = ([1, 2, 3] as const).map((g) => nextMemoryState(state, elapsedDays, g));
+	const again = nextInterval(memories[0]!.stability);
+	const hard = Math.min(Math.max(nextInterval(memories[1]!.stability), again + 1), MAXIMUM_INTERVAL_DAYS);
+	const good = Math.min(Math.max(nextInterval(memories[2]!.stability), hard + 1), MAXIMUM_INTERVAL_DAYS);
+	return { memory: memories[grade - 1]!, intervalDays: [again, hard, good][grade - 1]! };
 }

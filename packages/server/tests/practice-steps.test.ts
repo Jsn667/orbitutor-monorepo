@@ -52,7 +52,7 @@ describe("lessonStepViews", () => {
 		const [view] = lessonStepViews("lesson-1", tree(["a"]), states, T0 + DAY_MS);
 		assert.equal(view!.level, "okay");
 		assert.equal(view!.sessions, 1);
-		assert.equal(view!.dueAt, iso(T0 + 3 * DAY_MS));
+		assert.equal(view!.dueAt, iso(T0 + 4 * DAY_MS));
 	});
 });
 

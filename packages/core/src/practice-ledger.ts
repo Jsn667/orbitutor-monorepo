@@ -10,7 +10,7 @@
 import type { PlanTree } from "./contracts/plan.ts";
 import { planRunsLh } from "./contracts/plan.ts";
 import type { LhMessage } from "./native-messages.ts";
-import { type FsrsGrade, type MemoryState, nextInterval, nextMemoryState, retrievability } from "./practice-fsrs.ts";
+import { type FsrsGrade, type MemoryState, retrievability, scheduleReview } from "./practice-fsrs.ts";
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 /** The first practice is due this many days after the step is complete. */
@@ -97,9 +97,16 @@ export function serializePracticeEvent(event: PracticeEvent): string {
 /** The events of a ledger text. Broken lines are skipped and counted
  *  (PLAN.md 6: the good lines still give their steps). */
 export function parseLedgerText(text: string): { events: PracticeEvent[]; brokenLines: number } {
+	return parseLedgerLines(text.split("\n"));
+}
+
+/** The events of ledger lines, one event in each string (a file line, or
+ *  the json text of a database row, which can span lines). Broken strings
+ *  are skipped and counted. */
+export function parseLedgerLines(lines: readonly string[]): { events: PracticeEvent[]; brokenLines: number } {
 	const events: PracticeEvent[] = [];
 	let brokenLines = 0;
-	for (const line of text.split("\n")) {
+	for (const line of lines) {
 		if (line.trim() === "") continue;
 		let event: PracticeEvent | null = null;
 		try {
@@ -155,10 +162,11 @@ export function replayLedger(events: readonly PracticeEvent[]): Map<string, Step
 			continue;
 		}
 		const elapsedDays = state.lastReviewAt === null ? 0 : Math.floor((at - state.lastReviewAt) / DAY_MS);
-		state.memory = nextMemoryState(state.memory, elapsedDays, FSRS_GRADE[event.grade]);
+		const next = scheduleReview(state.memory, elapsedDays, FSRS_GRADE[event.grade]);
+		state.memory = next.memory;
 		state.lastReviewAt = at;
 		state.sessions += 1;
-		state.dueAt = at + nextInterval(state.memory.stability) * DAY_MS;
+		state.dueAt = at + next.intervalDays * DAY_MS;
 	}
 	return states;
 }
@@ -209,6 +217,13 @@ export function dueText(daysUntil: number): string {
 
 // ─── step completions (PLAN.md 4.2) ──────────────────────────────────────────
 
+/** The largest epoch ms that a Date can hold (ECMAScript: 8.64e15). */
+const MAX_DATE_MS = 8.64e15;
+
+function isDateTime(value: unknown): value is number {
+	return typeof value === "number" && Math.abs(value) <= MAX_DATE_MS;
+}
+
 /** A step that the lesson moved past, and when. */
 export interface StepCompletion {
 	stepId: string;
@@ -229,7 +244,7 @@ export function stepCompletions(tree: PlanTree, messages: readonly LhMessage[]):
 		if (seen.has(stepId)) continue;
 		seen.add(stepId);
 		const timestamp = (messages[runs[i + 1]!.messageIndex] as { timestamp?: unknown }).timestamp;
-		out.push({ stepId, at: Number.isFinite(timestamp) ? (timestamp as number) : null });
+		out.push({ stepId, at: isDateTime(timestamp) ? timestamp : null });
 	}
 	return out;
 }

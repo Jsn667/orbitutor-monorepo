@@ -225,6 +225,23 @@ describe("lessonPracticeSteps (the route body)", () => {
 		assert.ok(practiceReviewStore.readEvents().some((e) => e.type === "completed" && e.lessonChatId === id));
 	});
 
+	it("still answers from the ledger when the backfill cannot be written, and logs it (error state: backfill write failure)", () => {
+		const id = lesson(["a", "b"]);
+		const held: PracticeEvent[] = [{ type: "completed", lessonChatId: id, stepId: "a", at: iso(T0) }];
+		const readOnly = { readEvents: () => held.map((e) => ({ ...e })), appendEvents: () => { throw new Error("EACCES"); } };
+		const lines: string[] = [];
+		const original = console.error;
+		console.error = (...args: unknown[]) => void lines.push(args.map(String).join(" "));
+		try {
+			const body = lessonPracticeSteps(readOnly, chatStore, id, T0 + 60_000);
+			assert.deepEqual(body?.steps.map((s) => s.stepId), ["a"]);
+		} finally {
+			console.error = original;
+		}
+		assert.equal(lines.length, 1);
+		assert.match(lines[0]!, /^\[practice\] backfill not written: Error: EACCES/);
+	});
+
 	it("gives no steps for a lesson with no plan", () => {
 		const record = chatStore.createChat("No plan");
 		assert.deepEqual(lessonPracticeSteps(practiceReviewStore, chatStore, record.id, T0)?.steps, []);

@@ -69,12 +69,13 @@ Error states (each has a test):
 | Ledger cannot be read | `500 "The practice data could not be read."`; the phone says "The computer could not read the practice data. Try again later." |
 | Ledger write fails at the end of a turn | Logged; the turn is saved. The next turn writes the missing events. |
 | A lesson cannot be read during the backfill | Logged and skipped; the backfill finishes. |
+| The backfill cannot be written | Logged; the route answers from the ledger as it is and tries again at the next read. |
 | Plan changed (step not in the plan) | The step keeps its lines and shows no ring. |
 | Lesson deleted | `404 "The lesson does not exist."`; the lines stay. |
 | Bad or missing lesson id | `400 "The lesson id is missing or not valid."` |
 | Another user's lesson (web) | 404, the same answer as a missing lesson. |
 | Desktop or web read fails | No rings; the popup says "Step strength could not load." |
-| Phone cannot reach the computer | The last known rings with "Last updated …" and the connection error. |
+| Phone cannot reach the computer | The last known rings with "Last updated …" (with the date when it is not today) and the connection error. |
 | Phone gets a body that is not valid | "The computer sent step data that the phone cannot read. Update OrbiTutor on the computer." |
 | Lessons that run on the phone | No ring and no read (solo mode is out of scope). |
 

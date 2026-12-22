@@ -2,6 +2,8 @@
  * FSRS-6 in packages/core (practice-fsrs.ts), checked against reference
  * values. The reference values come from ts-fsrs 6.0.1 (MIT), model
  * "fsrs-6", default weights, enableShortTerm false, desired retention 0.9.
+ * The intervals are the scheduled days of its long-term scheduler (no fuzz),
+ * which keeps Again < Hard < Good by at least one day.
  * They were made once with that package in a scratch folder; this repo does
  * not depend on ts-fsrs (docs/practice/PLAN.md 4.3, PR text of slice L1).
  */
@@ -14,44 +16,45 @@ import {
 	nextInterval,
 	nextMemoryState,
 	retrievability,
+	scheduleReview,
 } from "@orbitutor/core/practice-fsrs";
 
 type Step = { grade: FsrsGrade; t: number; stability: number; difficulty: number; interval: number };
 
 const REFERENCE: Record<string, Step[]> = {
 	goodChain: [
-		{ grade: 3, t: 0, stability: 2.3065, difficulty: 2.11810397, interval: 2 },
+		{ grade: 3, t: 0, stability: 2.3065, difficulty: 2.11810397, interval: 3 },
 		{ grade: 3, t: 3, stability: 13.82690327, difficulty: 2.11121424, interval: 14 },
 		{ grade: 3, t: 8, stability: 42.06295792, difficulty: 2.1043314, interval: 42 },
 		{ grade: 3, t: 20, stability: 102.9590338, difficulty: 2.09745544, interval: 103 },
 	],
 	hardThenGood: [
-		{ grade: 2, t: 0, stability: 1.2931, difficulty: 5.11217071, interval: 1 },
+		{ grade: 2, t: 0, stability: 1.2931, difficulty: 5.11217071, interval: 2 },
 		{ grade: 3, t: 2, stability: 6.57470191, difficulty: 5.10228691, interval: 7 },
 		{ grade: 3, t: 5, stability: 19.05078799, difficulty: 5.09241299, interval: 19 },
 	],
 	againFirst: [
 		{ grade: 1, t: 0, stability: 0.212, difficulty: 6.4133, interval: 1 },
-		{ grade: 3, t: 1, stability: 1.88678762, difficulty: 6.40211507, interval: 2 },
+		{ grade: 3, t: 1, stability: 1.88678762, difficulty: 6.40211507, interval: 3 },
 		{ grade: 3, t: 1, stability: 4.47481716, difficulty: 6.39094132, interval: 4 },
 	],
 	lapse: [
-		{ grade: 3, t: 0, stability: 2.3065, difficulty: 2.11810397, interval: 2 },
+		{ grade: 3, t: 0, stability: 2.3065, difficulty: 2.11810397, interval: 3 },
 		{ grade: 3, t: 3, stability: 13.82690327, difficulty: 2.11121424, interval: 14 },
 		{ grade: 1, t: 10, stability: 1.66614073, difficulty: 7.39223814, interval: 2 },
 		{ grade: 3, t: 1, stability: 3.68903509, difficulty: 7.38007427, interval: 4 },
 	],
 	sameDay: [
-		{ grade: 3, t: 0, stability: 2.3065, difficulty: 2.11810397, interval: 2 },
-		{ grade: 3, t: 0, stability: 2.3065, difficulty: 2.11121424, interval: 2 },
+		{ grade: 3, t: 0, stability: 2.3065, difficulty: 2.11810397, interval: 3 },
+		{ grade: 3, t: 0, stability: 2.3065, difficulty: 2.11121424, interval: 3 },
 		{ grade: 2, t: 0, stability: 2.3065, difficulty: 4.74828477, interval: 2 },
 	],
 	overdue: [
-		{ grade: 3, t: 0, stability: 2.3065, difficulty: 2.11810397, interval: 2 },
+		{ grade: 3, t: 0, stability: 2.3065, difficulty: 2.11810397, interval: 3 },
 		{ grade: 3, t: 30, stability: 37.42063886, difficulty: 2.11121424, interval: 37 },
 	],
 	hardRecall: [
-		{ grade: 3, t: 0, stability: 2.3065, difficulty: 2.11810397, interval: 2 },
+		{ grade: 3, t: 0, stability: 2.3065, difficulty: 2.11810397, interval: 3 },
 		{ grade: 2, t: 3, stability: 9.23487052, difficulty: 4.75285849, interval: 9 },
 		{ grade: 3, t: 4, stability: 20.42061136, difficulty: 4.743334, interval: 20 },
 	],
@@ -71,10 +74,12 @@ describe("FSRS-6 (default weights, no short-term steps)", () => {
 		it(`matches the reference states and intervals: ${name}`, () => {
 			let state: MemoryState | null = null;
 			for (const [i, step] of steps.entries()) {
-				state = nextMemoryState(state, step.t, step.grade);
+				const next = scheduleReview(state, step.t, step.grade);
+				assert.deepEqual(next.memory, nextMemoryState(state, step.t, step.grade));
+				state = next.memory;
 				close(state.stability, step.stability, `${name}[${i}] stability`);
 				close(state.difficulty, step.difficulty, `${name}[${i}] difficulty`);
-				assert.equal(nextInterval(state.stability), step.interval, `${name}[${i}] interval`);
+				assert.equal(next.intervalDays, step.interval, `${name}[${i}] interval`);
 			}
 		});
 	}

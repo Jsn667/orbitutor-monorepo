@@ -16,6 +16,7 @@ import {
 	dueText,
 	gradeForOutcome,
 	localDayNumber,
+	parseLedgerLines,
 	parseLedgerText,
 	parsePracticeEvent,
 	replayLedger,
@@ -26,6 +27,7 @@ import {
 	strengthLabel,
 	type PracticeEvent,
 } from "@orbitutor/core/practice-ledger";
+import { retrievability } from "@orbitutor/core/practice-fsrs";
 
 const T0 = Date.UTC(2026, 11, 1, 9, 0, 0);
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -116,6 +118,15 @@ describe("parseLedgerText (error state: broken lines)", () => {
 		assert.deepEqual(parseLedgerText(text), { events: [completed("c", T0)], brokenLines: 3 });
 	});
 
+	it("reads one event from each string of parseLedgerLines, also when it spans lines (database rows)", () => {
+		const pretty = JSON.stringify(completed("a", T0), null, 2);
+		assert.ok(pretty.includes("\n"));
+		assert.deepEqual(parseLedgerLines([pretty, "{broken", serializePracticeEvent(completed("b", T0))]), {
+			events: [completed("a", T0), completed("b", T0)],
+			brokenLines: 1,
+		});
+	});
+
 	it("skips lines with only white space and does not count them", () => {
 		const text = `${serializePracticeEvent(completed("a", T0))}\n  \n\t\n`;
 		assert.deepEqual(parseLedgerText(text), { events: [completed("a", T0)], brokenLines: 0 });
@@ -161,7 +172,7 @@ describe("replayLedger", () => {
 		const state = replayLedger([completed("a", T0), review("a", "good", r1), review("a", "good", r2, "p2")]).get(stepKey("lesson-1", "a"))!;
 		assert.equal(state.sessions, 2);
 		assert.equal(state.lastReviewAt, r2);
-		// Good on a new card: S 2.3065, 2 days. Good after 2 days: S about 11.
+		// Good on a new card: S 2.3065, 3 days. Good after 2 days: S about 11.
 		assert.ok(state.memory!.stability > 10 && state.memory!.stability < 13, String(state.memory!.stability));
 		assert.equal(state.dueAt, r2 + Math.round(state.memory!.stability) * DAY_MS);
 	});
@@ -196,14 +207,14 @@ describe("replayLedger", () => {
 		const later = T0 + 6 * 60 * 60 * 1000;
 		const state = replayLedger([review("a", "good", T0), completed("a", later)]).get(stepKey("lesson-1", "a"))!;
 		assert.equal(state.completedAt, later);
-		assert.equal(state.dueAt, T0 + 2 * DAY_MS);
+		assert.equal(state.dueAt, T0 + 3 * DAY_MS);
 	});
 
 	it("starts a step from a review when no completion exists", () => {
 		const state = replayLedger([review("a", "good", T0)]).get(stepKey("lesson-1", "a"))!;
 		assert.equal(state.completedAt, null);
 		assert.equal(state.sessions, 1);
-		assert.equal(state.dueAt, T0 + 2 * DAY_MS);
+		assert.equal(state.dueAt, T0 + 3 * DAY_MS);
 	});
 
 	it("ignores the backfill marker", () => {
@@ -241,16 +252,18 @@ describe("strengthLevel (PLAN.md 4.5)", () => {
 		assert.equal(at(14, 14), "strong");
 		assert.equal(at(13.99, 0), "okay");
 		assert.equal(at(14, 14.01), "okay");
-		// R = 0.8 boundary: find t with R(t, S) = 0.8 for S = 20 by search.
+		// R = 0.8 boundary: the last whole millisecond with R(t, 20) >= 0.8.
+		// R is rounded to 8 decimals, so R is exactly 0.8 there: still Okay.
 		let lo = 0;
-		let hi = 200;
-		for (let i = 0; i < 80; i += 1) {
-			const mid = (lo + hi) / 2;
-			if (at(20, mid) === "weak") hi = mid;
-			else lo = mid;
+		let hi = 200 * DAY_MS;
+		while (hi - lo > 1) {
+			const mid = Math.floor((lo + hi) / 2);
+			if (retrievability(mid / DAY_MS, 20) >= 0.8) lo = mid;
+			else hi = mid;
 		}
-		assert.equal(at(20, lo), "okay");
-		assert.equal(at(20, hi), "weak");
+		assert.equal(retrievability(lo / DAY_MS, 20), 0.8);
+		assert.equal(at(20, lo / DAY_MS), "okay");
+		assert.equal(at(20, hi / DAY_MS), "weak");
 	});
 
 	it("labels each level", () => {
@@ -329,7 +342,7 @@ describe("stepCompletions (PLAN.md 4.2)", () => {
 	});
 
 	it("gives null when the message time is not a finite number", () => {
-		for (const timestamp of [String(T0), Number.NaN, Number.POSITIVE_INFINITY]) {
+		for (const timestamp of [String(T0), Number.NaN, Number.POSITIVE_INFINITY, 8.64e15 + 1, -8.64e15 - 1]) {
 			const badTime = { ...quizAt("b", 0), timestamp } as unknown as LhMessage;
 			assert.deepEqual(stepCompletions(plan(["a", "b"]), [quizAt("a", T0), badTime]), [{ stepId: "a", at: null }]);
 		}

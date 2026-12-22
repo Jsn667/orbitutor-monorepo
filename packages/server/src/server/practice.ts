@@ -75,7 +75,9 @@ export function ensurePracticeBackfill(store: PracticeReviewStore, chatStore: Ch
 
 /**
  * The body of `GET /api/practice/steps?lesson=<chatId>`, or null when the
- * lesson does not exist. Runs the one-time backfill first. Throws when the
+ * lesson does not exist. Runs the one-time backfill first. When the
+ * backfill cannot be written, it logs the error and answers from the
+ * ledger as it is (the next read tries the backfill again). Throws when the
  * ledger cannot be read.
  */
 export function lessonPracticeSteps(
@@ -86,7 +88,11 @@ export function lessonPracticeSteps(
 ): PracticeStepsResponse | null {
 	const record = chatStore.getChat(lessonChatId);
 	if (!record) return null;
-	ensurePracticeBackfill(store, chatStore, now);
+	try {
+		ensurePracticeBackfill(store, chatStore, now);
+	} catch (error) {
+		console.error("[practice] backfill not written:", error);
+	}
 	const states = replayLedger(store.readEvents());
 	return { lessonChatId, steps: lessonStepViews(lessonChatId, record.tree, states, now) };
 }

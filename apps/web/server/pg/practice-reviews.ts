@@ -9,7 +9,7 @@
  */
 import type pg from "pg";
 import type { PracticeReviewStore } from "@orbitutor/core/ports";
-import { parseLedgerText, parsePracticeEvent, serializePracticeEvent, type PracticeEvent } from "@orbitutor/core/practice-ledger";
+import { parseLedgerLines, parsePracticeEvent, serializePracticeEvent, type PracticeEvent } from "@orbitutor/core/practice-ledger";
 import type { Stores } from "../active-stores.ts";
 import type { AdapterContext, PgAdapterModule } from "./types.ts";
 
@@ -35,7 +35,7 @@ async function load(client: pg.PoolClient, userId: string): Promise<PracticeRevi
 
 export function createPgPracticeReviewStore(snapshot: PracticeReviewsSnapshot, ctx: AdapterContext): PracticeReviewStore {
 	const { userId, queue } = ctx;
-	const { events: loaded, brokenLines } = parseLedgerText(snapshot.lines.join("\n"));
+	const { events: loaded, brokenLines } = parseLedgerLines(snapshot.lines);
 	if (brokenLines > 0) console.warn(`[practice] skipped ${brokenLines} broken row(s) in practice_reviews for user ${userId}`);
 	const events: PracticeEvent[] = loaded;
 	return {
