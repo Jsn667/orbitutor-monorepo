@@ -19,6 +19,7 @@ import { OPENING_PROMPT_FAILURE } from "#ui/components/opening-prompt.ts";
 import { PathInput } from "#ui/components/path-input.tsx";
 import { AttachFilesButton } from "#ui/components/attach-files-button.tsx";
 import { SessionStarter } from "#ui/components/start-session.ts";
+import { StudySummaryControl } from "#ui/components/study-summary.tsx";
 import type { TurnUsage } from "@orbitutor/core";
 
 /**
@@ -340,6 +341,8 @@ export function Home({
 				{/* The graph's folder filter portals here (view only; graph
 				    rendering on). Empty when GraphView renders no control. */}
 				<div ref={setFolderFilterSlot} data-testid="graph-folder-filter-slot" className="pointer-events-auto empty:hidden" />
+				{/* Slice L6: the study days, the month calendar and the counts. */}
+				<StudySummaryControl />
 			</header>
 
 			{/* First-run setup (unconfigured): the CTA's target and the send
