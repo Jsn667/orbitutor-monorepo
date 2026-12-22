@@ -130,7 +130,7 @@ describe("WelcomeBackCard", () => {
 		await click(host, "welcome-back-last-link");
 		assert.ok(lit().includes("message-m3"));
 		assert.equal(scrolls, 2);
-		assert.equal(find(host, "welcome-back-notice"), null);
+		assert.ok(!find(host, "welcome-back-notice"));
 	});
 
 	it("says that the chat could not go to the message (error state)", async () => {
@@ -141,9 +141,9 @@ describe("WelcomeBackCard", () => {
 	});
 
 	it("does not show after 1 day, in a practice session, or in the server's HTML", async () => {
-		assert.equal(find(await mount({ messages: lesson(1) }), "welcome-back"), null);
+		assert.ok(!find(await mount({ messages: lesson(1) }), "welcome-back"));
 		await unmount();
-		assert.equal(find(await mount({ lesson: false }), "welcome-back"), null);
+		assert.ok(!find(await mount({ lesson: false }), "welcome-back"));
 		assert.doesNotMatch(renderToStaticMarkup(element({})), /welcome-back/);
 	});
 
@@ -151,16 +151,16 @@ describe("WelcomeBackCard", () => {
 		const host = await mount();
 		assert.ok(find(host, "welcome-back"));
 		await act(async () => root!.render(element({ messages: [...lesson(3), { id: "m9", role: "user", content: "hi", timestamp: Date.now() } as unknown as LhMessage] })));
-		assert.equal(find(host, "welcome-back"), null);
+		assert.ok(!find(host, "welcome-back"));
 	});
 
 	it("stays closed when the lesson opens again, and shows after a newer gap", async () => {
 		const old = lesson(9);
 		const host = await mount({ messages: old });
 		await click(host, "welcome-back-close");
-		assert.equal(find(host, "welcome-back"), null);
+		assert.ok(!find(host, "welcome-back"));
 		await unmount();
-		assert.equal(find(await mount({ messages: old }), "welcome-back"), null);
+		assert.ok(!find(await mount({ messages: old }), "welcome-back"));
 		await unmount();
 		assert.ok(find(await mount({ messages: old, chatId: "chat_2" }), "welcome-back"), "the close is for one lesson");
 		await unmount();
@@ -171,16 +171,16 @@ describe("WelcomeBackCard", () => {
 		storageFails = true;
 		const host = await mount();
 		await click(host, "welcome-back-close");
-		assert.equal(find(host, "welcome-back"), null);
+		assert.ok(!find(host, "welcome-back"));
 		await act(async () => { window.dispatchEvent(new dom.window.Event("focus") as unknown as Event); });
-		assert.equal(find(host, "welcome-back"), null);
+		assert.ok(!find(host, "welcome-back"));
 	});
 
 	it("shows when the learner comes back to a window that stayed open", async () => {
 		const realNow = Date.now;
 		const messages = lesson(0);
 		const host = await mount({ messages });
-		assert.equal(find(host, "welcome-back"), null);
+		assert.ok(!find(host, "welcome-back"));
 		try {
 			Date.now = () => realNow() + 3 * DAY;
 			await act(async () => { window.dispatchEvent(new dom.window.Event("focus") as unknown as Event); });
@@ -193,7 +193,7 @@ describe("WelcomeBackCard", () => {
 	it("shows only the last message link in a lesson with no plan (error state)", async () => {
 		const host = await mount({ tree: null });
 		assert.ok(find(host, "welcome-back-last-link"));
-		for (const id of ["welcome-back-current", "welcome-back-next", "welcome-back-step-link", "welcome-back-warm-up"]) assert.equal(find(host, id), null, id);
+		for (const id of ["welcome-back-current", "welcome-back-next", "welcome-back-step-link", "welcome-back-warm-up"]) assert.ok(!find(host, id), id);
 	});
 
 	it("Warm me up starts a practice of the last steps with at most 3 problems", async () => {

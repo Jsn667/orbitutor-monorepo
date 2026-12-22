@@ -34,13 +34,16 @@ export interface WelcomeBack {
 	warmUpStepIds: string[];
 }
 
-/** The time of the last learner or tutor message that has a time. The last
+/** The largest time that a JavaScript date can hold. */
+const MAX_DATE_MS = 8.64e15;
+
+/** The time of the last learner or tutor message that has a usable time. The last
  *  one counts, not the largest time: one message from a wrong clock must
  *  not hide the card for good. */
 export function lastMessageAt(messages: readonly LhMessage[]): number | null {
 	for (let i = messages.length - 1; i >= 0; i--) {
 		const { role, timestamp } = messages[i]! as { role: string; timestamp?: unknown };
-		if ((role === "user" || role === "assistant") && Number.isFinite(timestamp)) return timestamp as number;
+		if ((role === "user" || role === "assistant") && typeof timestamp === "number" && Math.abs(timestamp) <= MAX_DATE_MS) return timestamp;
 	}
 	return null;
 }
@@ -95,7 +98,8 @@ export function welcomeBack(input: {
 	const lastAt = lastMessageAt(messages);
 	if (lastAt === null || (closedAt !== null && closedAt >= lastAt)) return null;
 	const days = daysSince(lastAt, now, timeZone);
-	if (days < WELCOME_BACK_GAP_DAYS) return null;
+	// A local day past the end of the date range is NaN: it gives no card.
+	if (!(days >= WELCOME_BACK_GAP_DAYS)) return null;
 	const visits = tree ? planRunsLh(tree, messages).map((run) => run.nodeId) : [];
 	const currentId = visits.at(-1) ?? null;
 	return {

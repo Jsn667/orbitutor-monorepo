@@ -144,7 +144,7 @@ Error states. Each has a test.
 | No model access when **Warm me up** starts | Desktop and web: the setup dialog opens. Phone: its message for that refusal. No session is made. |
 | The phone cannot reach the computer | The card shows the shared connection message. The card and its links still work, because the phone has the lesson. |
 | The lesson runs on the phone (solo mode) | The card shows with no **Warm me up**. |
-| The last message has a time after now (a wrong clock), or messages have no time | A future time: no card. Messages with no time are skipped. |
+| The last message has a time after now (a wrong clock), or messages have no time | A future time: no card. A message with no time, or with a time that no date can hold, is skipped. |
 | The time zone name is not known | The days use UTC. |
 | The chat cannot scroll to a message | Desktop and web: "The chat could not go to this message. Try again." Phone: the notice of L4. |
 | The browser storage or the Keychain fails | The close holds until the lesson opens again. |

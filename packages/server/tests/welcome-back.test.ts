@@ -127,6 +127,14 @@ describe("welcomeBack", () => {
 	it("does not show when the last message is in the future (a wrong clock)", () => {
 		assert.equal(card({ now: at("2026-12-01T12:00:00Z") }), null);
 	});
+	it("skips a time that no date can hold, and does not throw (error state)", () => {
+		for (const broken of [1e16, -1e16]) {
+			assert.equal(card({ messages: [learner("m1", broken)] }), null);
+			assert.equal(card({ messages: [...LESSON, learner("m9", broken)] })?.lastAt, LAST);
+		}
+		assert.equal(card({ messages: [learner("m1", 8.64e15)] }), null);
+		assert.equal(card({ messages: [learner("m1", 8.64e15)], timeZone: "Pacific/Kiritimati" }), null);
+	});
 	it("does not show in an empty lesson", () => assert.equal(card({ messages: [] }), null));
 	it("stays closed until a newer message and a new gap", () => {
 		assert.equal(card({ closedAt: LAST }), null);
