@@ -20,6 +20,7 @@ export const DESKTOP_SLOTS: AppSlots = {
 	SubscriptionBackgroundAccess: ({ provider }) => <><ChatGPTBackgroundAccess provider={provider} /><NativeSubscriptionBackgroundAccess provider={provider} /></>,
 	ClaudeCodeStatus: ClaudeCodeInstallationStatus,
 	UpdateSettings: GeneralSettings,
+	PhonePairing: PhoneSettings,
 };
 
 /** Adds the desktop slots to the facts and slots already provided above. */

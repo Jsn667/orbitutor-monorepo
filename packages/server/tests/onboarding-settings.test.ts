@@ -16,7 +16,8 @@ import {
 	withPageStatus,
 } from "@orbitutor/core/onboarding";
 import { sanitizeUserSettings } from "@orbitutor/core/settings";
-import { parseOnboardingSettingsBody, SETTINGS_SECTIONS } from "../src/server/settings-body.ts";
+import { SETTINGS_SECTIONS } from "../src/server/settings-body.ts";
+import { parseOnboardingSettingsBody } from "../src/server/onboarding-body.ts";
 
 describe("onboardingPages", () => {
 	it("lists the desktop pages in order, with the phone page", () => {

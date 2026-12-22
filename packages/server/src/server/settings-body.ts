@@ -32,7 +32,7 @@ import { BACKGROUND_MODEL_ROLES, CACHE_RETENTIONS, COMPACTION_THRESHOLD_FLOOR, C
 import { WRITABLE_TOOL_KEYS } from "@orbitutor/core/pending";
 import { isSearchEngineId, SEARCH_ENGINES } from "@orbitutor/core/search";
 import { isDictationLanguage } from "@orbitutor/core/dictation";
-import { isOnboardingPage, isOnboardingStatus, ONBOARDING_PAGES, type OnboardingPageId, type OnboardingPageStatus, type OnboardingSettings } from "@orbitutor/core/onboarding";
+import { parseOnboardingSettingsBody } from "./onboarding-body.ts";
 import { parseFileAccessSettings } from "@orbitutor/core/file-access";
 
 /** Parsed-or-rejected — `ok: false` carries the 400's error message. */
@@ -507,23 +507,6 @@ export function parseCustomModelOverridesBody(
 		Object.defineProperty(out, id, { value: pin, enumerable: true, configurable: true, writable: true });
 	}
 	return { ok: true, settings: out };
-}
-
-/** onboarding: { pages: { <page>: "done" | "skipped" } }, replace-whole
- *  (slice L7). Strict: an unknown page or status is a 400. */
-export function parseOnboardingSettingsBody(body: unknown): SettingsBodyResult<Required<OnboardingSettings>> {
-	const raw = asRecord(body);
-	if (!raw) return { ok: false, error: "Invalid JSON body" };
-	if (raw.pages === undefined) return { ok: true, settings: { pages: {} } };
-	const pages = asRecord(raw.pages);
-	if (!pages) return { ok: false, error: "pages must be a { page: status } map" };
-	const out: Partial<Record<OnboardingPageId, OnboardingPageStatus>> = {};
-	for (const [page, status] of Object.entries(pages)) {
-		if (!isOnboardingPage(page)) return { ok: false, error: `unknown onboarding page "${page}" (known: ${ONBOARDING_PAGES.join(", ")})` };
-		if (!isOnboardingStatus(status)) return { ok: false, error: `the status of ${page} must be done or skipped` };
-		out[page] = status;
-	}
-	return { ok: true, settings: { pages: out } };
 }
 
 /** The section→parser map for PUT /api/settings/[section]. The custom endpoint

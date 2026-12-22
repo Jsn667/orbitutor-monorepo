@@ -42,19 +42,18 @@ import { useInteractionLayers } from "#ui/components/interaction-layers.tsx";
 import type React from "react";
 import { type ModelCatalogEntry, type ModelSlotName, type ModelsSettings, CUSTOM_PROVIDER } from "@orbitutor/core";
 import { prettyModel } from "#ui/components/usage-format.ts";
-import { ModelMenuList } from "#ui/components/settings/model-menu.tsx";
 import { MenuShell } from "#ui/components/menu-shell.tsx";
 import { notifySettingsSaved, useSettingsSaved } from "#ui/components/settings-signal.ts";
 import { useModelCatalog } from "#ui/components/model-catalog.ts";
 import { savedSlotsConfigured } from "#ui/components/setup-cta.tsx";
 import { Hint } from "#ui/components/ui/hint.tsx";
 import { type ProviderKeyInfo, CUSTOM_PROVIDER_INFO, CustomEndpointSetup } from "#ui/components/settings/keys-section.tsx";
-import { ProviderMenuList } from "#ui/components/settings/model-menu.tsx";
-import { SubscriptionBackgroundAccess } from "#ui/components/settings/subscription-connections.tsx";
-import { SubscriptionConnections, useSubscriptionRowsVisible } from "#ui/components/settings/subscription-connections.tsx";
+import { SubscriptionBackgroundAccess, SubscriptionConnections, useSubscriptionRowsVisible } from "#ui/components/settings/subscription-connections.tsx";
 import { defaultOrderLevel, populateLevel, THINKING_LABEL } from "#ui/components/thinking-default.ts";
-import { ThinkingMenuList } from "#ui/components/settings/model-menu.tsx";
+import { ModelMenuList, ProviderMenuList, ThinkingMenuList } from "#ui/components/settings/model-menu.tsx";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
+import { SLOT_ORDER, prefillFromSlots, prefillLevels, setupStage } from "#ui/components/setup-prefill.ts";
+export { prefillFromSlots, prefillLevelFromPin, setupStage } from "#ui/components/setup-prefill.ts";
 
 /** The pickers' slot identity — same roster language as the Agent
  *  section's slot rows. */
@@ -63,58 +62,6 @@ const SLOT_META: Record<ModelSlotName, { label: string; roster: string }> = {
 	cheap: { label: "Cheap", roster: "Researcher, demo builder, extractor, auditor" },
 	vision: { label: "Vision", roster: "Visual maker + PDF reader" },
 };
-const SLOT_ORDER: readonly ModelSlotName[] = ["strong", "cheap", "vision"];
-
-/** The GET /api/models response fields the flow consumes. */
-interface ModelsBody {
-	models: ModelCatalogEntry[];
-	providers: { id: string; keyPresent: boolean }[];
-	/** The three tiers' RESOLVED pins (BYOK: NULL per unset tier) — the
-	 *  PREFILL + "needed" marks (owner, 2026-09-22): pinned tiers open
-	 *  with their pick, unpinned tiers carry the mark. */
-	slots?: Record<ModelSlotName, { model: { provider: string; id: string }; thinkingLevel?: ThinkingLevel } | null>;
-}
-
-/** Pure: which stage the flow opens at — no keyed provider = keys first
- *  (owner's dependency ordering). Exported for tests. */
-export function setupStage(
-	providers: { id: string; keyPresent: boolean }[] | null,
-): "loading" | "keys" | "pickers" {
-	if (providers === null) return "loading";
-	return providers.some((p) => p.keyPresent) ? "pickers" : "keys";
-}
-
-type ModelSelection = Pick<ModelCatalogEntry, "provider" | "id">;
-
-/** Saved identity is independent of selectable metadata. A disconnected
- * pin still prefills; only the menu is restricted to the live catalog. */
-export function prefillFromSlots(
-	models: ModelCatalogEntry[],
-	slots: Record<ModelSlotName, { model: { provider: string; id: string } } | null> | undefined,
-): Partial<Record<ModelSlotName, ModelSelection>> {
-	const pre: Partial<Record<ModelSlotName, ModelSelection>> = {};
-	for (const slot of SLOT_ORDER) {
-		const pin = slots?.[slot];
-		const entry = pin?.model
-			? models.find((m) => m.provider === pin.model!.provider && m.id === pin.model!.id)
-			: undefined;
-		if (pin?.model) pre[slot] = entry ?? pin.model;
-	}
-	return pre;
-}
-
-/** Level prefill (chunk 2): a pinned tier opens with its STORED level
- *  as-is (Save clamps server-side if the ladder lapsed), else the
- *  ordering's level for that model — the level a fresh pick would
- *  populate (owner: the ordering's only purpose is first assignment).
- *  Exported pure for tests. */
-export function prefillLevelFromPin(
-	entry: ModelCatalogEntry,
-	pin: { thinkingLevel?: ThinkingLevel } | null | undefined,
-): ThinkingLevel {
-	return populateLevel(pin?.thinkingLevel, entry.supportedLevels);
-}
-
 /** Stage 1's pure body — exported for SSR pins (the delete/settings
  *  body pattern). The wrapper owns state + effects + the portal.
  *
@@ -234,19 +181,9 @@ export function SetupKeysBody({
 	);
 }
 
-function prefillLevels(body: ModelsBody | undefined): Partial<Record<ModelSlotName, ThinkingLevel>> {
-	const levels: Partial<Record<ModelSlotName, ThinkingLevel>> = {};
-	for (const slot of SLOT_ORDER) {
-		const pin = body?.slots?.[slot];
-		const entry = body?.models.find((m) => m.provider === pin?.model.provider && m.id === pin.model.id);
-		if (pin?.thinkingLevel !== undefined) levels[slot] = pin.thinkingLevel;
-		else if (entry) levels[slot] = prefillLevelFromPin(entry, pin);
-	}
-	return levels;
-}
-
 interface SetupDialogProps {
 	open: boolean;
+	inline?: boolean; // in a page (the onboarding wizard's model slots page), not a dialog
 	onClose: () => void;
 	/** Saving never sends the caller's draft. */
 	onDone: (models: ModelsSettings) => void;
@@ -258,13 +195,15 @@ export function SetupDialog(props: SetupDialogProps) {
 	return props.open ? <OpenSetupDialog {...props} /> : null;
 }
 
-function OpenSetupDialog({ onClose, onDone }: SetupDialogProps) {
+export const SetupPanel = (props: Omit<SetupDialogProps, "open" | "inline">) => <OpenSetupDialog {...props} open inline />; // no frame or header
+
+function OpenSetupDialog({ onClose, onDone, inline }: SetupDialogProps) {
 	const controller = useInteractionLayers();
 	const { catalog, failed, refresh } = useModelCatalog();
 	const providerStageSeen = useRef(false);
 	const connectionCloseRequested = useRef(false);
-	const [picked, setPicked] = useState(() => prefillFromSlots(catalog?.models ?? [], catalog?.slots));
-	const [levels, setLevels] = useState(() => prefillLevels(catalog));
+	const [picked, setPicked] = useState(() => prefillFromSlots(catalog?.models ?? [], catalog?.slots, inline));
+	const [levels, setLevels] = useState(() => prefillLevels(catalog, inline));
 	const editedSlots = useRef(new Set<ModelSlotName>());
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -304,8 +243,8 @@ function OpenSetupDialog({ onClose, onDone }: SetupDialogProps) {
 
 	useEffect(() => {
 		if (!catalog) return;
-		const pre = prefillFromSlots(catalog.models, catalog.slots);
-		const preLevels = prefillLevels(catalog);
+		const pre = prefillFromSlots(catalog.models, catalog.slots, inline);
+		const preLevels = prefillLevels(catalog, inline);
 		// Fresh metadata is always used, but a response cannot reset an
 		// edited slot, including a level chosen while the request was pending.
 		setPicked((prev) => {
@@ -322,7 +261,7 @@ function OpenSetupDialog({ onClose, onDone }: SetupDialogProps) {
 			}
 			return next;
 		});
-	}, [catalog]);
+	}, [catalog, inline]);
 
 	const stage = setupStage(catalog?.providers ?? null);
 	const closeAfterConnection = stage === "pickers" && providerStageSeen.current && savedSlotsConfigured(catalog?.slots);
@@ -432,12 +371,7 @@ function OpenSetupDialog({ onClose, onDone }: SetupDialogProps) {
 		onSave={() => void saveKey()}
 	/>;
 
-	return <HostDialog open onClose={() => { onClose(); return "closed"; }} aria-label="Set up your models"
-		backdropProps={{ className: "fixed inset-0 z-50 flex items-center justify-center bg-background/80", "data-testid": "setup-backdrop" }}
-		frame={<div data-testid="setup-dialog"
-			className="settings-dialog-pop flex max-h-[85vh] w-[640px] max-w-[90vw] flex-col overflow-hidden rounded-md border border-border bg-card shadow-xl"
-			onClick={(e) => e.stopPropagation()} />}>
-				<header className="flex h-15 shrink-0 items-center gap-3 border-b border-border px-5">
+	const header = <header className="flex h-15 shrink-0 items-center gap-3 border-b border-border px-5">
 					<h2 className="font-title text-2xl tracking-tight">Set up your models</h2>
 					<Hint label="Close" binding="escape" side="left">
 <button
@@ -450,8 +384,8 @@ function OpenSetupDialog({ onClose, onDone }: SetupDialogProps) {
 						✕
 					</button>
 </Hint>
-				</header>
-
+				</header>;
+	const body = <>
 				{failed && (
 					<p role="alert" data-testid="setup-catalog-error" className="px-6 py-3 text-sm text-foreground">
 						Model catalog could not be loaded. Check the connection and retry. <button type="button" data-testid="setup-retry" className="underline" onClick={refresh}>Retry</button>
@@ -607,5 +541,11 @@ function OpenSetupDialog({ onClose, onDone }: SetupDialogProps) {
 						</div>
 					</div>
 				)}
-		</HostDialog>;
+	</>;
+	if (inline) return <div data-testid="setup-inline" className="flex min-h-0 flex-col">{body}</div>;
+	return <HostDialog open onClose={() => { onClose(); return "closed"; }} aria-label="Set up your models"
+		backdropProps={{ className: "fixed inset-0 z-50 flex items-center justify-center bg-background/80", "data-testid": "setup-backdrop" }}
+		frame={<div data-testid="setup-dialog"
+			className="settings-dialog-pop flex max-h-[85vh] w-[640px] max-w-[90vw] flex-col overflow-hidden rounded-md border border-border bg-card shadow-xl"
+			onClick={(e) => e.stopPropagation()} />}>{header}{body}</HostDialog>;
 }

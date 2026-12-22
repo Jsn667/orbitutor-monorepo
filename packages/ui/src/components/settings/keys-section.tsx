@@ -362,15 +362,18 @@ function AddProviderRow({
 	);
 }
 
+export type KeysGroup = "models" | "subscriptions" | "cli" | "dictation" | "search";
 export function KeysSection({
 	/** A deep-linked row to unfold on arrival (zero-keys wave): the
 	 *  dictation error's click lands here on DEEPGRAM_API_KEY. Followed
 	 *  while mounted too — the settings dialog's while-open retarget
 	 *  pattern. undefined = nothing seeded. */
-	initialRow,
+	initialRow, groups,
 }: {
 	initialRow?: string;
+	groups?: readonly KeysGroup[]; // only these groups (the onboarding wizard's pages); absent = all
 }) {
+	const show = (group: KeysGroup) => !groups || groups.includes(group);
 	// Hosted capability gating (WS7): out-of-scope groups are absent.
 	const claudeCode = useCapabilities().claudeCode === "on";
 	const { ClaudeCodeStatus } = useAppSlots();
@@ -490,7 +493,7 @@ export function KeysSection({
 
 	return (
 		<div ref={editorScopeRef} className="contents">
-			<SettingsGroup label="Model API keys" testid="group-provider-keys">
+			{show("models") && <SettingsGroup label="Model API keys" testid="group-provider-keys">
 				{providerRows.map((status) => (
 					<KeyTableRow
 						key={status.id}
@@ -575,17 +578,14 @@ export function KeysSection({
 						<span className="font-mono text-[11px] text-muted-foreground">{status.masked}</span>
 					</div>)}
 				</div>}
-			</SettingsGroup>
-
-			{subscriptionRows && <SettingsGroup label="Subscriptions" testid="group-subscriptions">
+			</SettingsGroup>}
+			{show("subscriptions") && subscriptionRows && <SettingsGroup label="Subscriptions" testid="group-subscriptions">
 				<SubscriptionConnections />
 			</SettingsGroup>}
-
-			{claudeCode && ClaudeCodeStatus && <SettingsGroup label="External CLI" testid="group-external-cli">
+			{show("cli") && claudeCode && ClaudeCodeStatus && <SettingsGroup label="External CLI" testid="group-external-cli">
 				<ClaudeCodeStatus />
 			</SettingsGroup>}
-
-			{(["Dictation", "Search"] as const).map((label) => <SettingsGroup key={label} label={label} testid={label === "Dictation" ? "group-dictation" : "group-search"}>
+			{(["Dictation", "Search"] as const).filter((label) => show(label === "Dictation" ? "dictation" : "search")).map((label) => <SettingsGroup key={label} label={label} testid={label === "Dictation" ? "group-dictation" : "group-search"}>
 				{toolRows.filter((status) => label === "Dictation" ? status.id === "DEEPGRAM_API_KEY" : status.id !== "DEEPGRAM_API_KEY").map((status) => (
 					<KeyTableRow
 						key={status.id}

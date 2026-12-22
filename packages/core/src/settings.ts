@@ -532,8 +532,7 @@ export interface UserSettings {
 	appearance?: AppearanceSettings;
 	graph?: GraphSettings;
 	compaction?: CompactionSettings;
-	/** The onboarding wizard: "done" or "skipped" for each page (slice L7). */
-	onboarding?: OnboardingSettings;
+	onboarding?: OnboardingSettings; // the onboarding wizard: done or skipped per page (slice L7)
 	[key: string]: unknown;
 }
 

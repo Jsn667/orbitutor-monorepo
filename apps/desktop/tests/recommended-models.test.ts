@@ -6,7 +6,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { AUTH_PROVIDER_KEYS, MODEL_SLOTS, RECOMMENDED_MODELS, recommendedModels, resolveRecommendedSlots, type ModelCatalogEntry } from "@orbitutor/core";
+import { AUTH_PROVIDER_KEYS, MODEL_SLOTS, RECOMMENDED_MODELS, firstRecommendedSlots, recommendedModels, resolveRecommendedSlots, type ModelCatalogEntry } from "@orbitutor/core";
 import { getBuiltinModels } from "../../../node_modules/@earendil-works/pi-ai/dist/providers/all.js";
 
 const builtin = (provider: string) => (getBuiltinModels as (p: string) => { id: string; input: string[] }[])(provider);
@@ -48,5 +48,30 @@ describe("resolveRecommendedSlots", () => {
 		assert.equal(resolveRecommendedSlots("anthropic", all.map((m) => (m.id === picks.vision ? entry(m.id, ["text"]) : m))), undefined);
 		assert.equal(resolveRecommendedSlots("anthropic", all.map((m) => entry(m.id, m.input, "openrouter"))), undefined);
 		assert.equal(resolveRecommendedSlots("groq", all), undefined);
+	});
+});
+
+describe("firstRecommendedSlots (the onboarding wizard's model slots page)", () => {
+	const entry = (id: string, provider: string): ModelCatalogEntry =>
+		({ id, name: id, provider, reasoning: true, input: ["text", "image"], supportedLevels: [], cost: null, contextWindow: null, maxTokens: null });
+	const of = (provider: string) => [...new Set(Object.values(RECOMMENDED_MODELS[provider]!))].map((id) => entry(id, provider));
+
+	it("uses the first connected provider in the catalog that has a full recommendation", () => {
+		const models = [entry("some-model", "groq"), ...of("openai"), ...of("anthropic")];
+		const picks = firstRecommendedSlots(models);
+		assert.equal(picks?.strong.provider, "openai");
+		assert.equal(picks?.strong.id, RECOMMENDED_MODELS.openai!.strong);
+		assert.equal(picks?.cheap.id, RECOMMENDED_MODELS.openai!.cheap);
+		assert.equal(picks?.vision.id, RECOMMENDED_MODELS.openai!.vision);
+	});
+
+	it("skips a provider whose recommendation does not resolve", () => {
+		const partial = of("openai").filter((m) => m.id !== RECOMMENDED_MODELS.openai!.cheap);
+		assert.equal(firstRecommendedSlots([...partial, ...of("anthropic")])?.strong.provider, "anthropic");
+	});
+
+	it("gives nothing when no provider has a recommendation", () => {
+		assert.equal(firstRecommendedSlots([]), undefined);
+		assert.equal(firstRecommendedSlots([entry("x", "groq")]), undefined);
 	});
 });
