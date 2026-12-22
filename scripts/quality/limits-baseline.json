@@ -4,7 +4,7 @@
 		"apps/desktop/electron/main.cjs": 915,
 		"apps/desktop/electron/phone-access.cjs": 937,
 		"apps/desktop/src/agent/claude-code/stream.ts": 752,
-		"apps/mobile/src/app/session/[id].tsx": 832,
+		"apps/mobile/src/app/session/[id].tsx": 773,
 		"apps/mobile/src/components/artifact-card.tsx": 605,
 		"apps/mobile/src/components/graph-canvas.tsx": 612,
 		"apps/mobile/src/components/markdown.tsx": 943,

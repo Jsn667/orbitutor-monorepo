@@ -60,6 +60,7 @@ function Lesson({ drawn, shown }: { drawn: string[]; shown: LhMessage[] }) {
 			<div ref={setTranscript}>
 				<div ref={(el) => {
 					main.current = el;
+					if (el) el.scrollTop = 0;
 					if (el) el.scrollTo = ((options: ScrollToOptions) => void scrolls.push(options.top!)) as typeof el.scrollTo;
 				}}>
 					{drawn.map((id, i) => (
@@ -94,18 +95,18 @@ it("closes the plan view, scrolls to the first message of the step and highlight
 	await mount();
 	await click("plan-step-target-a");
 	await click("step-card-show-in-chat");
-	assert.equal(find("plan-popup"), null);
+	assert.ok(!find("plan-popup"), "no plan-popup");
 	assert.deepEqual(scrolls, [200 - 16]);
 	assert.ok(stops > 0, "the transcript does not follow the end");
 	assert.deepEqual(spotlit(), ["message-m1"]);
-	assert.equal(find("show-in-chat-notice"), null);
+	assert.ok(!find("show-in-chat-notice"), "no show-in-chat-notice");
 });
 
 it("says that the step is not in the chat yet, with no button (error state: no teach call)", async () => {
 	await mount();
 	await click("plan-step-target-c");
 	assert.equal(find("step-card-no-chat")!.textContent, STEP_NOT_IN_CHAT);
-	assert.equal(find("step-card-show-in-chat"), null);
+	assert.ok(!find("step-card-show-in-chat"), "no step-card-show-in-chat");
 	assert.ok(find("plan-popup"));
 });
 
@@ -116,7 +117,7 @@ it("goes to the nearest message and says so (error state: the first message does
 	assert.deepEqual(spotlit(), ["message-m2"]);
 	assert.equal(find("show-in-chat-notice")!.textContent, STEP_NEAREST_MESSAGE);
 	await act(async () => find("show-in-chat-notice")!.querySelector("button")!.click());
-	assert.equal(find("show-in-chat-notice"), null);
+	assert.ok(!find("show-in-chat-notice"), "no show-in-chat-notice");
 });
 
 it("says that it could not scroll (error state: the transcript does not draw the message)", async () => {
@@ -131,7 +132,7 @@ it("says that the lesson was deleted, with no button (error state)", async () =>
 	await mount({ answer: () => Response.json({ error: "The lesson does not exist." }, { status: 404 }) });
 	await click("plan-step-target-a");
 	assert.equal(find("step-card-no-chat")!.textContent, STEP_LESSON_DELETED);
-	assert.equal(find("step-card-show-in-chat"), null);
+	assert.ok(!find("step-card-show-in-chat"), "no step-card-show-in-chat");
 });
 
 it("still works when the strength read fails for another reason", async () => {

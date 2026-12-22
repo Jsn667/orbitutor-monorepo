@@ -73,7 +73,10 @@ function useBrief<T>(ms: number) {
 		const timer = setTimeout(() => setHeld(null), ms);
 		return () => clearTimeout(timer);
 	}, [held, ms]);
-	return [held?.value ?? null, (value: T | null) => setHeld(value === null ? null : { value })] as const;
+	return [
+		held?.value ?? null,
+		(value: T | null) => setHeld(value === null ? null : { value }),
+	] as const;
 }
 
 /** The session screen's part. `openAt` draws the transcript from a row. */

@@ -188,10 +188,7 @@ export {
 	type RegionAnchor,
 	type RegionSplat,
 } from "@orbitutor/core/graph-canvas-geometry";
-export {
-	messageIdFromHash,
-	propositionSessionHref,
-} from "@orbitutor/core/session-navigation";
+export { messageIdFromHash, propositionSessionHref } from "@orbitutor/core/session-navigation";
 export type { GraphCostSummary, RecentRun, StageCost } from "@orbitutor/core/cost-summary";
 // The graph pipeline cost labels (issue 08 slice F): the cost number, the
 // cost sheet and the run pills, the same code as the desktop panel.

@@ -10,11 +10,7 @@ import path from "node:path";
 import { act } from "@testing-library/react-native";
 
 import { clearLastKnownSteps } from "@/lib/practice-steps";
-import {
-	STEP_LESSON_DELETED,
-	STEP_NEAREST_MESSAGE,
-	STEP_NOT_IN_CHAT,
-} from "@/lib/shared";
+import { STEP_LESSON_DELETED, STEP_NEAREST_MESSAGE, STEP_NOT_IN_CHAT } from "@/lib/shared";
 import { FakeMac, pairedConnection, type Rec } from "./helpers/fake-mac";
 import { inTab } from "./helpers/tabs";
 
@@ -122,6 +118,15 @@ it("closes the sheet and draws the transcript from the step's first message, whi
 	expect(screen.getByTestId("go-latest")).toBeTruthy();
 	await waitFor(() => expect(screen.queryByTestId("plan-sheet")).toBeNull());
 	expect(screen.queryByTestId("show-in-chat-notice")).toBeNull();
+});
+
+it("keeps the text in the composer", async () => {
+	await openLesson();
+	await act(async () => fireEvent.changeText(screen.getByTestId("composer"), "My half answer"));
+	await openCard("a");
+	await fireEvent.press(await screen.findByTestId("step-card-show-in-chat"));
+	expect(await screen.findByText(line(5))).toBeTruthy();
+	expect(screen.getByTestId("composer").props.value).toBe("My half answer");
 });
 
 it("goes back to the end with Latest", async () => {
