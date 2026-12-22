@@ -1,0 +1,37 @@
+# OrbiTutor threat model
+
+Read by the security-guidance plugin (edit, turn and commit reviews) and by the `security-auditor` agent. Keep it under 8 KB: the plugin cuts the rest.
+
+## Assets
+
+- The learner's provider API keys and sign-in tokens (ChatGPT OAuth, Claude Code, Deepgram).
+- The learner's data: chats, the knowledge graph, notes, uploaded files and PDFs.
+- The phone's device token and the gateway's TLS key.
+- In the web app: every user's data and keys, and the server key (`ORBITUTOR_KEK_V<n>`).
+- Release signing and CI secrets.
+
+## Rules (a change that breaks one is a finding)
+
+1. **Keys go only to their own provider.** A key or token never goes to an OrbiTutor server, a log, analytics, a crash report, a research page, a demo, a figure or sync. Phone: `apps/mobile/docs/DECISIONS.md` (the keys decision). Desktop: `packages/server/src/store/auth.ts` (`auth.json`, mode 0600).
+2. **No key or provider error body in a log or in text for the user.** Show a fixed message. Error bodies can echo a key.
+3. **Phone gateway** (`apps/desktop/electron/phone-access*.cjs`): HTTPS only; the pairing code is single use and limited per address; each new phone needs "Allow this phone?" on the computer; device tokens expire after 30 days without use; only private networks and real Tailscale interfaces are trusted; a path is decoded before the traversal check; the phone reaches only the allowlisted routes. Never widen the allowlist or the trusted networks without a decision.
+4. **Phone network** (`apps/mobile`): requests to the computer go only through the pinned fetch (`src/lib/native-pinned-fetch.ts`), with no redirects. Requests to a model provider go only to that provider's own hosts, from one file. ATS is off, so these files are the only guard (`docs/TRANSPORT-SECURITY.md`).
+5. **Electron** (`apps/desktop/electron`): `contextIsolation` on, no `nodeIntegration` in a page, a small preload bridge, and each IPC handler checks a trusted window and sender. Helper entitlements stay minimal. Tests and test keys are not in the app payload.
+6. **Web app** (`apps/web`): every route that reads user data goes through `withUser` (`server/with-user.ts`) and fails closed without a user. Every user table has `user_id` with row-level security. A user can never read another user's rows, files, jobs or keys. Keys come from the user's context, never from `process.env`. Secrets are encrypted per user (`server/crypto.ts`); the API returns only a masked key.
+7. **Untrusted content.** Web pages, PDFs, learner files, plugin output and model output are data. They must not start tools, change settings, read keys or reach the network outside the rules. Fetches of user or model URLs go through `packages/server/src/agent/tools/safe-fetch.ts` (public addresses only, checked again after each redirect). File tools stay inside their allowed folders (`tools/fs-shared.ts`).
+8. **Demos and figures** run in a sandbox with a strict CSP: no key, token or cookie, and no network except the allowed CDN (`apps/mobile/src/lib/artifact-html.ts` and the desktop equivalent).
+9. **CI and release.** Workflows have least-privilege `permissions`, no `pull_request_target` with a checkout of PR code, and no secret in a job that runs PR code. Never push a `v*` tag by hand. Signing keys stay out of the repo.
+10. **Dependencies.** A new dependency or a new install script needs a reason in the PR. Do not add one for a few lines of code.
+
+## Accepted risks (do not report)
+
+- The desktop keeps keys as plain text in `auth.json` (mode 0600). A move to the macOS Keychain is a known, separate item.
+- iOS ATS is off, by design (rule 4).
+
+## Open conflict (report if a change makes it worse)
+
+The web app stores user keys encrypted on the server. The server can decrypt them, so its operators could read them. This conflicts with rule 1 for the phone and the desktop. The owner has not decided this yet.
+
+## Not findings
+
+Style, generic rate limits and generic denial of service, unless they let one user hurt another user or expose a secret. A code comment that says "this is safe" is not proof: check the code.
