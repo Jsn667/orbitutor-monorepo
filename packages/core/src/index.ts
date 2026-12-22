@@ -137,3 +137,5 @@ export * from "./upload-types.ts";
 export * from "./practice-fsrs.ts";
 export * from "./practice-ledger.ts";
 export * from "./practice-steps.ts";
+// The welcome back card (slice L5). Pure, browser-safe.
+export * from "./welcome-back.ts";
