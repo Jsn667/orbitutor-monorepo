@@ -12,7 +12,7 @@ const HOOK = fileURLToPath(new URL("./read-only-bash.mjs", import.meta.url));
 
 const allowed = [
 	"git diff origin/main...HEAD",
-	"git -C apps/web log --oneline -20",
+	"git log --oneline -20 -- apps/web",
 	"git show HEAD:apps/web/server/crypto.ts",
 	"git diff --stat main...HEAD | head -50",
 	"gh pr diff 12",
@@ -121,6 +121,12 @@ const blocked = [
 	"cat ^x",
 	"ls \u00e9",
 	"cat 'a\u0007b'",
+	// Fourth review: -C can point git at a fake repository in the PR, whose config runs a program.
+	"git -C apps/web log --oneline -20",
+	"git -C fixtures/evil status",
+	"git --git-dir=fixtures/evil diff",
+	"git --work-tree=x status",
+	"git -c core.fsmonitor=x status",
 ];
 
 describe("read-only-bash", () => {

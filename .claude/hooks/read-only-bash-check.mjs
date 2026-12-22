@@ -23,9 +23,11 @@ const GIT_UNSAFE_LONG = ["output", "ext-diff", "open-files-in-pager", "textconv"
 const BRANCH_FLAGS = new Set(["--list", "-a", "-r", "-v", "-vv", "--all", "--remotes"]);
 
 function git(args) {
-	let rest = args;
-	if (rest[0] === "-C") rest = rest.slice(2);
-	const [sub, ...opts] = rest;
+	// No options before the subcommand: -C, --git-dir, --work-tree and -c can
+	// point git at a fake repository in the PR, whose config runs a program
+	// (core.fsmonitor, diff.external, core.pager). The agent works from the root.
+	const [sub, ...opts] = args;
+	if (sub?.startsWith("-")) return "git: no options before the subcommand (-C, -c, --git-dir); run git from the repository root";
 	if (sub === "remote") return opts.length === 1 && opts[0] === "-v" ? null : "git remote: only `git remote -v`";
 	if (sub === "branch") {
 		// A branch name without --list creates a branch; -d, -m, -c and the like change one.
