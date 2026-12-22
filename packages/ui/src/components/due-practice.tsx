@@ -84,13 +84,13 @@ export function DuePracticeSection({
 									type="button"
 									data-testid="due-step"
 									disabled={busy}
-									title={`Practice this step: ${step.stepTitle}`}
+									title={`Practice this step: ${step.stepTitle} (${step.lessonTitle})`}
 									onClick={() => onPractice(step)}
 									className="flex w-full items-center gap-2 rounded-lg px-1.5 py-1.5 text-left transition-colors hover:bg-accent disabled:opacity-50"
 								>
 									<RingIcon level={step.level} />
 									<span data-testid="due-step-title" className="min-w-0 truncate text-foreground">{step.stepTitle}</span>
-									<span data-testid="due-step-lesson" className="min-w-[25%] flex-1 truncate text-muted-foreground">{step.lessonTitle}</span>
+									<span data-testid="due-step-lesson" className="min-w-0 flex-1 truncate text-muted-foreground">{step.lessonTitle}</span>
 									<span data-testid="due-step-text" className="shrink-0 text-muted-foreground">{dueStepText(step, now)}</span>
 								</button>
 							</li>

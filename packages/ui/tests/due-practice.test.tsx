@@ -251,10 +251,10 @@ describe("due practice", () => {
 		assert.ok(!find("due-practice"));
 	});
 
-	it("keeps the ring and a part of the lesson title in a narrow row", async () => {
+	it("keeps the ring in a narrow row, and names the lesson in the tooltip", async () => {
 		await mount(<DuePracticeSection due={{ steps: [step("a", -2)], failed: false, open: true, now: NOW }} busy={false} error={null} onPractice={() => {}} onRetry={() => {}} onCloseError={() => {}} />);
 		assert.ok(find("ring-icon")!.classList.contains("shrink-0"), "the ring keeps its size");
-		assert.ok(find("due-step-lesson")!.classList.contains("min-w-[25%]"), "the lesson title keeps a quarter of the row");
+		assert.equal(find("due-step")!.getAttribute("title"), `Practice this step: ${step("a", -2).stepTitle} (${step("a", -2).lessonTitle})`);
 	});
 
 	it("keeps the sidebar count current after the home section is gone (a lesson is open)", async () => {
