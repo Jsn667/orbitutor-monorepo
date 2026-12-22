@@ -28,8 +28,8 @@
 //   a getter or a Proxy with these names runs on a failing check.
 // - Next to a node, the compare ignores symbol keys and the prototype of a
 //   plain object, and `partialDeepStrictEqual` works like `deepStrictEqual`.
-// Thus this is only a second guard. The best
-// form in a test is a boolean, a text or a count:
+// Thus this is only a second guard. The best form in a test is a boolean, a
+// text or a count:
 // `assert.ok(!host.querySelector(...))`, not `assert.equal(host.querySelector(...), null)`.
 import assert from "node:assert";
 import { syncBuiltinESMExports } from "node:module";
