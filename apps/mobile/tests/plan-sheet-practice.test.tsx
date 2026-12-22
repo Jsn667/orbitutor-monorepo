@@ -210,7 +210,10 @@ describe("the step card", () => {
 	});
 
 	it("shows a clear message when the start fails (error state)", async () => {
-		const mac = computer({ status: 500, body: { error: "The practice could not start. Try again." } });
+		const mac = computer({
+			status: 500,
+			body: { error: "The practice could not start. Try again." },
+		});
 		await showSheet(mac.fetchImpl);
 		await screen.findByTestId("plan-step-ring-a");
 		await fireEvent.press(screen.getByTestId("plan-practice-topic"));

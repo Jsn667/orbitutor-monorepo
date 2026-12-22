@@ -11,6 +11,7 @@ import { parseHTML } from "linkedom";
 import type { PlanTree } from "@orbitutor/core/contracts";
 import type { PracticeStepView } from "@orbitutor/core/practice-steps";
 import { InteractionLayersProvider } from "../src/components/interaction-layers.tsx";
+import { PlanPopup } from "../src/components/plan-block.tsx";
 import { blockLayout, chartMeasure } from "../src/components/plan-layout.ts";
 import {
 	PRACTICE_CONNECTION_ERROR,
@@ -83,7 +84,7 @@ describe("requestStepPractice", () => {
 describe("StepCard", () => {
 	const node = { id: "a", title: "Uneven pull", summary: "The near side is pulled more." };
 	const render = (v: PracticeStepView | undefined, error: string | null = null) =>
-		renderToStaticMarkup(<StepCard node={node} view={v} busy={false} error={error} onPractice={() => {}} onClose={() => {}} now={NOW} />);
+		renderToStaticMarkup(<InteractionLayersProvider><StepCard node={node} view={v} busy={false} error={error} onPractice={() => {}} onClose={() => {}} now={NOW} /></InteractionLayersProvider>);
 
 	it("shows the title, the summary, the ring, the due text, the sessions and the practice button", () => {
 		const html = render(view("a", 1, 0));
@@ -184,13 +185,62 @@ describe("PlanPracticeBar in a mounted popup", () => {
 
 	it("opens the card of a clicked step, and closes it", async () => {
 		const host = await mount();
-		assert.equal(host.querySelector('[data-testid="step-card"]'), null);
+		assert.equal(host.querySelectorAll('[data-testid="step-card"]').length, 0);
 		await click(host, "plan-step-target-b");
 		assert.equal(host.querySelector('[data-testid="step-card-title"]')!.textContent, "Two bulges");
 		assert.match(host.querySelector('[data-testid="step-card-strength"]')!.textContent!, /Weak · Overdue by 1 day/);
 		assert.equal(host.querySelector('[data-testid="step-card-sessions"]')!.textContent, "2 practice sessions");
 		await click(host, "step-card-close");
-		assert.equal(host.querySelector('[data-testid="step-card"]'), null);
+		assert.equal(host.querySelectorAll('[data-testid="step-card"]').length, 0);
+	});
+
+	describe("inside the plan view", () => {
+		let closes = 0;
+		const messages = [{ parts: [{ type: "tool-plan_init", state: "output-available", output: { ok: true, tree } }] }];
+		async function mountPlan() {
+			closes = 0;
+			// A viewport of 800 x 600, so that the view can zoom and pan.
+			Object.assign(globalThis, { ResizeObserver: class { cb: () => void; constructor(cb: () => void) { this.cb = cb; } observe() { this.cb(); } disconnect() {} } });
+			for (const [key, value] of [["clientWidth", 800], ["clientHeight", 600]] as const) Object.defineProperty(dom.window.HTMLElement.prototype, key, { configurable: true, get: () => value });
+			const host = document.createElement("div");
+			document.body.appendChild(host);
+			root = createRoot(host);
+			await act(async () => root!.render(<TestRouter router={router.router}><InteractionLayersProvider><PlanPopup messages={messages as never} chatId="chat_1" onClose={() => { closes++; }} /></InteractionLayersProvider></TestRouter>));
+			return host;
+		}
+		const fire = async (target: Element, type: string, props: Record<string, unknown>) => {
+			const event = new dom.window.Event(type, { bubbles: true, cancelable: true });
+			for (const [key, value] of Object.entries(props)) Object.defineProperty(event, key, { value });
+			await act(async () => void target.dispatchEvent(event as unknown as Event));
+		};
+
+		it("Escape closes the card first, and then the plan view", async () => {
+			const host = await mountPlan();
+			await click(host, "plan-step-target-a");
+			assert.ok(host.querySelector('[data-testid="step-card"]'));
+			await fire(document.body, "keydown", { key: "Escape" });
+			assert.equal(host.querySelectorAll('[data-testid="step-card"]').length, 0);
+			assert.equal(closes, 0, "the plan view stays open");
+			await fire(document.body, "keydown", { key: "Escape" });
+			assert.equal(closes, 1);
+		});
+
+		it("a drag that starts on a step pans the view; a click does not", async () => {
+			const host = await mountPlan();
+			const target = host.querySelector('[data-testid="plan-step-target-a"]')!;
+			const moved = () => (host.querySelector('[data-testid="plan-step-targets"]')!.parentElement as HTMLElement).style.transform;
+			for (let i = 0; i < 6; i++) await act(async () => (host.querySelector('[aria-label="Zoom in"]') as HTMLElement).click());
+			let captures = 0;
+			(dom.window.HTMLElement.prototype as unknown as { setPointerCapture: () => void }).setPointerCapture = () => void captures++;
+			const before = moved();
+			await fire(target, "pointerdown", { button: 0, pointerId: 1, clientX: 100, clientY: 100 });
+			await fire(target, "pointermove", { pointerId: 1, clientX: 102, clientY: 101 });
+			assert.deepEqual([moved(), captures], [before, 0], "a small move is still a click");
+			await fire(target, "pointermove", { pointerId: 1, clientX: 140, clientY: 100 });
+			assert.notEqual(moved(), before);
+			assert.equal(captures, 1, "the view takes the pointer, so the step gets no click");
+			await fire(target, "pointerup", { pointerId: 1 });
+		});
 	});
 
 	it("starts a practice of one step and opens it", async () => {
@@ -233,7 +283,7 @@ describe("PlanPracticeBar in a mounted popup", () => {
 		await click(host, "plan-step-target-a");
 		await click(host, "step-card-practice");
 		assert.deepEqual(router.pushes, []);
-		assert.equal(host.querySelector('[data-testid="step-card-error"]'), null);
+		assert.equal(host.querySelectorAll('[data-testid="step-card-error"]').length, 0);
 		assert.ok(document.querySelector('[data-testid="setup-close"]'), "the setup dialog is open");
 	});
 
@@ -241,7 +291,7 @@ describe("PlanPracticeBar in a mounted popup", () => {
 		globalThis.fetch = (async (url: string) => (String(url).startsWith("/api/practice/steps") ? json({ lessonChatId: "chat_2", steps: [] }) : json({}, 404))) as typeof fetch;
 		try {
 			const host = await mount("chat_2");
-			assert.equal(host.querySelector('[data-testid="plan-practice-topic"]'), null);
+			assert.equal(host.querySelectorAll('[data-testid="plan-practice-topic"]').length, 0);
 		} finally {
 			globalThis.fetch = originalFetch;
 		}
