@@ -54,6 +54,21 @@ describe("StrengthRings", () => {
 		assert.match(html, /<title>Beta: Strong · Due tomorrow<\/title>/);
 	});
 
+	it("puts each ring at the top-right corner of its step", () => {
+		const html = render(<StrengthRings strength={strength} layout={layout} nodes={nodes} pad={4} now={NOW} />);
+		for (const id of ["a", "b"]) {
+			const x = layout.x.get(id)! + layout.nodeW.get(id)!;
+			const y = layout.y.get(id)!;
+			assert.match(html, new RegExp(`<g transform="translate\\(${x}, ${y}\\)"[^>]*data-testid="plan-ring-${id}"`));
+		}
+	});
+
+	it("draws no ring for a step that is not in the plan (error state: the plan changed)", () => {
+		const gone: PlanStrength = { views: new Map([["gone", view("gone")]]), error: null };
+		const html = render(<StrengthRings strength={gone} layout={layout} nodes={nodes} pad={4} now={NOW} />);
+		assert.doesNotMatch(html, /plan-ring-/);
+	});
+
 	it("draws nothing with no complete step", () => {
 		assert.equal(render(<StrengthRings strength={{ views: new Map(), error: null }} layout={layout} nodes={nodes} pad={4} now={NOW} />), "");
 	});

@@ -95,6 +95,34 @@ describe("loadStepStrength", () => {
 		expect(strength.error).toBeTruthy();
 	});
 
+	it("shows the computer's read failure as a clear text, with the last known data (error state: ledger cannot be read)", async () => {
+		await loadStepStrength(answer({ lessonChatId: "chat_1", steps: [step("a")] }), "chat_1", now);
+		const failed = await loadStepStrength(
+			answer({ error: "The practice data could not be read." }, 500),
+			"chat_1",
+			now + 1000,
+		);
+		expect(failed.error).toBe("The computer could not read the practice data. Try again later.");
+		expect([...failed.views.keys()]).toEqual(["a"]);
+		expect(failed.updatedAt).toBe(now);
+	});
+
+	it("clears the error and keeps the new data after a good read that follows a failure", async () => {
+		await loadStepStrength(answer({ lessonChatId: "chat_1", steps: [step("a")] }), "chat_1", now - 5000);
+		expect((await loadStepStrength(offline, "chat_1", now)).error).toBeTruthy();
+		const next = await loadStepStrength(
+			answer({ lessonChatId: "chat_1", steps: [step("b")] }),
+			"chat_1",
+			now + 5000,
+		);
+		expect(next.error).toBeNull();
+		expect(next.updatedAt).toBe(now + 5000);
+		expect([...next.views.keys()]).toEqual(["b"]);
+		const again = await loadStepStrength(offline, "chat_1", now + 9000);
+		expect([...again.views.keys()]).toEqual(["b"]);
+		expect(again.updatedAt).toBe(now + 5000);
+	});
+
 	it("keeps the data of each lesson apart", async () => {
 		await loadStepStrength(answer({ lessonChatId: "chat_1", steps: [step("a")] }), "chat_1", now);
 		const other = await loadStepStrength(offline, "chat_2", now);
@@ -139,5 +167,8 @@ describe("lastUpdatedText", () => {
 		const text = lastUpdatedText(at);
 		expect(text.startsWith("Last updated ")).toBe(true);
 		expect(text.endsWith(".")).toBe(true);
+		// The minutes of the read show, so the learner can see how old the data is.
+		expect(text).toContain("05");
+		expect(lastUpdatedText(new Date(2026, 11, 1, 9, 47).getTime())).toContain("47");
 	});
 });

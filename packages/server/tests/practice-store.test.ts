@@ -75,6 +75,11 @@ describe("the desktop ledger file", () => {
 		assert.equal(fs.readFileSync(PRACTICE_LEDGER_FILE, "utf8"), `${serializePracticeEvent(a)}\n${serializePracticeEvent(b)}\n`);
 	});
 
+	it("creates the ledger file readable by the owner only", { skip: process.platform === "win32" }, () => {
+		practiceReviewStore.appendEvents([{ type: "completed", lessonChatId: "l", stepId: "a", at: iso(T0) }]);
+		assert.equal(fs.statSync(PRACTICE_LEDGER_FILE).mode & 0o777, 0o600);
+	});
+
 	it("skips and logs a broken line, and keeps the good lines (error state: broken line)", () => {
 		const a: PracticeEvent = { type: "completed", lessonChatId: "l", stepId: "a", at: iso(T0) };
 		fs.mkdirSync(path.dirname(PRACTICE_LEDGER_FILE), { recursive: true });

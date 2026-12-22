@@ -16,9 +16,12 @@ Object.assign(globalThis, { window: dom.window, document: dom.document, Element:
 const due = new Date(Date.UTC(2026, 11, 2, 9)).toISOString();
 let calls: string[] = [];
 let emit: ((name: string, data: string) => void) | undefined;
+/** When set, a test answers the reads itself (for example, late). */
+let fetchOverride: ((url: string) => Promise<Response>) | undefined;
 const originalFetch = globalThis.fetch;
 globalThis.fetch = (async (url: string) => {
 	calls.push(url);
+	if (fetchOverride) return fetchOverride(url);
 	return new Response(JSON.stringify({ lessonChatId: "chat_1", steps: [{ stepId: "a", level: "new", completedAt: null, dueAt: due, sessions: 0 }] }), { status: 200 });
 }) as typeof fetch;
 
@@ -35,9 +38,11 @@ const source: NotifySource = {
 };
 
 let seen = 0;
+let seenSteps: string[] = [];
 function Harness({ chatId }: { chatId?: string }) {
 	const strength = usePlanStrength(chatId);
 	seen = strength.views.size;
+	seenSteps = [...strength.views.keys()];
 	return null;
 }
 
@@ -47,6 +52,7 @@ afterEach(async () => {
 	root = undefined;
 	calls = [];
 	emit = undefined;
+	fetchOverride = undefined;
 });
 
 async function mount(chatId?: string) {
@@ -64,6 +70,20 @@ it("reads once on open, and again when a turn of this lesson settles", async () 
 	assert.equal(calls.length, 1, "another lesson's turn does not read");
 	await act(async () => emit!("turn-settled", JSON.stringify({ chatId: "chat_1" })));
 	assert.equal(calls.length, 2);
+});
+
+it("ignores a late answer for the previous lesson after the lesson changes", async () => {
+	const answers = new Map<string, (res: Response) => void>();
+	fetchOverride = (url) => new Promise((resolve) => answers.set(url, resolve));
+	const body = (lesson: string, stepId: string) =>
+		new Response(JSON.stringify({ lessonChatId: lesson, steps: [{ stepId, level: "new", completedAt: null, dueAt: due, sessions: 0 }] }));
+	await mount("chat_1");
+	await act(async () => root!.render(<ServerEventsProvider connect={() => source}><Harness chatId="chat_2" /></ServerEventsProvider>));
+	assert.deepEqual(calls, ["/api/practice/steps?lesson=chat_1", "/api/practice/steps?lesson=chat_2"]);
+	await act(async () => answers.get("/api/practice/steps?lesson=chat_2")!(body("chat_2", "b")));
+	assert.deepEqual(seenSteps, ["b"]);
+	await act(async () => answers.get("/api/practice/steps?lesson=chat_1")!(body("chat_1", "a")));
+	assert.deepEqual(seenSteps, ["b"], "the old lesson's rings must not replace the new lesson's rings");
 });
 
 it("does not read without a lesson id", async () => {
