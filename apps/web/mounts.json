@@ -55,6 +55,7 @@
 		"/api/settings/prompts",
 		"/api/settings/prompts/[...segment]",
 		"/api/stt/token",
+		"/api/study/summary",
 		"/api/themes",
 		"/api/themes/[id]"
 	],

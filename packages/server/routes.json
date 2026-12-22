@@ -44,6 +44,7 @@
 		"/api/settings/prompts": { "module": "settings/prompts", "methods": ["GET"], "dynamic": "force-dynamic" },
 		"/api/settings/prompts/[...segment]": { "module": "settings/prompts/[...segment]", "methods": ["PUT", "DELETE"], "dynamic": "force-dynamic" },
 		"/api/stt/token": { "module": "stt/token", "methods": ["GET"] },
+		"/api/study/summary": { "module": "study/summary", "methods": ["GET"], "dynamic": "force-dynamic" },
 		"/api/themes": { "module": "themes", "methods": ["GET", "POST"], "dynamic": "force-dynamic" },
 		"/api/themes/[id]": { "module": "themes/[id]", "methods": ["DELETE"], "dynamic": "force-dynamic" }
 	}

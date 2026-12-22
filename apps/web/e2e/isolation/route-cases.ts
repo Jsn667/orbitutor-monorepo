@@ -193,6 +193,7 @@ export const ROUTE_CASES: Record<string, RouteCases> = {
 	"/api/settings/[section]": { methods: { PUT: own("settings") } },
 	"/api/settings/prompts": { methods: { GET: own("prompt") } },
 	"/api/settings/prompts/[...segment]": { methods: { PUT: own("prompt", ["WS2"], { body: { text: "A's override" } }), DELETE: own("prompt") } },
+	"/api/study/summary": { methods: { GET: own("chat", ["WS2"], { note: "the streak and counts come from A's own chats only" }) } },
 	"/api/stt/token": { methods: { GET: own("stt", ["WS4"], { note: "mints from A's Deepgram key, never B's or a shared one" }) } },
 	"/api/subscriptions": { methods: { "*": { kind: "hosted-off", resource: "subscription", owner: "WS7", note: "ChatGPT/Copilot/xAI sign-in is out of web v1 (ChatGPT is \"Coming soon\")" } } },
 	"/api/subscriptions/browser": { methods: { "*": { kind: "hosted-off", resource: "subscription", owner: "WS7", note: "subscription browser hand-off is out of web v1" } } },

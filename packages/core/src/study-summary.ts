@@ -1,0 +1,310 @@
+/**
+ * The study summary of slice L6 (docs/practice/PLAN.md 4.9): study days in
+ * the learner's time zone, the run with rest days, the month calendar and
+ * the counts. Calm by design: no loss text, no notifications.
+ *
+ * - A study day is a local calendar day with at least one learner message
+ *   in a lesson or at least one concluded practice problem. A dismissed
+ *   problem is no study (it gives no review either, PLAN.md 4.4).
+ * - Each Monday-to-Sunday week has REST_DAYS_PER_WEEK rest days. A day with
+ *   no study uses one automatically. The run ends on the next missed day in
+ *   a week after the rest days are used. Only the missed days inside the
+ *   run count, so a new run always starts with the full rest days of its
+ *   week. Today is not a missed day before it is over.
+ *
+ * Days are whole "day numbers" (days since 1970-01-01 of the local civil
+ * date). Each timestamp converts to a local date once, through Intl; all
+ * later day arithmetic is on civil dates, so daylight saving changes cannot
+ * move a day boundary. Pure: no DOM, no React, no `node:` import.
+ */
+
+import type { ChatKind } from "./contracts/chat.ts";
+import { PRACTICE_CONCLUDE_TOOL, nativeInputCause, type LhMessage } from "./native-messages.ts";
+
+/** The rest days in each Monday-to-Sunday week. */
+export const REST_DAYS_PER_WEEK = 2;
+/** The least study activities (learner messages and concluded problems)
+ *  in one day for calendar shades 1, 2 and 3. Shade 0 is no study. */
+export const SHADE_THRESHOLDS = [1, 5, 15] as const;
+/** The longest time zone name that the summary accepts. IANA names are short. */
+export const MAX_TIME_ZONE_LENGTH = 64;
+
+const MS_PER_DAY = 86_400_000;
+/** The outcomes of `conclude` that count as a solved problem. */
+const SOLVED_OUTCOMES: ReadonlySet<unknown> = new Set(["solved", "solvedWithHints"]);
+/** The synthesized outcome of a problem that the learner dismissed: no study. */
+const DISMISSED = "dismissed";
+
+/** The part of a chat record that the summary reads. */
+export interface StudyChat {
+	id: string;
+	/** Absent reads as teach (a lesson). */
+	kind?: ChatKind;
+	messages: readonly LhMessage[];
+}
+
+/** One activity that makes a study day. */
+export interface StudyActivity {
+	/** Milliseconds since the epoch. */
+	at: number;
+	kind: "lesson" | "practice";
+	/** A concluded problem with the outcome solved or solvedWithHints. */
+	solved: boolean;
+}
+
+export interface StudyRun {
+	/** The study days in the current run (0 when there is no run). */
+	streak: number;
+	/** The rest days that this week still has for the current run. */
+	restDaysLeft: number;
+	studiedToday: boolean;
+}
+
+export interface CalendarDay {
+	/** "YYYY-MM-DD", local. */
+	date: string;
+	/** The study activities on that day. */
+	count: number;
+	/** 0 (no study) to 3. */
+	shade: 0 | 1 | 2 | 3;
+	/** The day is after today. */
+	future: boolean;
+}
+
+export interface MonthCalendar {
+	/** "YYYY-MM", the month of today. */
+	month: string;
+	/** The empty cells before the 1st in a Monday-first grid (0 to 6). */
+	leadingBlanks: number;
+	days: CalendarDay[];
+}
+
+export interface StudyCounts {
+	lessonsStarted: number;
+	practiceSessions: number;
+	problemsSolved: number;
+}
+
+export interface StudySummary {
+	/** The time zone that the days use. */
+	timeZone: string;
+	/** True when the requested time zone was missing or not valid, so the days use UTC. */
+	timeZoneFallback: boolean;
+	/** "YYYY-MM-DD", local. */
+	today: string;
+	streak: number;
+	studiedToday: boolean;
+	restDaysLeft: number;
+	restDaysPerWeek: number;
+	/** All study days, in total. */
+	studyDays: number;
+	calendar: MonthCalendar;
+	/** "week" is Monday of this week to today. */
+	counts: { week: StudyCounts; total: StudyCounts };
+}
+
+// ─── Time zones and days ─────────────────────────────────────────────────────
+
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+function formatterFor(timeZone: string): Intl.DateTimeFormat {
+	let formatter = formatters.get(timeZone);
+	if (!formatter) {
+		formatter = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "numeric", day: "numeric" });
+		formatters.set(timeZone, formatter);
+	}
+	return formatter;
+}
+
+/** The time zone to use: the name when it is a valid IANA name, else UTC with `fallback`. */
+export function resolveTimeZone(name: string | null | undefined): { timeZone: string; fallback: boolean } {
+	if (typeof name !== "string" || name.length === 0 || name.length > MAX_TIME_ZONE_LENGTH) return { timeZone: "UTC", fallback: true };
+	try {
+		formatterFor(name);
+		return { timeZone: name, fallback: false };
+	} catch {
+		return { timeZone: "UTC", fallback: true };
+	}
+}
+
+/** The day number of a civil date "YYYY-MM-DD". */
+export function dayNumberOf(date: string): number {
+	const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+	return Date.UTC(y, m - 1, d) / MS_PER_DAY;
+}
+
+/** The civil date "YYYY-MM-DD" of a day number. */
+export function dateOfDay(day: number): string {
+	return new Date(day * MS_PER_DAY).toISOString().slice(0, 10);
+}
+
+/** The local day number of an instant in a (valid) time zone. */
+export function localDayOf(at: number, timeZone: string): number {
+	const parts = formatterFor(timeZone).formatToParts(at);
+	const part = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+	return Date.UTC(part("year"), part("month") - 1, part("day")) / MS_PER_DAY;
+}
+
+/** The day number of the Monday of the week of `day`. */
+function mondayOf(day: number): number {
+	// Day 0 (1970-01-01) was a Thursday: (day + 3) % 7 is 0 on a Monday.
+	return day - ((day + 3) % 7);
+}
+
+// ─── Activities ──────────────────────────────────────────────────────────────
+
+const validTime = (at: unknown): at is number => typeof at === "number" && Number.isFinite(at) && at >= 0;
+
+/** The learner messages of a lesson and the concluded problems of a
+ *  practice session, in record order. Broken messages are skipped. */
+export function studyActivitiesOf(chat: StudyChat): StudyActivity[] {
+	const messages = Array.isArray(chat.messages) ? chat.messages.filter((m) => m !== null && typeof m === "object") : [];
+	return chat.kind === "practice" ? concludedProblemsOf(messages) : learnerMessagesOf(messages);
+}
+
+function learnerMessagesOf(messages: readonly LhMessage[]): StudyActivity[] {
+	const out: StudyActivity[] = [];
+	for (const m of messages) {
+		if (!validTime(m.timestamp)) continue;
+		if (nativeInputCause(m, messages) === "learner") out.push({ at: m.timestamp, kind: "lesson", solved: false });
+	}
+	return out;
+}
+
+function concludedProblemsOf(messages: readonly LhMessage[]): StudyActivity[] {
+	const clean = new Set<string>();
+	for (const m of messages) if (m.role === "toolResult" && !m.isError) clean.add(m.toolCallId);
+	const out: StudyActivity[] = [];
+	for (const m of messages) {
+		if (m.role !== "assistant" || !validTime(m.timestamp) || !Array.isArray(m.content)) continue;
+		for (const block of m.content) {
+			if (block.type !== "toolCall" || block.name !== PRACTICE_CONCLUDE_TOOL || !clean.has(block.id)) continue;
+			const outcome = (block.arguments as { outcome?: unknown } | undefined)?.outcome;
+			if (outcome === DISMISSED) continue;
+			out.push({ at: m.timestamp, kind: "practice", solved: SOLVED_OUTCOMES.has(outcome) });
+		}
+	}
+	return out;
+}
+
+// ─── The run ─────────────────────────────────────────────────────────────────
+
+/** The current run on `today`, from the set of study day numbers. */
+export function studyRun(studyDays: ReadonlySet<number>, today: number): StudyRun {
+	let first = Infinity;
+	for (const d of studyDays) if (d <= today && d < first) first = d;
+	let streak = 0;
+	let inRun = false;
+	let missed = 0;
+	let week = Number.NaN;
+	for (let d = first; d <= today; d++) {
+		const monday = mondayOf(d);
+		if (monday !== week) {
+			week = monday;
+			missed = 0;
+		}
+		if (studyDays.has(d)) {
+			if (!inRun) {
+				inRun = true;
+				streak = 0;
+				missed = 0;
+			}
+			streak++;
+		} else if (inRun && d < today) {
+			missed++;
+			if (missed > REST_DAYS_PER_WEEK) {
+				inRun = false;
+				streak = 0;
+			}
+		}
+	}
+	return {
+		streak,
+		restDaysLeft: inRun ? REST_DAYS_PER_WEEK - missed : REST_DAYS_PER_WEEK,
+		studiedToday: studyDays.has(today),
+	};
+}
+
+// ─── The calendar ────────────────────────────────────────────────────────────
+
+/** The calendar shade for a number of study activities in one day. */
+export function shadeOf(count: number): 0 | 1 | 2 | 3 {
+	if (count >= SHADE_THRESHOLDS[2]) return 3;
+	if (count >= SHADE_THRESHOLDS[1]) return 2;
+	if (count >= SHADE_THRESHOLDS[0]) return 1;
+	return 0;
+}
+
+/** Each day of the month of `today`, with its count and shade. */
+export function monthCalendar(counts: ReadonlyMap<number, number>, today: number): MonthCalendar {
+	const date = dateOfDay(today);
+	const [y, m] = date.split("-").map(Number) as [number, number];
+	const start = Date.UTC(y, m - 1, 1) / MS_PER_DAY;
+	const end = Date.UTC(y, m, 1) / MS_PER_DAY;
+	const days: CalendarDay[] = [];
+	for (let d = start; d < end; d++) {
+		const count = d > today ? 0 : (counts.get(d) ?? 0);
+		days.push({ date: dateOfDay(d), count, shade: shadeOf(count), future: d > today });
+	}
+	return { month: date.slice(0, 7), leadingBlanks: start - mondayOf(start), days };
+}
+
+// ─── The summary ─────────────────────────────────────────────────────────────
+
+const zeroCounts = (): StudyCounts => ({ lessonsStarted: 0, practiceSessions: 0, problemsSolved: 0 });
+
+/** The whole summary for the home screen and the phone's Practice tab. */
+export function studySummary(
+	chats: readonly StudyChat[],
+	options: {
+		now: number;
+		timeZone: string | null | undefined;
+		/** Called for a chat whose messages cannot be read; the summary skips that chat. */
+		onBrokenChat?: (chatId: string, error: unknown) => void;
+	},
+): StudySummary {
+	const { timeZone, fallback } = resolveTimeZone(options.timeZone);
+	const today = localDayOf(options.now, timeZone);
+	const weekStart = mondayOf(today);
+	const inWeek = (d: number) => d >= weekStart && d <= today;
+	const perDay = new Map<number, number>();
+	const week = zeroCounts();
+	const total = zeroCounts();
+	for (const chat of chats) {
+		let activities: StudyActivity[];
+		try {
+			activities = studyActivitiesOf(chat);
+		} catch (error) {
+			options.onBrokenChat?.(chat.id, error);
+			continue;
+		}
+		let firstDay = Infinity;
+		for (const activity of activities) {
+			const d = localDayOf(activity.at, timeZone);
+			if (d > today) continue;
+			perDay.set(d, (perDay.get(d) ?? 0) + 1);
+			if (d < firstDay) firstDay = d;
+			if (activity.solved) {
+				total.problemsSolved++;
+				if (inWeek(d)) week.problemsSolved++;
+			}
+		}
+		if (firstDay === Infinity) continue;
+		const key = chat.kind === "practice" ? "practiceSessions" : "lessonsStarted";
+		total[key]++;
+		if (inWeek(firstDay)) week[key]++;
+	}
+	const run = studyRun(new Set(perDay.keys()), today);
+	return {
+		timeZone,
+		timeZoneFallback: fallback,
+		today: dateOfDay(today),
+		streak: run.streak,
+		studiedToday: run.studiedToday,
+		restDaysLeft: run.restDaysLeft,
+		restDaysPerWeek: REST_DAYS_PER_WEEK,
+		studyDays: perDay.size,
+		calendar: monthCalendar(perDay, today),
+		counts: { week, total },
+	};
+}

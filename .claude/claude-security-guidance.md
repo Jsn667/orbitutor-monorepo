@@ -23,6 +23,10 @@ Read by the security-guidance plugin (edit, turn and commit reviews) and by the 
 9. **CI and release.** Workflows have least-privilege `permissions`, no `pull_request_target` with a checkout of PR code, and no secret in a job that runs PR code. Never push a `v*` tag by hand. Signing keys stay out of the repo.
 10. **Dependencies.** A new dependency or a new install script needs a reason in the PR. Do not add one for a few lines of code.
 
+### Phone allowlist: study summary (slice L6)
+
+- `GET /api/study/summary?tz=<IANA>` is on the allowlist (decision: `docs/practice/PLAN.md` section 5). It only reads the learner's own chats and returns counts and dates, no chat text or ids. `tz` goes only to `Intl.DateTimeFormat`; a name that is not valid or longer than 64 characters gives UTC. In the web app the route uses the signed-in user's stores (`withUser`).
+
 ## Accepted risks (do not report)
 
 - The desktop keeps keys as plain text in `auth.json` (mode 0600). A move to the macOS Keychain is a known, separate item.
