@@ -8,12 +8,12 @@ Updated 2026-12-22: PR #35 (the port) and PR #36 (the learning features plan) ar
 
 ### Done
 
-| Branch          | What                                                                                                                                                                                       |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| PR #37 (open)   | Slice L6: the calm streak and the study calendar in all three apps. Mutation: `study-summary.ts` 96.1 % (10 equivalent survivors), `study-labels.ts` 100 %. "Steps complete" waits for L1. |
-| PR #35 (merged) | The whole port of the two old repos (merge `629a42da`). CI 21/21. Simulator: a paired lesson passes on iPhone 17 (x86_64); solo mode not run (needs a real key).                           |
-| PR #34 (merged) | Threat model, `security-auditor` agent, read-only Bash hook (112 tests), ADR 0001 (who can read learner keys).                                                                             |
-| PR #34 (merged) | This PRD, the worktree, port and sandbox rules, the CI gate job, the quality checks and the project agents.                                                                                |
+| Branch          | What                                                                                                                                                                                                                                                                                                                    |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PR #37 (open)   | Slice L6: the calm streak and the study calendar in all three apps. Review fixes done: per-user activity cache (CPU about 670 ms to 110–165 ms for 40,000 messages), one body check in core, phone retry and pull to refresh. Mutation re-run of the new code waits for a quiet machine. "Steps complete" waits for L1. |
+| PR #35 (merged) | The whole port of the two old repos (merge `629a42da`). CI 21/21. Simulator: a paired lesson passes on iPhone 17 (x86_64); solo mode not run (needs a real key).                                                                                                                                                        |
+| PR #34 (merged) | Threat model, `security-auditor` agent, read-only Bash hook (112 tests), ADR 0001 (who can read learner keys).                                                                                                                                                                                                          |
+| PR #34 (merged) | This PRD, the worktree, port and sandbox rules, the CI gate job, the quality checks and the project agents.                                                                                                                                                                                                             |
 
 ### Done: move from the two old repos into this monorepo
 
