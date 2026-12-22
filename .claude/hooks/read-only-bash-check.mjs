@@ -93,39 +93,45 @@ const PLAIN = new Set(["cat", "head", "tail", "wc", "ls", "grep", "cut", "tr", "
 const RULES = { git, gh, npm, sed, sort, find, rg, uniq };
 
 const PIPE = Symbol("pipe");
-/** Characters that the shell expands outside single quotes: globs, braces, "~" and variables. */
-const EXPANDS = /[$*?[\]{}~]/;
+/** The only characters of an unquoted word: none of them means anything to bash or zsh. A word must not start with "=" (zsh). */
+const PLAIN_WORD = /^[A-Za-z0-9_\-.,/:=@%+]+$/;
+/** Characters that bash or zsh still read inside double quotes. */
+const DOUBLE_QUOTE_ACTIVE = /[$`\\!]/;
+const SPACE = /[ \t]/;
 
 /**
  * Splits the command into words and pipes, as the shell does, or returns
- * null when the shell could read it differently. A quoted word must be
- * quoted from its start to its end ('a b' or "a b", never a'b' or 'a'b).
- * Unquoted words and double-quoted words must have no expansion
- * characters; single-quoted words are literal. So the words that this file
- * checks are exactly the words that the shell runs.
+ * null when the shell could read it differently. It uses allowlists, not
+ * denylists: the command must be printable ASCII; words split only on
+ * spaces and tabs; an unquoted word has only PLAIN_WORD characters; a
+ * quote wraps a whole word ('a b' or "a b", never a'b' or 'a'b); a
+ * double-quoted word has nothing that the shell expands. Single-quoted
+ * words are literal. So the words that this file checks are exactly the
+ * words that the shell runs.
  */
 export function tokens(text) {
+	if (/[^\x20-\x7e\t]/.test(text)) return null;
 	const out = [];
 	let i = 0;
 	while (i < text.length) {
 		const c = text[i];
-		if (/\s/.test(c)) { i++; continue; }
+		if (SPACE.test(c)) { i++; continue; }
 		if (c === "|") { out.push(PIPE); i++; continue; }
 		let word;
 		if (c === "'" || c === '"') {
 			const end = text.indexOf(c, i + 1);
 			if (end < 0) return null;
 			word = text.slice(i + 1, end);
-			if (c === '"' && EXPANDS.test(word.replace(/[*?[\]{}~]/g, ""))) return null; // "$x" expands; "*" does not
+			if (c === '"' && DOUBLE_QUOTE_ACTIVE.test(word)) return null;
 			i = end + 1;
 		} else {
 			let end = i;
-			while (end < text.length && !/[\s|]/.test(text[end])) end++;
+			while (end < text.length && !SPACE.test(text[end]) && text[end] !== "|") end++;
 			word = text.slice(i, end);
-			if (/['"]/.test(word) || EXPANDS.test(word)) return null;
+			if (!PLAIN_WORD.test(word) || word.startsWith("=")) return null;
 			i = end;
 		}
-		if (i < text.length && !/[\s|]/.test(text[i])) return null; // a quote touches other text
+		if (i < text.length && !SPACE.test(text[i]) && text[i] !== "|") return null; // a quote touches other text
 		out.push(word);
 	}
 	return out;
@@ -138,7 +144,7 @@ export function check(command) {
 	if (/\n/.test(text)) return "one command per call";
 	if (UNSAFE.test(text)) return "no redirects, chains, background jobs, escapes or command substitution";
 	const all = tokens(text);
-	if (!all) return "quote each word whole, and use no globs, braces, ~ or $ outside single quotes";
+	if (!all) return "use plain ASCII words (letters, digits, _ - . , / : = @ % +), and put other characters in single quotes around the whole word";
 	const parts = [[]];
 	for (const t of all) t === PIPE ? parts.push([]) : parts.at(-1).push(t);
 	for (const [cmd, ...args] of parts) {

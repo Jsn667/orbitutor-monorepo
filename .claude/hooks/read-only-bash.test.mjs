@@ -110,6 +110,17 @@ const blocked = [
 	"npm view left-pad --userconfig=/tmp/x",
 	"npm explain --foo",
 	"sort '-'o out in",
+	// Third review: an allowlist of characters, not a denylist.
+	"cat (x)",
+	"cat x#y",
+	"ls =rm",
+	"cat !x",
+	"echo \"a!b\"",
+	"git diff\u00a0--output=x",
+	"cat x\u2003y",
+	"cat ^x",
+	"ls \u00e9",
+	"cat 'a\u0007b'",
 ];
 
 describe("read-only-bash", () => {
