@@ -251,6 +251,29 @@ describe("due practice", () => {
 		assert.ok(!find("due-practice"));
 	});
 
+	it("keeps the ring and a part of the lesson title in a narrow row", async () => {
+		await mount(<DuePracticeSection due={{ steps: [step("a", -2)], failed: false, open: true, now: NOW }} busy={false} error={null} onPractice={() => {}} onRetry={() => {}} onCloseError={() => {}} />);
+		assert.ok(find("ring-icon")!.classList.contains("shrink-0"), "the ring keeps its size");
+		assert.ok(find("due-step-lesson")!.classList.contains("min-w-[25%]"), "the lesson title keeps a quarter of the row");
+	});
+
+	it("keeps the sidebar count current after the home section is gone (a lesson is open)", async () => {
+		answers = [[step("a", -2)], [step("a", -2), step("b", 0)], [step("b", 0), step("d", 0), step("e", 0)]];
+		const parts = (home: boolean) => (
+			<TestRouter router={testRouter().router}><ServerEventsProvider connect={connect}>{home ? <Home /> : null}<DuePracticeSidebarEntry /></ServerEventsProvider></TestRouter>
+		);
+		await mount();
+		await act(async () => root!.unmount());
+		root = createRoot(host!);
+		await act(async () => root!.render(parts(true)));
+		await settle();
+		await act(async () => root!.render(parts(false)));
+		await settle();
+		assert.equal(find("sidebar-due-count")!.textContent, "2");
+		await event("turn-settled");
+		assert.equal(find("sidebar-due-count")!.textContent, "3", "an event still reads the list");
+	});
+
 	it("makes no read for an event when both parts are gone", async () => {
 		answers = [[step("a", -2)]];
 		await mount();

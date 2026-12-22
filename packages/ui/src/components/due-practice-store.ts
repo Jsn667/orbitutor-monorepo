@@ -9,7 +9,7 @@
  */
 import { useEffect, useSyncExternalStore } from "react";
 import { dueToday, localDayNumber, parsePracticeDueResponse, type DueStepView } from "@orbitutor/core";
-import { useNotifyHub } from "#ui/components/server-events.tsx";
+import { useServerEvent, useServerResync } from "#ui/components/server-events.tsx";
 
 export interface DuePractice {
 	/** The last good answer; null before the first one. */
@@ -112,7 +112,6 @@ export interface DuePracticeToday {
 
 export function useDuePractice(): DuePracticeToday {
 	const state = useSyncExternalStore(subscribe, () => current, () => EMPTY);
-	const hub = useNotifyHub();
 	useEffect(() => {
 		refreshDuePractice();
 		const onFocus = () => {
@@ -121,17 +120,12 @@ export function useDuePractice(): DuePracticeToday {
 		window.addEventListener("focus", onFocus);
 		return () => window.removeEventListener("focus", onFocus);
 	}, []);
-	useEffect(() => {
-		if (!hub) return;
-		const offs = [
-			hub.subscribe("turn-settled", refreshSoon),
-			hub.subscribe("chats-changed", refreshSoon),
-			hub.onResync(refreshDuePractice),
-		];
-		return () => {
-			for (const off of offs) off();
-		};
-	}, [hub]);
+	// These hooks give the hub a new function for each part. The hub keeps a
+	// function one time, so with a shared one the first part to go would also
+	// end the events of the other part.
+	useServerEvent("turn-settled", refreshSoon);
+	useServerEvent("chats-changed", refreshSoon);
+	useServerResync(refreshDuePractice);
 	// A window that stays in front all night gets no focus event.
 	useEffect(() => {
 		if (state.checkedAt === 0) return;

@@ -125,6 +125,25 @@ describe("the lessons of GET /api/practice/due", () => {
 		assert.equal(error.mock.callCount(), 1);
 		assert.match(String(error.mock.calls[0]?.arguments[0]), new RegExp(`${bad}.*cannot be read`));
 	});
+
+	it("shows a lesson again after one failed read of a good file", async () => {
+		const id = lesson("Lesson", NOW - 3 * DAY_MS);
+		await steps();
+		chatStore.renameChat(id, "New name");
+		const error = mock.method(console, "error", () => {});
+		const realRead = fs.readFileSync;
+		const read = mock.method(fs, "readFileSync", ((file: fs.PathOrFileDescriptor, ...rest: unknown[]) => {
+			if (String(file).endsWith(`${id}.json`)) throw Object.assign(new Error("too many open files"), { code: "EMFILE" });
+			return (realRead as (...args: unknown[]) => unknown)(file, ...rest);
+		}) as typeof fs.readFileSync);
+		syncBuiltinESMExports();
+		assert.deepEqual(await steps(), []);
+		await steps();
+		assert.equal(error.mock.callCount(), 1);
+		read.mock.restore();
+		syncBuiltinESMExports();
+		assert.deepEqual((await steps()).map((s) => s.lessonChatId), [id]);
+	});
 });
 
 describe("GET /api/practice/due with no ledger", () => {

@@ -127,7 +127,7 @@ function Ring({ view, title, x, y, now }: { view: PracticeStepView; title: strin
 export function RingIcon({ level }: { level: StrengthLevel }) {
 	const size = 2 * (RADIUS + STROKE);
 	return (
-		<svg width={size} height={size} viewBox={`${-size / 2} ${-size / 2} ${size} ${size}`} aria-hidden="true" data-testid="ring-icon" data-level={level}>
+		<svg width={size} height={size} viewBox={`${-size / 2} ${-size / 2} ${size} ${size}`} aria-hidden="true" className="shrink-0" data-testid="ring-icon" data-level={level}>
 			<RingShape level={level} />
 		</svg>
 	);

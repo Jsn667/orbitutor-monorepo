@@ -95,9 +95,11 @@ function getLesson(id: string): DueLesson | null {
 		return null;
 	}
 	const known = lessons.get(id);
-	if (known?.stamp === stamp) return known.lesson;
+	if (known?.stamp === stamp && known.lesson) return known.lesson;
 	const record = getChat(id);
-	if (!record) console.error(`[chat ${id}] the lesson cannot be read; its due steps do not show`);
+	// A failed read can be temporary, so the next call reads again. Only the
+	// log line comes one time for each version of the file.
+	if (!record && known?.stamp !== stamp) console.error(`[chat ${id}] the lesson cannot be read; its due steps do not show`);
 	const lesson = record && lessonOf(record);
 	lessons.set(id, { stamp, lesson });
 	return lesson;

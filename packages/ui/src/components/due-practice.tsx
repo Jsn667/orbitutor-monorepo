@@ -90,7 +90,7 @@ export function DuePracticeSection({
 								>
 									<RingIcon level={step.level} />
 									<span data-testid="due-step-title" className="min-w-0 truncate text-foreground">{step.stepTitle}</span>
-									<span data-testid="due-step-lesson" className="min-w-0 flex-1 truncate text-muted-foreground">{step.lessonTitle}</span>
+									<span data-testid="due-step-lesson" className="min-w-[25%] flex-1 truncate text-muted-foreground">{step.lessonTitle}</span>
 									<span data-testid="due-step-text" className="shrink-0 text-muted-foreground">{dueStepText(step, now)}</span>
 								</button>
 							</li>

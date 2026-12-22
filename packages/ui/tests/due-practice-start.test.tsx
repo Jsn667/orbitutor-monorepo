@@ -12,6 +12,7 @@ import { parseHTML } from "linkedom";
 import { DuePracticeControl } from "../src/components/due-practice.tsx";
 import { resetDuePractice } from "../src/components/due-practice-store.ts";
 import { InteractionLayersProvider } from "../src/components/interaction-layers.tsx";
+import { ServerEventsProvider } from "../src/components/server-events.tsx";
 import { TestRouter, testRouter } from "./helpers/test-router.tsx";
 import { installModalDom } from "./helpers/modal-dom.ts";
 
@@ -69,7 +70,7 @@ async function mount() {
 	const host = document.createElement("div");
 	document.body.appendChild(host);
 	root = createRoot(host);
-	await act(async () => root!.render(<TestRouter router={router.router}><InteractionLayersProvider><DuePracticeControl /></InteractionLayersProvider></TestRouter>));
+	await act(async () => root!.render(<TestRouter router={router.router}><ServerEventsProvider connect={() => ({ close() {}, onOpen() {}, onEvent() {} })}><InteractionLayersProvider><DuePracticeControl /></InteractionLayersProvider></ServerEventsProvider></TestRouter>));
 	await settle();
 }
 async function openStep() {
