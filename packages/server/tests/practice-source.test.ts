@@ -68,6 +68,9 @@ describe("parsePracticeSource", () => {
 			{ lessonChatId: "chat_x1", stepIds: [] },
 			{ lessonChatId: "chat_x1", stepIds: [""] },
 			{ lessonChatId: "chat_x1", stepIds: [3] },
+			{ lessonChatId: "chat_x1", stepIds: ["a", 3] },
+			{ lessonChatId: "chat_x1", stepIds: ["a", ""] },
+			{ lessonChatId: "chat_x1", stepIds: [["a"]] },
 			{ lessonChatId: "chat_x1", stepIds: ["a", "a"] },
 			{ lessonChatId: "chat_x1", stepIds: ["x".repeat(201)] },
 			{ lessonChatId: "chat_x1", stepIds: ["a", "b", "c", "d", "e", "f"] },
@@ -119,6 +122,15 @@ describe("stepExcerpt", () => {
 			timestamp: T0,
 		} as unknown as LhMessage;
 		assert.equal(stepExcerpt([message, prose("Shown.")], { stepId: "a", start: 0, end: 2 }), "Tutor: Shown.");
+	});
+
+	it("joins text blocks by line, trims the ends, and leaves out tool results", () => {
+		const messages = [
+			{ id: "m", role: "assistant", content: [{ type: "text", text: "One." }, { type: "text", text: "Two.\n\n" }], timestamp: T0 },
+			{ id: "r", role: "toolResult", toolCallId: "c", toolName: "quiz", content: [{ type: "text", text: "tool output" }], isError: false, timestamp: T0 },
+			user("Yes."),
+		] as unknown as LhMessage[];
+		assert.equal(stepExcerpt(messages, { stepId: "a", start: 0, end: 3 }), "Tutor: One.\nTwo.\n\nLearner: Yes.");
 	});
 
 	it("trims a long span to the limit and marks the cut", () => {
@@ -178,6 +190,25 @@ describe("newPracticeContextMessage", () => {
 			chains: ["N1 → N2"],
 			steps: [{ id: "a", title: "Step A" }, { id: "b", title: "Step B" }],
 		});
+	});
+
+	it("writes this exact text for the model", () => {
+		const message = newPracticeContextMessage("Tides", [{ id: "a", title: "Step A", excerpt: "Tutor: A.", propositions: [{ id: "n_1", name: "N1", statement: "S1" }] }], ["N1 → N2"]);
+		assert.equal(message.content, [
+			'[Session context] — practice of steps from the lesson "Tides" (the learner opened it from the lesson plan):',
+			"",
+			"Steps (id — title: summary; the problem tool's step field uses these ids):",
+			"- [a] Step A",
+			"",
+			"Lesson excerpt of [a]:",
+			"Tutor: A.",
+			"",
+			"Propositions (id — name: statement; the problem tool's target field uses these ids):",
+			"- [n_1] N1: S1",
+			"",
+			"Reasoning chains among them (premises → conclusion):",
+			"- N1 → N2",
+		].join("\n"));
 	});
 
 	it("says when a step has no propositions, and lists each proposition once", () => {
@@ -261,6 +292,19 @@ describe("sessionStepGrades", () => {
 		const messages = [...pose(undefined, T0), ...conclude("solved", T0 + 1)];
 		assert.deepEqual(sessionStepGrades(["a"], messages), [{ stepId: "a", grade: "good", at: T0 + 1 }]);
 		assert.deepEqual(sessionStepGrades(["a", "b"], messages), []);
+	});
+
+	it("reads only conclude calls: another tool with an outcome gives no grade", () => {
+		const other = conclude("surrendered", T0 + 1) as unknown as { content: { name?: string }[] }[];
+		other[0]!.content[0]!.name = "quiz";
+		assert.deepEqual(sessionStepGrades(["a"], [...pose("a", T0), ...(other as unknown as LhMessage[])]), []);
+	});
+
+	it("gives no grade for a conclusion with no arguments or no problem before it", () => {
+		const bare = conclude("solved", T0 + 1) as unknown as { content: { arguments?: unknown }[] }[];
+		bare[0]!.content[0]!.arguments = undefined;
+		assert.deepEqual(sessionStepGrades(["a"], [...pose("a", T0), ...(bare as unknown as LhMessage[])]), []);
+		assert.deepEqual(sessionStepGrades(["a", "b"], conclude("solved", T0)), []);
 	});
 
 	it("drops a step that is not in the session", () => {
