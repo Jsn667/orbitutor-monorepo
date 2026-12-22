@@ -46,7 +46,7 @@
 		"packages/ui/src/components/settings/appearance-section.tsx": 603,
 		"packages/ui/src/components/settings/keys-section.tsx": 1061,
 		"packages/ui/src/components/settings/settings-dialog.tsx": 595,
-		"packages/ui/src/components/setup-dialog.tsx": 552,
+		"packages/ui/src/components/setup-dialog.tsx": 551,
 		"packages/ui/src/components/sidebar.tsx": 1258
 	},
 	"complexity": {

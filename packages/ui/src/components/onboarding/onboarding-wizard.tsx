@@ -91,7 +91,7 @@ export function OnboardingHost({ navigate }: { navigate: (path: string) => void 
 			pages={pages}
 			index={page}
 			ready={!!catalog && savedSlotsConfigured(catalog.slots)}
-			access={!!catalog?.providers.some((p) => p.keyPresent)}
+			access={catalog ? catalog.providers.some((p) => p.keyPresent) : undefined}
 			onIndex={setPage}
 			onSave={save}
 			onFinish={(lesson) => {
@@ -123,8 +123,8 @@ export function OnboardingWizard({
 	index: number;
 	/** The model slots are configured. */
 	ready: boolean;
-	/** A provider key or a subscription gives model access. */
-	access: boolean;
+	/** A provider key or a subscription gives model access; undefined while the catalog loads. */
+	access: boolean | undefined;
 	onIndex: (index: number) => void;
 	onSave: (page: OnboardingPageId, status: OnboardingPageStatus) => Promise<boolean>;
 	/** The wizard is over; `lesson` = open the first lesson. */
@@ -136,7 +136,7 @@ export function OnboardingWizard({
 	const last = index === pages.length - 1;
 	const copy = pageCopy(page);
 	const needed = page === "access" ? ONBOARDING_COPY.access.needed : page === "models" ? ONBOARDING_COPY.models.needed : null;
-	const allowed = nextAllowed(page, { access, ready });
+	const allowed = nextAllowed(page, { access: !!access, ready });
 
 	async function complete(status: OnboardingPageStatus) {
 		if (busy) return;
@@ -171,7 +171,7 @@ export function OnboardingWizard({
 						<p className="text-sm text-muted-foreground">{copy.lead}</p>
 					</header>
 					<section key={page} className="flex flex-col gap-4">
-						<OnboardingPageBody page={page} ready={ready} onModelsDone={() => void complete("done")} />
+						<OnboardingPageBody page={page} ready={ready} access={access} onModelsDone={() => void complete("done")} />
 					</section>
 				</div>
 			</div>

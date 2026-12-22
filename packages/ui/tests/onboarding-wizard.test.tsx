@@ -15,6 +15,7 @@ import { AppFactsProvider, type AppSlots } from "../src/providers.tsx";
 import { CapabilitiesProvider, ALL_CAPABILITIES_ON } from "../src/components/capabilities.tsx";
 import { installModalDom } from "./helpers/modal-dom.ts";
 import type { ModelCatalogEntry } from "@orbitutor/core/contracts/models";
+import { SETUP_SAVE_FAILED } from "../src/components/setup-dialog.tsx";
 import { RECOMMENDED_MODELS, type OnboardingSettings } from "@orbitutor/core";
 
 // Slice L7: the onboarding wizard, mounted against an isolated DOM with a
@@ -456,7 +457,8 @@ describe("onboarding wizard: edges (tester)", () => {
 		await click("setup-save");
 		assert.deepEqual(writes.map((w) => w.path), ["/api/settings/models"]);
 		assert.ok(pageShown("models"));
-		assert.equal(element("onboarding-page-models").textContent?.includes("Save failed: fixture disk full"), true);
+		assert.equal(element("onboarding-page-models").textContent?.includes(SETUP_SAVE_FAILED), true);
+		assert.equal(element("onboarding-page-models").textContent?.includes("fixture disk full"), false, "no server text on the page");
 		assert.equal(disabled("onboarding-next"), true);
 	});
 
@@ -467,5 +469,50 @@ describe("onboarding wizard: edges (tester)", () => {
 		assert.deepEqual(onboardingWrites().at(-1)?.body, { pages: { welcome: "done", access: "skipped", models: "skipped", dictation: "done", phone: "skipped" } });
 		assert.ok(pageShown("lesson"));
 		assert.equal(element("onboarding-step").textContent, "Step 6 of 6");
+	});
+});
+
+describe("onboarding wizard: keys are masked (ADR 0001)", () => {
+	const masked = (testid: string) => {
+		const input = element(testid);
+		assert.equal(input.getAttribute("type"), "password", `${testid} is a password field`);
+		assert.equal(input.getAttribute("autocomplete"), "off", `${testid} has autocomplete off`);
+		assert.equal(input.getAttribute("spellcheck"), "false", `${testid} has spellcheck off`);
+	};
+
+	it("model access: the new provider key field is a password field", async () => {
+		await mount({ onboarding: { pages: { welcome: "done" } } });
+		await click("add-provider");
+		await click("provider-option-openrouter");
+		masked("key-openrouter-input");
+	});
+
+	it("dictation: the Deepgram key field is a password field", async () => {
+		await mount({ onboarding: { pages: { welcome: "done", access: "skipped", models: "skipped" } } });
+		await click("key-deepgram_api_key-row");
+		masked("key-deepgram_api_key-input");
+	});
+});
+
+describe("onboarding wizard: review fixes", () => {
+	const rec = RECOMMENDED_MODELS.openai!;
+	const row = (id: string): ModelCatalogEntry => ({ ...model, id, name: id, provider: "openai" });
+
+	it("the lesson page with a key but skipped models asks for models, not for model access", async () => {
+		await mount({ keyed: true, onboarding: { pages: { welcome: "done", access: "done", models: "skipped", dictation: "skipped" } } });
+		assert.ok(pageShown("lesson"));
+		assert.equal(query("onboarding-no-access") === null, true, "the learner has a key");
+		assert.equal(element("onboarding-no-models").textContent, ONBOARDING_COPY.lesson.noModels);
+		assert.equal(element("onboarding-next").textContent, ONBOARDING_COPY.lesson.finish);
+	});
+
+	it("model slots: after a saved model choice and a failed status write, Save can run again", async () => {
+		await mount({ keyed: true, writeFails: true, models: [...new Set(Object.values(rec))].map(row), onboarding: { pages: { welcome: "done", access: "done" } } });
+		await click("setup-save");
+		assert.equal(element("onboarding-error").textContent, ONBOARDING_COPY.saveFailed);
+		assert.equal(disabled("setup-save"), false, "the learner can try again");
+		const before = writes.length;
+		await click("setup-save");
+		assert.equal(writes.length > before, true, "a second Save writes again");
 	});
 });

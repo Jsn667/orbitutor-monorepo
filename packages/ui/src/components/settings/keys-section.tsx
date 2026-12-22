@@ -211,7 +211,7 @@ function KeyTableRow({
 				<div className="flex items-center gap-2 rounded-sm px-1 py-1.5" data-testid={`${testid}-editor`}>
 					<span className="shrink-0 font-ui text-xs text-foreground">{label}</span>
 					<input
-						type="text"
+						type="password" autoComplete="off" spellCheck={false}
 						value={value}
 						onChange={(e) => setValue(e.target.value)}
 						onKeyDown={(e) => {
@@ -646,7 +646,7 @@ function AddProviderEditor({
 		<>
 			<input
 				ref={inputRef}
-				type="text"
+				type="password" autoComplete="off" spellCheck={false}
 				value={value}
 				onChange={(e) => setValue(e.target.value)}
 				onKeyDown={(e) => {

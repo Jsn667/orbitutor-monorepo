@@ -50,6 +50,7 @@ export const ONBOARDING_COPY = {
 		start: "Start your first lesson",
 		finish: "Finish setup",
 		noAccess: "You have no model access yet. Add a key in Settings, Providers, before your first lesson.",
+		noModels: "You have not chosen your models yet. Choose them in Settings, Agent, before your first lesson.",
 	},
 } as const;
 
@@ -61,11 +62,14 @@ export function pageCopy(page: OnboardingPageId): PageCopy {
 export function OnboardingPageBody({
 	page,
 	ready,
+	access,
 	onModelsDone,
 }: {
 	page: OnboardingPageId;
 	/** Whether the model slots are configured (the lesson page's warning). */
 	ready: boolean;
+	/** Whether a key or a subscription gives model access; undefined while the catalog loads. */
+	access: boolean | undefined;
 	/** The model pickers saved, or found the slots already saved. */
 	onModelsDone: () => void;
 }) {
@@ -89,7 +93,8 @@ export function OnboardingPageBody({
 		case "lesson":
 			return (
 				<div data-testid="onboarding-page-lesson">
-					{!ready && <p role="alert" data-testid="onboarding-no-access" className="text-sm text-error">{ONBOARDING_COPY.lesson.noAccess}</p>}
+					{access === false && <p role="alert" data-testid="onboarding-no-access" className="text-sm text-error">{ONBOARDING_COPY.lesson.noAccess}</p>}
+					{access === true && !ready && <p role="alert" data-testid="onboarding-no-models" className="text-sm text-error">{ONBOARDING_COPY.lesson.noModels}</p>}
 				</div>
 			);
 	}

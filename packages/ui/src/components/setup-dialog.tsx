@@ -195,6 +195,7 @@ export function SetupDialog(props: SetupDialogProps) {
 	return props.open ? <OpenSetupDialog {...props} /> : null;
 }
 
+export const SETUP_SAVE_FAILED = "Your models could not be saved. Try again."; // never the server's text
 export const SetupPanel = (props: Omit<SetupDialogProps, "open" | "inline">) => <OpenSetupDialog {...props} open inline />; // no frame or header
 
 function OpenSetupDialog({ onClose, onDone, inline }: SetupDialogProps) {
@@ -341,13 +342,11 @@ function OpenSetupDialog({ onClose, onDone, inline }: SetupDialogProps) {
 			};
 		}
 		const res = await fetch("/api/settings/models", {
-			method: "PUT",
-			headers: { "content-type": "application/json" },
-			body: JSON.stringify(models),
+			method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(models),
 		}).catch(() => null);
+		setSaving(false); // inline, the panel stays after a failed onboarding write: Save must work again
 		if (!res || !res.ok) {
-			setSaving(false);
-			setError(res ? `Save failed: ${(await res.json().catch(() => ({}))).error ?? res.status}` : "Save failed. Check your connection and try again.");
+			setError(res ? SETUP_SAVE_FAILED : "Save failed. Check your connection and try again.");
 			return;
 		}
 		notifySettingsSaved("models");
