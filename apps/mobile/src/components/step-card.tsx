@@ -8,7 +8,7 @@
  * Practice runs on the computer only. When the last read of the steps
  * found no computer, the buttons are off and the card says so (PLAN.md 6).
  */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { PRACTICE_NEEDS_COMPUTER, startStepPractice } from "@/lib/practice-start";
@@ -62,7 +62,8 @@ export function usePracticeStart(
 			},
 		);
 	};
-	return { busy, error, start, clearError: () => setError(null) };
+	const clearError = useCallback(() => setError(null), []);
+	return { busy, error, start, clearError };
 }
 
 /** True when the phone can ask the computer for a practice now. */

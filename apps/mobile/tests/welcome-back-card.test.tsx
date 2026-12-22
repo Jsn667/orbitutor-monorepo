@@ -3,6 +3,7 @@
  * welcome-back-card.tsx, docs/practice/PLAN.md 4.8) and its error states.
  */
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import type { ReactElement } from "react";
 import { AppState, Keyboard, type AppStateStatus } from "react-native";
 
 import { WelcomeBackCard } from "@/components/welcome-back-card";
@@ -66,6 +67,11 @@ const slowStart = () => {
 	slow = new Promise((resolve) => (end = resolve));
 	return () => act(async () => end());
 };
+/** Time for the whole start to end. */
+const settled = () =>
+	act(async () => void (await new Promise((resolve) => setTimeout(resolve, 50))));
+/** The same screen with other messages. */
+let lastView: ((messages: LhMessage[]) => ReactElement) | undefined;
 
 async function open(
 	messages: LhMessage[],
@@ -96,7 +102,7 @@ async function open(
 	});
 	await store.load();
 	await store.choose(mode);
-	return render(
+	const view = (messages: LhMessage[]) => (
 		<FlagsProvider store={store}>
 			<MacFetchContext.Provider value={fetchImpl}>
 				<WelcomeBackCard
@@ -106,8 +112,10 @@ async function open(
 					onLayout={() => {}}
 				/>
 			</MacFetchContext.Provider>
-		</FlagsProvider>,
+		</FlagsProvider>
 	);
+	lastView = view;
+	return render(view(messages));
 }
 
 beforeEach(() => {
@@ -239,8 +247,22 @@ it("does not open the warm-up when the learner closed the card during a slow sta
 	await fireEvent.press(await screen.findByTestId("welcome-back-warm-up"));
 	await fireEvent.press(screen.getByTestId("welcome-back-close"));
 	await answer();
+	await settled();
 	expect(posts).toHaveLength(1);
 	expect(mockPush).not.toHaveBeenCalled();
+});
+
+it("does not show the error of an old card on the next one (error state)", async () => {
+	const answer = slowStart();
+	const { rerender } = await open(lesson(3), { answer: "offline" });
+	await fireEvent.press(await screen.findByTestId("welcome-back-warm-up"));
+	await fireEvent.press(screen.getByTestId("welcome-back-close"));
+	await answer();
+	await settled();
+	// A newer message with its own gap brings the next card.
+	await rerender(lastView!(lesson(2)));
+	expect(await screen.findByTestId("welcome-back")).toBeTruthy();
+	expect(screen.queryByTestId("welcome-back-error")).toBeNull();
 });
 
 it("shows only the last message link in a lesson with no plan (error state)", async () => {
