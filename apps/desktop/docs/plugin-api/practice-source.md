@@ -16,6 +16,7 @@ Where a practice session comes from: steps of one lesson.
 export interface PracticeSource {
     lessonChatId: string;
     stepIds: string[];
+    maxProblems?: number;
 }
 ```
 
@@ -23,6 +24,7 @@ export interface PracticeSource {
 
 - [lessonChatId](#practicesource-lessonchatid)
 - [stepIds](#practicesource-stepids)
+- [maxProblems](#practicesource-maxproblems)
 
 ### PracticeSource lessonChatId
 
@@ -34,4 +36,13 @@ lessonChatId: string;
 
 ```ts
 stepIds: string[];
+```
+
+### PracticeSource maxProblems
+
+The most problems in the session (a warm-up, slice L5). Absent: no
+limit. The problem tool refuses a problem over the limit.
+
+```ts
+maxProblems?: number;
 ```

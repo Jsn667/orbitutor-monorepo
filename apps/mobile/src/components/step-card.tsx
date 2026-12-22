@@ -8,7 +8,7 @@
  * Practice runs on the computer only. When the last read of the steps
  * found no computer, the buttons are off and the card says so (PLAN.md 6).
  */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { PRACTICE_NEEDS_COMPUTER, startStepPractice } from "@/lib/practice-start";
@@ -22,7 +22,8 @@ import { SPACE } from "./spacing";
 export interface PracticeStart {
 	busy: boolean;
 	error: UserMessage | null;
-	start: (stepIds: string[]) => void;
+	/** `maxProblems`: the limit of a warm-up (slice L5). */
+	start: (stepIds: string[], maxProblems?: number) => void;
 	clearError: () => void;
 }
 
@@ -45,11 +46,12 @@ export function usePracticeStart(
 	}, [open]);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<UserMessage | null>(null);
-	const start = (stepIds: string[]) => {
+	const start = (stepIds: string[], maxProblems?: number) => {
 		if (!fetchImpl || !lessonChatId || stepIds.length === 0 || busy) return;
 		setBusy(true);
 		setError(null);
-		startStepPractice(fetchImpl, { lessonChatId, stepIds }, stepIds.map(titleOf)).then(
+		const source = { lessonChatId, stepIds, ...(maxProblems === undefined ? {} : { maxProblems }) };
+		startStepPractice(fetchImpl, source, stepIds.map(titleOf)).then(
 			(id) => {
 				setBusy(false);
 				if (openNow.current) onOpen(id);
@@ -60,7 +62,8 @@ export function usePracticeStart(
 			},
 		);
 	};
-	return { busy, error, start, clearError: () => setError(null) };
+	const clearError = useCallback(() => setError(null), []);
+	return { busy, error, start, clearError };
 }
 
 /** True when the phone can ask the computer for a practice now. */

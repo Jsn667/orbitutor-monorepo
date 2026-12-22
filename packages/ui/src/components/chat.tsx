@@ -77,10 +77,10 @@ import { PluginQuestionDock } from "./plugin-question-dock";
 import { PluginQuestionPart } from "./plugin-question-part";
 import { pluginQuestionKeySuppressed, composingQuestionKey } from "./plugin-question-keys";
 import { capturePluginQuestionDismissal, confirmPluginQuestionDismissal, type PluginQuestionDismissalTarget } from "./plugin-question-dismissal";
-import { pendingPluginQuestionOf, pluginQuestionCallsOf } from "@orbitutor/core";
-import { pluginQuestionOccurrenceKey, type PluginQuestionSnapshot } from "@orbitutor/core";
+import { pendingPluginQuestionOf, pluginQuestionCallsOf, pluginQuestionOccurrenceKey, type PluginQuestionSnapshot } from "@orbitutor/core";
 import type { PluginQuestionDraft } from "@orbitutor/core/session-core";
 import { SessionFind } from "#ui/components/session-find.tsx";
+import { WelcomeBackCard } from "#ui/components/welcome-back-card.tsx";
 import { SessionMessageNavigation } from "#ui/components/session-navigation.tsx";
 import { SelectionToolbar } from "#ui/components/selection-toolbar.tsx";
 import { createCiteAction, type CitationEditTarget } from "#ui/components/citation-actions.ts";
@@ -92,9 +92,8 @@ import { useSideThread, type SideThreadOpenArgs } from "#ui/components/use-side-
 import { useRouter } from "next/navigation";
 import { PracticeDock } from "#ui/components/practice-dock.tsx";
 import { PluginProblemDock, type PluginProblemDockProps } from "./plugin-problem-dock";
-import { practiceProblemForCall } from "@orbitutor/core";
 import { PluginProblemSubmitted } from "./plugin-problem-submitted";
-import { readPluginProblemSubmission, pluginProblemById } from "@orbitutor/core";
+import { nextProblemReady, type PracticeSource, readPluginProblemSubmission, pluginProblemById } from "@orbitutor/core";
 import { ThinkingCard, ProblemCard, type PracticeThinkingData } from "#ui/components/practice-cards.tsx";
 import { GraphContextCard, type GraphContextData } from "#ui/components/graph-context-card.tsx";
 import { TopBar } from "#ui/components/top-bar.tsx";
@@ -275,6 +274,7 @@ export function Chat({
 	initiallyCompacting = false,
 	initialConfigured = false,
 	kind = "teach",
+	practiceSource,
 }: {
 	chatId: string;
 	title: string;
@@ -285,6 +285,8 @@ export function Chat({
 	 *  renders no phase chip (no probe→teach arc applies) and a Practice
 	 *  tag rides the header instead. */
 	kind?: "teach" | "practice";
+	/** The lesson steps and the problem limit of a practice session. */
+	practiceSource?: PracticeSource;
 	initialPrompt?: string;
 	/** A teacher turn is running server-side but attached to no client
 	 * (navigated away mid-turn, returned while in flight). */
@@ -1123,7 +1125,7 @@ export function Chat({
 	/* THE PRACTICE PAUSE (owner round 16): between problems — practice
 	 * kind, nothing active, nothing in flight, and at least one problem
 	 * has ever been posed (the fresh session's opening turn is owed, not
-	 * the move-on). Enter-on-empty and the Next chip both key on it. */
+	 * the move-on), up to the limit of a warm-up (slice L5). Enter-on-empty and the Next chip both key on it. */
 	const nextReady =
 		kind === "practice" &&
 		!pending &&
@@ -1131,11 +1133,7 @@ export function Chat({
 		!activeProblem &&
 		!compacting &&
 		!busy &&
-		nativeMessages.some(
-			(m) => m.role === "assistant" && m.content.some(
-					(b, contentIndex) => b.type === "toolCall" && !!practiceProblemForCall(nativeMessages, { messageId: m.id, contentIndex, toolCallId: b.id, toolName: b.name }),
-				),
-		);
+		nextProblemReady(nativeMessages, practiceSource);
 	const sendNext = useCallback(() => {
 		if (!nextReady || submissionRunner.occupied) return;
 		if (pendingTextInput) { void prepareText(); return; }
@@ -1758,6 +1756,7 @@ export function Chat({
 				</TopBar>
 
 				<SessionFind scopeRef={sessionFindScopeRef} scrollContextRef={scrollContextRef} />
+				<WelcomeBackCard chatId={chatId} lesson={kind !== "practice"} tree={planTree} nativeMessages={nativeMessages} messages={messages} transcript={transcriptElement} scrollRef={scrollContextRef} />
 				<div ref={sessionFindScopeRef} className="relative flex min-h-0 flex-1">
 				<Conversation className="h-full min-w-0 flex-1" initial="instant" contextRef={scrollContextRef}>
 					<SessionMessageNavigation />

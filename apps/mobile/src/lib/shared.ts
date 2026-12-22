@@ -33,7 +33,6 @@ export {
 	malformedQuestionsOf,
 	parseProbeDoneInput,
 	pendingQuestionOf,
-	practiceProblemForCall,
 	phaseAt3Lh,
 	phaseTimeline,
 	teachStepIndex,
@@ -47,6 +46,7 @@ export {
 	toolQuestionKind,
 	type AnswerRequest,
 	type ChatInput,
+	type ChatKind,
 	type ChatListItem,
 	type DockSelection,
 	type LhMessage,
@@ -295,6 +295,8 @@ export {
 export type { StrengthLevel } from "@orbitutor/core/practice-ledger";
 // Slice L2 (practice): practice from plan steps.
 export {
+	nextProblemReady,
+	parsePracticeSource,
 	practicePrompt,
 	topicPracticeSteps,
 	type PracticeSource,
@@ -310,3 +312,10 @@ export {
 	stepChatTarget,
 	type StepChatTarget,
 } from "@orbitutor/core/step-chat-target";
+// Slice L5: the welcome back card.
+export {
+	WARM_UP_MAX_PROBLEMS,
+	lastChatTarget,
+	welcomeBack,
+	type WelcomeBack,
+} from "@orbitutor/core/welcome-back";

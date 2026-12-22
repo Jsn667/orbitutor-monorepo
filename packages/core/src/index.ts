@@ -139,3 +139,5 @@ export * from "./practice-ledger.ts";
 export * from "./practice-steps.ts";
 export * from "./practice-source.ts";
 export * from "./step-chat-target.ts";
+// The welcome back card (slice L5). Pure, browser-safe.
+export * from "./welcome-back.ts";

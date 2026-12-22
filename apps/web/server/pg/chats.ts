@@ -20,6 +20,7 @@
  */
 import type pg from "pg";
 import { emit } from "@orbitutor/core/events";
+import { copyPracticeSource } from "@orbitutor/core/practice-source";
 import type { ChatStore } from "@orbitutor/core/ports";
 import type { ChatRecord, ChatSummary, SideChatThread } from "@orbitutor/core/contracts";
 import { CURRENT_CHAT_VERSION } from "@orbitutor/core/contracts";
@@ -177,7 +178,7 @@ export function createPgChatStore(snapshot: ChatSnapshot, ctx: AdapterContext, u
 				updatedAt: now,
 				messages: [],
 				...(kind === "practice" ? { kind: "practice" as const } : {}),
-				...(kind === "practice" && practiceSource ? { practiceSource: { lessonChatId: practiceSource.lessonChatId, stepIds: [...practiceSource.stepIds] } } : {}),
+				...(kind === "practice" && practiceSource ? { practiceSource: copyPracticeSource(practiceSource) } : {}),
 			};
 			writeChat(record);
 			emit("chats-changed", {});

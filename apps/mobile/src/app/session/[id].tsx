@@ -48,6 +48,7 @@ import { RevealProvider, SpotlightContext } from "@/components/reveal";
 import { SessionStatsLine } from "@/components/session-stats";
 import { useShowInChat } from "@/components/show-in-chat";
 import { Transcript } from "@/components/transcript";
+import { WelcomeBackCard } from "@/components/welcome-back-card";
 import { EarlierLine, LaterLine, LatestButton } from "@/components/transcript-lines";
 import {
 	alpha,
@@ -435,6 +436,9 @@ function SessionBody({
 		follow.momentumEnd(m);
 		checkLatest(m);
 	};
+	const keepEnd = (animated: boolean) => {
+		if (follow.follows()) scroll.current?.scrollToEnd({ animated });
+	};
 	const goToLatest = () => {
 		follow.toEnd();
 		setLatest(false);
@@ -508,6 +512,12 @@ function SessionBody({
 				keyboardVerticalOffset={headerHeight}
 				style={styles.screen}
 			>
+				<WelcomeBackCard
+					record={record}
+					tree={tree}
+					chat={inChat.chat}
+					onLayout={() => keepEnd(false)}
+				/>
 				<View style={styles.screen}>
 					<ScrollView
 						key={jumps}
@@ -522,7 +532,7 @@ function SessionBody({
 							shape.current = { ...shape.current, content: h };
 							pageAsked.current = false;
 							// The opening jumps to the end with no motion (D-014).
-							if (follow.follows()) scroll.current?.scrollToEnd({ animated: !follow.opening() });
+							keepEnd(!follow.opening());
 							// The islands measure after the frame of the jump.
 							if (viewport.waiting()) requestAnimationFrame(viewport.start);
 							viewport.notify();

@@ -47,6 +47,16 @@ export function chatRecordCases(open: () => Promise<ContractSession>): void {
 			assert.equal("practiceSource" in s.chatStore.getChat(teach.id)!, false);
 		});
 
+		it("createChat keeps the problem limit of a warm-up, and adds none to other practices (slice L5)", async () => {
+			const s = await open();
+			const source = { lessonChatId: "chat_lesson", stepIds: ["pull"] };
+			const warmUp = s.chatStore.createChat("Warm-up", "practice", { ...source, maxProblems: 3 });
+			const practice = s.chatStore.createChat("From steps", "practice", source);
+			await s.reopen();
+			assert.deepEqual(s.chatStore.getChat(warmUp.id)!.practiceSource, { ...source, maxProblems: 3 });
+			assert.deepEqual(s.chatStore.getChat(practice.id)!.practiceSource, source);
+		});
+
 		it("getChat returns a fresh copy every time", async () => {
 			const s = await open();
 			const { id } = s.chatStore.createChat("Copies");
