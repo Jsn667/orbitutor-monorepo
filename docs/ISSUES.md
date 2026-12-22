@@ -120,7 +120,9 @@ Done when: a step that is due today shows in all three apps, and it leaves the l
 
 **Show in chat** on the step card closes the plan view and scrolls the lesson to the first message of the step span (desktop, web and phone, with the phone's existing message param).
 
-State: built on branch `feat/l4-show-in-chat`, tested and reviewed. Mutation run of `step-chat-target.ts`: 65 of 71 mutants killed. Five survivors empty a text of the card, and the tests compare with the shared constant. The sixth showed a condition that was not necessary, and it is removed. Open: the check in the real apps (desktop and Simulator) and the PR against `feat/learning`, after L2 is merged there.
+State: built, tested, reviewed and checked in the real apps. PR #45 goes against `feat/learning`. Mutation run of `step-chat-target.ts`: 65 of 71 mutants killed. Five survivors empty a text of the card, and the tests compare with the shared constant. The sixth showed a condition that was not necessary, and it is removed.
+
+Check in the real apps (2026-12-22, a seeded lesson of 63 messages, a fake provider): the desktop server in Chrome and the iPhone 17 Simulator, in light and dark. The message stays in place after the jump, also when earlier messages load above it on the phone. The jump also works while the strengths load, after their read failed, during a streamed answer (desktop) and after a zoom and a pan of the plan (phone). The check found four small problems, which are fixed. The notice covered the message (desktop and phone), the highlight of a card was too strong (desktop), and a deleted lesson gave two messages in the card. Not checked: the Electron window and the web app.
 
 How it works:
 
@@ -137,10 +139,13 @@ Error states (each has a message and a test):
 | The first message of the step is not in the chat history (for example an open question, which shows in the dock) | The nearest message, and "The first message of this step is not in the chat history. This is the nearest message." | `step-chat-target`, `show-in-chat` (ui), `app-show-in-chat` |
 | Phone: the message is in the record but not drawn | The phone draws its page. No message is necessary. | `app-show-in-chat`, `transcript-window` |
 | The transcript cannot find the message | "The chat could not go to this step. Try again." | `show-in-chat` (ui and phone) |
-| The lesson was deleted before the plan view opened | The card says "This lesson was deleted. Its chat cannot open." No button. | `show-in-chat` (ui), `app-show-in-chat`, `practice-steps` |
+| The lesson was deleted before the plan view opened | The card says "This lesson was deleted. Its chat cannot open." No button, and no second error in the card. | `show-in-chat` (ui), `app-show-in-chat`, `practice-steps` |
 | Phone: no connection | The jump works, because the phone has the whole record. | `app-show-in-chat` |
+| The strengths load, or their read failed | The button works. | `show-in-chat` (ui) |
 
 Limit: the card knows about a deleted lesson from the read of the step strengths. A lesson that is deleted while the plan view is open still jumps in the chat that is on the screen.
+
+Follow-up (older than L4): while the phone's plan sheet closes, it shows "The teacher has not made a plan yet." for a moment. The session screen drops the step list when the sheet starts to close.
 
 ### L5. Welcome back card
 
