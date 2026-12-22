@@ -128,11 +128,11 @@ The card at the top of a lesson after a gap of 2 or more days, with the last ste
 3. Desktop and web: on the home screen. Phone: at the top of the Practice tab.
 4. No notifications and no loss text.
 
-State: built on branch `feat/l6-streak` (PR #37). "Steps complete" reads the review ledger of slice L1 through its store and the core replay (`replayLedger`). It counts the first completion of each step of the lessons that still exist. A completion is no study day. The summary runs the L1 one-time backfill first, so old lessons count. Solo mode on the phone has no ledger, so it shows no "Steps complete" row.
+State: done. PR #37 is merged into `feat/learning`. "Steps complete" reads the review ledger of slice L1 through its store and the core replay (`replayLedger`). It counts the first completion of each step of the lessons that still exist. A completion is no study day. The summary runs the L1 one-time backfill first, so old lessons count. Solo mode on the phone has no ledger, so it shows no "Steps complete" row.
 
 Cost: the server keeps the activities of each chat in a per-user cache (`registryState`) with the chat's `updatedAt` and message count. It reads a full chat again only when the chat changed. One summary does one Intl call for each 15-minute block (`localDayMemo`), not for each activity. Measured CPU time for 200 chats with 40,000 messages: about 670 ms before, about 110 to 165 ms after (`listChats` alone: 65 to 90 ms). The desktop and the web app read again on focus at most once a minute while the panel is closed. The phone reads again on pull to refresh. "Steps complete" adds the cost of the L1 steps route to each summary: two full ledger reads (the backfill check and the replay), one parse, one sort and one FSRS replay. This is some milliseconds for a few thousand ledger lines.
 
-Rules that the code uses (not in PLAN.md 4.9 before):
+Rules that the code uses. The owner accepted them and the text "No rest days left this week" (2026-12-22); they are now in PLAN.md 4.9:
 
 - A dismissed practice problem is no study (it gives no review either, PLAN.md 4.4).
 - A practice session counts in "Practice sessions" when it has at least one concluded problem. A lesson counts in "Lessons started" when it has at least one learner message. Each one counts in the week of its first activity.

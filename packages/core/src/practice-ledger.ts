@@ -140,7 +140,8 @@ export function stepKey(lessonChatId: string, stepId: string): string {
 	return `${lessonChatId}\u0000${stepId}`;
 }
 
-const GRADE_RANK: Record<PracticeGrade, number> = { again: 0, hard: 1, good: 2 };
+/** The order of the grades: a session keeps the lowest. */
+export const GRADE_RANK: Record<PracticeGrade, number> = { again: 0, hard: 1, good: 2 };
 
 /** One review for each step in each practice session (PLAN.md 4.4): the
  *  lowest grade of the session's lines, at the time of its first line. A

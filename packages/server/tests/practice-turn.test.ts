@@ -178,4 +178,35 @@ describe("persistTurn and the review ledger", () => {
 		assert.equal(chatStore.getChat(fromSteps.id)!.messages.length, 4);
 		assert.ok(errors.lines.some((line) => line.includes("review events not written")), errors.lines.join("\n"));
 	});
+
+	it("writes the missing review at the next turn after a failed write (error state: the ledger cannot be written)", () => {
+		const record = chatStore.createChat("Practice", "practice", { lessonChatId: "lesson-x", stepIds: ["a"] });
+		const store = memoryStore();
+		let fail = true;
+		const flaky: PracticeReviewStore = {
+			readEvents: store.readEvents,
+			appendEvents: (more) => {
+				if (fail) throw new Error("disk full");
+				store.appendEvents(more);
+			},
+		};
+		const concluded = [
+			{ role: "assistant", timestamp: T0, content: [{ type: "toolCall", id: "p3", name: "problem", arguments: { statement: "S", mode: "recall", modelSolution: "M" } }] },
+			{ role: "toolResult", toolCallId: "p3", toolName: "problem", content: [], isError: false, timestamp: T0 },
+			{ role: "assistant", timestamp: T0 + 5, content: [{ type: "toolCall", id: "k3", name: "conclude", arguments: { outcome: "solved" } }] },
+			{ role: "toolResult", toolCallId: "k3", toolName: "conclude", content: [], isError: false, timestamp: T0 + 5 },
+		] as unknown as AgentMessage[];
+		const errors = captureErrors();
+		try {
+			persistTurn(chatStore, record.id, 0, concluded, false, flaky);
+		} finally {
+			errors.restore();
+		}
+		assert.deepEqual(store.events, []);
+		fail = false;
+		const later = [{ role: "assistant", timestamp: T0 + 60_000, content: [{ type: "text", text: "Next?" }] }] as unknown as AgentMessage[];
+		persistTurn(chatStore, record.id, 0, later, false, flaky);
+		persistTurn(chatStore, record.id, 0, later, false, flaky);
+		assert.deepEqual(store.events, [{ type: "review", lessonChatId: "lesson-x", stepId: "a", practiceChatId: record.id, grade: "good", at: new Date(T0 + 5).toISOString() }]);
+	});
 });

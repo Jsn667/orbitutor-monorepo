@@ -109,6 +109,17 @@ describe("POST /api/chats with practiceSource", () => {
 		assert.equal(practiceCount(), before);
 	});
 
+	it("makes no session for a missing lesson, and answers 409 for a lesson with no plan (error state)", async () => {
+		configured();
+		const noPlan = chatStore.createChat("No plan yet");
+		const before = practiceCount();
+		assert.equal((await post({ practiceSource: { lessonChatId: "chat_missing", stepIds: ["a"] } })).status, 404);
+		const res = await post({ practiceSource: { lessonChatId: noPlan.id, stepIds: ["a"] } });
+		assert.equal(res.status, 409);
+		assert.deepEqual(await res.json(), { error: "A step is no longer in the lesson plan. Open the plan again." });
+		assert.equal(practiceCount(), before);
+	});
+
 	it("does not practice a practice session", async () => {
 		configured();
 		const practice = chatStore.createChat("Practice", "practice");
@@ -172,6 +183,36 @@ describe("startStepPractice", () => {
 		assert.equal(practiceCount(), before);
 	});
 
+	it("adds the reasoning chains among the steps' propositions, by name", () => {
+		const lessonId = lesson();
+		const node = (id: string, name: string, messageId: string) => ({ id, name, statement: `${name}.`, provenance: [{ chatId: lessonId, messageId }], createdAt: "" });
+		const chain = { id: "ch_1", premises: ["n_1"], conclusion: "n_2", provenance: [{ chatId: lessonId, messageId: "m1" }] };
+		const nodes = [node("n_1", "Near pull", "m1"), node("n_2", "Bulge", "m3")];
+		const marker = (stepIds: string[]) => {
+			const result = startStepPractice({ chatStore, graphStore: graphStore(nodes, [chain]), strong: undefined }, { lessonChatId: lessonId, stepIds });
+			return (chatStore.getChat((result.body as { id: string }).id)!.messages[0] as { content: string }).content;
+		};
+		const lines = marker(["pull", "bulges"]).split("Reasoning chains among them")[1] ?? "";
+		assert.match(lines, /Near pull/);
+		assert.match(lines, /Bulge/);
+		// A chain needs both ends in the session. Alone, a proposition shows with no premises (chainsForSelection).
+		assert.equal(marker(["pull"]).split("Reasoning chains among them (premises → conclusion):\n")[1], "- Near pull (no premises)");
+	});
+
+	it("answers 500 when the half-made session cannot be deleted either (error state)", () => {
+		const lessonId = lesson();
+		const fail = () => { throw new Error("disk full"); };
+		const original = console.error;
+		console.error = () => {};
+		try {
+			const result = startStepPractice({ chatStore: { ...chatStore, saveMessages: fail, deleteChat: fail }, graphStore: graphStore(), strong: undefined }, { lessonChatId: lessonId, stepIds: ["pull"] });
+			assert.equal(result.status, 500);
+			assert.deepEqual(result.body, { error: "The practice could not start. Try again." });
+		} finally {
+			console.error = original;
+		}
+	});
+
 	it("answers 500 and makes no session when the graph cannot be read (error state)", () => {
 		const lessonId = lesson();
 		const before = practiceCount();
@@ -229,6 +270,18 @@ describe("recordPracticeReviews", () => {
 	it("does not read lines of other sessions as its own", () => {
 		const store = memoryStore([{ type: "review", lessonChatId: "L", stepId: "a", practiceChatId: "OTHER", grade: "again", at: new Date(T0).toISOString() }]);
 		assert.equal(recordPracticeReviews(store, "P", source, solve("a", "solved", T0)), 1);
+	});
+
+	it("does not read a line of another step as its own", () => {
+		const store = memoryStore([{ type: "review", lessonChatId: "L", stepId: "b", practiceChatId: "P", grade: "again", at: new Date(T0).toISOString() }]);
+		assert.equal(recordPracticeReviews(store, "P", source, solve("a", "solved", T0)), 1);
+	});
+
+	it("compares with the lowest line of the session, in any line order", () => {
+		const line = (grade: "again" | "good"): PracticeEvent => ({ type: "review", lessonChatId: "L", stepId: "a", practiceChatId: "P", grade, at: new Date(T0).toISOString() });
+		for (const events of [[line("again"), line("good")], [line("good"), line("again")]]) {
+			assert.equal(recordPracticeReviews(memoryStore(events), "P", source, solve("a", "solvedWithHints", T0)), 0);
+		}
 	});
 
 	it("reads nothing when the session has no grade", () => {
