@@ -82,7 +82,7 @@ test("a plugin problem obeys the problem limit of a warm-up and counts toward it
   const messages: LhMessage[] = [];
   // Each turn builds its gate from the record, as the practice agent does.
   const newTurn = () => {
-    const gate = createPracticeGate({ chatId: "chat", chatStore: { getChat: () => ({ messages, kind: "practice", practiceSource: { stepIds: ["a"], maxProblems: 2 } }) } });
+    const gate = createPracticeGate({ chatId: "chat", chatStore: { getChat: () => ({ messages, kind: "practice", practiceSource: { lessonChatId: "lesson", stepIds: ["a"], maxProblems: 2 } }) } });
     return { gate, plugin: pluginProblemTools(contributions.problemTypes!, "chat", gate)[0]! };
   };
   const save = (id: string, name: string, args: unknown, result: object) => messages.push(...[

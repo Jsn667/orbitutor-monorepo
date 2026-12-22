@@ -399,7 +399,10 @@ function SessionBody({
 	};
 	// "↓ Latest" (bug 2026-11-17): more than one screen up, and no follow.
 	const [latest, setLatest] = useState(false);
-	const checkLatest = (m: ScrollMetrics) => setLatest(!follow.follows() && showsLatest(m));
+	// Before the first layout, the distance to the end is not known.
+	const checkLatest = (m: ScrollMetrics) => {
+		if (m.visible > 0) setLatest(!follow.follows() && showsLatest(m));
+	};
 	const checkEarlier = () => {
 		if (pageAsked.current || !wantsEarlier(shape.current, start)) return;
 		pageAsked.current = true;
@@ -534,6 +537,7 @@ function SessionBody({
 							if (viewport.waiting()) requestAnimationFrame(viewport.start);
 							viewport.notify();
 							checkEnd();
+							checkLatest(shape.current);
 							checkEarlier();
 							checkLater();
 						}}
@@ -546,6 +550,7 @@ function SessionBody({
 							shape.current = { ...shape.current, visible: event.nativeEvent.layout.height };
 							viewport.notify();
 							checkEnd();
+							checkLatest(shape.current);
 						}}
 						scrollEventThrottle={100}
 					>
@@ -624,11 +629,11 @@ function SessionBody({
 							</View>
 						) : null}
 					</ScrollView>
-					{inChat.notice}
 					{latest ? <LatestButton onPress={goToLatest} /> : null}
 				</View>
 				{/* The composer stays under the transcript, above the keyboard. */}
 				<View style={styles.bottom}>
+					{inChat.notice}
 					{session.queuedSteers.length > 0 ? (
 						<View testID="queued-steers" style={{ gap: SPACE.xs }}>
 							{session.queuedSteers.map((q) => (

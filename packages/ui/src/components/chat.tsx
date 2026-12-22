@@ -1892,7 +1892,7 @@ export function Chat({
 									<MessageContent className="w-full">
 											{m.parts.map((part, pi) => {
 												if (part.pluginProblem) return <ProblemCard key={pi} part={{ ...part, state: part.state ?? "input-available", toolCallId: part.toolCallId ?? "" }} />;
-												if (part.pluginQuestion) return <div key={pi} id={partAnchorId(anchorParts, part)} className="lh-source-passage"><PluginQuestionPart part={part} chatId={chatId} /></div>;
+												if (part.pluginQuestion) return <div key={pi} id={partAnchorId(anchorParts, part)} className="lh-source-card flex flex-col gap-2"><PluginQuestionPart part={part} chatId={chatId} /></div>;
 												const isLastPart = mi === messages.length - 1 && pi === m.parts.length - 1;
 												// The step boundary where teaching begins (round 8): when
 												// the teach flip happens in a LATER step, its PhaseDivider
@@ -1969,7 +1969,7 @@ export function Chat({
 														// transcript; answered ones render as graded records.
 														if (part.state === "output-available") {
 															return (
-																<div key={pi} id={partAnchorId(anchorParts, part)} className="lh-source-passage"><AnsweredCard answer={part.output as QuestionAnswerData} input={part.input} toolCallId={part.toolCallId} /></div>
+																<div key={pi} id={partAnchorId(anchorParts, part)} className="lh-source-card flex flex-col gap-2"><AnsweredCard answer={part.output as QuestionAnswerData} input={part.input} toolCallId={part.toolCallId} /></div>
 															);
 														}
 														return null;

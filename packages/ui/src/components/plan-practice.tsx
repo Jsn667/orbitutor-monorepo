@@ -14,21 +14,23 @@
  * plan-block.tsx mounts three parts: usePlanPractice, PlanPracticeBar (the
  * header) and PlanStepLayer (the rings and the click targets).
  */
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { XIcon } from "lucide-react";
 import {
 	MODELS_NOT_CONFIGURED_CODE,
 	practicePrompt,
 	ringText,
+	sessionsText,
 	topicPracticeSteps,
 	type PlanTree,
 	type PracticeSource,
 	type PracticeStepView,
 } from "@orbitutor/core";
+import { useInteractionLayer } from "#ui/components/interaction-layers.tsx";
 import type { LayoutNode, PlanLayout } from "#ui/components/plan-layout.ts";
 import { StrengthNotice, StrengthRings, usePlanStrength, RingIcon, type PlanStrength } from "#ui/components/plan-strength.tsx";
-import { OPENING_PROMPT_FAILURE, stashOpeningPrompt } from "#ui/components/opening-prompt.ts";
+import { clearOpeningPrompt, stashOpeningPrompt } from "#ui/components/opening-prompt.ts";
 import { SetupDialog } from "#ui/components/setup-dialog.tsx";
 import { useModelSetup } from "#ui/components/setup-cta.tsx";
 import { ShowInChat, type StepChat } from "#ui/components/show-in-chat.tsx";
@@ -45,7 +47,7 @@ const SERVER_TEXTS = new Set([
 	"The practice steps are not valid.",
 ]);
 
-export type PracticeStartOutcome = { kind: "open"; path: string } | { kind: "setup" } | { kind: "error"; message: string };
+export type PracticeStartOutcome = { kind: "open"; id: string; path: string } | { kind: "setup" } | { kind: "error"; message: string };
 
 /** Make the practice session and keep its first message for the chat page.
  *  Never throws. */
@@ -67,8 +69,18 @@ export async function requestStepPractice(fetchImpl: typeof fetch, source: Pract
 		return { kind: "error", message: text };
 	}
 	if (typeof body?.id !== "string" || !/^[A-Za-z0-9_-]+$/.test(body.id)) return { kind: "error", message: PRACTICE_START_ERROR };
-	if (!stashOpeningPrompt(body.id, prompt)) return { kind: "error", message: OPENING_PROMPT_FAILURE };
-	return { kind: "open", path: `/chat/${body.id}` };
+	if (!stashOpeningPrompt(body.id, prompt)) {
+		await discardPractice(fetchImpl, body.id);
+		return { kind: "error", message: PRACTICE_START_ERROR };
+	}
+	return { kind: "open", id: body.id, path: `/chat/${body.id}` };
+}
+
+/** Delete a practice that did not open: no empty practice stays in the list
+ *  (PLAN.md 6). Best effort, never throws. */
+async function discardPractice(fetchImpl: typeof fetch, id: string): Promise<void> {
+	clearOpeningPrompt(id);
+	await fetchImpl(`/api/chats/${id}?mode=preserve-graph`, { method: "DELETE" }).catch(() => undefined);
 }
 
 export interface PlanPractice {
@@ -89,15 +101,12 @@ export function usePlanPractice(chatId: string | undefined, tree: PlanTree | nul
 	return { chatId, tree, strength, selected, select: (stepId) => setOpen(stepId === null ? null : { chatId, stepId }) };
 }
 
-function sessionsText(count: number): string {
-	if (count === 0) return "No practice sessions yet";
-	return count === 1 ? "1 practice session" : `${count} practice sessions`;
-}
-
 /** The card of one step (PLAN.md 4.7). */
 export function StepCard({
 	node,
 	view,
+	loading = false,
+	loadError = null,
 	busy,
 	error,
 	onPractice,
@@ -107,6 +116,9 @@ export function StepCard({
 }: {
 	node: { id: string; title: string; summary?: string };
 	view: PracticeStepView | undefined;
+	/** The strengths are not known yet, or their read failed. */
+	loading?: boolean;
+	loadError?: string | null;
 	busy: boolean;
 	error: string | null;
 	onPractice: () => void;
@@ -115,12 +127,16 @@ export function StepCard({
 	showInChat?: ReactNode;
 	now?: number;
 }) {
+	// A child of the plan view: Escape closes the card first.
+	const rootRef = useRef<HTMLDivElement>(null);
+	useInteractionLayer({ kind: "popup", enabled: true, rootRef, onClose: () => { onClose(); return "closed"; } });
 	return (
 		<div
+			ref={rootRef}
 			role="dialog"
 			aria-label={`Step: ${node.title}`}
 			data-testid="step-card"
-			className="pointer-events-auto absolute top-12 right-4 z-10 w-80 max-w-[calc(100%-2rem)] rounded-xl border bg-card p-4 text-sm shadow-lg"
+			className="pointer-events-auto absolute top-full right-0 z-10 mt-1 w-80 max-w-full rounded-xl border bg-card p-4 text-sm shadow-lg"
 		>
 			<div className="flex items-start gap-2">
 				<h2 className="flex-1 font-medium" data-testid="step-card-title">{node.title}</h2>
@@ -147,6 +163,10 @@ export function StepCard({
 					</button>
 					{error ? <p role="alert" className="mt-2 text-xs text-destructive" data-testid="step-card-error">{error}</p> : null}
 				</>
+			) : loadError ? (
+				<p role="alert" className="mt-3 text-xs text-destructive" data-testid="step-card-load-error">{loadError}</p>
+			) : loading ? (
+				<p className="mt-3 text-xs text-muted-foreground" data-testid="step-card-loading">Loading…</p>
 			) : (
 				<p className="mt-3 text-xs text-muted-foreground" data-testid="step-card-not-complete">
 					Practice opens when the lesson moves past this step.
@@ -165,6 +185,13 @@ export function useStepPractice(lessonChatId: string | undefined, tree: PlanTree
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [setupOpen, setSetupOpen] = useState(false);
+	const mounted = useRef(false);
+	useEffect(() => {
+		mounted.current = true;
+		return () => {
+			mounted.current = false;
+		};
+	}, []);
 	const titleOf = (id: string) => tree?.nodes.find((n) => n.id === id)?.title ?? id;
 
 	const start = (stepIds: string[], maxProblems?: number) => {
@@ -177,6 +204,8 @@ export function useStepPractice(lessonChatId: string | undefined, tree: PlanTree
 		setError(null);
 		const source: PracticeSource = { lessonChatId, stepIds, ...(maxProblems === undefined ? {} : { maxProblems }) };
 		void requestStepPractice(fetch, source, practicePrompt(stepIds.map(titleOf), maxProblems)).then((outcome) => {
+			// The learner closed the plan or the card during the start: do not move them.
+			if (!mounted.current) return outcome.kind === "open" ? discardPractice(fetch, outcome.id) : undefined;
 			setBusy(false);
 			if (outcome.kind === "open") router.push(outcome.path);
 			else if (outcome.kind === "setup") setSetupOpen(true);
@@ -206,7 +235,7 @@ export function PlanPracticeBar({ practice, chat }: { practice: PlanPractice; ch
 					onClick={() => start(topic)}
 					disabled={busy}
 					data-testid="plan-practice-topic"
-					className="rounded-lg border px-2 py-1 text-xs font-medium transition-colors hover:bg-accent disabled:opacity-50"
+					className="shrink-0 rounded-lg border px-2 py-1 text-xs font-medium transition-colors hover:bg-accent disabled:opacity-50"
 				>
 					Practice whole topic
 				</button>
@@ -218,6 +247,8 @@ export function PlanPracticeBar({ practice, chat }: { practice: PlanPractice; ch
 				<StepCard
 					node={node}
 					view={strength.views.get(node.id)}
+					loading={strength.loading}
+					loadError={strength.error}
 					busy={busy}
 					error={error}
 					onPractice={() => start([node.id])}
@@ -246,6 +277,7 @@ export function PlanStepLayer({ practice, layout, nodes, pad }: { practice: Plan
 						<button
 							key={node.id}
 							type="button"
+							data-plan-step="" // plan-block.tsx: a drag from here still pans
 							aria-label={`Open the card of the step ${node.title}`}
 							aria-pressed={practice.selected === node.id}
 							data-testid={`plan-step-target-${node.id}`}

@@ -13,8 +13,8 @@ import type { LhViewMessage, LhViewPart } from "./view.ts";
 
 /** The step card's texts, the same in the three apps. */
 export const SHOW_IN_CHAT = "Show in chat";
-export const STEP_NOT_IN_CHAT = "The lesson chat has no message about this step yet.";
-export const STEP_NEAREST_MESSAGE = "The first message of this step does not show in the chat. This is the nearest message.";
+export const STEP_NOT_IN_CHAT = "The chat history has no message about this step yet.";
+export const STEP_NEAREST_MESSAGE = "The first message of this step is not in the chat history. This is the nearest message.";
 export const STEP_SCROLL_FAILED = "The chat could not go to this step. Try again.";
 export const STEP_LESSON_DELETED = "This lesson was deleted. Its chat cannot open.";
 
@@ -25,8 +25,8 @@ export function messageAnchorParts(view: readonly LhViewMessage[]): Map<string, 
 	const textIds = firstSourceTextParts(view);
 	const anchors = new Map<string, LhViewPart>();
 	for (const part of view.flatMap((message) => message.parts)) {
-		// Only question parts have a content index (view.ts).
-		const id = part.sourceContentIndex === undefined ? undefined : part.sourceMessageId;
+		// Of the parts with a message id, only a question can have an answer (view.ts).
+		const id = part.sourceMessageId;
 		if (id && part.state === "output-available" && !textIds.has(id) && !anchors.has(id)) anchors.set(id, part);
 	}
 	const byPartId = new Map(view.flatMap((message) => message.parts).map((part) => [part.id, part]));

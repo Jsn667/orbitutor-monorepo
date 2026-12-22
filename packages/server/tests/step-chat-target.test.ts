@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { PlanTree } from "@orbitutor/core/contracts";
 import type { LhMessage } from "@orbitutor/core/native-messages";
-import { messageAnchorParts, stepChatTarget } from "@orbitutor/core/step-chat-target";
+import { messageAnchorParts, partAnchorId, stepChatTarget } from "@orbitutor/core/step-chat-target";
 import { projectView } from "@orbitutor/core/view";
 
 const tree: PlanTree = {
@@ -46,6 +46,49 @@ describe("messageAnchorParts", () => {
 	});
 });
 
+describe("messageAnchorParts edges", () => {
+	it("uses the answered question of a message with only blank text", () => {
+		const view = projectView([teacher("m1", [text("  \n"), quiz("q1", "a")]), answered("q1")]);
+		assert.equal(messageAnchorParts(view).get("m1")!.toolCallId, "q1");
+	});
+
+	it("gives no anchor to a question whose call failed", () => {
+		const failed = { ...answered("q1"), isError: true } as LhMessage;
+		assert.equal(messageAnchorParts(projectView([teacher("m1", [quiz("q1", "a")]), failed])).size, 0);
+	});
+
+	it("keeps one anchor for each message of one group", () => {
+		const view = projectView([teacher("m1", [quiz("q1", "a")]), answered("q1"), prose("m2"), teacher("m3", [quiz("q3", "a")]), answered("q3")]);
+		assert.equal(view.length, 1, "one group");
+		const anchors = messageAnchorParts(view);
+		assert.deepEqual([...anchors.keys()].sort(), ["m1", "m2", "m3"]);
+		assert.equal(anchors.get("m3")!.toolCallId, "q3");
+	});
+});
+
+describe("partAnchorId", () => {
+	/** The DOM ids of all parts, in screen order; "-" for a part with none. */
+	const domIds = (messages: LhMessage[]) => {
+		const view = projectView(messages);
+		const anchors = messageAnchorParts(view);
+		return view.flatMap((m) => m.parts).filter((p) => p.type !== "step-start").map((p) => partAnchorId(anchors, p) ?? "-");
+	};
+
+	it("gives the message id to the first text only", () => {
+		assert.deepEqual(domIds([teacher("m1", [quiz("q1", "a"), text("First."), text("Second.")]), answered("q1")]), ["-", "message-m1", "-"]);
+	});
+
+	it("gives the message id to the first answered question of a message with no text", () => {
+		assert.deepEqual(domIds([teacher("m1", [quiz("q1", "a"), quiz("q2", "a")]), answered("q1"), answered("q2")]), ["message-m1", "-"]);
+		assert.deepEqual(domIds([teacher("m1", [quiz("q1", "a"), quiz("q2", "a")]), answered("q2")]), ["-", "message-m1"], "the first question is open");
+	});
+
+	it("gives no id to a learner message, an open question or another tool", () => {
+		const search = { type: "toolCall", id: "t1", name: "web_search", arguments: {} };
+		assert.deepEqual(domIds([user("u1"), teacher("m1", [search, quiz("q1", "a")])]), ["-", "-", "-"]);
+	});
+});
+
 describe("stepChatTarget", () => {
 	it("is the first message of the step span", () => {
 		const messages = [prose("m0"), teacher("m1", [text("A."), quiz("q1", "a")]), answered("q1"), prose("m2"), teacher("m3", [text("B."), quiz("q2", "b")])];
@@ -77,6 +120,33 @@ describe("stepChatTarget", () => {
 		assert.deepEqual(target(messages, "a", without("m1", "m2")), { kind: "nearest", messageId: "m3" }, "a tie");
 		assert.deepEqual(target(messages, "a", without("m1", "m2", "m3")), { kind: "nearest", messageId: "m0" });
 		assert.deepEqual(target([...messages.slice(0, 1), ...messages.slice(2)], "a", without("m1", "m2")), { kind: "nearest", messageId: "m0" }, "the earlier one is closer");
+	});
+
+	it("is the first shown message of the span, not a later one", () => {
+		const messages = [teacher("m1", [text("A."), quiz("q1", "a")]), prose("m2"), prose("m3"), prose("m4")];
+		assert.deepEqual(target(messages, "a", messages.slice(1)), { kind: "nearest", messageId: "m2" });
+	});
+
+	it("does not count the first message of the next step as a part of the span", () => {
+		const messages = [prose("m0"), teacher("m1", [text("A."), quiz("q1", "a")]), user("u1"), teacher("m2", [text("B."), quiz("q2", "b")])];
+		const shown = messages.filter((m) => m.id !== "m1");
+		assert.deepEqual(target(messages, "a", shown), { kind: "nearest", messageId: "m0" }, "m0 is 1 away, m2 is 2 away");
+	});
+
+	it("is the same message for two steps that start in one message", () => {
+		const messages = [prose("m0"), teacher("m1", [text("Both."), quiz("q1", "a"), quiz("q2", "b")]), prose("m2")];
+		assert.deepEqual(target(messages, "a"), { kind: "first", messageId: "m1" });
+		assert.deepEqual(target(messages, "b"), { kind: "first", messageId: "m1" });
+	});
+
+	it("is the first visit when the lesson comes back to the step", () => {
+		const messages = [teacher("m1", [text("A."), quiz("q1", "a")]), teacher("m2", [text("B."), quiz("q2", "b")]), teacher("m3", [text("A again."), quiz("q3", "a")])];
+		assert.deepEqual(target(messages, "a"), { kind: "first", messageId: "m1" });
+	});
+
+	it("is the nearest message while the first question of the step is open and has no text", () => {
+		const messages = [prose("m0"), teacher("m1", [quiz("q1", "a")])];
+		assert.deepEqual(target(messages, "a"), { kind: "nearest", messageId: "m0" });
 	});
 
 	it("is null when no message shows", () => {

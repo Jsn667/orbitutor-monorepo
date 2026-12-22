@@ -73,6 +73,60 @@ describe("the open at a message (issue 08 slice C2)", () => {
 		expect(rows[messageRow(rows, messages, "a2")!]).toMatchObject({ id: "a2-t0" });
 	});
 
+	it("finds the answered question of a message with no text, and no row for an open one (slice L4)", () => {
+		const question = (id: string, at: number, state: "output-available" | "input-available") => ({
+			type: "tool-quiz",
+			toolCallId: id,
+			sourceMessageId: "a3",
+			sourceContentIndex: at,
+			state,
+			input: { question: "Q?" },
+			output: { kind: "quiz" },
+		});
+		const open = view([
+			...messages,
+			{ id: "a3", role: "assistant", parts: [question("q1", 0, "input-available")] },
+		]);
+		expect(messageRow(transcriptRows(open), open, "a3")).toBeNull();
+		const done = view([
+			...messages,
+			{
+				id: "a3",
+				role: "assistant",
+				parts: [
+					question("q1", 0, "input-available"),
+					question("q2", 1, "output-available"),
+					question("q3", 2, "output-available"),
+				],
+			},
+		]);
+		const rows = transcriptRows(done);
+		expect(rows[messageRow(rows, done, "a3")!]).toMatchObject({ kind: "question", id: "q2" });
+	});
+
+	it("finds the right question when an old record repeats a tool call id (slice L4)", () => {
+		const asked = (id: string) => ({
+			id,
+			role: "assistant" as const,
+			parts: [
+				{
+					type: "tool-quiz",
+					toolCallId: "call_0",
+					sourceMessageId: id,
+					sourceContentIndex: 0,
+					state: "output-available",
+					input: { question: `Question of ${id}?` },
+					output: { kind: "quiz" },
+				},
+			],
+		});
+		const old = view([...messages, asked("m1"), asked("m2")]);
+		const rows = transcriptRows(old);
+		const first = messageRow(rows, old, "m1")!;
+		expect(rows[first]).toMatchObject({ question: "Question of m1?" });
+		expect(messageRow(rows, old, "m2")).toBe(first + 1);
+	});
+
 	it("a message that is not in the record, a user message or no message gives no row (state 15)", () => {
 		const rows = transcriptRows(messages);
 		expect(messageRow(rows, messages, "gone")).toBeNull();

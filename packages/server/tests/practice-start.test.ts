@@ -93,6 +93,7 @@ describe("POST /api/chats with practiceSource", () => {
 		assert.equal(missing.status, 404);
 		assert.deepEqual(await missing.json(), { error: "The lesson does not exist." });
 		const lessonId = lesson();
+		writeSettings({ version: 1 }); // The owner check comes before the model check.
 		configureOwnershipGates({ foreignChat: (_id, body) => Response.json(body, { status: 404 }), foreignFolder: () => undefined, activityTargetOwned: () => true });
 		const foreign = await post({ practiceSource: { lessonChatId: lessonId, stepIds: ["pull"] } });
 		assert.equal(foreign.status, 404);
@@ -177,7 +178,7 @@ describe("startStepPractice", () => {
 		const content = (record.messages[0] as { content: string }).content;
 		assert.match(content, /- \[n_1\] Near pull: The near side is pulled more\./);
 		assert.doesNotMatch(content, /n_2/);
-		assert.match(content, /Lesson excerpt of \[bulges\]:\nTutor: So there are two bulges\./);
+		assert.match(content, /<lesson-excerpt step="bulges">\nTutor: So there are two bulges\./);
 	});
 
 	it("gives a step with no tagged call no excerpt", () => {
@@ -185,7 +186,7 @@ describe("startStepPractice", () => {
 		const result = startStepPractice({ chatStore, graphStore: graphStore(), strong: undefined }, { lessonChatId: lessonId, stepIds: ["spring"] });
 		const content = (chatStore.getChat((result.body as { id: string }).id)!.messages[0] as { content: string }).content;
 		assert.match(content, /- \[spring\] Spring tides/);
-		assert.doesNotMatch(content, /Lesson excerpt/);
+		assert.doesNotMatch(content, /lesson-excerpt/);
 	});
 
 	it("answers 500 and leaves no session when the start fails after the session is made (error state)", () => {

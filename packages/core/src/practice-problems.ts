@@ -23,7 +23,7 @@ export const practiceProblemInputSchema = Type.Object({
 		Type.String({
 			description:
 				"The plan step this problem practices, from the session context's step list (slice L2). Include it in a " +
-				"session from lesson steps; omit it in other sessions. A step that is not in the list is rejected.",
+				"session from lesson steps (required with more than one step); omit it in other sessions. A step that is not in the list is rejected.",
 		}),
 	),
 	modelSolution: Type.String({

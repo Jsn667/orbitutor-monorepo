@@ -289,6 +289,7 @@ export {
 export {
 	parsePracticeStepsResponse,
 	ringText,
+	sessionsText,
 	type PracticeStepView,
 } from "@orbitutor/core/practice-steps";
 export type { StrengthLevel } from "@orbitutor/core/practice-ledger";

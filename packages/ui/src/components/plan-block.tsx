@@ -674,27 +674,25 @@ export function PlanPopup({ messages, chatId, chat, onClose }: { messages: reado
 	const dragRef = useRef<{ px: number; py: number; x: number; y: number; moved: boolean } | null>(null);
 	const startDrag = (e: React.PointerEvent<HTMLDivElement>) => {
 		if (e.button !== 0) return;
-		if ((e.target as HTMLElement).closest("button")) return;
+		if ((e.target as HTMLElement).closest("button:not([data-plan-step])")) return;
 		if (atFloor) return;
 		dragRef.current = { px: e.clientX, py: e.clientY, x: view.x, y: view.y, moved: false };
 		setPanning(true);
 		e.currentTarget.classList.add("cursor-grabbing");
-		e.currentTarget.setPointerCapture(e.pointerId);
 	};
 	const moveDrag = (e: React.PointerEvent<HTMLDivElement>) => {
 		const d = dragRef.current;
-		if (!d) return;
+		if (d && (e.buttons & 1) === 0) return endDrag(e); // the button went up outside the view
+		if (!d || (!d.moved && Math.hypot(e.clientX - d.px, e.clientY - d.py) < 4)) return; // under 4 px: a click on a step
+		if (!d.moved) e.currentTarget.setPointerCapture(e.pointerId);
 		d.moved = true;
 		setView((v) =>
 			v.zoom <= fitZoom + 1e-9 ? v : { ...v, x: d.x + (e.clientX - d.px), y: d.y + (e.clientY - d.py) },
 		);
 	};
 	const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
-		const d = dragRef.current;
-		if (d) {
-			dragRef.current = null;
-			if (d.moved) userAdjustedRef.current = true;
-		}
+		if (dragRef.current?.moved) userAdjustedRef.current = true;
+		dragRef.current = null;
 		setPanning(false);
 		e.currentTarget.classList.remove("cursor-grabbing");
 	};
@@ -727,8 +725,8 @@ export function PlanPopup({ messages, chatId, chat, onClose }: { messages: reado
 				if (e.target === e.currentTarget) onClose();
 			}}
 		>
-			<div className="mb-2 flex items-center gap-2">
-				<span className="text-sm font-medium">The plan</span>
+			<div className="relative mb-2 flex items-center gap-2">
+				<span className="shrink-0 text-sm font-medium">The plan</span>
 				<span className="text-xs text-muted-foreground">live — statuses derive from your check outcomes</span>
 				<PlanPracticeBar practice={practice} chat={chat} />
 				<Hint label="Close" binding="escape" side="left">

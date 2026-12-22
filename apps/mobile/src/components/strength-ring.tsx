@@ -36,6 +36,8 @@ export function StrengthRing({
 			testID={testID}
 		>
 			<Circle
+				// A new circle: react-native-svg keeps the dashes of a mounted one.
+				key={view.level === "new" ? "dashed" : "solid"}
 				r={RING_R}
 				fill="none"
 				stroke={view.level === "new" ? c.muted : c.line}

@@ -3,7 +3,7 @@
  * plan steps (src/components/step-card.tsx, src/lib/practice-start.ts,
  * docs/ISSUES.md L2 error states).
  */
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
 import { PlanSheet } from "@/components/plan-sheet";
 import { MacFetchContext } from "@/lib/connection-context";
@@ -80,11 +80,11 @@ async function showSheet(fetchImpl: typeof fetch, mode: ModeId = "macRemote") {
 	const onClose = jest.fn();
 	const onOpenSession = jest.fn();
 	const store = await flagStore(mode);
-	await render(
+	const sheet = (visible: boolean) => (
 		<FlagsProvider store={store}>
 			<MacFetchContext value={fetchImpl}>
 				<PlanSheet
-					visible
+					visible={visible}
 					steps={steps}
 					tree={tree}
 					id="chat_1"
@@ -92,9 +92,11 @@ async function showSheet(fetchImpl: typeof fetch, mode: ModeId = "macRemote") {
 					onOpenSession={onOpenSession}
 				/>
 			</MacFetchContext>
-		</FlagsProvider>,
+		</FlagsProvider>
 	);
-	return { onClose, onOpenSession };
+	await render(sheet(true));
+	const hide = async () => void (await screen.rerender(sheet(false)));
+	return { onClose, onOpenSession, hide };
 }
 
 beforeEach(() => clearLastKnownSteps());
@@ -210,7 +212,10 @@ describe("the step card", () => {
 	});
 
 	it("shows a clear message when the start fails (error state)", async () => {
-		const mac = computer({ status: 500, body: { error: "The practice could not start. Try again." } });
+		const mac = computer({
+			status: 500,
+			body: { error: "The practice could not start. Try again." },
+		});
 		await showSheet(mac.fetchImpl);
 		await screen.findByTestId("plan-step-ring-a");
 		await fireEvent.press(screen.getByTestId("plan-practice-topic"));
@@ -237,6 +242,60 @@ describe("the step card", () => {
 		expect(screen.getByTestId("step-card-offline")).toBeTruthy();
 		await fireEvent.press(screen.getByTestId("step-card-practice"));
 		expect(offline.posts).toEqual([]);
+	});
+
+	it("names the computer, not the step, on a first open with no connection (error state)", async () => {
+		await showSheet(computer("offline", "offline").fetchImpl);
+		await screen.findByTestId("plan-strength-error");
+		await fireEvent.press(screen.getByTestId("plan-step-a"));
+		expect(screen.getByTestId("step-card-offline")).toHaveTextContent(
+			/Practice needs your computer/,
+		);
+		expect(screen.queryByTestId("step-card-not-complete")).toBeNull();
+	});
+
+	it("shows the computer's own error when it answers but cannot read the data (error state)", async () => {
+		const broken: Answer = {
+			status: 500,
+			body: { error: "The practice data could not be read." },
+		};
+		await showSheet(computer({ status: 201, body: { id: "x" } }, broken).fetchImpl);
+		await screen.findByTestId("plan-strength-error");
+		await fireEvent.press(screen.getByTestId("plan-step-a"));
+		expect(screen.getByTestId("step-card-load-error")).toHaveTextContent(
+			"The computer could not read the practice data. Try again later.",
+		);
+		expect(screen.queryByTestId("step-card-not-complete")).toBeNull();
+		expect(screen.queryByTestId("step-card-offline")).toBeNull();
+	});
+
+	it("still practices from the last known data when only the read failed", async () => {
+		await showSheet(computer({ status: 201, body: { id: "x" } }).fetchImpl);
+		await screen.findByTestId("plan-step-ring-a");
+		screen.unmount();
+		const mac = computer({ status: 201, body: { id: "chat_p3" } }, { status: 500, body: {} });
+		const sheet = await showSheet(mac.fetchImpl);
+		await screen.findByTestId("plan-strength-error");
+		expect(screen.queryByTestId("plan-practice-offline")).toBeNull();
+		await fireEvent.press(screen.getByTestId("plan-practice-topic"));
+		await waitFor(() => expect(sheet.onOpenSession).toHaveBeenCalledWith("chat_p3"));
+	});
+
+	it("does not open the practice after the sheet closed during a slow start", async () => {
+		let answer!: (res: Response) => void;
+		const mac = computer({ status: 201, body: { id: "x" } });
+		const slow = (async (url: string, init?: RequestInit) =>
+			url === "/api/chats"
+				? new Promise<Response>((resolve) => (answer = resolve))
+				: mac.fetchImpl(url, init)) as unknown as typeof fetch;
+		const sheet = await showSheet(slow);
+		await screen.findByTestId("plan-step-ring-a");
+		await fireEvent.press(screen.getByTestId("plan-practice-topic"));
+		await sheet.hide();
+		await act(async () =>
+			answer(new Response(JSON.stringify({ id: "chat_late" }), { status: 201 })),
+		);
+		expect(sheet.onOpenSession).not.toHaveBeenCalled();
 	});
 
 	it("offers no practice for a lesson that runs on this phone", async () => {

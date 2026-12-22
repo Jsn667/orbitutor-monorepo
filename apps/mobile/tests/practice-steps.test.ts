@@ -130,6 +130,17 @@ describe("loadStepStrength", () => {
 		expect(again.updatedAt).toBe(now + 5000);
 	});
 
+	it("says that the lesson was deleted only for the lesson's own 404 (error state: deleted lesson)", async () => {
+		const read = async (fetchImpl: typeof fetch) =>
+			(await loadStepStrength(fetchImpl, "chat_1", now)).deleted === true;
+		expect(await read(answer({ error: "The lesson does not exist." }, 404))).toBe(true);
+		// An older computer has no such route: the lesson can still be there.
+		expect(await read(answer({ error: "Not found" }, 404))).toBe(false);
+		expect(await read(answer({ error: "The lesson does not exist." }, 500))).toBe(false);
+		expect(await read(offline)).toBe(false);
+		expect(await read(answer({ lessonChatId: "chat_1", steps: [step("a")] }))).toBe(false);
+	});
+
 	it("keeps the data of each lesson apart", async () => {
 		await loadStepStrength(answer({ lessonChatId: "chat_1", steps: [step("a")] }), "chat_1", now);
 		const other = await loadStepStrength(offline, "chat_2", now);

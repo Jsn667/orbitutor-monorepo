@@ -85,8 +85,12 @@ function CardBody({
 	const macFetch = useOptionalMacFetch();
 	const onPhone = useMode() === "onPhone";
 	const titleOf = (id: string) => tree?.nodes.find((n) => n.id === id)?.title ?? id;
-	const practice = usePracticeStart(onPhone ? null : macFetch, record.id, titleOf, (id) =>
-		router.push({ pathname: "/session/[id]", params: { id } }),
+	const practice = usePracticeStart(
+		onPhone ? null : macFetch,
+		record.id,
+		titleOf,
+		(id) => router.push({ pathname: "/session/[id]", params: { id } }),
+		true,
 	);
 	const { current, next } = card;
 	const step =

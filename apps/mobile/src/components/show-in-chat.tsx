@@ -104,7 +104,7 @@ export function useShowInChat(
 	};
 }
 
-/** A short line over the top of the transcript. */
+/** A short line between the transcript and the composer. */
 function ChatNotice({ text, onClose }: { text: string | null; onClose: () => void }) {
 	const c = usePalette();
 	if (text === null) return null;
@@ -130,10 +130,6 @@ function ChatNotice({ text, onClose }: { text: string | null; onClose: () => voi
 
 const styles = StyleSheet.create({
 	notice: {
-		position: "absolute",
-		top: SPACE.sm,
-		left: SPACE.lg,
-		right: SPACE.lg,
 		flexDirection: "row",
 		alignItems: "flex-start",
 		gap: SPACE.sm,

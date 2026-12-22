@@ -18,12 +18,19 @@ import { cn } from "#ui/lib/utils.ts";
 export interface GraphContextData {
 	propositions: { id: string; name: string; statement: string }[];
 	chains: string[];
+	/** The plan steps of a practice from steps (slice L2). */
+	steps?: { id: string; title: string }[];
 }
 
-export function GraphContextCard({ data }: { data: GraphContextData }) {
-	const [open, setOpen] = useState(false);
-	const { propositions = [], chains = [] } = data ?? {};
+export function GraphContextCard({ data, initialOpen = false }: { data: GraphContextData; initialOpen?: boolean }) {
+	const [open, setOpen] = useState(initialOpen);
+	const { propositions = [], chains = [], steps = [] } = data ?? {};
 	const noun = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+	const counts = [
+		steps.length > 0 && noun(steps.length, "step", "steps"),
+		(propositions.length > 0 || steps.length === 0) && noun(propositions.length, "proposition", "propositions"),
+		chains.length > 0 && noun(chains.length, "chain", "chains"),
+	].filter(Boolean);
 	return (
 		<div data-testid="graph-context-card" className="my-1">
 			<button
@@ -35,12 +42,14 @@ export function GraphContextCard({ data }: { data: GraphContextData }) {
 				<ChevronRightIcon aria-hidden="true" className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-90")} />
 				<span className="font-medium">Graph context</span>
 				<span className="min-w-0 flex-1 truncate">
-					{noun(propositions.length, "proposition", "propositions")}
-					{chains.length > 0 ? ` · ${noun(chains.length, "chain", "chains")}` : ""}
+					{counts.join(" · ")}
 				</span>
 			</button>
 			{open && (
 				<div data-testid="graph-context-body" className="mt-1 space-y-1 rounded-lg border border-dashed border-border/70 px-4 py-3 text-xs">
+					{steps.map((s) => (
+						<div key={s.id} data-testid={`graph-context-step-${s.id}`} className="font-medium text-foreground/80">{s.title}</div>
+					))}
 					{propositions.map((p) => (
 						<div key={p.id} data-testid={`graph-context-prop-${p.id}`} className="leading-relaxed">
 							<span className="font-medium text-foreground/80">{p.name}</span>

@@ -16,6 +16,7 @@
 
 import { Type, type Static } from "typebox";
 import { practiceProblemInputSchema } from "@orbitutor/core/practice-problems";
+import { practiceStepIdsOf, type PracticeSource } from "@orbitutor/core/practice-source";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { resolveTargetId } from "@orbitutor/core/chains";
 import { readTool } from "./read.ts";
@@ -33,7 +34,7 @@ import { healEncodedArguments, healToolRecord } from "./heal.ts";
 /** The record-reading context the gates need (the plan-tools idiom). */
 export interface PracticeToolContext {
 	chatId: string;
-	chatStore: { getChat(id: string): { messages: LhMessage[]; kind?: string; practiceSource?: { stepIds: string[]; maxProblems?: number } } | null };
+	chatStore: { getChat(id: string): { messages: LhMessage[]; kind?: string; practiceSource?: PracticeSource } | null };
 	/** The WHOLE-graph node list, read fresh per pose (owner round 9 — the
 	 *  mastery-trace contract): targets validate against every proposition,
 	 *  not just the session's picks, so pickless sessions and future
@@ -74,7 +75,7 @@ export function createPracticeGate(ctx: PracticeToolContext): PracticeGate {
 	const max = record?.practiceSource?.maxProblems;
 	return {
 		problemActive: record ? activeProblemOf(record.messages) !== null : false,
-		stepIds: record?.practiceSource?.stepIds ?? null,
+		stepIds: practiceStepIdsOf(record),
 		limit: record && max !== undefined ? { max, posed: problemCountOf(record.messages) } : null,
 	};
 }
@@ -140,7 +141,7 @@ export function admitPracticeProblem(gate: PracticeGate, input: { target?: strin
 		const steps = gate.stepIds ?? [];
 		if (steps.length === 0) return invalidInputResult(toolName, ["this session has no plan steps — omit step"]);
 		if (!steps.includes(input.step)) return invalidInputResult(toolName, [`step ${JSON.stringify(input.step)} is not a step of this session — use one of: ${steps.join(", ")}`]);
-	}
+	} else if ((gate.stepIds?.length ?? 0) > 1) return invalidInputResult(toolName, [`step is missing — this session practices more than one plan step; use one of: ${gate.stepIds!.join(", ")}`]);
 	if (graphNodes && input.target?.length) {
 		const list = graphNodes();
 		const unknown = input.target.filter(target => resolveTargetId(target, list) === null);

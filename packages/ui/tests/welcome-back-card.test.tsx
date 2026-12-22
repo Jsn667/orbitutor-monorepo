@@ -69,9 +69,11 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 
 describe("WelcomeBackCard", () => {
 	let posts: unknown[] = [];
-	let answer: () => Response = () => json({ id: "chat_w", title: "x" });
+	let deletes: string[] = [];
+	let answer: () => Response | Promise<Response> = () => json({ id: "chat_w", title: "x" });
 	const originalFetch = globalThis.fetch;
 	globalThis.fetch = (async (url: string, init?: RequestInit) => {
+		if (init?.method === "DELETE") { deletes.push(String(url)); return json({ ok: true }); }
 		if (String(url) !== "/api/chats") return json({ error: "no" }, 404);
 		posts.push(JSON.parse(String(init!.body)));
 		return answer();
@@ -82,6 +84,7 @@ describe("WelcomeBackCard", () => {
 	let router = testRouter();
 	beforeEach(() => {
 		posts = [];
+		deletes = [];
 		local.map.clear();
 		storageFails = false;
 		scrolls = 0;
@@ -235,6 +238,17 @@ describe("WelcomeBackCard", () => {
 		assert.deepEqual(router.pushes, ["/chat/chat_w"]);
 	});
 
+	it("does not open the warm-up when the learner closed the card during a slow start, and deletes it", async () => {
+		let send!: (res: Response) => void;
+		answer = () => new Promise<Response>((resolve) => { send = resolve; });
+		const host = await mount();
+		await click(host, "welcome-back-warm-up");
+		await click(host, "welcome-back-close");
+		await act(async () => send(json({ id: "chat_late" })));
+		assert.deepEqual(router.pushes, []);
+		assert.deepEqual(deletes, ["/api/chats/chat_late?mode=preserve-graph"]);
+	});
+
 	it("shows a clear message when a step left the plan (error state)", async () => {
 		answer = () => json({ error: "A step is no longer in the lesson plan. Open the plan again." }, 409);
 		const host = await mount();
@@ -271,7 +285,7 @@ describe("WelcomeBackCard", () => {
 		const host = await mount({ messages });
 		await click(host, "welcome-back-step-link");
 		assert.deepEqual([...transcript.querySelectorAll(".lh-source-highlight")].map((el) => el.id), ["message-m3"]);
-		assert.equal(find(host, "welcome-back-notice")!.textContent, "The first message of this step does not show in the chat. This is the nearest message.");
+		assert.equal(find(host, "welcome-back-notice")!.textContent, "The first message of this step is not in the chat history. This is the nearest message.");
 	});
 
 	it("shows the first step as the next one, with no warm-up, when no step started (error state)", async () => {

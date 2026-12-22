@@ -50,6 +50,11 @@ const STREAM_DROPPED = userMessage(
 	"The connection to the computer dropped before the turn ended. Try again.",
 );
 
+/** True for the texts that mean "the phone cannot use the computer now". */
+export function isConnectionError(message: UserMessage | null): boolean {
+	return message === NETWORK || message === MAC_NOT_READY || message === NOT_PAIRED;
+}
+
 const BY_STATUS: Record<number, UserMessage> = {
 	401: NOT_PAIRED,
 	403: DESKTOP_ONLY,

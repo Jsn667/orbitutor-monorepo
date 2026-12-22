@@ -11,6 +11,7 @@ import { HostDialog } from "../src/components/host-dialog.tsx";
 import { InteractionLayersProvider, useInteractionLayers, type InteractionLayersController } from "../src/components/interaction-layers.tsx";
 import { ServerEventsProvider } from "../src/components/server-events.tsx";
 import { installModalDom } from "./helpers/modal-dom.ts";
+import { TestRouter } from "./helpers/test-router.tsx";
 
 const dom = parseHTML("<html><body></body></html>");
 Object.assign(globalThis, { window: dom.window, document: dom.document, Element: dom.window.Element,
@@ -29,13 +30,13 @@ const directory = { organization: { version: 1, folders: [], placements: {} },
 	sources: [{ id: "note", kind: "notes", label: "A note", createdAt: "now" }] };
 async function mount(children: React.ReactNode) {
 	document.body.focus();
-	globalThis.fetch = async () => Response.json(directory);
+	globalThis.fetch = async (input) => String(input).includes("/api/models") ? new Response("{}", { status: 500 }) : Response.json(directory);
 	host = document.createElement("div"); document.body.append(host); root = createRoot(host);
-	await act(async () => { root!.render(<InteractionLayersProvider><Probe />
+	await act(async () => { root!.render(<TestRouter><InteractionLayersProvider><Probe />
 		<ServerEventsProvider connect={() => ({ close() {}, onOpen() {}, onEvent() {} })}>
 			<button data-testid="sidebar">Sidebar</button>{children}
 		</ServerEventsProvider>
-	</InteractionLayersProvider>); });
+	</InteractionLayersProvider></TestRouter>); });
 }
 afterEach(async () => {
 	await act(async () => { root?.unmount(); }); root = undefined;
@@ -68,9 +69,9 @@ for (const kind of ["chains", "diagram", "plan"] as const) {
 		assert.equal(frame.getAttribute("role"), kind === "chains" ? null : "region");
 		const sidebar = document.querySelector<HTMLElement>('[data-testid="sidebar"]')!;
 		assert.equal(controller.isElementEligible(sidebar), true);
-		assert.equal(sidebar.closest("[inert], [aria-hidden='true']"), null);
-		if (kind !== "chains") assert.equal(document.activeElement, document.body, "views introduce no modal initial-focus default");
-		sidebar.focus(); assert.equal(document.activeElement, sidebar, "no focus containment");
+		assert.ok(!sidebar.closest("[inert], [aria-hidden='true']"));
+		if (kind !== "chains") assert.ok(document.activeElement === document.body, "views introduce no modal initial-focus default");
+		sidebar.focus(); assert.ok(document.activeElement === sidebar, "no focus containment");
 		const event = await escape(sidebar);
 		assert.equal(event.defaultPrevented, true); assert.equal(closes, 1);
 	});

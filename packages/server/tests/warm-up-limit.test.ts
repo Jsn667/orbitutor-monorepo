@@ -15,10 +15,10 @@ const call = (id: string, name: string, args: unknown, isError = false): LhMessa
 	{ id: `r-${id}`, role: "toolResult", toolCallId: id, toolName: name, content: [], isError, timestamp: 2 },
 ] as unknown as LhMessage[];
 const done = (n: number, outcome = "solved") => [...call(`p${n}`, "problem", PROBLEM), ...call(`c${n}`, "conclude", { ...CONCLUDE, outcome })];
-const gateOf = (messages: LhMessage[], maxProblems?: number) =>
+const gateOf = (messages: LhMessage[], maxProblems?: number, stepIds = ["a"]) =>
 	createPracticeGate({
 		chatId: "c",
-		chatStore: { getChat: () => ({ messages, kind: "practice", practiceSource: { stepIds: ["a"], ...(maxProblems === undefined ? {} : { maxProblems }) } }) },
+		chatStore: { getChat: () => ({ messages, kind: "practice", practiceSource: { lessonChatId: "lesson", stepIds, ...(maxProblems === undefined ? {} : { maxProblems }) } }) },
 	});
 const pose = (gate: ReturnType<typeof gateOf>) => problemTool(gate).execute("x", PROBLEM as never);
 
@@ -66,6 +66,13 @@ describe("the problem tool with a limit", () => {
 		assert.equal((await pose(gate)).isError, undefined);
 		await concludeTool(gate).execute("y", CONCLUDE as never);
 		assert.equal((await pose(gate)).isError, true);
+	});
+	it("refuses a problem with no step in a warm-up on 2 steps, and does not count it", async () => {
+		const gate = gateOf([], 1, ["a", "b"]);
+		const refused = await pose(gate);
+		assert.equal(refused.isError, true);
+		assert.match((refused.details as { problems: string[] }).problems[0]!, /step is missing/);
+		assert.equal((await problemTool(gate).execute("x", { ...PROBLEM, step: "b" } as never)).isError, undefined);
 	});
 	it("has no limit in other sessions", async () => {
 		const many = Array.from({ length: 12 }, (_, i) => done(i)).flat();
