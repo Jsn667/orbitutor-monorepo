@@ -229,7 +229,7 @@ export function stepCompletions(tree: PlanTree, messages: readonly LhMessage[]):
 		if (seen.has(stepId)) continue;
 		seen.add(stepId);
 		const timestamp = (messages[runs[i + 1]!.messageIndex] as { timestamp?: unknown }).timestamp;
-		out.push({ stepId, at: typeof timestamp === "number" && Number.isFinite(timestamp) ? timestamp : null });
+		out.push({ stepId, at: Number.isFinite(timestamp) ? (timestamp as number) : null });
 	}
 	return out;
 }

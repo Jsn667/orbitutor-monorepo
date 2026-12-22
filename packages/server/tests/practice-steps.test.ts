@@ -33,6 +33,17 @@ describe("lessonStepViews", () => {
 		assert.deepEqual(lessonStepViews("lesson-1", null, states, T0), []);
 	});
 
+	it("shows nothing without a plan", () => {
+		const states = replayLedger([completed("a")]);
+		assert.deepEqual(lessonStepViews("lesson-1", null, states, T0), []);
+		assert.deepEqual(lessonStepViews("lesson-1", undefined, states, T0), []);
+	});
+
+	it("gives a null completion time for a step with a review only", () => {
+		const states = replayLedger([{ type: "review", lessonChatId: "lesson-1", stepId: "a", practiceChatId: "p", grade: "good", at: iso(T0) }]);
+		assert.equal(lessonStepViews("lesson-1", tree(["a"]), states, T0)[0]?.completedAt, null);
+	});
+
 	it("gives the level and the session count after practice", () => {
 		const states = replayLedger([
 			completed("a"),
@@ -56,6 +67,13 @@ describe("parsePracticeStepsResponse", () => {
 		assert.deepEqual(parsePracticeStepsResponse({ ...good, steps: [{ ...good.steps[0], completedAt: null }] })?.steps[0]?.completedAt, null);
 	});
 
+	it("accepts each level", () => {
+		for (const level of ["new", "weak", "okay", "strong"]) {
+			const body = { ...good, steps: [{ ...good.steps[0], level }] };
+			assert.deepEqual(parsePracticeStepsResponse(body), body);
+		}
+	});
+
 	it("refuses a body that is not valid (error state: a bad body)", () => {
 		assert.equal(parsePracticeStepsResponse(null), null);
 		assert.equal(parsePracticeStepsResponse({ steps: [] }), null);
@@ -72,7 +90,10 @@ describe("parsePracticeStepsResponse", () => {
 			{ ...step, completedAt: "x" },
 			{ ...step, sessions: -1 },
 			{ ...step, sessions: 1.5 },
+			{ ...step, stepId: 3 },
+			{ ...step, dueAt: T0 },
 			"x",
+			null,
 		];
 		const parsed = parsePracticeStepsResponse({ lessonChatId: "lesson-1", steps: [...bad, step] });
 		assert.deepEqual(parsed?.steps, [step]);

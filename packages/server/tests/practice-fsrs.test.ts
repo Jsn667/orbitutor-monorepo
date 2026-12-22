@@ -50,6 +50,11 @@ const REFERENCE: Record<string, Step[]> = {
 		{ grade: 3, t: 0, stability: 2.3065, difficulty: 2.11810397, interval: 2 },
 		{ grade: 3, t: 30, stability: 37.42063886, difficulty: 2.11121424, interval: 37 },
 	],
+	hardRecall: [
+		{ grade: 3, t: 0, stability: 2.3065, difficulty: 2.11810397, interval: 2 },
+		{ grade: 2, t: 3, stability: 9.23487052, difficulty: 4.75285849, interval: 9 },
+		{ grade: 3, t: 4, stability: 20.42061136, difficulty: 4.743334, interval: 20 },
+	],
 };
 
 const close = (actual: number, expected: number, what: string) =>

@@ -73,8 +73,17 @@ describe("parsePracticeEvent", () => {
 			{ type: "backfill", version: 2, at: iso(T0) },
 			{ type: "backfill", version: 1 },
 			{ type: "other", at: iso(T0) },
+			{ type: "other", lessonChatId: "l", stepId: "s", practiceChatId: "p", grade: "good", at: iso(T0) },
+			{ type: "completed", lessonChatId: "l", stepId: "s", at: T0 },
 		];
 		for (const value of bad) assert.equal(parsePracticeEvent(value), null, JSON.stringify(value));
+	});
+
+	it("accepts each grade", () => {
+		for (const grade of ["again", "hard", "good"] as const) {
+			const event = review("a", grade, T0);
+			assert.deepEqual(parsePracticeEvent(JSON.parse(serializePracticeEvent(event))), event);
+		}
 	});
 
 	it("keeps only the known fields", () => {
@@ -105,6 +114,11 @@ describe("parseLedgerText (error state: broken lines)", () => {
 	it("counts a valid JSON line that is not an event as broken", () => {
 		const text = [serializePracticeEvent(completed("c", T0)), "42", "null", "[]"].join("\n");
 		assert.deepEqual(parseLedgerText(text), { events: [completed("c", T0)], brokenLines: 3 });
+	});
+
+	it("skips lines with only white space and does not count them", () => {
+		const text = `${serializePracticeEvent(completed("a", T0))}\n  \n\t\n`;
+		assert.deepEqual(parseLedgerText(text), { events: [completed("a", T0)], brokenLines: 0 });
 	});
 
 	it("reads a last line with no line end (a cut write)", () => {
@@ -170,6 +184,20 @@ describe("replayLedger", () => {
 		assert.deepEqual(shuffled, inOrder);
 	});
 
+	it("keeps the line order for events with the same time", () => {
+		const state = (events: PracticeEvent[]) => replayLedger(events).get(stepKey("lesson-1", "a"))!.memory;
+		const againThenGood = state([review("a", "again", T0), review("a", "good", T0, "p2")]);
+		const goodThenAgain = state([review("a", "good", T0), review("a", "again", T0, "p2")]);
+		assert.notDeepEqual(againThenGood, goodThenAgain);
+		assert.deepEqual(state([review("a", "again", T0), review("a", "good", T0, "p2"), completed("a", T0)]), againThenGood);
+	});
+
+	it("keeps the review due date when a completion comes after a review (backfill)", () => {
+		const state = replayLedger([review("a", "good", T0), completed("a", T0 + DAY_MS)]).get(stepKey("lesson-1", "a"))!;
+		assert.equal(state.completedAt, T0 + DAY_MS);
+		assert.equal(state.dueAt, T0 + 2 * DAY_MS);
+	});
+
 	it("starts a step from a review when no completion exists", () => {
 		const state = replayLedger([review("a", "good", T0)]).get(stepKey("lesson-1", "a"))!;
 		assert.equal(state.completedAt, null);
@@ -192,6 +220,11 @@ describe("strengthLevel (PLAN.md 4.5)", () => {
 	it("is New with no practice, also long after the due date", () => {
 		assert.equal(strengthLevel(base, T0), "new");
 		assert.equal(strengthLevel(base, T0 + 100 * DAY_MS), "new");
+	});
+
+	it("is New when the memory or the last review time is missing", () => {
+		assert.equal(strengthLevel({ ...base, memory: null, lastReviewAt: T0 }, T0), "new");
+		assert.equal(strengthLevel({ ...base, memory: { stability: 30, difficulty: 5 }, lastReviewAt: null }, T0), "new");
 	});
 
 	it("is Okay right after a first Good, Weak much later", () => {
@@ -292,5 +325,12 @@ describe("stepCompletions (PLAN.md 4.2)", () => {
 	it("gives null when the message has no time", () => {
 		const noTime = { ...quizAt("b", 0), timestamp: undefined } as unknown as LhMessage;
 		assert.deepEqual(stepCompletions(plan(["a", "b"]), [quizAt("a", T0), noTime]), [{ stepId: "a", at: null }]);
+	});
+
+	it("gives null when the message time is not a finite number", () => {
+		for (const timestamp of [String(T0), Number.NaN, Number.POSITIVE_INFINITY]) {
+			const badTime = { ...quizAt("b", 0), timestamp } as unknown as LhMessage;
+			assert.deepEqual(stepCompletions(plan(["a", "b"]), [quizAt("a", T0), badTime]), [{ stepId: "a", at: null }]);
+		}
 	});
 });
