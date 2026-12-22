@@ -60,6 +60,8 @@ afterEach(async () => {
 	document.body.innerHTML = "";
 });
 
+/** Check a missing part with `assert.ok(!find(id))`, never `assert.equal(find(id), null)`:
+ *  when that fails, node prints the whole DOM and React tree and uses all memory. */
 const find = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
 const settle = () => act(async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0)); });
 const starts = () => calls.filter((c) => c.url === "/api/chats");
@@ -91,7 +93,7 @@ it("opens the setup and no session without model access (error state)", async ()
 	await openStep();
 	assert.deepEqual(router.pushes, []);
 	assert.ok(find("setup-close"), "the setup dialog is open");
-	assert.equal(find("due-practice-error"), null);
+	assert.ok(!find("due-practice-error"));
 });
 
 it("says that the step left the plan and reads the list again (error state)", async () => {
@@ -100,7 +102,7 @@ it("says that the step left the plan and reads the list again (error state)", as
 	steps = [];
 	await openStep();
 	assert.deepEqual(router.pushes, []);
-	assert.equal(find("due-step"), null, "the old row is gone");
+	assert.ok(!find("due-step"), "the old row is gone");
 	assert.equal(find("due-practice-error")!.textContent, "A step is no longer in the lesson plan. Open the plan again.");
 	assert.equal(calls.filter((c) => c.url === "/api/practice/due").length, 2);
 });

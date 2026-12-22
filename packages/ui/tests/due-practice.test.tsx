@@ -63,6 +63,8 @@ async function mount(node = <><Home /><DuePracticeSidebarEntry /></>) {
 	await act(async () => root!.render(<TestRouter router={{ ...testRouter().router, push: (p) => void pushed.push(p) }}><ServerEventsProvider connect={connect}>{node}</ServerEventsProvider></TestRouter>));
 	await settle();
 }
+/** Check a missing part with `assert.ok(!find(id))`, never `assert.equal(find(id), null)`:
+ *  when that fails, node prints the whole DOM and React tree and uses all memory. */
 const find = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
 const texts = (id: string) => [...document.querySelectorAll(`[data-testid="${id}"]`)].map((n) => n.textContent);
 async function press(node: HTMLElement) {
@@ -113,8 +115,8 @@ describe("due practice", () => {
 	it("shows nothing when no step is due today", async () => {
 		answers = [[step("c", 1)]];
 		await mount();
-		assert.equal(find("due-practice"), null);
-		assert.equal(find("sidebar-due-practice"), null);
+		assert.ok(!find("due-practice"));
+		assert.ok(!find("sidebar-due-practice"));
 	});
 
 	it("reads again when a turn settles: a practiced step leaves both parts", async () => {
@@ -123,8 +125,8 @@ describe("due practice", () => {
 		assert.ok(find("due-practice"));
 		await event("turn-settled");
 		assert.equal(urls.length, 2, "one read for both parts");
-		assert.equal(find("due-practice"), null);
-		assert.equal(find("sidebar-due-practice"), null);
+		assert.ok(!find("due-practice"));
+		assert.ok(!find("sidebar-due-practice"));
 	});
 
 	it("reads again when the session list changes (error state: a deleted lesson)", async () => {
@@ -152,9 +154,9 @@ describe("due practice", () => {
 			answers = [bad, [step("a", -2)]];
 			await mount();
 			assert.equal(find("due-practice-read-error")!.textContent, "The due practice could not be read.");
-			assert.equal(find("sidebar-due-practice"), null);
+			assert.ok(!find("sidebar-due-practice"));
 			await press(find("due-practice-retry")!);
-			assert.equal(find("due-practice-read-error"), null);
+			assert.ok(!find("due-practice-read-error"));
 			assert.deepEqual(texts("due-step-title"), ["Step a"]);
 			await act(async () => root!.unmount());
 			host!.remove();
@@ -189,7 +191,7 @@ describe("due practice", () => {
 		await mount();
 		await press(find("due-practice-toggle")!);
 		assert.equal(find("due-practice-toggle")!.getAttribute("aria-expanded"), "false");
-		assert.equal(find("due-step"), null);
+		assert.ok(!find("due-step"));
 		assert.equal(find("due-practice-count")!.textContent, "1");
 	});
 
