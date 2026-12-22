@@ -22,7 +22,7 @@ import { derivedNodeStatus, derivePlanStatuses } from "@orbitutor/core";
 import { Hint } from "#ui/components/ui/hint.tsx";
 import { useAppearance } from "#ui/components/settings/appearance.tsx";
 import { InteractionLayerOwner, useInteractionLayer } from "./interaction-layers";
-import { StrengthNotice, StrengthRings, usePlanStrength } from "#ui/components/plan-strength.tsx";
+import { PlanPracticeBar, PlanStepLayer, usePlanPractice } from "#ui/components/plan-practice.tsx";
 
 /**
  * PLAN BLOCKS — the plan lives in the chat (wave 4): persisted
@@ -597,7 +597,7 @@ export function PlanPopup({ messages, chatId, onClose }: { messages: readonly Po
 		[tree, messages],
 	);
 	const statusOf = (id: string): PlanNodeStatus => (statuses ? derivedNodeStatus(statuses, id) : "upcoming");
-	const strength = usePlanStrength(chatId); // slice L1: the ring of each complete step
+	const practice = usePlanPractice(chatId, tree); // slices L1, L2: the rings, the step card and practice
 	const rootRef = useRef<HTMLDivElement>(null);
 	const layer = useInteractionLayer({
 		kind: "view", enabled: true, rootRef,
@@ -730,7 +730,7 @@ export function PlanPopup({ messages, chatId, onClose }: { messages: readonly Po
 			<div className="mb-2 flex items-center gap-2">
 				<span className="text-sm font-medium">The plan</span>
 				<span className="text-xs text-muted-foreground">live — statuses derive from your check outcomes</span>
-				<StrengthNotice strength={strength} />
+				<PlanPracticeBar practice={practice} />
 				<Hint label="Close" binding="escape" side="left">
 <button
 					type="button"
@@ -782,7 +782,7 @@ export function PlanPopup({ messages, chatId, onClose }: { messages: readonly Po
 								pad={POPUP_PAD}
 								naturalSize
 							/>
-							<StrengthRings strength={strength} layout={plan.layout} nodes={tree.nodes} pad={POPUP_PAD} />
+							<PlanStepLayer practice={practice} layout={plan.layout} nodes={tree.nodes} pad={POPUP_PAD} />
 						</div>
 						<PlanLayoutProbe probe={plan.probe} />
 						<div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between p-2">

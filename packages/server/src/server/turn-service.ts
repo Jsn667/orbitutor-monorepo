@@ -25,6 +25,7 @@ import { planBlocksFor } from "@orbitutor/core/plan-blocks";
 import { coverageOf } from "@orbitutor/core/coverage";
 import type { ChatStore, GraphStore, PracticeReviewStore } from "@orbitutor/core/ports";
 import { recordStepCompletions } from "./practice.ts";
+import { recordPracticeReviews } from "./practice-start.ts";
 import type { ExtractionPipeline } from "../agent/subagents/extraction.ts";
 import { ModelsNotConfiguredError, ProviderKeyMissingError } from "@orbitutor/core/settings";
 
@@ -58,6 +59,9 @@ export class TurnPersistenceError extends Error {
  *   plan step writes its `completed` event to `practiceStore`. A ledger
  *   failure is logged and never fails the turn; the next turn writes the
  *   missing events (recordStepCompletions is idempotent).
+ * - Practice (slice L2): after the save, a practice turn from plan steps
+ *   writes the `review` events of its concluded problems, with the same
+ *   error rule (recordPracticeReviews is idempotent).
  *
  * Returns the stamped new messages (usage provenance reads them). Throws
  * TurnPersistenceError on failure so the runner can report it before DONE.
@@ -105,6 +109,13 @@ export function persistTurn(
 			recordStepCompletions(practiceStore, chatId, record.tree, messages);
 		} catch (err) {
 			console.error(`[practice] [chat ${chatId}] completed events not written:`, err);
+		}
+	}
+	if (practiceStore && record.kind === "practice" && record.practiceSource) {
+		try {
+			recordPracticeReviews(practiceStore, chatId, record.practiceSource, messages);
+		} catch (err) {
+			console.error(`[practice] [chat ${chatId}] review events not written:`, err);
 		}
 	}
 	return saved.stamped;

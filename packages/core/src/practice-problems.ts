@@ -19,6 +19,13 @@ export const practiceProblemInputSchema = Type.Object({
 				"Names are normalized to ids at the seam; an unknown proposition is rejected.",
 		}),
 	),
+	step: Type.Optional(
+		Type.String({
+			description:
+				"The plan step this problem practices, from the session context's step list (slice L2). Include it in a " +
+				"session from lesson steps; omit it in other sessions. A step that is not in the list is rejected.",
+		}),
+	),
 	modelSolution: Type.String({
 		description: "REQUIRED — the full solution, moves in order, committed BEFORE the learner sees the problem. This IS the reveal — conclude shows it verbatim; never re-author it.",
 	}),

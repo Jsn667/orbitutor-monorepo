@@ -10,6 +10,7 @@ import type { LhMessage } from "../native-messages.ts";
 import type { Phase3 } from "../phases.ts";
 import type { PlanNodeStatus, PlanTree } from "./plan.ts";
 import type { EmissionStats } from "./graph.ts";
+import type { PracticeSource } from "../practice-source.ts";
 
 // ─── Chat records (the session store's on-disk format) ───────────────────────
 
@@ -31,6 +32,9 @@ export interface ChatRecord {
 	imageSnapshots?: Record<string, ImageSnapshot>;
 	/** The session's kind; an absent field reads as teach. */
 	kind?: ChatKind;
+	/** A practice session from plan steps (slice L2): the lesson and its
+	 *  steps. Absent on teach sessions and on free practice. */
+	practiceSource?: PracticeSource;
 	/** The session's plan tree, written by the native plan tools. */
 	tree?: PlanTree;
 	/** Append-only usage log, separate from message history: one entry per billed
