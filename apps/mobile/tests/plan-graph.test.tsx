@@ -3,10 +3,15 @@
  * block in the transcript, the graph with statuses in the Plan sheet, the
  * scale for the phone width, and error state 14.
  */
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import * as ReactNative from "react-native";
 import { Text } from "react-native";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
+import {
+	GestureHandlerRootView,
+	usePanGesture,
+	usePinchGesture,
+	useTapGesture,
+} from "react-native-gesture-handler";
 
 import { PlanBlock, PlanGraph, PlanSheetGraph } from "@/components/plan-graph";
 import { PlanSheet } from "@/components/plan-sheet";
@@ -26,6 +31,17 @@ import {
 	type PlanGraphData,
 } from "@/lib/plan-graph";
 import { GLOW_REACH, GRAPH_PAD, LINE_H, type PlanTree } from "@/lib/shared";
+
+// The gesture tests read the config of the latest render.
+jest.mock("react-native-gesture-handler", () => {
+	const actual = jest.requireActual("react-native-gesture-handler");
+	return {
+		...actual,
+		usePanGesture: jest.fn((config) => actual.usePanGesture(config)),
+		usePinchGesture: jest.fn((config) => actual.usePinchGesture(config)),
+		useTapGesture: jest.fn((config) => actual.useTapGesture(config)),
+	};
+});
 
 // Error state 14: a test can make the shared layout throw.
 let mockLayoutThrows = false;
@@ -495,5 +511,80 @@ describe("the Plan sheet graph opens at the fit of the whole graph", () => {
 		expect(p.minX + p.vbWidth).toBeGreaterThanOrEqual(data.view.x + data.view.w - 0.01);
 		expect(p.minY + p.vbHeight).toBeGreaterThanOrEqual(data.view.y + data.view.h - 0.01);
 		expect(screen.getByText("Pinch or double-tap to zoom. Drag to move.")).toBeTruthy();
+	});
+
+	describe("the gestures", () => {
+		const sheet = (t: PlanTree) => (
+			<GestureHandlerRootView>
+				<PlanSheetGraph tree={t} statuses={new Map()} />
+			</GestureHandlerRootView>
+		);
+		const shown = () => {
+			const p = screen.getByTestId("plan-graph-svg").props as Record<string, number>;
+			return { x: p.minX, y: p.minY, w: p.vbWidth, h: p.vbHeight };
+		};
+		// The latest config of a gesture hook, with only the parts that the tests use.
+		type Handlers = Record<
+			"onBegin" | "onUpdate" | "onFinalize" | "onActivate",
+			(e: object) => void
+		>;
+		const latest = (hook: unknown) =>
+			(hook as jest.Mock).mock.calls.at(-1)![0] as Handlers & Record<string, unknown>;
+		const doubleTap = () => act(async () => latest(useTapGesture).onActivate({ x: 100, y: 100 }));
+		const pinch = (scale: number) =>
+			act(async () => {
+				const g = latest(usePinchGesture);
+				g.onBegin({});
+				g.onUpdate({ scale, focalX: 100, focalY: 100 });
+				g.onFinalize({});
+			});
+
+		it("a double-tap zooms in, and the next one shows the whole graph again", async () => {
+			await render(sheet(fan(5)));
+			await layout("plan-graph", 295);
+			const fit = shown();
+			expect(latest(useTapGesture).numberOfTaps).toBe(2);
+			await doubleTap();
+			expect(shown().w).toBeCloseTo(fit.w / 2.5);
+			await doubleTap();
+			expect(shown()).toEqual(fit);
+		});
+
+		it("a pinch zooms to the reading size at most and to the fit at least", async () => {
+			await render(sheet(fan(13)));
+			await layout("plan-graph", 295);
+			const fit = shown();
+			expect(latest(usePanGesture).enabled).toBe(false);
+			await pinch(1000);
+			expect(295 / shown().w).toBeCloseTo(MAX_SCALE);
+			expect(fit.w / shown().w).toBeGreaterThan(MAX_ZOOM);
+			// Zoomed in, one finger moves the graph and keeps the zoom.
+			const before = shown();
+			expect(latest(usePanGesture).enabled).toBe(true);
+			await act(async () => {
+				const g = latest(usePanGesture);
+				g.onBegin({});
+				g.onUpdate({ translationX: -20, translationY: 0 });
+				g.onFinalize({});
+			});
+			expect(shown().w).toBeCloseTo(before.w);
+			expect(shown().x).toBeCloseTo(before.x + 20 / MAX_SCALE);
+			await pinch(0.0001);
+			expect(shown().w).toBeCloseTo(fit.w);
+		});
+
+		it("shows the whole new plan when the plan changes after a zoom out", async () => {
+			const view = await render(sheet(chain(3)));
+			await layout("plan-graph", 295);
+			await doubleTap();
+			await doubleTap();
+			await view.rerender(sheet(fan(5)));
+			const data = graph(fan(5), GLOW_REACH);
+			const w = shown();
+			expect(w.x).toBeLessThanOrEqual(data.view.x + 0.01);
+			expect(w.y).toBeLessThanOrEqual(data.view.y + 0.01);
+			expect(w.x + w.w).toBeGreaterThanOrEqual(data.view.x + data.view.w - 0.01);
+			expect(w.y + w.h).toBeGreaterThanOrEqual(data.view.y + data.view.h - 0.01);
+		});
 	});
 });

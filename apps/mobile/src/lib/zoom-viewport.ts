@@ -122,8 +122,7 @@ export function doubleTapViewport(
 	base: number,
 	vp: GraphViewport,
 	at: { x: number; y: number },
-	maxZoom: number = MAX_ZOOM,
 ): GraphViewport {
 	if (vp.zoom > 1.01) return fitViewport(view, frame, base);
-	return pinchViewport(view, frame, base, vp, DOUBLE_TAP_ZOOM / vp.zoom, at, at, maxZoom);
+	return pinchViewport(view, frame, base, vp, DOUBLE_TAP_ZOOM / vp.zoom, at);
 }

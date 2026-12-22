@@ -40,6 +40,7 @@ import {
 	NODE_FONT,
 	SHEET_GRAPH_MAX_H,
 	canPan,
+	clampViewport,
 	doubleTapViewport,
 	fitViewport,
 	fitScale,
@@ -373,7 +374,7 @@ function createGraphGesture(
 		/** Zoom in around the tap, or back to the fit when zoomed in. */
 		doubleTap: (e: { x: number; y: number }) => {
 			if (!live?.current) return;
-			setVp(doubleTapViewport(live.view, live.frame, live.base, live.current, e, live.maxZoom));
+			setVp(doubleTapViewport(live.view, live.frame, live.base, live.current, e));
 		},
 	};
 }
@@ -400,7 +401,11 @@ export function PlanSheetGraph({
 	const { base, frame, maxZoom } = data
 		? sheetGraphFit(data.view, width, SHEET_GRAPH_MAX_H)
 		: sheetGraphFit({ w: 0, h: 0 }, 0, SHEET_GRAPH_MAX_H);
-	const current = data && width > 0 ? (vp ?? fitViewport(data.view, frame, base)) : null;
+	// The clamp keeps a stored viewport right when the plan or the width changes.
+	const current =
+		data && width > 0
+			? clampViewport(data.view, frame, base, vp ?? fitViewport(data.view, frame, base), maxZoom)
+			: null;
 	useLayoutEffect(() => {
 		g.sync(data ? { view: data.view, frame, base, maxZoom, current } : null);
 	});
