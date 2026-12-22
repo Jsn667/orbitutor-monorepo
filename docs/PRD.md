@@ -8,11 +8,11 @@ Updated 2026-12-21, after the agent setup.
 
 ### Done
 
-| Branch (local, not pushed)             | What                                                                                                                |
+| Branch                                 | What                                                                                                                |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `feat/desktop-windows-pairing` (local) | Pair an iPhone on Windows and Linux (ported from the old desktop fork, `def68242`). 159 related desktop tests pass. |
 | `feat/agent-setup` (pushed, no PR yet) | Threat model, `security-auditor` agent, read-only Bash hook (112 tests), ADR 0001 (who can read learner keys).      |
-| `chore/agent-setup`                    | This PRD, the worktree, port and sandbox rules, the CI gate job, the quality checks and the project agents.         |
+| `feat/agent-setup` (same branch)       | This PRD, the worktree, port and sandbox rules, the CI gate job, the quality checks and the project agents.         |
 
 ### In progress: move from the two old repos into this monorepo
 
