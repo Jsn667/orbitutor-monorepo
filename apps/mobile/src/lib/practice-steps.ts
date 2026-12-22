@@ -72,10 +72,14 @@ export async function loadStepStrength(
 	}
 }
 
-/** "Last updated 10:42." in the phone's time format. */
-export function lastUpdatedText(updatedAt: number): string {
-	const time = new Date(updatedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-	return `Last updated ${time}.`;
+/** "Last updated 10:42." in the phone's time format, with the date
+ *  ("Last updated Dec 1, 10:42.") when the read was not on the day of `now`. */
+export function lastUpdatedText(updatedAt: number, now: number = updatedAt): string {
+	const read = new Date(updatedAt);
+	const time = read.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+	if (read.toDateString() === new Date(now).toDateString()) return `Last updated ${time}.`;
+	const date = read.toLocaleDateString([], { month: "short", day: "numeric" });
+	return `Last updated ${date}, ${time}.`;
 }
 
 /** The step strengths of the lesson while the Plan sheet is open. Reads each

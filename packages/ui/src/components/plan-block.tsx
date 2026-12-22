@@ -636,7 +636,9 @@ export function PlanPopup({ messages, chatId, onClose }: { messages: readonly Po
 	// top-left zoom:1 state (owner, plan-graph round 4).
 	const [settled, setSettled] = useState(false);
 
-	useEffect(() => { if (atFloor) userAdjustedRef.current = false; }, [atFloor]);
+	useEffect(() => {
+		if (atFloor) userAdjustedRef.current = false;
+	}, [atFloor]);
 	useEffect(() => {
 		if (userAdjustedRef.current || !size.w || !size.h) return;
 		setView(fitGraphView(box, size, fitZoom));

@@ -142,7 +142,7 @@ function StrengthNotice({ strength }: { strength: StepStrength | null }) {
 			<ErrorText testID="plan-strength-error">{strength.error}</ErrorText>
 			{strength.updatedAt !== null ? (
 				<Text style={[styles.summary, { color: c.muted }]} testID="plan-strength-updated">
-					{lastUpdatedText(strength.updatedAt)}
+					{lastUpdatedText(strength.updatedAt, strength.checkedAt)}
 				</Text>
 			) : null}
 		</View>

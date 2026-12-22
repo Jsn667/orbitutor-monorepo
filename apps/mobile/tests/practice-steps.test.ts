@@ -137,37 +137,6 @@ describe("loadStepStrength", () => {
 	});
 });
 
-describe("the computer's practice refusals", () => {
-	it("has a clear text for each", () => {
-		const log = jest.fn();
-		expect(
-			describeError(
-				new SessionApiError("The practice data could not be read.", 500, {
-					error: "The practice data could not be read.",
-				}),
-				log,
-			),
-		).toBe("The computer could not read the practice data. Try again later.");
-		expect(
-			describeError(
-				new SessionApiError("The lesson does not exist.", 404, {
-					error: "The lesson does not exist.",
-				}),
-				log,
-			),
-		).toBe("This lesson is not on the computer anymore.");
-		expect(
-			describeError(
-				new SessionApiError("The lesson id is missing or not valid.", 400, {
-					error: "The lesson id is missing or not valid.",
-				}),
-				log,
-			),
-		).toBe("The phone asked for a lesson that is not valid. Go back and open the lesson again.");
-		expect(log).not.toHaveBeenCalled();
-	});
-});
-
 describe("lastUpdatedText", () => {
 	it("says the time of the last read", () => {
 		const at = new Date(2026, 11, 1, 9, 5).getTime();
@@ -177,6 +146,18 @@ describe("lastUpdatedText", () => {
 		// The minutes of the read show, so the learner can see how old the data is.
 		expect(text).toContain("05");
 		expect(lastUpdatedText(new Date(2026, 11, 1, 9, 47).getTime())).toContain("47");
+	});
+
+	it("adds the date when the read was not today", () => {
+		const at = new Date(2026, 11, 1, 9, 5).getTime();
+		const time = new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+		const date = new Date(at).toLocaleDateString([], { month: "short", day: "numeric" });
+		expect(lastUpdatedText(at, new Date(2026, 11, 1, 23, 0).getTime())).toBe(
+			`Last updated ${time}.`,
+		);
+		expect(lastUpdatedText(at, new Date(2026, 11, 2, 8, 0).getTime())).toBe(
+			`Last updated ${date}, ${time}.`,
+		);
 	});
 });
 

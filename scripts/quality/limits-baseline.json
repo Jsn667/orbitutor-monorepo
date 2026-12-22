@@ -38,7 +38,7 @@
 		"packages/ui/src/components/dictation.tsx": 867,
 		"packages/ui/src/components/graph-canvas.ts": 1348,
 		"packages/ui/src/components/graph-view.tsx": 1651,
-		"packages/ui/src/components/plan-block.tsx": 832,
+		"packages/ui/src/components/plan-block.tsx": 834,
 		"packages/ui/src/components/plugin-manager.ts": 668,
 		"packages/ui/src/components/question-dock.tsx": 1173,
 		"packages/ui/src/components/question-layout.ts": 661,
