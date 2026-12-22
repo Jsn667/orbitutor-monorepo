@@ -140,7 +140,7 @@ Error states (each has a test):
 | Body not valid | The phone asks for an update of the computer; the desktop and the web app show the read error. |
 | No model access when opened | The setup dialog (desktop, web) or the setup message (phone); no session is made. |
 
-State (2026-12-22): built on `feat/l3-due-list`, on top of L2. Tester, security audit (no findings at `265b6408`) and review done; the review findings are fixed. L4, L5 and PR #48 are merged into this branch. The real desktop server (Chrome) is checked. The check found that the sidebar count stopped after the learner left the home screen: fixed, with a test and a second check. Open: the phone check on the Simulator, and CI. Not checked: the Electron window and the web app.
+State (2026-12-22): built on `feat/l3-due-list`, on top of L2. Tester, security audit (no findings at `265b6408`, and none for the later changes up to `10788195`) and review done; the review findings are fixed. L4, L5 and PR #48 are merged into this branch. The real desktop server (Chrome) is checked. The check found that the sidebar count stopped after the learner left the home screen: fixed, with a test and a second check. The iPhone 17 Simulator is checked: the list and its order, a practice from a row, the step that leaves the list, the practice of 5 steps, the warm-up, the return from the background, the state with no connection, and a phone that forgot its computer. Not checked: the Electron window and the web app.
 
 Mutation run (`practice-due.ts`, and the parser lines 57 to 92 of `practice-steps.ts`): 174 of 179 mutants killed (97.21 %). After the run, a new test kills one more (`lessonOf` without the kind). The last 4 cannot change a result:
 
