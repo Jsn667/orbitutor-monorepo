@@ -117,6 +117,28 @@ Done when: a step that is due today shows in all three apps, and it leaves the l
 
 **Show in chat** on the step card closes the plan view and scrolls the lesson to the first message of the step span (desktop, web and phone, with the phone's existing message param).
 
+State: built on branch `feat/l4-show-in-chat`, tested and reviewed. Open: the mutation run of `step-chat-target.ts`, the check in the real apps (desktop and Simulator) and the PR against `feat/learning`, after L2 is merged there.
+
+How it works:
+
+- `packages/core/src/step-chat-target.ts` finds the message. It uses `stepSpan` of slice L2. A message starts at its first text, or at its first answered question when it has no text. When the first message of the span is not in the chat history, a message of the span wins over a closer message of another step.
+- Desktop and web: the plan view closes, the transcript scrolls to the message and highlights it for 2 seconds. The URL does not change, so a second click on the same step works.
+- Phone: the plan sheet closes, and the open session draws the page that starts at the message. The issue asked for the message param of the route. The code does not use it, because the param works only when the session opens. A new open of the session loses the text in the composer.
+- The knowledge graph links now also open at a question with no text.
+
+Error states (each has a message and a test):
+
+| Error state | What the learner sees | Tests |
+| --- | --- | --- |
+| The step has no teach call, or no message shows | The card says "The chat history has no message about this step yet." No button. | `step-chat-target`, `show-in-chat` (ui), `app-show-in-chat` |
+| The first message of the step is not in the chat history (for example an open question, which shows in the dock) | The nearest message, and "The first message of this step is not in the chat history. This is the nearest message." | `step-chat-target`, `show-in-chat` (ui), `app-show-in-chat` |
+| Phone: the message is in the record but not drawn | The phone draws its page. No message is necessary. | `app-show-in-chat`, `transcript-window` |
+| The transcript cannot find the message | "The chat could not go to this step. Try again." | `show-in-chat` (ui and phone) |
+| The lesson was deleted before the plan view opened | The card says "This lesson was deleted. Its chat cannot open." No button. | `show-in-chat` (ui), `app-show-in-chat`, `practice-steps` |
+| Phone: no connection | The jump works, because the phone has the whole record. | `app-show-in-chat` |
+
+Limit: the card knows about a deleted lesson from the read of the step strengths. A lesson that is deleted while the plan view is open still jumps in the chat that is on the screen.
+
 ### L5. Welcome back card
 
 The card at the top of a lesson after a gap of 2 or more days, with the last step, the next step, links and **Warm me up** (at most 3 problems on the last 1 to 3 steps). No model call for the card.
