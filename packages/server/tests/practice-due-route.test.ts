@@ -4,6 +4,7 @@
  */
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { after, afterEach, describe, it, mock } from "node:test";
@@ -36,6 +37,7 @@ const steps = async () => ((await (await GET()).json()) as { steps: { lessonChat
 
 afterEach(() => {
 	mock.restoreAll();
+	syncBuiltinESMExports();
 	for (const chat of chatStore.listChats()) chatStore.deleteChat(chat.id);
 	fs.rmSync(PRACTICE_LEDGER_FILE, { recursive: true, force: true });
 });
@@ -95,6 +97,36 @@ describe("GET /api/practice/due", () => {
 	});
 });
 
+describe("the lessons of GET /api/practice/due", () => {
+	it("reads a lesson file again only after it changed", async () => {
+		const first = lesson("First", NOW - 3 * DAY_MS);
+		const second = lesson("Second", NOW - 2 * DAY_MS);
+		await steps();
+		const read = mock.method(fs, "readFileSync");
+		syncBuiltinESMExports(); // the store imports `* as fs`
+		const lessonReads = () => read.mock.calls.map((c) => path.basename(String(c.arguments[0]))).filter((name) => name.startsWith("chat_"));
+		assert.deepEqual((await steps()).map((s) => s.lessonChatId), [first, second]);
+		assert.deepEqual(lessonReads(), []);
+		chatStore.renameChat(second, "New name");
+		read.mock.resetCalls();
+		const res = (await (await GET()).json()) as { steps: { lessonTitle: string }[] };
+		assert.deepEqual(res.steps.map((s) => s.lessonTitle), ["First", "New name"]);
+		assert.deepEqual(lessonReads(), [`${second}.json`]);
+	});
+
+	it("skips a lesson file that is not valid, and logs it one time (error state: corrupt lesson)", async () => {
+		const bad = lesson("Bad", NOW - 3 * DAY_MS);
+		const good = lesson("Good", NOW - 2 * DAY_MS);
+		await steps();
+		fs.writeFileSync(path.join(process.env.LH_DATA_DIR!, "chats", `${bad}.json`), "{ not json");
+		const error = mock.method(console, "error", () => {});
+		assert.deepEqual((await steps()).map((s) => s.lessonChatId), [good]);
+		await steps();
+		assert.equal(error.mock.callCount(), 1);
+		assert.match(String(error.mock.calls[0]?.arguments[0]), new RegExp(`${bad}.*cannot be read`));
+	});
+});
+
 describe("GET /api/practice/due with no ledger", () => {
 	it("gives an empty list when there are no lessons and no ledger file", async () => {
 		assert.ok(!fs.existsSync(PRACTICE_LEDGER_FILE));
@@ -131,10 +163,11 @@ describe("duePracticeSteps", () => {
 			appendEvents: () => assert.fail("a read must not write"),
 		} as PracticeReviewStore;
 		const chats = {
-			getChat: (id: string) => {
+			getLesson: (id: string) => {
 				reads.push(id);
 				return getChat(id);
 			},
+			getChat: () => assert.fail("the due list must not read a whole record"),
 			listChats: () => assert.fail("the due list must not read every chat"),
 		} as unknown as ChatStore;
 		return { store, chats, reads, ledgerReads: () => ledgerReads };
@@ -151,7 +184,7 @@ describe("duePracticeSteps", () => {
 		const error = mock.method(console, "error", () => {});
 		const events = [{ type: "completed", lessonChatId: "due", stepId: "a", at: at(NOW - 5 * DAY_MS) }];
 		const store = { readEvents: () => events, appendEvents: () => { throw new Error("disk full"); } } as unknown as PracticeReviewStore;
-		const chats = { listChats: () => [], getChat: record } as unknown as ChatStore;
+		const chats = { listChats: () => [], getLesson: record } as unknown as ChatStore;
 		assert.deepEqual(duePracticeSteps(store, chats, NOW).steps.map((s) => s.lessonChatId), ["due"]);
 		assert.equal(error.mock.callCount(), 1);
 	});

@@ -110,19 +110,19 @@ export function lessonPracticeSteps(
 
 /**
  * The body of `GET /api/practice/due`: the due steps of all lessons from one
- * ledger read. It reads the record of a lesson only when the lesson has a
- * step in the due window (ADR 0003: never every chat on each request). A
- * deleted lesson has no record, so its steps leave the list. A lesson that
- * cannot be read is logged and skipped. Throws when the ledger cannot be
- * read.
+ * ledger read. It asks only for the lessons that have a step in the due
+ * window, and the store keeps each lesson until it changes (ADR 0003: never
+ * every chat on each request). A deleted lesson has no record, so its steps
+ * leave the list. A lesson that cannot be read is logged and skipped. Throws
+ * when the ledger cannot be read.
  */
 export function duePracticeSteps(store: PracticeReviewStore, chatStore: ChatStore, now: number = Date.now()): PracticeDueResponse {
 	const states = replayLedger(readLedger(store, chatStore, now));
 	const lessons: DueLesson[] = [];
 	for (const id of dueLessonIds(states, now)) {
 		try {
-			const record = chatStore.getChat(id);
-			if (record) lessons.push(record);
+			const lesson = chatStore.getLesson(id);
+			if (lesson) lessons.push(lesson);
 		} catch (error) {
 			console.error(`[practice] due list skipped lesson ${id}:`, error);
 		}

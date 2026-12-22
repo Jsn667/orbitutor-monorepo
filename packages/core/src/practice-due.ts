@@ -43,6 +43,13 @@ export interface DueLesson {
 	tree?: PlanTree | null;
 }
 
+/** The lesson of a chat record, without its messages and pictures (what
+ *  `ChatStore.getLesson` gives). */
+export function lessonOf(record: DueLesson): DueLesson {
+	const { id, title, kind, tree } = record;
+	return { id, title, ...(kind ? { kind } : {}), ...(tree ? { tree } : {}) };
+}
+
 type StepStates = ReadonlyMap<string, StepPracticeState>;
 
 function inWindow(state: StepPracticeState, now: number): boolean {

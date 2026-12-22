@@ -21,6 +21,7 @@
 import type pg from "pg";
 import { emit } from "@orbitutor/core/events";
 import type { ChatStore } from "@orbitutor/core/ports";
+import { lessonOf, type DueLesson } from "@orbitutor/core/practice-due";
 import type { ChatRecord, ChatSummary, SideChatThread } from "@orbitutor/core/contracts";
 import { CURRENT_CHAT_VERSION } from "@orbitutor/core/contracts";
 import { assertImageSnapshotIdentity, chatSummaryOf } from "@orbitutor/server/store/chats.ts";
@@ -121,6 +122,8 @@ export function createPgChatStore(snapshot: ChatSnapshot, ctx: AdapterContext, u
 	/** Rows that exist in Postgres but cannot be read (missing image blob). */
 	const unreadable = new Set<string>();
 	const summaries = new Map<string, ChatSummary | null>();
+	/** The answers of getLesson, each until its chat changes. */
+	const lessons = new Map<string, DueLesson | null>();
 
 	for (const row of snapshot.rows) {
 		try {
@@ -138,6 +141,7 @@ export function createPgChatStore(snapshot: ChatSnapshot, ctx: AdapterContext, u
 		texts.set(record.id, text);
 		unreadable.delete(record.id);
 		summaries.delete(record.id);
+		lessons.delete(record.id);
 	}
 
 	function getChat(id: string): ChatRecord | null {
@@ -184,6 +188,14 @@ export function createPgChatStore(snapshot: ChatSnapshot, ctx: AdapterContext, u
 			return { ...record, version: CURRENT_CHAT_VERSION };
 		},
 		getChat,
+		getLesson(id) {
+			if (!texts.has(id)) return null;
+			if (!lessons.has(id)) {
+				const record = getChat(id);
+				lessons.set(id, record && lessonOf(record));
+			}
+			return lessons.get(id) ?? null;
+		},
 		listChats() {
 			return [...texts.keys()].sort()
 				.map(summaryOf)
@@ -242,6 +254,7 @@ export function createPgChatStore(snapshot: ChatSnapshot, ctx: AdapterContext, u
 			texts.delete(id);
 			unreadable.delete(id);
 			summaries.delete(id);
+			lessons.delete(id);
 			emit("chats-changed", {});
 			return true;
 		},

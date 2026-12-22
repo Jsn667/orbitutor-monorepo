@@ -47,7 +47,7 @@ function load(userId: string, lessons: string[], completed: string[]) {
 		Object.keys(desktopStores).map((member) => [member, partial(`${userId}:${member}`, {})]),
 	);
 	stores.chatStore = partial(`${userId}:chatStore`, {
-		getChat: (id: string) =>
+		getLesson: (id: string) =>
 			lessons.includes(id)
 				? {
 						id,

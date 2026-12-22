@@ -300,6 +300,7 @@ export {
 export {
 	dueStepText,
 	dueToday,
+	lessonOf,
 	parsePracticeDueResponse,
 	type DueStepView,
 } from "@orbitutor/core/practice-due";

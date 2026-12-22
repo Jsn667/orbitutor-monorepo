@@ -17,6 +17,7 @@ import {
 	CURRENT_CHAT_VERSION,
 	activeProblemOf,
 	danglingQuestionOf,
+	lessonOf,
 	phaseAt3Lh,
 	problemCountOf,
 	type ChatRecord,
@@ -378,6 +379,12 @@ export function createChatStore(deps: ChatStoreDeps): LocalChatStore {
 		},
 
 		getChat,
+
+		// The phone asks for one lesson at a time, so it keeps no copy.
+		getLesson(id) {
+			const record = getChat(id);
+			return record && lessonOf(record);
+		},
 
 		listChats() {
 			return db
