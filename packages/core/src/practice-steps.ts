@@ -64,13 +64,22 @@ function isTime(value: unknown): value is string {
 	return typeof value === "string" && Number.isFinite(Date.parse(value));
 }
 
-function parseStep(value: unknown): PracticeStepView | null {
+/** The checked fields that each step view has (the steps of a lesson and the
+ *  due list), or null when one is wrong. */
+export function parseStepFields(value: unknown): Omit<PracticeStepView, "completedAt"> | null {
 	if (!isRecord(value)) return null;
-	const { stepId, level, completedAt, dueAt, sessions } = value;
+	const { stepId, level, dueAt, sessions } = value;
 	if (typeof stepId !== "string" || stepId === "" || typeof level !== "string" || !LEVELS.includes(level)) return null;
-	if (!isTime(dueAt) || (completedAt !== null && !isTime(completedAt))) return null;
+	if (!isTime(dueAt)) return null;
 	if (typeof sessions !== "number" || !Number.isSafeInteger(sessions) || sessions < 0) return null;
-	return { stepId, level: level as StrengthLevel, completedAt, dueAt, sessions };
+	return { stepId, level: level as StrengthLevel, dueAt, sessions };
+}
+
+function parseStep(value: unknown): PracticeStepView | null {
+	const fields = parseStepFields(value);
+	if (!fields) return null;
+	const { completedAt } = value as { completedAt?: unknown };
+	return completedAt === null || isTime(completedAt) ? { ...fields, completedAt } : null;
 }
 
 /** The response body, or null when its shape is wrong. A bad step is

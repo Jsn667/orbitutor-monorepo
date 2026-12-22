@@ -19,6 +19,7 @@ import { OPENING_PROMPT_FAILURE } from "#ui/components/opening-prompt.ts";
 import { PathInput } from "#ui/components/path-input.tsx";
 import { AttachFilesButton } from "#ui/components/attach-files-button.tsx";
 import { SessionStarter } from "#ui/components/start-session.ts";
+import { DuePracticeControl } from "#ui/components/due-practice.tsx";
 import { StudySummaryControl } from "#ui/components/study-summary.tsx";
 import type { TurnUsage } from "@orbitutor/core";
 
@@ -214,6 +215,8 @@ export function Home({
 			    px-4) so nothing shifts when a session starts (owner). */}
 			<div className="pointer-events-none absolute inset-x-0 bottom-0 pb-5">
 				<div className="pointer-events-auto mx-auto w-full max-w-[46rem] px-4">
+					{/* Slice L3: the plan steps that are due today. */}
+					<DuePracticeControl />
 					{/* The pick bar (owner vision, 2026-10-04): the chain
 					    table's selection is PERSISTENT — picked
 					    propositions show here as a count + Clear in EITHER

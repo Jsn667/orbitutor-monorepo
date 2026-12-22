@@ -116,6 +116,39 @@ Error states (PLAN.md section 6). Each has a test.
 
 Done when: a step that is due today shows in all three apps, and it leaves the list after the practice.
 
+Rules of this slice:
+
+- "Due" is a local calendar day, the same as the ring text "Due today". The server does not know that day. It sends the steps that are due in the next two days too, and each client keeps the steps of its own day (`dueToday` in `packages/core/src/practice-due.ts`).
+- One request reads the ledger one time, and then only the title and the plan of the lessons that have a step in that window (`ChatStore.getLesson`, ADR 0003).
+- Events that come in 250 ms make one read. The phone also reads the list when the app comes back to the foreground.
+- The list moves to the new day at midnight (desktop, web) or at the next read (phone).
+- When the learner leaves the home screen or the Practice tab during a slow start, the practice does not open (the same rule as the step card of L2). The desktop and the web app delete it. The phone keeps it in the session list, because the gateway has no delete.
+- With no due steps, the home section, the sidebar count and the phone section do not show.
+- The phone keeps the last known list in memory, for one pairing (the same rule as the rings of L1).
+
+Error states (each has a test):
+
+| State | Behaviour |
+| --- | --- |
+| Lesson deleted | Its steps leave the list. The ledger keeps the lines. |
+| Step not in the plan | The step does not show. |
+| Lesson file not valid | Its steps do not show. The server logs it one time for each version of the file. |
+| Broken ledger line | Skipped and logged; the good lines give their steps. |
+| Ledger cannot be read | `500 "The practice data could not be read."` Desktop and web: "The due practice could not be read." with "Try again", and the last list stays. |
+| Phone cannot reach the computer | The last known list with "Last updated …" and "Practice needs your computer."; the rows are off. A read that fails on the network has the same effect, before the connection check knows it. |
+| Older computer (403 or 404) | The phone says "Update OrbiTutor on your computer to see your due practice." |
+| Body not valid | The phone asks for an update of the computer; the desktop and the web app show the read error. |
+| No model access when opened | The setup dialog (desktop, web) or the setup message (phone); no session is made. |
+
+State (2026-12-22): built on `feat/l3-due-list`, on top of L2. Tester, security audit (no findings at `265b6408`, and none for the later changes up to `10788195`) and review done; the review findings are fixed. L4, L5 and PR #48 are merged into this branch. The real desktop server (Chrome) is checked. The check found that the sidebar count stopped after the learner left the home screen: fixed, with a test and a second check. The iPhone 17 Simulator is checked: the list and its order, a practice from a row, the step that leaves the list, the practice of 5 steps, the warm-up, the return from the background, the state with no connection, and a phone that forgot its computer. Not checked: the Electron window and the web app.
+
+Mutation run (`practice-due.ts`, and the parser lines 57 to 92 of `practice-steps.ts`): 174 of 179 mutants killed (97.21 %). After the run, a new test kills one more (`lessonOf` without the kind). The last 4 cannot change a result:
+
+- `lesson.tree?.nodes ?? ["…"]`: a text has no `id`, so no step matches it.
+- `typeof value === "object"` as `true`: a value that is not an object has no valid `stepId`, so the parser still gives null.
+- `typeof level !== "string"` as `false`: `LEVELS.includes` refuses each value that is not a level.
+- `typeof sessions !== "number"` as `false`: `Number.isSafeInteger` refuses each value that is not a number.
+
 ### L4. Show in chat
 
 **Show in chat** on the step card closes the plan view and scrolls the lesson to the first message of the step span (desktop, web and phone, with the phone's existing message param).

@@ -13,6 +13,7 @@ import { createHash } from "node:crypto";
 import { PATHS } from "#server/config.ts";
 import { emit } from "@orbitutor/core/events";
 import type { ChatStore } from "@orbitutor/core/ports";
+import { lessonOf, type DueLesson } from "@orbitutor/core/practice-due";
 import { copyPracticeSource, type PracticeSource } from "@orbitutor/core/practice-source";
 import type { ChatRecord, ChatSettings, ChatSummary, ExtractionRunUsage, ImageSnapshot, PlanTree, SideChatThread, TurnUsage } from "@orbitutor/core/contracts";
 import { CURRENT_CHAT_VERSION } from "@orbitutor/core/contracts";
@@ -78,6 +79,30 @@ function getChat(id: string): ChatRecord | null {
 		return null;
 	}
 	return parsed as ChatRecord;
+}
+
+/** The lessons that getLesson read, each with the stamp of its file. A write
+ *  replaces the file, so the stamp changes, also when another process writes. */
+const lessons = new Map<string, { stamp: string; lesson: DueLesson | null }>();
+
+function getLesson(id: string): DueLesson | null {
+	let stamp: string;
+	try {
+		const stat = fs.statSync(/* turbopackIgnore: true */ chatFile(id), { bigint: true });
+		stamp = `${stat.ino}:${stat.size}:${stat.mtimeNs}`;
+	} catch {
+		lessons.delete(id); // deleted, or not a chat id
+		return null;
+	}
+	const known = lessons.get(id);
+	if (known?.stamp === stamp && known.lesson) return known.lesson;
+	const record = getChat(id);
+	// A failed read can be temporary, so the next call reads again. Only the
+	// log line comes one time for each version of the file.
+	if (!record && known?.stamp !== stamp) console.error(`[chat ${id}] the lesson cannot be read; its due steps do not show`);
+	const lesson = record && lessonOf(record);
+	lessons.set(id, { stamp, lesson });
+	return lesson;
 }
 
 /** The sidebar's summary of one record (shared with the hosted Postgres
@@ -261,6 +286,7 @@ function updateSideChats(id: string, update: (threads: SideChatThread[]) => Side
 export const chatStore: ChatStore = {
 	createChat,
 	getChat,
+	getLesson,
 	listChats,
 	saveMessages,
 	saveImageSnapshot,

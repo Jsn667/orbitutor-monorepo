@@ -14,7 +14,7 @@
  * plan-block.tsx mounts three parts: usePlanPractice, PlanPracticeBar (the
  * header) and PlanStepLayer (the rings and the click targets).
  */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { XIcon } from "lucide-react";
 import {
@@ -177,9 +177,21 @@ export function StepCard({
 	);
 }
 
-/** Start a practice from steps of the lesson and open it. Without model
- *  access, the setup dialog opens (`setup`, which the caller renders). */
-export function useStepPractice(lessonChatId: string | undefined, tree: PlanTree | null) {
+/** The start of a practice from plan steps, with its state for a surface. */
+export interface StepPracticeStart {
+	busy: boolean;
+	/** Why the last start failed. */
+	error: string | null;
+	clearError: () => void;
+	/** Make the practice of `source` and open it. Without model access the
+	 *  setup dialog opens and no session is made. */
+	start: (source: PracticeSource, stepTitles: readonly string[]) => void;
+	/** The surface renders it: the setup dialog. */
+	setup: ReactNode;
+}
+
+/** The one practice start of the plan popup and the due list (slice L3). */
+export function useStepPracticeStart(): StepPracticeStart {
 	const router = useRouter();
 	const { catalog, configured, zeroKeys } = useModelSetup(true);
 	const [busy, setBusy] = useState(false);
@@ -192,19 +204,17 @@ export function useStepPractice(lessonChatId: string | undefined, tree: PlanTree
 			mounted.current = false;
 		};
 	}, []);
-	const titleOf = (id: string) => tree?.nodes.find((n) => n.id === id)?.title ?? id;
-
-	const start = (stepIds: string[], maxProblems?: number) => {
-		if (!lessonChatId || stepIds.length === 0 || busy) return;
+	const clearError = useCallback(() => setError(null), []);
+	const start = (source: PracticeSource, stepTitles: readonly string[]) => {
+		if (source.stepIds.length === 0 || busy) return;
 		if (catalog && (!configured || zeroKeys)) {
 			setSetupOpen(true);
 			return;
 		}
 		setBusy(true);
 		setError(null);
-		const source: PracticeSource = { lessonChatId, stepIds, ...(maxProblems === undefined ? {} : { maxProblems }) };
-		void requestStepPractice(fetch, source, practicePrompt(stepIds.map(titleOf), maxProblems)).then((outcome) => {
-			// The learner closed the plan or the card during the start: do not move them.
+		void requestStepPractice(fetch, source, practicePrompt(stepTitles, source.maxProblems)).then((outcome) => {
+			// The learner left the surface during the start: do not move them.
 			if (!mounted.current) return outcome.kind === "open" ? discardPractice(fetch, outcome.id) : undefined;
 			setBusy(false);
 			if (outcome.kind === "open") router.push(outcome.path);
@@ -212,8 +222,18 @@ export function useStepPractice(lessonChatId: string | undefined, tree: PlanTree
 			else setError(outcome.message);
 		});
 	};
-	const setup = <SetupDialog open={setupOpen} onClose={() => setSetupOpen(false)} onDone={() => setSetupOpen(false)} />;
-	return { busy, error, clearError: () => setError(null), start, setup };
+	return { busy, error, clearError, start, setup: <SetupDialog open={setupOpen} onClose={() => setSetupOpen(false)} onDone={() => setSetupOpen(false)} /> };
+}
+
+/** Start a practice from steps of one lesson and open it (the plan popup and
+ *  the welcome back card of slice L5). */
+export function useStepPractice(lessonChatId: string | undefined, tree: PlanTree | null) {
+	const { start: startPractice, ...rest } = useStepPracticeStart();
+	const titleOf = (id: string) => tree?.nodes.find((n) => n.id === id)?.title ?? id;
+	const start = (stepIds: string[], maxProblems?: number) => {
+		if (lessonChatId) startPractice({ lessonChatId, stepIds, ...(maxProblems === undefined ? {} : { maxProblems }) }, stepIds.map(titleOf));
+	};
+	return { ...rest, start };
 }
 
 /** The popup header's practice part: the error line of the strength read,
@@ -222,7 +242,7 @@ export function useStepPractice(lessonChatId: string | undefined, tree: PlanTree
 export function PlanPracticeBar({ practice, chat }: { practice: PlanPractice; chat?: StepChat }) {
 	const { chatId, tree, strength, selected } = practice;
 	const { busy, error, clearError, start, setup } = useStepPractice(chatId, tree);
-	useEffect(clearError, [chatId, selected]);
+	useEffect(clearError, [clearError, chatId, selected]);
 	const topic = topicPracticeSteps([...strength.views.values()]);
 
 	const node = selected ? tree?.nodes.find((n) => n.id === selected) : undefined;

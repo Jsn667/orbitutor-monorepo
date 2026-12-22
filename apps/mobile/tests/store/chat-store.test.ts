@@ -50,6 +50,17 @@ describe("ChatStore on SQLite", () => {
 		expect(store.chats.listChats()[0]!.kind).toBe("practice");
 	});
 
+	it("gives the title, the kind and the plan of a session (slice L3)", () => {
+		const { id } = store.chats.createChat("Tides");
+		expect(store.chats.getLesson(id)).toEqual({ id, title: "Tides" });
+		const tree = { nodes: [{ id: "a", title: "A" }], edges: [], version: 1 };
+		store.chats.saveTree(id, tree);
+		expect(store.chats.getLesson(id)).toEqual({ id, title: "Tides", tree });
+		const drill = store.chats.createChat("Drill", "practice").id;
+		expect(store.chats.getLesson(drill)).toEqual({ id: drill, title: "Drill", kind: "practice" });
+		expect(store.chats.getLesson("chat_missing")).toBeNull();
+	});
+
 	it("saves messages, one row each, and updates the list row", () => {
 		const { id } = store.chats.createChat("A");
 		const messages = [user("m1", "one"), user("m2", "two")];

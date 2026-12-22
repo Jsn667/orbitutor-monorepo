@@ -66,6 +66,26 @@ export function chatRecordCases(open: () => Promise<ContractSession>): void {
 			assert.equal(s.chatStore.getChat("../escape"), null);
 		});
 
+		it("getLesson gives the title, the kind and the plan, and follows each change (slice L3)", async () => {
+			const s = await open();
+			const { id } = s.chatStore.createChat("Tides");
+			const tree = { nodes: [{ id: "a", title: "A" }], edges: [], version: 1 } as never;
+			assert.deepEqual(s.chatStore.getLesson(id), { id, title: "Tides" });
+			s.chatStore.saveTree(id, tree);
+			assert.deepEqual(s.chatStore.getLesson(id), { id, title: "Tides", tree });
+			s.chatStore.renameChat(id, "Moon");
+			s.chatStore.saveMessages(id, [user("m1", "hello")]);
+			assert.deepEqual(s.chatStore.getLesson(id), { id, title: "Moon", tree });
+			await s.reopen();
+			assert.deepEqual(s.chatStore.getLesson(id), { id, title: "Moon", tree });
+			const practice = s.chatStore.createChat("Drill", "practice");
+			assert.deepEqual(s.chatStore.getLesson(practice.id), { id: practice.id, title: "Drill", kind: "practice" });
+			s.chatStore.deleteChat(id);
+			assert.equal(s.chatStore.getLesson(id), null);
+			assert.equal(s.chatStore.getLesson("chat_missing"), null);
+			assert.equal(s.chatStore.getLesson("../escape"), null);
+		});
+
 		it("saveMessages bumps updatedAt; rename, settings and tree do not", async () => {
 			const s = await open();
 			const chat = s.chatStore.createChat("Activity");

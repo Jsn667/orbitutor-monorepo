@@ -33,6 +33,11 @@ Read by the security-guidance plugin (edit, turn and commit reviews) and by the 
 
 - `GET /api/study/summary?tz=<IANA>` is on the allowlist (decision: `docs/practice/PLAN.md` section 5). It reads the learner's own chats and the review ledger (slice L1). The first call can write the one-time L1 backfill, the same as `GET /api/practice/steps`; no request input goes into the ledger. It returns counts, dates, flags and the canonical time zone name, no chat text, titles or ids. `tz` goes only to `Intl.DateTimeFormat`; a missing, empty or not valid name, or one longer than 64 characters, gives UTC. The formatter cache is keyed by Intl's canonical names, never by the request text. In the web app the route uses the signed-in user's stores (`withUser`).
 
+## Phone allowlist: due practice (slice L3)
+
+- `GET /api/practice/due` is on the allowlist for GET only (decision: `docs/practice/PLAN.md` section 5). It takes no input. It returns lesson ids and titles, step ids and titles, levels, due times and session counts, and no chat text. The phone can already read all of this data through `/api/chats` and `/api/practice/steps`. The first call can write the one-time L1 backfill, the same as `GET /api/practice/steps`. In the web app the ledger and the lessons come from the signed-in user's stores (`withUser`).
+- The phone keeps the last known list in memory only, with the token of the pairing that gave it. After a new pairing, the old computer's list does not show.
+
 ## Accepted risks (do not report)
 
 - The desktop keeps keys as plain text in `auth.json` (mode 0600). A move to the macOS Keychain is a known, separate item.

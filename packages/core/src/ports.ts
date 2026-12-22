@@ -11,6 +11,7 @@
 
 import type { LhMessage } from "./native-messages.ts";
 import type { PracticeEvent } from "./practice-ledger.ts";
+import type { DueLesson } from "./practice-due.ts";
 import type { PracticeSource } from "./practice-source.ts";
 import type { PluginAgentRecord } from "./plugin-agents.ts";
 import type { PluginTaskRecord } from "./plugin-workers.ts";
@@ -62,6 +63,11 @@ export interface ChatStore {
 	createChat(title: string, kind?: "practice", practiceSource?: PracticeSource): ChatRecord;
 	/** The full record, or null if unknown id / corrupt file. */
 	getChat(id: string): ChatRecord | null;
+	/** The title, the kind and the plan of a session, or null when getChat
+	 *  gives null. The due list asks for many lessons on each request, so an
+	 *  adapter keeps the answer until the record changes and does not read
+	 *  the messages again. The caller must not change the answer. */
+	getLesson(id: string): Readonly<DueLesson> | null;
 	/** All sessions, newest activity first (the sidebar's list view). */
 	listChats(): ChatSummary[];
 	/** Persist the full native message list (the record IS the agent

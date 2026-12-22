@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { MenuShell } from "#ui/components/menu-shell.tsx";
 import { DeleteFolderDialog, DeleteSessionDialog, folderDeleteCopy, type DeleteDialogCopy } from "#ui/components/delete-session-dialog.tsx";
-import type { ChatDeleteMode, ThemeMode } from "@orbitutor/core";
 import { DumbbellIcon, FolderPlusIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, SearchIcon, SettingsIcon } from "lucide-react";
 import { ActivitySection } from "#ui/components/activity-dock.tsx";
 import { CoverageMenuBlock } from "#ui/components/extraction-coverage.tsx";
@@ -17,14 +16,14 @@ import { Hint } from "#ui/components/ui/hint.tsx";
 import { Button } from "#ui/components/ui/button.tsx";
 import { Input } from "#ui/components/ui/input.tsx";
 import { cn } from "#ui/lib/utils.ts";
-import { buildSessionTree, flattenSessionTree, folderDeletionScope, placementOf, type FolderDeletionScope, type SessionTreeNode } from "@orbitutor/core";
+import { buildSessionTree, flattenSessionTree, folderDeletionScope, kbdEventForAction, placementOf, type ChatDeleteMode, type ChatListItem, type FolderDeletionScope, type SessionTreeNode, type ThemeMode } from "@orbitutor/core";
+import { DuePracticeSidebarEntry } from "#ui/components/due-practice.tsx";
 import { useSourceDirectory } from "#ui/components/source-directory.ts";
 import { NewFolderRow, SidebarFolderRow, SidebarFolderRule, SIDEBAR_COMPACT_ROW, sidebarNameFont, sidebarRail, sidebarRowBox, useOpenFolders, useSidebarDrop } from "#ui/components/sidebar-folders.tsx";
 import { useAppearance } from "#ui/components/settings/appearance.tsx";
 import { SourceDragRow } from "#ui/components/source-folder-tree.tsx";
 import { OverlayScrollArea } from "#ui/components/overlay-scroll.tsx";
 import { useServerEvent, useServerResync } from "#ui/components/server-events.tsx";
-import { kbdEventForAction, type ChatListItem } from "@orbitutor/core";
 import { notifySettingsSaved } from "#ui/components/settings-signal.ts";
 import { PluginWidgets } from "#ui/components/plugins.tsx";
 import { PluginSidebarActions } from "#ui/components/plugin-chrome.tsx";
@@ -933,6 +932,7 @@ function SessionsSidebar() {
 						<span className="sr-only">create a new practice session</span>
 					</button>
 				</PluginSidebarActions>
+				<DuePracticeSidebarEntry />
 
 				<div className="mx-3 mb-2 flex items-center gap-2">
 					<span className="text-xs uppercase tracking-widest text-muted-foreground/70">Sessions</span>
