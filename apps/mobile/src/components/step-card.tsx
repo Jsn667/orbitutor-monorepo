@@ -6,16 +6,15 @@
  * "Practice whole topic" sits above the step list.
  *
  * Practice runs on the computer only. When the last read of the steps
- * failed (the phone cannot reach the computer), the buttons are off and
- * the card says so (PLAN.md 6).
+ * found no computer, the buttons are off and the card says so (PLAN.md 6).
  */
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { PRACTICE_NEEDS_COMPUTER, startStepPractice } from "@/lib/practice-start";
 import type { StepStrength } from "@/lib/practice-steps";
-import { ringText, topicPracticeSteps, type PracticeStepView } from "@/lib/shared";
-import { describeError, type UserMessage } from "@/lib/user-error";
+import { ringText, sessionsText, topicPracticeSteps, type PracticeStepView } from "@/lib/shared";
+import { describeError, isConnectionError, type UserMessage } from "@/lib/user-error";
 import { StrengthRing } from "./strength-ring";
 import { Body, Button, ErrorText, FONT, Icon, LABEL, TYPE, usePalette } from "./ui";
 import { SPACE } from "./spacing";
@@ -27,13 +26,23 @@ export interface PracticeStart {
 	clearError: () => void;
 }
 
-/** Start a practice of `stepIds` and open it with `onOpen`. */
+/** Start a practice of `stepIds` and open it with `onOpen`. When the sheet
+ *  closes during the start (`open` is false), the practice does not open: it
+ *  waits in the session list with its first message. */
 export function usePracticeStart(
 	fetchImpl: typeof fetch | null,
 	lessonChatId: string | undefined,
 	titleOf: (stepId: string) => string,
 	onOpen: (id: string) => void,
+	open: boolean,
 ): PracticeStart {
+	const openNow = useRef(open);
+	useEffect(() => {
+		openNow.current = open;
+		return () => {
+			openNow.current = false;
+		};
+	}, [open]);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<UserMessage | null>(null);
 	const start = (stepIds: string[]) => {
@@ -43,7 +52,7 @@ export function usePracticeStart(
 		startStepPractice(fetchImpl, { lessonChatId, stepIds }, stepIds.map(titleOf)).then(
 			(id) => {
 				setBusy(false);
-				onOpen(id);
+				if (openNow.current) onOpen(id);
 			},
 			(e: unknown) => {
 				setBusy(false);
@@ -56,12 +65,7 @@ export function usePracticeStart(
 
 /** True when the phone can ask the computer for a practice now. */
 function canPractice(strength: StepStrength | null): boolean {
-	return strength !== null && strength.error === null;
-}
-
-function sessionsText(count: number): string {
-	if (count === 0) return "No practice sessions yet";
-	return count === 1 ? "1 practice session" : `${count} practice sessions`;
+	return strength !== null && !isConnectionError(strength.error);
 }
 
 /** "Practice whole topic": the most due complete steps, at most 5. No
@@ -174,6 +178,13 @@ export function StepCard({
 					) : null}
 					{practice.error ? <ErrorText testID="step-card-error">{practice.error}</ErrorText> : null}
 				</>
+			) : strength?.error && strength.updatedAt === null ? (
+				// Nothing is known about the step: do not say that it is not complete.
+				canPractice(strength) ? (
+					<ErrorText testID="step-card-load-error">{strength.error}</ErrorText>
+				) : (
+					<ErrorText testID="step-card-offline">{PRACTICE_NEEDS_COMPUTER}</ErrorText>
+				)
 			) : strength ? (
 				<Body muted testID="step-card-not-complete">
 					Practice opens when the lesson moves past this step.

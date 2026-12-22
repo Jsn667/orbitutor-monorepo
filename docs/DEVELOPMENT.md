@@ -129,6 +129,18 @@ The Electron window of `npm run dev` keeps its own window state in `~/Library/Ap
 
 From the root, through Turborepo: `npm run typecheck`, `npm run lint`, `npm test`, or one package with `npx turbo run <task> --filter=<package>`. The package names are `orbitutor` (desktop), `@orbitutor/web`, `orbitutor-mobile`, `@orbitutor/website`, `@orbitutor/core`, `@orbitutor/server`, `@orbitutor/ui` and `@orbitutor/mobile-desktop-parity`. The tests need no keys and no running server; some bind loopback ports, so a running dev server can get in the way.
 
+### Run one test file
+
+The test scripts of `packages/ui`, `apps/web` and `apps/desktop` load `scripts/test/dom-assert-guard.mjs` first. Without it, a failing `assert.equal(element, null)` on a page element prints the whole DOM and React tree, and the process can use all memory (87 GB seen). Thus give the same `--import` flags when you run one file. Run the command in the workspace folder.
+
+```bash
+NODE_ENV=test npx tsx --test --import ../../scripts/test/dom-assert-guard.mjs tests/study-summary-ui.test.tsx
+```
+
+- `apps/web`: add `--import ./tests/helpers/app-basics.ts` after the guard.
+- `apps/desktop`: add `--import ./tests/helpers/desktop-basics.ts` after the guard.
+- `NODE_OPTIONS=--max-old-space-size=2048` does not stop this growth. Only the guard and a check of a boolean, a text or a count stop it.
+
 ## Problems and fixes
 
 | Symptom                                                     | Cause                                                                                            | Fix                                                        |

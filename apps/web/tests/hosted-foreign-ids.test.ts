@@ -109,9 +109,7 @@ describe("hosted: foreign ids answer 404", () => {
 	});
 
 	it("POST /api/chats with a practice from another user's lesson is 404, as a missing lesson, and makes no session (slice L2)", async () => {
-		const strong = { model: { provider: "openrouter", id: "m-1" } };
-		const saved = await routes.settings.PUT(alice.request("/api/settings/models", { method: "PUT", json: { strong } }), p({ section: "models" }));
-		assert.equal(saved.status, 200, await saved.clone().text());
+		// Alice has no model: without the owner check the answer is 503, not 404.
 		const count = async () => ((await (await (routes.chats.GET as unknown as (r: Request) => Promise<Response>)(alice.request("/api/chats"))).json()) as { chats: unknown[] }).chats.length;
 		const before = await count();
 		for (const lessonChatId of [bobChat, "chat_never_existed"]) {

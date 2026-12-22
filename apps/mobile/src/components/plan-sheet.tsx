@@ -169,12 +169,18 @@ export function PlanSheet({
 	}
 	const card = steps?.find((s) => s.id === openStep) ?? null;
 	const titleOf = (stepId: string) => steps?.find((s) => s.id === stepId)?.title ?? stepId;
-	const practice = usePracticeStart(onPhone ? null : macFetch, id, titleOf, (sessionId) => {
-		setOpenStep(null);
-		onClose();
-		if (onOpenSession) onOpenSession(sessionId);
-		else router.push({ pathname: "/session/[id]", params: { id: sessionId } });
-	});
+	const practice = usePracticeStart(
+		onPhone ? null : macFetch,
+		id,
+		titleOf,
+		(sessionId) => {
+			setOpenStep(null);
+			onClose();
+			if (onOpenSession) onOpenSession(sessionId);
+			else router.push({ pathname: "/session/[id]", params: { id: sessionId } });
+		},
+		visible,
+	);
 	const showCard = (stepId: string | null) => {
 		practice.clearError();
 		setOpenStep(stepId);

@@ -34,7 +34,7 @@ const native = [
 ];
 
 let root: Root | undefined;
-let steps: () => Response;
+let steps: () => Response | Promise<Response>;
 const originalFetch = globalThis.fetch;
 globalThis.fetch = (async (url: string) => (String(url).startsWith("/api/practice/steps") ? steps() : Response.json({}, { status: 404 }))) as typeof fetch;
 after(() => void (globalThis.fetch = originalFetch));
@@ -73,7 +73,7 @@ function Lesson({ drawn, shown, chatId = "chat_1" }: { drawn: string[]; shown: L
 	);
 }
 
-async function mount({ drawn = ["m0", "m1", "m2"], shown = native, answer = () => Response.json({ lessonChatId: "chat_1", steps: [] }) }: { drawn?: string[]; shown?: LhMessage[]; answer?: () => Response } = {}) {
+async function mount({ drawn = ["m0", "m1", "m2"], shown = native, answer = () => Response.json({ lessonChatId: "chat_1", steps: [] }) }: { drawn?: string[]; shown?: LhMessage[]; answer?: () => Response | Promise<Response> } = {}) {
 	scrolls = [];
 	stops = 0;
 	steps = answer;
@@ -141,6 +141,23 @@ it("still works when the strength read fails for another reason", async () => {
 	await mount({ answer: () => Response.json({ error: "x" }, { status: 500 }) });
 	await click("plan-step-target-a");
 	assert.ok(find("step-card-show-in-chat"));
+});
+
+it("works while the strengths load and after their read failed", async () => {
+	for (const [answer, state] of [
+		[() => new Promise<Response>(() => {}), "step-card-loading"],
+		[() => new Response(null, { status: 500 }), "step-card-load-error"],
+	] as const) {
+		await mount({ answer });
+		await click("plan-step-target-a");
+		assert.ok(find(state), state);
+		await click("step-card-show-in-chat");
+		assert.ok(!find("plan-popup"), "no plan-popup");
+		assert.deepEqual(spotlit(), ["message-m1"]);
+		await act(async () => root!.unmount());
+		root = undefined;
+		document.body.innerHTML = "";
+	}
 });
 
 it("removes the highlight and the notice after a time", async () => {

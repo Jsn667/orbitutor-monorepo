@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { PlanTree } from "@orbitutor/core/contracts";
 import { DAY_MS, replayLedger, type PracticeEvent } from "@orbitutor/core/practice-ledger";
-import { lessonStepViews, parsePracticeStepsResponse, ringText } from "@orbitutor/core/practice-steps";
+import { lessonStepViews, parsePracticeStepsResponse, ringText, sessionsText } from "@orbitutor/core/practice-steps";
 
 const T0 = Date.UTC(2026, 11, 1, 9);
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -106,5 +106,11 @@ describe("ringText", () => {
 		const tomorrow = new Date(2026, 11, 2, 9).getTime();
 		assert.equal(ringText({ stepId: "a", level: "new", completedAt: null, dueAt: iso(tomorrow), sessions: 0 }, now), "New · Due tomorrow");
 		assert.equal(ringText({ stepId: "a", level: "weak", completedAt: null, dueAt: iso(now - 3 * DAY_MS), sessions: 2 }, now), "Weak · Overdue by 3 days");
+	});
+});
+
+describe("sessionsText", () => {
+	it("counts the practice sessions", () => {
+		assert.deepEqual([0, 1, 2].map(sessionsText), ["No practice sessions yet", "1 practice session", "2 practice sessions"]);
 	});
 });

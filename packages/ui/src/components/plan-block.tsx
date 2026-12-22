@@ -682,6 +682,7 @@ export function PlanPopup({ messages, chatId, chat, onClose }: { messages: reado
 	};
 	const moveDrag = (e: React.PointerEvent<HTMLDivElement>) => {
 		const d = dragRef.current;
+		if (d && (e.buttons & 1) === 0) return endDrag(e); // the button went up outside the view
 		if (!d || (!d.moved && Math.hypot(e.clientX - d.px, e.clientY - d.py) < 4)) return; // under 4 px: a click on a step
 		if (!d.moved) e.currentTarget.setPointerCapture(e.pointerId);
 		d.moved = true;
@@ -690,11 +691,8 @@ export function PlanPopup({ messages, chatId, chat, onClose }: { messages: reado
 		);
 	};
 	const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
-		const d = dragRef.current;
-		if (d) {
-			dragRef.current = null;
-			if (d.moved) userAdjustedRef.current = true;
-		}
+		if (dragRef.current?.moved) userAdjustedRef.current = true;
+		dragRef.current = null;
 		setPanning(false);
 		e.currentTarget.classList.remove("cursor-grabbing");
 	};
@@ -727,8 +725,8 @@ export function PlanPopup({ messages, chatId, chat, onClose }: { messages: reado
 				if (e.target === e.currentTarget) onClose();
 			}}
 		>
-			<div className="mb-2 flex items-center gap-2">
-				<span className="text-sm font-medium">The plan</span>
+			<div className="relative mb-2 flex items-center gap-2">
+				<span className="shrink-0 text-sm font-medium">The plan</span>
 				<span className="text-xs text-muted-foreground">live — statuses derive from your check outcomes</span>
 				<PlanPracticeBar practice={practice} chat={chat} />
 				<Hint label="Close" binding="escape" side="left">

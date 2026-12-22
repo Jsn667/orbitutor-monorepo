@@ -17,7 +17,9 @@ This describes the matching source/build. Match the target app using the downloa
   its expandable arguments may include the committed solution, like inspectable agent
   thinking. Accepted poses use the statement-only problem card.
 - Every pose has `statement`, `mode: "recall" | "discrimination" | "composition"`, optional
-  `target: string[]`, required `modelSolution: string`, and plugin-defined `payload`.
+  `target: string[]`, optional `step: string` (the plan step in a practice from lesson
+  steps; required there when the session has more than one step), required
+  `modelSolution: string`, and plugin-defined `payload`.
   Common fields and their model-facing descriptions come from the native practice schema.
 - The host persists the accepted plugin contract in the actual pose acknowledgment's
   `details.pluginProblem`. The saved contract, not a live registry lookup or a guessed
