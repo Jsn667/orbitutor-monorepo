@@ -140,13 +140,41 @@ export function stepKey(lessonChatId: string, stepId: string): string {
 	return `${lessonChatId}\u0000${stepId}`;
 }
 
+const GRADE_RANK: Record<PracticeGrade, number> = { again: 0, hard: 1, good: 2 };
+
+/** One review for each step in each practice session (PLAN.md 4.4): the
+ *  lowest grade of the session's lines, at the time of its first line. A
+ *  later line of the same session can only lower the grade. */
+function sessionReviews(timed: readonly { event: CompletedEvent | ReviewEvent; at: number }[]): { event: CompletedEvent | ReviewEvent; at: number }[] {
+	const firstOfSession = new Map<string, { event: ReviewEvent; at: number }>();
+	const out: { event: CompletedEvent | ReviewEvent; at: number }[] = [];
+	for (const item of timed) {
+		if (item.event.type === "completed") {
+			out.push(item);
+			continue;
+		}
+		const key = `${stepKey(item.event.lessonChatId, item.event.stepId)}\u0000${item.event.practiceChatId}`;
+		const first = firstOfSession.get(key);
+		if (!first) {
+			const copy = { event: { ...item.event }, at: item.at };
+			firstOfSession.set(key, copy);
+			out.push(copy);
+		} else if (GRADE_RANK[item.event.grade] < GRADE_RANK[first.event.grade]) {
+			first.event.grade = item.event.grade;
+		}
+	}
+	return out;
+}
+
 /** Replay the ledger: one state for each step with an event. Events are
  *  sorted by time first (a backfill line can come after newer lines). */
 export function replayLedger(events: readonly PracticeEvent[]): Map<string, StepPracticeState> {
-	const timed = events
-		.filter((event): event is CompletedEvent | ReviewEvent => event.type !== "backfill")
-		.map((event) => ({ event, at: Date.parse(event.at) }))
-		.sort((a, b) => a.at - b.at); // a stable sort: events at the same time keep the line order
+	const timed = sessionReviews(
+		events
+			.filter((event): event is CompletedEvent | ReviewEvent => event.type !== "backfill")
+			.map((event) => ({ event, at: Date.parse(event.at) }))
+			.sort((a, b) => a.at - b.at), // a stable sort: events at the same time keep the line order
+	);
 	const states = new Map<string, StepPracticeState>();
 	for (const { event, at } of timed) {
 		const key = stepKey(event.lessonChatId, event.stepId);
