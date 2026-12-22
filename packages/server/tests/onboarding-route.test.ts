@@ -61,3 +61,14 @@ test("GET drops a broken status that is on disk", async () => {
 	fs.writeFileSync(settingsFile, JSON.stringify({ ...initial, onboarding: { pages: { welcome: "done", access: "maybe", tour: "done" } } }));
 	assert.deepEqual((await read()).onboarding, { pages: { welcome: "done" } });
 });
+
+test("a section name from the object prototype is a 404 and writes nothing", async () => {
+	const before = fs.readFileSync(settingsFile, "utf-8");
+	for (const section of ["constructor", "__proto__", "toString", "hasOwnProperty"]) {
+		const res = await PUT(new Request(`http://localhost/api/settings/${section}`, {
+			method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ a: 1 }),
+		}), { params: Promise.resolve({ section }) });
+		assert.equal(res.status, 404, `404 for ${section}`);
+		assert.equal(fs.readFileSync(settingsFile, "utf-8"), before);
+	}
+});
