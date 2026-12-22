@@ -54,6 +54,12 @@ describe("StrengthRings", () => {
 		assert.match(html, /<title>Beta: Strong · Due tomorrow<\/title>/);
 	});
 
+	it("keeps the ring texts readable by a screen reader", () => {
+		const html = render(<StrengthRings strength={strength} layout={layout} nodes={nodes} pad={4} now={NOW} />);
+		assert.match(html, /<svg[^>]*aria-label="Step strength"/);
+		assert.doesNotMatch(html, /aria-hidden="true"/);
+	});
+
 	it("puts each ring at the top-right corner of its step", () => {
 		const html = render(<StrengthRings strength={strength} layout={layout} nodes={nodes} pad={4} now={NOW} />);
 		for (const id of ["a", "b"]) {
