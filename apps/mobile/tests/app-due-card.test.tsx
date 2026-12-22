@@ -224,3 +224,81 @@ it("shows the setup message when the computer has no model (error state)", async
 	expect((await tab.findByTestId("due-start-error")).props.children).toMatch(/model/i);
 	expect(screen).toHavePathname("/practice");
 });
+
+it("asks for an update when the route does not exist (error state: older computer, 404)", async () => {
+	mac.practiceDue = { status: 404, body: { error: "Not found" } };
+	const tab = await openTab();
+	expect(await tab.findByTestId("due-error")).toHaveTextContent(
+		"Update OrbiTutor on your computer to see your due practice.",
+	);
+});
+
+it("drops a practiced step when its turn ends, and a deleted lesson when the session list changes", async () => {
+	mac.practiceDue = [step("a", -3), step("b", -2), step("x", -1, { lessonChatId: "lesson-2" })];
+	const tab = await openTab();
+	await tab.findByTestId("due-step-x");
+	await waitFor(() => expect(mac.eventListeners).toBeGreaterThan(0));
+	mac.practiceDue = [step("b", -2), step("x", -1, { lessonChatId: "lesson-2" })];
+	await act(async () => mac.emit("turn-settled", { chatId: "p" }));
+	await waitFor(() => expect(tab.queryByTestId("due-step-a")).toBeNull());
+	expect(tab.getByTestId("due-step-x")).toBeTruthy();
+	mac.practiceDue = [step("b", -2)];
+	await act(async () => mac.emit("chats-changed", {}));
+	await waitFor(() => expect(tab.queryByTestId("due-step-x")).toBeNull());
+	expect(tab.getByTestId("due-step-b")).toBeTruthy();
+});
+
+it("keeps the last known list with its time when a later read fails on the computer", async () => {
+	mac.practiceDue = [step("a", -2)];
+	const tab = await openTab();
+	await tab.findByTestId("due-step-a");
+	await waitFor(() => expect(mac.eventListeners).toBeGreaterThan(0));
+	mac.practiceDue = { status: 500, body: { error: "The practice data could not be read." } };
+	await act(async () => mac.emit("turn-settled", { chatId: "p" }));
+	expect(await tab.findByTestId("due-error")).toBeTruthy();
+	expect(tab.getByTestId("due-updated")).toHaveTextContent(/^Last updated .+\.$/);
+	expect(tab.getByTestId("due-step-a")).toBeEnabled();
+});
+
+it("reads the list again on pull to refresh", async () => {
+	mac.practiceDue = [step("a", -2)];
+	const tab = await openTab();
+	await tab.findByTestId("due-step-a");
+	mac.practiceDue = [step("b", 0)];
+	type Host = { props: Record<string, unknown>; parent: Host | null };
+	let node: Host | null = screen.getByTestId("tab-practice") as unknown as Host;
+	while (node && !node.props.refreshControl) node = node.parent;
+	const control = node?.props.refreshControl as { props: { onRefresh: () => void } } | undefined;
+	expect(control).toBeDefined();
+	await act(async () => control!.props.onRefresh());
+	expect(await tab.findByTestId("due-step-b")).toBeTruthy();
+	expect(tab.queryByTestId("due-step-a")).toBeNull();
+});
+
+it("makes one practice for two fast taps, for the lesson of the row (two lessons with the same step id)", async () => {
+	mac.practiceDue = [
+		step("a", -2),
+		step("a", -1, { lessonChatId: "lesson-2", lessonTitle: "Tides", stepTitle: "Uneven pull" }),
+	];
+	// The computer answers only after both taps.
+	let answer!: () => void;
+	const wait = new Promise<void>((resolve) => (answer = resolve));
+	const posts: unknown[] = [];
+	const reach = globalThis.fetch;
+	globalThis.fetch = (async (url: string, init?: RequestInit) => {
+		if (init?.method === "POST" && url.endsWith("/api/chats")) {
+			posts.push(JSON.parse(String(init.body)).practiceSource);
+			await wait;
+		}
+		return reach(url, init);
+	}) as typeof fetch;
+	const tab = await openTab();
+	await waitFor(() => expect(tab.getAllByTestId("due-step-a")).toHaveLength(2));
+	await fireEvent.press(tab.getAllByTestId("due-step-a")[1]!);
+	await waitFor(() => expect(posts).toHaveLength(1));
+	for (const row of tab.getAllByTestId("due-step-a")) expect(row).toBeDisabled();
+	await fireEvent.press(tab.getAllByTestId("due-step-a")[0]!);
+	await act(async () => answer());
+	await waitFor(() => expect(screen).toHavePathname("/session/chat_1"));
+	expect(posts).toEqual([{ lessonChatId: "lesson-2", stepIds: ["a"] }]);
+});

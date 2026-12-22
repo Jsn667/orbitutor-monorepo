@@ -106,3 +106,33 @@ it("says that the step left the plan and reads the list again (error state)", as
 	assert.equal(find("due-practice-error")!.textContent, "A step is no longer in the lesson plan. Open the plan again.");
 	assert.equal(calls.filter((c) => c.url === "/api/practice/due").length, 2);
 });
+
+it("makes one practice for two fast clicks, for the lesson of the row (two lessons with the same step id)", async () => {
+	steps = [row, { ...row, lessonChatId: "chat_2", stepTitle: "Second" }];
+	let release!: (res: Response) => void;
+	const wait = new Promise<Response>((resolve) => (release = resolve));
+	answer = () => wait as unknown as Response;
+	await mount();
+	const rows = () => [...document.querySelectorAll<HTMLElement>('[data-testid="due-step"]')];
+	await act(async () => rows()[1]!.click());
+	await settle();
+	assert.deepEqual(rows().map((r) => r.hasAttribute("disabled")), [true, true]);
+	await act(async () => rows()[0]!.click());
+	await act(async () => release(json({ id: "chat_p2", title: "x" })));
+	await settle();
+	assert.deepEqual(starts().map((c) => (c.body as { practiceSource: unknown }).practiceSource), [{ lessonChatId: "chat_2", stepIds: ["a"] }]);
+	assert.deepEqual(router.pushes, ["/chat/chat_p2"]);
+});
+
+it("says why when the start gets no answer, and the row works again", async () => {
+	await mount();
+	answer = () => { throw new TypeError("Failed to fetch"); };
+	await openStep();
+	assert.deepEqual(router.pushes, []);
+	assert.ok(find("due-practice-error")!.textContent!.length > 0);
+	assert.ok(!find("due-practice-error")!.textContent!.includes("Failed to fetch"), "no raw error text");
+	answer = () => json({ id: "chat_p3", title: "x" });
+	await openStep();
+	assert.deepEqual(router.pushes, ["/chat/chat_p3"]);
+	assert.ok(!find("due-practice-error"));
+});

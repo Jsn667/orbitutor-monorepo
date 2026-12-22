@@ -186,6 +186,25 @@ describe("due practice", () => {
 		assert.deepEqual(texts("due-step-title"), ["Step new"]);
 	});
 
+	it("reads again when the event channel connects again", async () => {
+		answers = [[step("a", -2)], [step("b", 0)]];
+		await mount();
+		await act(async () => onOpen());
+		await settle();
+		assert.deepEqual(texts("due-step-title"), ["Step b"]);
+	});
+
+	it("moves to the new day after midnight, also when the read fails: tomorrow's step is due", async () => {
+		answers = [[step("a", -1), step("c", 1)], "offline"];
+		await mount();
+		assert.deepEqual(texts("due-step-text"), ["Weak · Overdue by 1 day"]);
+		clock = NOW + DAY;
+		await act(async () => window.dispatchEvent(new dom.window.Event("focus")));
+		await settle();
+		assert.deepEqual(texts("due-step-text"), ["Weak · Overdue by 2 days", "Weak · Due today"]);
+		assert.equal(find("sidebar-due-count")!.textContent, "2");
+	});
+
 	it("folds the list and keeps the count", async () => {
 		answers = [[step("a", -2)]];
 		await mount();

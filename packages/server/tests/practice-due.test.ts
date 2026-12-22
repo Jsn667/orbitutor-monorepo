@@ -117,6 +117,33 @@ describe("dueToday", () => {
 		const steps = [at(3, 9), at(10, 0), at(10, 23, 59), at(11, 0)];
 		assert.deepEqual(dueToday(steps, noon), steps.slice(0, 3));
 	});
+
+	it("keeps the whole local day in each time zone and on the days when the clock changes, inside the server's window", () => {
+		const before = process.env.TZ;
+		// [time zone, start of the local day, start of the next local day]
+		const days: [string, string, string][] = [
+			["Pacific/Kiritimati", "2026-12-09T10:00:00Z", "2026-12-10T10:00:00Z"],
+			["Pacific/Pago_Pago", "2026-12-10T11:00:00Z", "2026-12-11T11:00:00Z"],
+			["America/New_York", "2026-11-01T04:00:00Z", "2026-11-02T05:00:00Z"], // 25 hours
+			["America/New_York", "2026-03-08T05:00:00Z", "2026-03-09T04:00:00Z"], // 23 hours
+		];
+		try {
+			for (const [zone, from, to] of days) {
+				process.env.TZ = zone;
+				const start = Date.parse(from);
+				const next = Date.parse(to);
+				const last = view({ stepId: "last", dueAt: iso(next - 1) });
+				const steps = [last, view({ stepId: "tomorrow", dueAt: to })];
+				for (const now of [start, next - 1]) assert.deepEqual(dueToday(steps, now), [last], `${zone} ${from}`);
+				// The first moment of the day needs the most from the server.
+				const states = replayLedger([completed("l1", "a", next - 1 - DAY_MS)]);
+				assert.deepEqual(dueLessonIds(states, start), ["l1"], zone);
+			}
+		} finally {
+			if (before === undefined) delete process.env.TZ;
+			else process.env.TZ = before;
+		}
+	});
 });
 
 describe("due texts", () => {
