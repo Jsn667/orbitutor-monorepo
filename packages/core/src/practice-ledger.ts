@@ -138,8 +138,8 @@ export function stepKey(lessonChatId: string, stepId: string): string {
 export function replayLedger(events: readonly PracticeEvent[]): Map<string, StepPracticeState> {
 	const timed = events
 		.filter((event): event is CompletedEvent | ReviewEvent => event.type !== "backfill")
-		.map((event, order) => ({ event, at: Date.parse(event.at), order }))
-		.sort((a, b) => a.at - b.at || a.order - b.order);
+		.map((event) => ({ event, at: Date.parse(event.at) }))
+		.sort((a, b) => a.at - b.at); // a stable sort: events at the same time keep the line order
 	const states = new Map<string, StepPracticeState>();
 	for (const { event, at } of timed) {
 		const key = stepKey(event.lessonChatId, event.stepId);

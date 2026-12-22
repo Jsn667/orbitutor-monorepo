@@ -91,7 +91,7 @@ describe("parsePracticeStepsResponse", () => {
 			{ ...step, sessions: -1 },
 			{ ...step, sessions: 1.5 },
 			{ ...step, stepId: 3 },
-			{ ...step, dueAt: T0 },
+			{ ...step, dueAt: 2026 },
 			"x",
 			null,
 		];

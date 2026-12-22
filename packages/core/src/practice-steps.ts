@@ -38,8 +38,9 @@ export function lessonStepViews(
 	states: ReadonlyMap<string, StepPracticeState>,
 	now: number,
 ): PracticeStepView[] {
+	if (!tree) return [];
 	const views: PracticeStepView[] = [];
-	for (const node of tree?.nodes ?? []) {
+	for (const node of tree.nodes) {
 		const state = states.get(stepKey(lessonChatId, node.id));
 		if (!state) continue;
 		views.push({

@@ -74,7 +74,7 @@ describe("parsePracticeEvent", () => {
 			{ type: "backfill", version: 1 },
 			{ type: "other", at: iso(T0) },
 			{ type: "other", lessonChatId: "l", stepId: "s", practiceChatId: "p", grade: "good", at: iso(T0) },
-			{ type: "completed", lessonChatId: "l", stepId: "s", at: T0 },
+			{ type: "completed", lessonChatId: "l", stepId: "s", at: 2026 },
 		];
 		for (const value of bad) assert.equal(parsePracticeEvent(value), null, JSON.stringify(value));
 	});
@@ -193,8 +193,9 @@ describe("replayLedger", () => {
 	});
 
 	it("keeps the review due date when a completion comes after a review (backfill)", () => {
-		const state = replayLedger([review("a", "good", T0), completed("a", T0 + DAY_MS)]).get(stepKey("lesson-1", "a"))!;
-		assert.equal(state.completedAt, T0 + DAY_MS);
+		const later = T0 + 6 * 60 * 60 * 1000;
+		const state = replayLedger([review("a", "good", T0), completed("a", later)]).get(stepKey("lesson-1", "a"))!;
+		assert.equal(state.completedAt, later);
 		assert.equal(state.dueAt, T0 + 2 * DAY_MS);
 	});
 
