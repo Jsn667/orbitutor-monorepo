@@ -123,21 +123,38 @@ function ChatLinks({ card, tree, nativeMessages, messages, transcript, scrollRef
 	);
 }
 
+/** The reader is at the end within this distance: the end of the scroll
+ *  library is 1 px off, and a scroll position can have a fraction. */
+const AT_END_PX = 4;
+
 /** The card makes the transcript's view shorter. The transcript follows only
  *  its own content, so its last lines would go out of view: go to the end again,
- *  unless the reader scrolled up. */
+ *  unless the reader scrolled up. The library's state is not sufficient: when
+ *  the view gets taller, the browser moves the scroll position back, and the
+ *  library reads that as a scroll up. */
 function useKeepEnd(scrollRef: Lesson["scrollRef"]): RefObject<HTMLElement | null> {
 	const card = useRef<HTMLElement>(null);
 	useEffect(() => {
+		const box = card.current!;
+		let height = 0;
 		const observer = new ResizeObserver(() => {
+			const grown = Math.max(0, box.offsetHeight - height);
+			height = box.offsetHeight;
 			const scroll = scrollRef.current;
-			if (scroll?.state.isAtBottom) void scroll.scrollToBottom("instant");
+			const view = scroll?.scrollRef.current;
+			if (!scroll || !view) return;
+			const toEnd = view.scrollHeight - view.clientHeight - view.scrollTop - grown;
+			if (scroll.state.isAtBottom || toEnd <= AT_END_PX) void scroll.scrollToBottom("instant");
 		});
-		observer.observe(card.current!);
+		observer.observe(box);
 		return () => observer.disconnect();
 	}, [scrollRef]);
 	return card;
 }
+
+/** A short window (the smallest desktop window is 600 px high) needs its room
+ *  for an open question: the step lines take one row there, with no summary. */
+const SHORT_LINE = "[@media(max-height:700px)]:truncate";
 
 function CardBody({ card, onClose, ...lesson }: Lesson & { card: WelcomeBack; onClose: () => void }) {
 	const practice = useStepPractice(lesson.chatId, lesson.tree);
@@ -145,7 +162,7 @@ function CardBody({ card, onClose, ...lesson }: Lesson & { card: WelcomeBack; on
 	const box = useKeepEnd(lesson.scrollRef);
 	return (
 		<section ref={box} aria-label="Welcome back" data-testid="welcome-back" className="lh-transcript-column mx-auto w-full shrink-0 px-6 pt-2">
-			<div className="rounded-xl border bg-card p-4 text-sm shadow-sm">
+			<div className="rounded-xl border bg-card p-4 text-sm shadow-sm [@media(max-height:700px)]:p-3">
 				<div className="flex items-start gap-2">
 					<h2 className="flex-1 font-medium">
 						Welcome back <span className="font-normal text-muted-foreground" data-testid="welcome-back-days">· You were last here {card.days} days ago</span>
@@ -155,13 +172,13 @@ function CardBody({ card, onClose, ...lesson }: Lesson & { card: WelcomeBack; on
 					</button>
 				</div>
 				{current ? (
-					<p className="mt-1" data-testid="welcome-back-current">
+					<p className={`mt-1 ${SHORT_LINE}`} data-testid="welcome-back-current">
 						<span className="text-muted-foreground">Your last step: </span>{current.title}
-						{current.summary ? <span className="mt-0.5 block text-muted-foreground">{current.summary}</span> : null}
+						{current.summary ? <span className="mt-0.5 block text-muted-foreground [@media(max-height:700px)]:hidden">{current.summary}</span> : null}
 					</p>
 				) : null}
-				{next ? <p className="mt-1" data-testid="welcome-back-next"><span className="text-muted-foreground">Next: </span>{next.title}</p> : null}
-				<div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+				{next ? <p className={`mt-1 ${SHORT_LINE}`} data-testid="welcome-back-next"><span className="text-muted-foreground">Next: </span>{next.title}</p> : null}
+				<div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 [@media(max-height:700px)]:mt-2 [@media(max-height:700px)]:gap-y-1">
 					{card.warmUpStepIds.length > 0 ? (
 						<button
 							type="button"

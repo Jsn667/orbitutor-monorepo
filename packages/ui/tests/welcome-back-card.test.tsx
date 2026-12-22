@@ -164,6 +164,28 @@ describe("WelcomeBackCard", () => {
 		assert.equal(resizes.length, 0, "the closed card does not watch its size");
 	});
 
+	it("keeps the end in view when the scroll state says that the reader left it, but the reader is at the end", async () => {
+		// The browser moves the scroll position back when the view gets taller, and use-stick-to-bottom reads that as a scroll up.
+		atEnd = false;
+		const size = (height: number, view: number, scrollTop: number) => {
+			Object.defineProperty(find(document.body, "welcome-back")!, "offsetHeight", { configurable: true, value: height });
+			Object.assign(transcript, { scrollTop });
+			for (const [key, value] of Object.entries({ scrollHeight: 1000, clientHeight: view })) Object.defineProperty(transcript, key, { configurable: true, value });
+		};
+		await mount();
+		size(170, 430, 399);
+		act(() => resizes[0]!.call());
+		assert.deepEqual(ends, ["instant"], "the card took 170 px and the reader was 1 px from the end");
+		size(194, 406, 569);
+		act(() => resizes[0]!.call());
+		assert.equal(ends.length, 2, "the error line took 24 px");
+		size(194, 406, 500);
+		act(() => resizes[0]!.call());
+		size(218, 382, 500);
+		act(() => resizes[0]!.call());
+		assert.equal(ends.length, 2, "the reader is 94 px over the end");
+	});
+
 	it("says that the chat could not go to the message (error state)", async () => {
 		transcript.innerHTML = "";
 		const host = await mount();
