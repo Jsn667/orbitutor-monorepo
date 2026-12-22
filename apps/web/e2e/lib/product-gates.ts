@@ -34,7 +34,7 @@ export const GATES = {
 	WS5: { why: "tenant isolation of in-process registries and events", contains: [["../../packages/core/src/events.ts", "configureEventScope"]] },
 	WS6: { why: "R2 blobs and presigned uploads", files: ["**/blobs.ts", "app/api/uploads/presign/route.ts", "app/api/uploads/finalize/route.ts"] },
 	WS7: { why: "hosted capability gating", files: ["**/capabilities.ts"] },
-	WS10: { why: "hosted onboarding and /chat/new", files: ["**/onboarding.tsx"] },
+	WS10: { why: "the onboarding wizard (slice L7) and /chat/new", contains: [["../../packages/ui/src/components/onboarding/onboarding-wizard.tsx", "OnboardingHost"]] },
 	WS11: { why: "account export and delete", files: ["app/api/account/export/route.ts", "app/api/account/delete/route.ts"] },
 	/** The instances run one production build made for e2e (RESTRUCTURE.md). */
 	E2EBUILD: { why: "the e2e build (`build:e2e`, ORBITUTOR_E2E_BUILD baked in by next.config.ts)", contains: [["package.json", '"build:e2e"'], ["next.config.ts", "ORBITUTOR_E2E_BUILD"]] },

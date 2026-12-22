@@ -19,10 +19,6 @@ export interface AppFacts {
 
 /** App-supplied components the shared UI renders in fixed places. */
 export interface AppSlots {
-	/** First run: replaces Home and New session (their setup call to action
-	 *  and dialog) while the model slots are not configured. Home passes
-	 *  `onDone`. */
-	Onboarding?: ComponentType<{ onDone?: () => void }>;
 	/** The sidebar footer, below Settings (for example an account menu). */
 	AccountMenu?: ComponentType;
 	// The desktop's own UI (apps/desktop/components/desktop-slots.tsx).
@@ -36,6 +32,9 @@ export interface AppSlots {
 	SubscriptionBackgroundAccess?: ComponentType<{ provider: string | undefined }>;
 	/** Providers → External CLI (capability claudeCode "on"): the Claude Code CLI status and opt-in. */
 	ClaudeCodeStatus?: ComponentType;
+	/** The onboarding wizard's phone page (slice L7): the control that pairs a
+	 *  phone. Without it the wizard has no phone page (the web app). */
+	PhonePairing?: ComponentType;
 	/** Settings → General: the app's update settings. */
 	UpdateSettings?: ComponentType<{ autoUpdate: boolean; onAutoUpdateChange: (on: boolean) => void }>;
 }

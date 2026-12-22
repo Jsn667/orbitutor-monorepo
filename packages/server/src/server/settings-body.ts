@@ -32,6 +32,7 @@ import { BACKGROUND_MODEL_ROLES, CACHE_RETENTIONS, COMPACTION_THRESHOLD_FLOOR, C
 import { WRITABLE_TOOL_KEYS } from "@orbitutor/core/pending";
 import { isSearchEngineId, SEARCH_ENGINES } from "@orbitutor/core/search";
 import { isDictationLanguage } from "@orbitutor/core/dictation";
+import { parseOnboardingSettingsBody } from "./onboarding-body.ts";
 import { parseFileAccessSettings } from "@orbitutor/core/file-access";
 
 /** Parsed-or-rejected — `ok: false` carries the 400's error message. */
@@ -520,6 +521,7 @@ export const SETTINGS_SECTIONS = {
 	models: parseModelsSettingsBody,
 	dictation: parseDictationSettingsBody,
 	claudeCode: parseClaudeCodeSettingsBody,
+	onboarding: parseOnboardingSettingsBody,
 } as const;
 
 export type SettingsSectionName = keyof typeof SETTINGS_SECTIONS;
