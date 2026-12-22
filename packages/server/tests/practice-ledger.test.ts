@@ -347,4 +347,11 @@ describe("stepCompletions (PLAN.md 4.2)", () => {
 			assert.deepEqual(stepCompletions(plan(["a", "b"]), [quizAt("a", T0), badTime]), [{ stepId: "a", at: null }]);
 		}
 	});
+
+	it("keeps the largest and the smallest time that a Date can hold", () => {
+		for (const timestamp of [8.64e15, -8.64e15]) {
+			const edgeTime = { ...quizAt("b", 0), timestamp } as unknown as LhMessage;
+			assert.deepEqual(stepCompletions(plan(["a", "b"]), [quizAt("a", T0), edgeTime]), [{ stepId: "a", at: timestamp }]);
+		}
+	});
 });

@@ -39,7 +39,7 @@ After the port: close the old PRs with a link to the monorepo PR, archive the tw
 ### Next
 
 1. Learning features (owner's main priority): issues L1 to L8 in `docs/ISSUES.md`, design `docs/practice/PLAN.md`, ADR 0003. L1 (step completion and the ring), L6 (streak) and L7 (onboarding, PR #38 waits for the merge) run in parallel, each on its own branch from `main`. L8 (phone wizard) can use L7's `onboarding` settings section.
-   - L1: built on branch `feat/l1-strength-ring` (FSRS-6 in core, ledger file and `practice_reviews` table, route on the phone gateway, rings in the three apps). The PR waits for review and the owner's yes.
+   - L1: built on branch `feat/l1-strength-ring` (FSRS-6 in core, ledger file and `practice_reviews` table, route on the phone gateway, rings in the three apps). PR open; it waits for the owner's merge. Phone criteria not run in the Simulator.
 2. Slice F (the assistants on the phone) and slice D (two-way sync) are the next phone work, in `apps/mobile/docs/ISSUES.md`. Never release the solo version without two-way sync.
 3. Close the old PRs (`cnovelles/orbitutor` #21, `cnovelles/orbitutor-mobile` #47 to #54) and archive the two old repos (owner's yes first).
 4. The one-time quality audit (`docs/ISSUES.md`, issue Q1).

@@ -48,7 +48,7 @@ The design is `docs/practice/PLAN.md` (agreed with the owner 2026-12-21). The da
 
 ### L1. Step completion and the strength ring
 
-State: built on branch `feat/l1-strength-ring` (2026-12-22). Not merged.
+State: built on branch `feat/l1-strength-ring` (2026-12-22), PR open, not merged. Mutation score of the core files 98.09 % (the survivors are equivalent). The validator passed the desktop. The phone criteria 5 and 6 were not run in the Simulator (the Maestro driver did not start under load): run them before a phone release. Replay time: ADR 0003 amendment.
 
 1. `packages/core`: FSRS (check that `ts-fsrs` bundles with Metro; else write the formulas), the grade map, the replay of the ledger, the 4 levels and the due text. Mutation tested.
 2. `packages/server`: the review ledger store (desktop file, interface for the web app), `completed` events at the end of a turn that moves past a step, and the one-time backfill for old lessons.
