@@ -1,0 +1,106 @@
+/**
+ * Slice L3: a click on a due step of the home section starts the practice
+ * through the one practice start of the step card (slice L2), and its error
+ * states.
+ */
+import React, { act } from "react";
+(globalThis as Record<string, unknown>).React = React;
+import assert from "node:assert/strict";
+import { after, afterEach, beforeEach, it } from "node:test";
+import { createRoot, type Root } from "react-dom/client";
+import { parseHTML } from "linkedom";
+import { DuePracticeControl } from "../src/components/due-practice.tsx";
+import { resetDuePractice } from "../src/components/due-practice-store.ts";
+import { InteractionLayersProvider } from "../src/components/interaction-layers.tsx";
+import { TestRouter, testRouter } from "./helpers/test-router.tsx";
+import { installModalDom } from "./helpers/modal-dom.ts";
+
+const dom = parseHTML("<html><body></body></html>");
+const storage = new Map<string, string>();
+Object.assign(globalThis, {
+	window: dom.window,
+	document: dom.document,
+	Element: dom.window.Element,
+	HTMLElement: dom.window.HTMLElement,
+	IS_REACT_ACT_ENVIRONMENT: true,
+	sessionStorage: { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => void storage.set(k, v), removeItem: (k: string) => void storage.delete(k) },
+});
+const restoreModalDom = installModalDom(dom);
+const originalFetch = globalThis.fetch;
+after(() => {
+	restoreModalDom();
+	globalThis.fetch = originalFetch;
+});
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+const row = { lessonChatId: "chat_1", lessonTitle: "Tides", stepId: "a", stepTitle: "Uneven pull", level: "new", dueAt: new Date(Date.now() - 86_400_000).toISOString(), sessions: 0 };
+
+let calls: { url: string; body?: unknown }[];
+let steps: unknown[];
+let answer: () => Response;
+let router = testRouter();
+let root: Root | undefined;
+
+beforeEach(() => {
+	calls = [];
+	steps = [row];
+	answer = () => json({ id: "chat_p1", title: "x" });
+	router = testRouter();
+	globalThis.fetch = (async (url: string, init?: RequestInit) => {
+		calls.push({ url: String(url), body: init?.body ? JSON.parse(String(init.body)) : undefined });
+		if (String(url) === "/api/practice/due") return json({ steps });
+		if (String(url) === "/api/chats") return answer();
+		return json({ error: "no" }, 404);
+	}) as typeof fetch;
+});
+afterEach(async () => {
+	await act(async () => root?.unmount());
+	root = undefined;
+	resetDuePractice();
+	document.body.innerHTML = "";
+});
+
+const find = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+const settle = () => act(async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0)); });
+const starts = () => calls.filter((c) => c.url === "/api/chats");
+async function mount() {
+	const host = document.createElement("div");
+	document.body.appendChild(host);
+	root = createRoot(host);
+	await act(async () => root!.render(<TestRouter router={router.router}><InteractionLayersProvider><DuePracticeControl /></InteractionLayersProvider></TestRouter>));
+	await settle();
+}
+async function openStep() {
+	await act(async () => find("due-step")!.click());
+	await settle();
+}
+
+it("makes the practice of the clicked step and opens it, and makes nothing before the click", async () => {
+	await mount();
+	assert.deepEqual(starts(), []);
+	await openStep();
+	assert.deepEqual(starts().map((c) => c.body), [
+		{ title: 'Practice the step "Uneven pull" with me.', kind: "practice", practiceSource: { lessonChatId: "chat_1", stepIds: ["a"] } },
+	]);
+	assert.deepEqual(router.pushes, ["/chat/chat_p1"]);
+});
+
+it("opens the setup and no session without model access (error state)", async () => {
+	answer = () => json({ error: "No model configured", code: "models_not_configured", missing: ["strong"] }, 503);
+	await mount();
+	await openStep();
+	assert.deepEqual(router.pushes, []);
+	assert.ok(find("setup-close"), "the setup dialog is open");
+	assert.equal(find("due-practice-error"), null);
+});
+
+it("says that the step left the plan and reads the list again (error state)", async () => {
+	await mount();
+	answer = () => json({ error: "A step is no longer in the lesson plan. Open the plan again." }, 409);
+	steps = [];
+	await openStep();
+	assert.deepEqual(router.pushes, []);
+	assert.equal(find("due-step"), null, "the old row is gone");
+	assert.equal(find("due-practice-error")!.textContent, "A step is no longer in the lesson plan. Open the plan again.");
+	assert.equal(calls.filter((c) => c.url === "/api/practice/due").length, 2);
+});

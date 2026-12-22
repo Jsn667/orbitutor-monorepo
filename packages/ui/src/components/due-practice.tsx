@@ -7,9 +7,11 @@
  * and opens it; nothing is made before the click. With no due steps, neither
  * part shows.
  */
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDownIcon, ChevronRightIcon, RepeatIcon } from "lucide-react";
 import { dueCountText, dueStepText, type DueStepView } from "@orbitutor/core";
+import { useStepPracticeStart } from "#ui/components/plan-practice.tsx";
 import { RingIcon } from "#ui/components/plan-strength.tsx";
 import { refreshDuePractice, setDuePracticeOpen, useDuePractice, type DuePracticeToday } from "#ui/components/due-practice-store.ts";
 
@@ -88,6 +90,29 @@ export function DuePracticeSection({
 				</div>
 			)}
 		</section>
+	);
+}
+
+/** The home screen's section with its data and the practice start. */
+export function DuePracticeControl() {
+	const due = useDuePractice();
+	const { busy, error, start, setup } = useStepPracticeStart();
+	// A refused start can mean that the list is old (the lesson was deleted,
+	// or its plan changed): read it again.
+	useEffect(() => {
+		if (error) refreshDuePractice();
+	}, [error]);
+	return (
+		<>
+			<DuePracticeSection
+				due={due}
+				busy={busy}
+				error={error}
+				onPractice={(step) => start({ lessonChatId: step.lessonChatId, stepIds: [step.stepId] }, [step.stepTitle])}
+				onRetry={refreshDuePractice}
+			/>
+			{setup}
+		</>
 	);
 }
 

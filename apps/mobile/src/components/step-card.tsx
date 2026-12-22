@@ -14,7 +14,12 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { PRACTICE_NEEDS_COMPUTER, startStepPractice } from "@/lib/practice-start";
 import type { StepStrength } from "@/lib/practice-steps";
-import { ringText, topicPracticeSteps, type PracticeStepView } from "@/lib/shared";
+import {
+	ringText,
+	topicPracticeSteps,
+	type PracticeSource,
+	type PracticeStepView,
+} from "@/lib/shared";
 import { describeError, type UserMessage } from "@/lib/user-error";
 import { StrengthRing } from "./strength-ring";
 import { Body, Button, ErrorText, FONT, Icon, LABEL, TYPE, usePalette } from "./ui";
@@ -27,20 +32,16 @@ export interface PracticeStart {
 	clearError: () => void;
 }
 
-/** Start a practice of `stepIds` and open it with `onOpen`. */
-export function usePracticeStart(
-	fetchImpl: typeof fetch | null,
-	lessonChatId: string | undefined,
-	titleOf: (stepId: string) => string,
-	onOpen: (id: string) => void,
-): PracticeStart {
+/** The one practice start of the Plan sheet and the due list (slice L3):
+ *  make the practice of `source` and open it with `onOpen`. */
+export function usePracticeStarter(fetchImpl: typeof fetch | null, onOpen: (id: string) => void) {
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<UserMessage | null>(null);
-	const start = (stepIds: string[]) => {
-		if (!fetchImpl || !lessonChatId || stepIds.length === 0 || busy) return;
+	const start = (source: PracticeSource, stepTitles: readonly string[]) => {
+		if (!fetchImpl || source.stepIds.length === 0 || busy) return;
 		setBusy(true);
 		setError(null);
-		startStepPractice(fetchImpl, { lessonChatId, stepIds }, stepIds.map(titleOf)).then(
+		startStepPractice(fetchImpl, source, stepTitles).then(
 			(id) => {
 				setBusy(false);
 				onOpen(id);
@@ -52,6 +53,22 @@ export function usePracticeStart(
 		);
 	};
 	return { busy, error, start, clearError: () => setError(null) };
+}
+
+/** Start a practice of `stepIds` of one lesson and open it with `onOpen`. */
+export function usePracticeStart(
+	fetchImpl: typeof fetch | null,
+	lessonChatId: string | undefined,
+	titleOf: (stepId: string) => string,
+	onOpen: (id: string) => void,
+): PracticeStart {
+	const starter = usePracticeStarter(fetchImpl, onOpen);
+	return {
+		...starter,
+		start: (stepIds) => {
+			if (lessonChatId) starter.start({ lessonChatId, stepIds }, stepIds.map(titleOf));
+		},
+	};
 }
 
 /** True when the phone can ask the computer for a practice now. */
@@ -135,7 +152,10 @@ export function StepCard({
 					accessibilityLabel="Close the step card"
 					hitSlop={SPACE.md}
 					testID="step-card-close"
-					style={({ pressed }) => [styles.close, { backgroundColor: pressed ? c.hover : "transparent" }]}
+					style={({ pressed }) => [
+						styles.close,
+						{ backgroundColor: pressed ? c.hover : "transparent" },
+					]}
 				>
 					<Icon name="xmark" size={14} color={c.muted} />
 				</Pressable>

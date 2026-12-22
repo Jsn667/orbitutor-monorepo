@@ -9,7 +9,7 @@
  * practice needs the computer. With no due steps and no error, the section
  * does not show.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { openSession } from "@/components/shelf";
@@ -61,7 +61,10 @@ function DueRow({
 		>
 			<StrengthRing view={step} c={c} testID={`due-ring-${step.stepId}`} />
 			<View style={styles.rowText}>
-				<Text style={[styles.title, { color: disabled && !busy ? c.muted : c.text }]} numberOfLines={2}>
+				<Text
+					style={[styles.title, { color: disabled && !busy ? c.muted : c.text }]}
+					numberOfLines={2}
+				>
 					{step.stepTitle}
 				</Text>
 				<Text style={[styles.line, { color: c.muted }]} numberOfLines={1}>
@@ -83,7 +86,12 @@ export function DueCard({ due }: { due: DuePractice }) {
 	const practice = usePracticeStarter(useMacFetch(), openSession);
 	const [all, setAll] = useState(false);
 	const [started, setStarted] = useState<string | null>(null);
-	const { steps, error, offline, updatedAt, now } = due;
+	const { steps, error, offline, updatedAt, now, refresh } = due;
+	// A refused start can mean that the list is old (the lesson was deleted,
+	// or its plan changed): read it again.
+	useEffect(() => {
+		if (practice.error) refresh();
+	}, [practice.error, refresh]);
 	if (steps.length === 0 && !error && !practice.error) return null;
 	const rows = all ? steps : steps.slice(0, DUE_ROWS);
 	return (
@@ -113,7 +121,7 @@ export function DueCard({ due }: { due: DuePractice }) {
 						<Pressable
 							testID="due-retry"
 							accessibilityRole="button"
-							onPress={due.refresh}
+							onPress={refresh}
 							hitSlop={SPACE.sm}
 						>
 							<Text style={[styles.more, { color: c.primary }]}>Try again</Text>

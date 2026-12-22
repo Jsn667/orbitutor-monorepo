@@ -6,6 +6,7 @@
 
 import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 import path from "node:path";
+import { AppState } from "react-native";
 
 import { clearLastKnownDue } from "@/lib/practice-due";
 import { FakeMac, pairedConnection } from "./helpers/fake-mac";
@@ -52,6 +53,7 @@ let offline: boolean;
 let requests: string[];
 beforeEach(() => {
 	clearLastKnownDue();
+	jest.mocked(AppState.addEventListener).mockClear();
 	mockKeychain.clear();
 	mockKeychain.set("lh.connection.v1", pairedConnection());
 	mac = new FakeMac();
@@ -77,8 +79,10 @@ it("lists the steps that are due today above the study days, and makes no practi
 	expect(tab.getByTestId("due-text-b")).toHaveTextContent("Weak · Due today");
 	expect(tab.queryByTestId("due-step-c")).toBeNull();
 	expect(await tab.findByTestId("study-card")).toBeTruthy();
-	const tree = JSON.stringify(screen.toJSON());
-	expect(tree.indexOf('"due-card"')).toBeLessThan(tree.indexOf('"study-card"'));
+	expect(tab.getAllByTestId(/^(due|study)-card$/).map((n) => n.props.testID)).toEqual([
+		"due-card",
+		"study-card",
+	]);
 	expect(requests).not.toContain("POST /api/chats");
 });
 
@@ -126,4 +130,97 @@ it("shows a clear message for a body that is not valid", async () => {
 	expect(await tab.findByTestId("due-error")).toHaveTextContent(
 		"The computer sent due practice that the phone cannot read. Update OrbiTutor on the computer.",
 	);
+});
+
+/** The app goes to the background and comes back: the phone checks the connection. */
+async function reopenApp() {
+	const listeners = jest
+		.mocked(AppState.addEventListener)
+		.mock.calls.filter(([name]) => name === "change")
+		.map(([, l]) => l);
+	await act(async () => listeners.forEach((l) => l("background")));
+	await act(async () => listeners.forEach((l) => l("active")));
+}
+
+it("keeps the last known list and turns practice off when the computer cannot be reached (error state)", async () => {
+	mac.practiceDue = [step("a", -2)];
+	const tab = await openTab();
+	await tab.findByTestId("due-step-a");
+	expect(tab.queryByTestId("due-updated")).toBeNull();
+	offline = true;
+	await reopenApp();
+	expect(await tab.findByTestId("due-offline")).toHaveTextContent(
+		"Practice needs your computer. Connect to it, and then try again.",
+	);
+	expect(tab.getByTestId("due-updated")).toHaveTextContent(/^Last updated .+\.$/);
+	expect(tab.getByTestId("due-step-a")).toBeDisabled();
+	await fireEvent.press(tab.getByTestId("due-step-a"));
+	expect(requests).not.toContain("POST /api/chats");
+
+	// The connection comes back: the list is read again.
+	offline = false;
+	mac.practiceDue = [step("b", 0)];
+	await reopenApp();
+	expect(await tab.findByTestId("due-step-b")).toBeTruthy();
+	expect(tab.queryByTestId("due-offline")).toBeNull();
+});
+
+it("never shows the list of another pairing", async () => {
+	mac.practiceDue = [step("a", -2)];
+	const tab = await openTab();
+	await tab.findByTestId("due-step-a");
+	await screen.unmount();
+	mockKeychain.set(
+		"lh.connection.v1",
+		pairedConnection().replaceAll("t".repeat(43), "u".repeat(43)),
+	);
+	offline = true;
+	const next = await openTab();
+	expect(await next.findByText("Connect to the computer to see your sessions.")).toBeTruthy();
+	expect(next.queryByTestId("due-card")).toBeNull();
+});
+
+it("makes the practice of the step on a tap and opens it", async () => {
+	mac.practiceDue = [step("a", -2)];
+	const tab = await openTab();
+	await fireEvent.press(await tab.findByTestId("due-step-a"));
+	await waitFor(() => expect(requests).toContain("POST /api/chats"));
+	const post = (globalThis.fetch as jest.Mock).mock.calls.find(
+		([url, init]) => String(url).endsWith("/api/chats") && init?.method === "POST",
+	);
+	expect(JSON.parse(String(post![1].body))).toEqual({
+		title: 'Practice the step "Step a" with me.',
+		kind: "practice",
+		practiceSource: { lessonChatId: "lesson-1", stepIds: ["a"] },
+	});
+	await waitFor(() => expect(screen).toHavePathname("/session/chat_1"));
+});
+
+it("says that a step left the plan and reads the list again (error state)", async () => {
+	mac.practiceDue = [step("a", -2)];
+	const tab = await openTab();
+	const row = await tab.findByTestId("due-step-a");
+	mac.practiceDue = [];
+	mac.createAnswer = {
+		status: 409,
+		body: { error: "A step is no longer in the lesson plan. Open the plan again." },
+	};
+	await fireEvent.press(row);
+	expect(await tab.findByTestId("due-start-error")).toHaveTextContent(
+		/no longer in the lesson plan/,
+	);
+	await waitFor(() => expect(tab.queryByTestId("due-step-a")).toBeNull());
+	expect(screen).toHavePathname("/practice");
+});
+
+it("shows the setup message when the computer has no model (error state)", async () => {
+	mac.practiceDue = [step("a", -2)];
+	mac.createAnswer = {
+		status: 503,
+		body: { error: "No model configured", code: "models_not_configured", missing: ["strong"] },
+	};
+	const tab = await openTab();
+	await fireEvent.press(await tab.findByTestId("due-step-a"));
+	expect((await tab.findByTestId("due-start-error")).props.children).toMatch(/model/i);
+	expect(screen).toHavePathname("/practice");
 });

@@ -71,6 +71,7 @@ export function useDuePractice(): DuePractice {
 	const { state } = useConnection();
 	const pairing = "connection" in state ? state.connection.token : null;
 	const connected = state.status === "connected";
+	const [read, setRead] = useState(lastKnown);
 	const [error, setError] = useState<UserMessage | null>(null);
 	const [now, setNow] = useState(() => Date.now());
 	const latest = useRef(0);
@@ -83,6 +84,7 @@ export function useDuePractice(): DuePractice {
 				if (request !== latest.current) return;
 				const updatedAt = Date.now();
 				lastKnown = { pairing, steps, updatedAt };
+				setRead(lastKnown);
 				setNow(updatedAt);
 				setError(null);
 			},
@@ -96,7 +98,7 @@ export function useDuePractice(): DuePractice {
 	useFocusEffect(refresh);
 	useServerEvent("turn-settled", refresh);
 	useServerEvent("chats-changed", refresh);
-	const known = lastKnown !== null && lastKnown.pairing === pairing ? lastKnown : null;
+	const known = read !== null && read.pairing === pairing ? read : null;
 	return {
 		steps: known ? dueToday(known.steps, now) : [],
 		updatedAt: known?.updatedAt ?? null,
