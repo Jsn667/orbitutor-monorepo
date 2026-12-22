@@ -6,21 +6,22 @@
  * (`@orbitutor/core/study-labels`), the same as on the desktop.
  *
  * Error states: an older computer asks for an update; a bad body or a server
- * error shows a clear message. After an error the card keeps the last data
- * that it read. With no connection and no data, the card shows nothing (the
+ * error shows a clear message with "Try again". After an error the card
+ * keeps the last data that it read. With no connection and no data, the card shows nothing (the
  * tab already says to connect).
  */
 import {
 	STUDY_COUNT_ROWS,
 	STUDY_WEEKDAYS,
 	calendarDayLabel,
+	monthLabel,
 	studyDaysLabel,
 	studyLines,
 } from "@orbitutor/core/study-labels";
 import type { StudySummary } from "@orbitutor/core/study-summary";
 import { useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { useCallback, useRef, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { SPACE } from "@/components/spacing";
 import { ErrorText, FONT, LABEL, TYPE, alpha, usePalette } from "@/components/ui";
@@ -29,50 +30,43 @@ import { useServerEvent } from "@/lib/server-events-context";
 import { readStudySummary } from "@/lib/study-api";
 import { describeError, type UserMessage } from "@/lib/user-error";
 
-const MONTHS = [
-	"January",
-	"February",
-	"March",
-	"April",
-	"May",
-	"June",
-	"July",
-	"August",
-	"September",
-	"October",
-	"November",
-	"December",
-] as const;
-
 /** The opacity of the primary color for shades 1 to 3 (shade 0 uses the line color). */
 const SHADE_OPACITY = [0, 0.3, 0.6, 1] as const;
 
-/** Reads the summary when the tab gets focus and after each turn. */
-export function useStudySummary(enabled: boolean): {
+export interface StudySummaryState {
 	summary: StudySummary | null;
 	error: UserMessage | null;
-} {
+	/** Read again (pull to refresh, Try again). */
+	refresh: () => void;
+}
+
+/** Reads the summary when the tab gets focus, after each turn and on refresh. Only the latest read is shown. */
+export function useStudySummary(enabled: boolean): StudySummaryState {
 	const macFetch = useMacFetch();
 	const [summary, setSummary] = useState<StudySummary | null>(null);
 	const [error, setError] = useState<UserMessage | null>(null);
+	const latest = useRef(0);
 	const refresh = useCallback(() => {
 		if (!enabled) return;
+		const request = ++latest.current;
 		readStudySummary(macFetch)
 			.then((s) => {
+				if (request !== latest.current) return;
 				setSummary(s);
 				setError(null);
 			})
-			.catch((e: unknown) => setError(describeError(e)));
+			.catch((e: unknown) => {
+				if (request === latest.current) setError(describeError(e));
+			});
 	}, [enabled, macFetch]);
 	useFocusEffect(refresh);
 	useServerEvent("turn-settled", refresh);
-	return { summary, error };
+	return { summary, error, refresh };
 }
 
 function MonthGrid({ summary }: { summary: StudySummary }) {
 	const c = usePalette();
 	const { calendar } = summary;
-	const [year, month] = calendar.month.split("-").map(Number) as [number, number];
 	const cells = [
 		...Array.from({ length: calendar.leadingBlanks }, (_, i) => (
 			<View key={`b${i}`} style={styles.cell} testID="study-blank" />
@@ -103,10 +97,9 @@ function MonthGrid({ summary }: { summary: StudySummary }) {
 	];
 	return (
 		<View style={styles.month}>
-			<Text
-				style={[LABEL, { color: c.muted }]}
-				testID="study-month"
-			>{`${MONTHS[month - 1]} ${year}`}</Text>
+			<Text style={[LABEL, { color: c.muted }]} testID="study-month">
+				{monthLabel(calendar.month)}
+			</Text>
 			<View style={styles.grid} accessibilityLabel="Study calendar">
 				{STUDY_WEEKDAYS.map((name, i) => (
 					<View key={`h${i}`} style={styles.cell}>
@@ -141,9 +134,10 @@ function Counts({ summary }: { summary: StudySummary }) {
 	);
 }
 
-export function StudyCard({ enabled }: { enabled: boolean }) {
+/** The card for the state of useStudySummary (the tab owns the state, so pull to refresh reads again). */
+export function StudyCard({ study }: { study: StudySummaryState }) {
 	const c = usePalette();
-	const { summary, error } = useStudySummary(enabled);
+	const { summary, error, refresh } = study;
 	if (!summary && !error) return null;
 	return (
 		<View style={styles.group}>
@@ -154,7 +148,21 @@ export function StudyCard({ enabled }: { enabled: boolean }) {
 				testID="study-card"
 				style={[styles.card, { backgroundColor: c.panel, borderColor: c.line }]}
 			>
-				{error ? <ErrorText testID="study-error">{error}</ErrorText> : null}
+				{error ? (
+					<View style={styles.errorRow}>
+						<View style={styles.errorText}>
+							<ErrorText testID="study-error">{error}</ErrorText>
+						</View>
+						<Pressable
+							testID="study-retry"
+							accessibilityRole="button"
+							onPress={refresh}
+							hitSlop={SPACE.sm}
+						>
+							<Text style={[styles.retry, { color: c.primary }]}>Try again</Text>
+						</Pressable>
+					</View>
+				) : null}
 				{summary ? (
 					<>
 						<View>
@@ -196,6 +204,9 @@ const styles = StyleSheet.create({
 	day: { aspectRatio: 1, borderRadius: 4 },
 	weekday: { ...TYPE.xs, fontFamily: FONT.ui, textAlign: "center" },
 	counts: { gap: SPACE.xs },
+	errorRow: { flexDirection: "row", alignItems: "center", gap: SPACE.sm },
+	errorText: { flex: 1 },
+	retry: { ...TYPE.sm, fontFamily: FONT.ui },
 	countRow: { flexDirection: "row", alignItems: "baseline" },
 	countLabel: { ...TYPE.xs, fontFamily: FONT.ui, flex: 1 },
 	countValue: { ...TYPE.xs, fontFamily: FONT.ui, width: 72, textAlign: "right" },

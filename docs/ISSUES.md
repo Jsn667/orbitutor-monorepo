@@ -91,6 +91,8 @@ The card at the top of a lesson after a gap of 2 or more days, with the last ste
 
 State: built on branch `feat/l6-streak` (PR open). "Steps complete" is left out of the counts: it needs the review ledger of slice L1. Add it when L1 is on `main` (`STUDY_COUNT_ROWS` in `packages/core/src/study-labels.ts`, and a `stepsComplete` count in `study-summary.ts`).
 
+Cost: the server keeps the activities of each chat in a per-user cache (`registryState`) with the chat's `updatedAt` and message count. It reads a full chat again only when the chat changed. One summary does one Intl call for each 15-minute block (`localDayMemo`), not for each activity. Measured CPU time for 200 chats with 40,000 messages: about 670 ms before, about 110 to 165 ms after (`listChats` alone: 65 to 90 ms). The desktop and the web app read again on focus at most once a minute while the panel is closed. The phone reads again on pull to refresh.
+
 Rules that the code uses (not in PLAN.md 4.9 before):
 
 - A dismissed practice problem is no study (it gives no review either, PLAN.md 4.4).
@@ -108,10 +110,12 @@ Error states (each has a message and a test):
 | A chat file that is not valid JSON                                           | The store skips it. The other chats count.                                                        | `study-summary-route`                                                             |
 | A chat whose messages cannot be read                                         | The server skips it and logs it. The other chats count.                                           | `study-summary-core`, `study-summary-route`                                       |
 | A message with a missing or broken time, or a time after today               | The message does not count.                                                                       | `study-summary-core`                                                              |
-| Desktop and web: the route fails or sends a bad body                         | "The study days could not be read." and Try again.                                                | `study-summary-ui`                                                                |
+| Desktop and web: the route fails or sends a bad body                         | "The study days could not be read." and Try again.                                                | `study-summary-ui`, `study-summary-control`                                       |
+| A calendar day in the body that is not valid                                 | The day does not show. The other days show (one check in core: `study-parse.ts`).                 | `study-parse-core`, `study-summary-control`, `study-api`                          |
 | Phone: an older computer (403 or 404)                                        | "Update OrbiTutor on your computer to see your study days."                                       | `study-api`, `app-study-card`                                                     |
 | Phone: a body that is not valid                                              | "The computer sent study days that are not valid."                                                | `study-api`, `app-study-card`                                                     |
-| Phone: a server error                                                        | A clear message, no raw server text. The card keeps the last data.                                | `study-api`, `app-study-card`                                                     |
+| Phone: a server error (5xx except 502)                                       | "The computer could not read your study days. Try again." and Try again. The card keeps its data. | `study-api`, `app-study-card`                                                     |
+| Phone: the request fails on the network                                      | The shared text "The phone lost the connection to the computer. …" and Try again.                 | `app-study-card`                                                                  |
 | Phone: no connection                                                         | The card does not show. The tab says to connect (as before).                                      | existing Practice tab tests                                                       |
 
 ### L7. Onboarding wizard, desktop and web

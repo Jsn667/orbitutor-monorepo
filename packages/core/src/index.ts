@@ -76,6 +76,7 @@ export type { NativeSubscriptionProviderId, NativeSubscriptionLogicalId, NativeS
 export * from "./cost-summary.ts";
 export * from "./study-summary.ts";
 export * from "./study-labels.ts";
+export * from "./study-parse.ts";
 export { CLAUDE_CODE_PROVIDER, CLAUDE_CODE_MINIMUM_VERSION, type ClaudeCodeStatus } from "./contracts/claude-code.ts";
 export * from "./fuzzy.ts";
 // settings.ts + settings-resolution.ts (settings-storage wave, 2026-09-19):

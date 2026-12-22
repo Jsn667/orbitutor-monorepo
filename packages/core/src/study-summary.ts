@@ -157,6 +157,24 @@ export function localDayOf(at: number, timeZone: string): number {
 	return Date.UTC(part("year"), part("month") - 1, part("day")) / MS_PER_DAY;
 }
 
+/** Every UTC offset in use is a whole number of 15-minute blocks, and every
+ *  change of offset starts on such a block, so one block has one local day. */
+const BLOCK_MS = 15 * 60_000;
+
+/** localDayOf for one time zone, with one Intl call for each 15-minute block. */
+export function localDayMemo(timeZone: string): (at: number) => number {
+	const days = new Map<number, number>();
+	return (at) => {
+		const block = Math.floor(at / BLOCK_MS);
+		let day = days.get(block);
+		if (day === undefined) {
+			day = localDayOf(block * BLOCK_MS, timeZone);
+			days.set(block, day);
+		}
+		return day;
+	};
+}
+
 /** The day number of the Monday of the week of `day`. */
 function mondayOf(day: number): number {
 	// Day 0 (1970-01-01) was a Thursday: (day + 3) % 7 is 0 on a Monday.
@@ -269,6 +287,13 @@ export function monthCalendar(counts: ReadonlyMap<number, number>, today: number
 
 const zeroCounts = (): StudyCounts => ({ lessonsStarted: 0, practiceSessions: 0, problemsSolved: 0 });
 
+/** The activities of one chat, folded once (a server can cache them per chat). */
+export interface ChatActivities {
+	/** Absent reads as teach (a lesson). */
+	kind?: ChatKind;
+	activities: readonly StudyActivity[];
+}
+
 /** The whole summary for the home screen and the phone's Practice tab. */
 export function studySummary(
 	chats: readonly StudyChat[],
@@ -279,25 +304,35 @@ export function studySummary(
 		onBrokenChat?: (chatId: string, error: unknown) => void;
 	},
 ): StudySummary {
+	const folded: ChatActivities[] = [];
+	for (const chat of chats) {
+		try {
+			folded.push({ kind: chat.kind, activities: studyActivitiesOf(chat) });
+		} catch (error) {
+			options.onBrokenChat?.(chat.id, error);
+		}
+	}
+	return studySummaryOfActivities(folded, options);
+}
+
+/** The whole summary from the activities of each chat. */
+export function studySummaryOfActivities(
+	chats: readonly ChatActivities[],
+	options: { now: number; timeZone: string | null | undefined },
+): StudySummary {
 	const { timeZone, fallback } = resolveTimeZone(options.timeZone);
 	const today = localDayOf(options.now, timeZone);
 	const weekStart = mondayOf(today);
 	// Days after today are skipped before this test.
 	const inWeek = (d: number) => d >= weekStart;
+	const dayOf = localDayMemo(timeZone);
 	const perDay = new Map<number, number>();
 	const week = zeroCounts();
 	const total = zeroCounts();
-	for (const chat of chats) {
-		let activities: StudyActivity[];
-		try {
-			activities = studyActivitiesOf(chat);
-		} catch (error) {
-			options.onBrokenChat?.(chat.id, error);
-			continue;
-		}
+	for (const { kind, activities } of chats) {
 		let firstDay = Infinity;
 		for (const activity of activities) {
-			const d = localDayOf(activity.at, timeZone);
+			const d = dayOf(activity.at);
 			if (d > today) continue;
 			perDay.set(d, (perDay.get(d) ?? 0) + 1);
 			if (d < firstDay) firstDay = d;
@@ -307,7 +342,7 @@ export function studySummary(
 			}
 		}
 		if (firstDay === Infinity) continue;
-		const key = chat.kind === "practice" ? "practiceSessions" : "lessonsStarted";
+		const key = kind === "practice" ? "practiceSessions" : "lessonsStarted";
 		total[key]++;
 		if (inWeek(firstDay)) week[key]++;
 	}

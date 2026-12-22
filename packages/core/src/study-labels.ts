@@ -29,6 +29,12 @@ const MONTHS = [
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+/** The month heading: "2026-12" gives "December 2026". */
+export function monthLabel(month: string): string {
+	const [year, number] = month.split("-").map(Number) as [number, number];
+	return `${MONTHS[number - 1]} ${year}`;
+}
+
 /** The headline: the study days in the current run. */
 export function studyDaysLabel(streak: number): string {
 	return plural(streak, "study day", "study days");

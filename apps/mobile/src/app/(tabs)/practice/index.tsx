@@ -10,7 +10,7 @@ import { RefreshControl, StyleSheet, Text, View } from "react-native";
 import { kindOf, useSessionList } from "@/components/session-list";
 import { ContinueCardFrame, ShelfSectionView } from "@/components/shelf";
 import { SPACE } from "@/components/spacing";
-import { StudyCard } from "@/components/study-card";
+import { StudyCard, useStudySummary } from "@/components/study-card";
 import { TabScreen } from "@/components/tab-screen";
 import { ErrorBanner, FONT, TYPE, usePalette } from "@/components/ui";
 import { useConnection } from "@/lib/connection-context";
@@ -43,6 +43,7 @@ export default function PracticeTab() {
 	const c = usePalette();
 	const connected = isReady(state);
 	const list = useSessionList(connected);
+	const study = useStudySummary(connected);
 	const chats = useMemo(
 		() => (list.chats === null ? null : list.chats.filter((chat) => kindOf(chat) === "practice")),
 		[list.chats],
@@ -62,13 +63,16 @@ export default function PracticeTab() {
 			refreshControl={
 				<RefreshControl
 					refreshing={list.busy && list.chats !== null}
-					onRefresh={list.refresh}
+					onRefresh={() => {
+						list.refresh();
+						study.refresh();
+					}}
 					tintColor={c.muted}
 				/>
 			}
 		>
 			{list.error ? <ErrorBanner testID="sessions-error" text={list.error} /> : null}
-			<StudyCard enabled={connected} />
+			<StudyCard study={study} />
 			{chats === null ? (
 				note(connected ? "Loading…" : "Connect to the computer to see your sessions.")
 			) : chats.length === 0 ? (

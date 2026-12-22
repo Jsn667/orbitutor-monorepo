@@ -71,6 +71,30 @@ describe("GET /api/study/summary", () => {
 		assert.equal(s.counts.total.lessonsStarted, 1);
 	});
 
+	it("reads a chat record again only when the chat changed", async () => {
+		const a = stores.chatStore.createChat("A");
+		stores.chatStore.saveMessages(a.id, [user("u1", Date.now())]);
+		const b = stores.chatStore.createChat("B");
+		stores.chatStore.saveMessages(b.id, [user("u2", Date.now())]);
+		const original = stores.chatStore.getChat.bind(stores.chatStore);
+		const reads: string[] = [];
+		stores.chatStore.getChat = (id: string) => { reads.push(id); return original(id); };
+		try {
+			await summary("?tz=UTC");
+			assert.deepEqual(new Set(reads), new Set([a.id, b.id]));
+			reads.length = 0;
+			assert.equal((await summary("?tz=Europe/Berlin")).counts.total.lessonsStarted, 2);
+			assert.deepEqual(reads, [], "no chat changed: no record read");
+			await new Promise((r) => setTimeout(r, 5));
+			stores.chatStore.saveMessages(b.id, [user("u2", Date.now()), user("u3", Date.now())]);
+			const s = await summary("?tz=UTC");
+			assert.deepEqual(reads, [b.id], "only the changed chat is read again");
+			assert.equal(s.calendar.days.find((d) => d.date === s.today)?.count, 3);
+		} finally {
+			stores.chatStore.getChat = original;
+		}
+	});
+
 	it("skips a chat whose messages break the reader, logs it, and keeps the others", async () => {
 		const good = stores.chatStore.createChat("Good");
 		stores.chatStore.saveMessages(good.id, [user("u1", Date.now())]);

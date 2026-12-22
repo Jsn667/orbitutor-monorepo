@@ -2,7 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarDaysIcon } from "lucide-react";
-import { STUDY_COUNT_ROWS, STUDY_WEEKDAYS, calendarDayLabel, studyDaysLabel, studyLines, type StudySummary } from "@orbitutor/core";
+import {
+	STUDY_COUNT_ROWS,
+	STUDY_WEEKDAYS,
+	calendarDayLabel,
+	monthLabel,
+	parseStudySummary,
+	studyDaysLabel,
+	studyLines,
+	type StudySummary,
+} from "@orbitutor/core";
 import { usePopoverDismiss } from "#ui/components/popover-dismiss.ts";
 import { INTERACTION_LAYER_Z_BASE } from "#ui/components/host-dialog.tsx";
 
@@ -20,11 +29,6 @@ export type StudySummaryState =
 	| { status: "error" }
 	| { status: "ready"; summary: StudySummary };
 
-const MONTHS = [
-	"January", "February", "March", "April", "May", "June",
-	"July", "August", "September", "October", "November", "December",
-] as const;
-
 /** The route with the IANA time zone name of this device. */
 export function studySummaryUrl(timeZone: string): string {
 	return `/api/study/summary?tz=${encodeURIComponent(timeZone)}`;
@@ -38,27 +42,6 @@ function deviceTimeZone(): string {
 	}
 }
 
-const isCount = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
-
-function isCounts(v: unknown): boolean {
-	const c = v as Record<string, unknown> | null;
-	return typeof c === "object" && c !== null && STUDY_COUNT_ROWS.every(({ key }) => isCount(c[key]));
-}
-
-/** The fields that the pill and the panel read. A body without them is an error, never a crash. */
-function isSummary(body: unknown): body is StudySummary {
-	const b = body as Partial<StudySummary> | null;
-	if (typeof b !== "object" || b === null) return false;
-	const { calendar, counts } = b;
-	return (
-		isCount(b.streak) && isCount(b.restDaysLeft) && typeof b.today === "string" &&
-		typeof b.studiedToday === "boolean" && typeof b.timeZoneFallback === "boolean" &&
-		typeof calendar === "object" && calendar !== null && typeof calendar.month === "string" &&
-		isCount(calendar.leadingBlanks) && Array.isArray(calendar.days) &&
-		typeof counts === "object" && counts !== null && isCounts(counts.week) && isCounts(counts.total)
-	);
-}
-
 /** Read the summary; throws on a refusal or a body that is not a summary. */
 export async function readStudySummary(
 	fetchImpl: (url: string) => Promise<Response>,
@@ -66,26 +49,47 @@ export async function readStudySummary(
 ): Promise<StudySummary> {
 	const res = await fetchImpl(studySummaryUrl(timeZone));
 	if (!res.ok) throw new Error(`study summary: status ${res.status}`);
-	const body: unknown = await res.json();
-	if (!isSummary(body)) throw new Error("study summary: the body is not valid");
-	return body;
+	const summary = parseStudySummary(await res.json());
+	if (!summary) throw new Error("study summary: the body is not valid");
+	return summary;
 }
 
-/** Reads the summary when the home screen opens and when the window gets focus again. */
-function useStudySummary(): [StudySummaryState, () => void] {
+/** A focus within this time of the last read does not read again (the panel open: always reads). */
+export const FOCUS_REFRESH_MS = 60_000;
+
+/**
+ * Reads the summary when the home screen opens, when the panel opens and
+ * when the window gets focus again (at most once a minute while the panel is
+ * closed). Only the answer to the latest read is shown.
+ */
+function useStudySummary(panelOpen: boolean): [StudySummaryState, () => void] {
 	const [state, setState] = useState<StudySummaryState>({ status: "loading" });
+	const latest = useRef(0);
+	const lastRead = useRef(Number.NEGATIVE_INFINITY);
+	const openRef = useRef(panelOpen);
+	openRef.current = panelOpen;
 	const load = useCallback(() => {
+		const request = ++latest.current;
+		lastRead.current = Date.now();
 		readStudySummary((url) => fetch(url))
-			.then((summary) => setState({ status: "ready", summary }))
+			.then((summary) => {
+				if (request === latest.current) setState({ status: "ready", summary });
+			})
 			.catch((error: unknown) => {
 				console.error("[study summary]", error);
-				setState({ status: "error" });
+				if (request === latest.current) setState({ status: "error" });
 			});
 	}, []);
 	useEffect(() => {
+		const onFocus = () => {
+			if (openRef.current || Date.now() - lastRead.current >= FOCUS_REFRESH_MS) load();
+		};
 		load();
-		window.addEventListener("focus", load);
-		return () => window.removeEventListener("focus", load);
+		window.addEventListener("focus", onFocus);
+		return () => {
+			window.removeEventListener("focus", onFocus);
+			latest.current++;
+		};
 	}, [load]);
 	return [state, load];
 }
@@ -110,11 +114,10 @@ const SHADE_CLASS = ["bg-muted", "bg-primary/30", "bg-primary/60", "bg-primary"]
 
 function MonthGrid({ summary }: { summary: StudySummary }) {
 	const { calendar } = summary;
-	const [year, month] = calendar.month.split("-").map(Number) as [number, number];
 	return (
 		<div>
 			<p data-testid="study-month" className="mb-1.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-				{`${MONTHS[month - 1]} ${year}`}
+				{monthLabel(calendar.month)}
 			</p>
 			<div className="grid grid-cols-7 gap-1" role="grid" aria-label="Study calendar">
 				{STUDY_WEEKDAYS.map((name, i) => (
@@ -195,8 +198,8 @@ export function StudySummaryPanel({ state, onRetry }: { state: StudySummaryState
 
 /** The header control: the pill and, when open, the panel under it. */
 export function StudySummaryControl() {
-	const [state, reload] = useStudySummary();
 	const [open, setOpen] = useState(false);
+	const [state, reload] = useStudySummary(open);
 	const rootRef = useRef<HTMLDivElement>(null);
 	const panelRef = useRef<HTMLDivElement>(null);
 	const popupLayer = usePopoverDismiss(rootRef, open, () => setOpen(false), { layerRootRef: panelRef });

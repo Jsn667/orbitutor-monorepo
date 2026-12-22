@@ -296,9 +296,13 @@ export class FakeMac {
 				: this.json({ error: "fake computer: catalog failed" }, 500);
 		if (p === "/api/study/summary" && method === "GET") {
 			this.studyTimeZones.push(u.searchParams.get("tz") ?? "");
-			return typeof this.studySummary === "number"
-				? this.json({ error: "This action is available only on the desktop." }, this.studySummary)
-				: this.json(this.studySummary);
+			if (typeof this.studySummary !== "number") return this.json(this.studySummary);
+			// 403 and 404: the gateway's refusal of a route that is not on its allow list.
+			const refused = this.studySummary === 403 || this.studySummary === 404;
+			return this.json(
+				{ error: refused ? "This action is available only on the desktop." : "Internal error" },
+				this.studySummary,
+			);
 		}
 		if (p === "/api/stt/token" && method === "GET")
 			return this.sttToken

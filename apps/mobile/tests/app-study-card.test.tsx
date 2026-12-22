@@ -4,7 +4,7 @@
  * phone's time zone, and has clear messages for its error states.
  */
 
-import { act, renderRouter, waitFor } from "expo-router/testing-library";
+import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 import path from "node:path";
 
 import { FakeMac, pairedConnection } from "./helpers/fake-mac";
@@ -143,4 +143,56 @@ it("keeps the last data and reads again when a turn ends on the computer", async
 	expect(await tab.findByTestId("study-error")).toBeTruthy();
 	expect(tab.getByTestId("study-streak")).toHaveTextContent("5 study days");
 	warn.mockRestore();
+});
+
+it("says that the computer could not read the study days on a server error, and Try again reads again", async () => {
+	const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+	mac.studySummary = 500;
+	await renderRouter(APP, { initialUrl: "/practice" });
+	const tab = await inTab("practice");
+	expect(await tab.findByTestId("study-error")).toHaveTextContent(
+		"The computer could not read your study days. Try again.",
+	);
+	expect(tab.queryByText(/Internal|status 500/)).toBeNull();
+	mac.studySummary = summary({ streak: 2 });
+	await act(async () => fireEvent.press(tab.getByTestId("study-retry")));
+	await waitFor(() => expect(tab.getByTestId("study-streak")).toHaveTextContent("2 study days"));
+	expect(tab.queryByTestId("study-error")).toBeNull();
+	expect(tab.queryByTestId("study-retry")).toBeNull();
+	warn.mockRestore();
+});
+
+it("says that the connection is lost when the request fails on the network", async () => {
+	const handle = mac.handle;
+	globalThis.fetch = jest.fn((input: RequestInfo | URL, init?: RequestInit) =>
+		String(input).includes("/api/study/summary")
+			? Promise.reject(new TypeError("Network request failed"))
+			: handle(input as string, init),
+	) as unknown as typeof fetch;
+	await renderRouter(APP, { initialUrl: "/practice" });
+	const tab = await inTab("practice");
+	expect(await tab.findByTestId("study-error")).toHaveTextContent(
+		"The phone lost the connection to the computer. Check that the computer is on and that OrbiTutor is open, and then try again.",
+	);
+	expect(tab.getByTestId("study-retry")).toBeTruthy();
+});
+
+it("reads the study days again on pull to refresh", async () => {
+	mac.studySummary = summary({ streak: 4 });
+	await renderRouter(APP, { initialUrl: "/practice" });
+	const tab = await inTab("practice");
+	expect(await tab.findByTestId("study-streak")).toHaveTextContent("4 study days");
+	const reads = mac.studyTimeZones.length;
+	mac.studySummary = summary({ streak: 6 });
+	// The Practice tab's own pull to refresh (the other tabs are mounted too).
+	// The tab's content sits inside its scroll view, which holds the RefreshControl.
+	type Host = { props: Record<string, unknown>; parent: Host | null };
+	let node: Host | null = screen.getByTestId("tab-practice") as unknown as Host;
+	while (node && !node.props.refreshControl) node = node.parent;
+	const onRefresh = (node?.props.refreshControl as { props: { onRefresh: () => void } } | undefined)
+		?.props.onRefresh;
+	expect(onRefresh).toBeDefined();
+	await act(async () => onRefresh!());
+	await waitFor(() => expect(tab.getByTestId("study-streak")).toHaveTextContent("6 study days"));
+	expect(mac.studyTimeZones.length).toBe(reads + 1);
 });
