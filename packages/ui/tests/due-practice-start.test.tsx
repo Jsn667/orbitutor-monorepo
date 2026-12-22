@@ -105,6 +105,9 @@ it("says that the step left the plan and reads the list again (error state)", as
 	assert.ok(!find("due-step"), "the old row is gone");
 	assert.equal(find("due-practice-error")!.textContent, "A step is no longer in the lesson plan. Open the plan again.");
 	assert.equal(calls.filter((c) => c.url === "/api/practice/due").length, 2);
+	await act(async () => find("due-practice-error-close")!.click());
+	await settle();
+	assert.ok(!find("due-practice"), "with no due step and no error, the section goes");
 });
 
 it("makes one practice for two fast clicks, for the lesson of the row (two lessons with the same step id)", async () => {

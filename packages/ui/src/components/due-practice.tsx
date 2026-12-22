@@ -24,6 +24,7 @@ export function DuePracticeSection({
 	error,
 	onPractice,
 	onRetry,
+	onCloseError,
 }: {
 	due: DuePracticeToday;
 	/** A practice starts now: the rows wait. */
@@ -32,6 +33,7 @@ export function DuePracticeSection({
 	error: string | null;
 	onPractice: (step: DueStepView) => void;
 	onRetry: () => void;
+	onCloseError: () => void;
 }) {
 	const { steps, failed, open, now } = due;
 	if (steps.length === 0 && !failed && !error) return null;
@@ -67,7 +69,14 @@ export function DuePracticeSection({
 							</button>
 						</div>
 					)}
-					{error && <p role="alert" data-testid="due-practice-error" className="px-1.5 pb-1 text-destructive">{error}</p>}
+					{error && (
+						<div className="flex items-center justify-between gap-2 px-1.5 pb-1">
+							<p role="alert" data-testid="due-practice-error" className="text-destructive">{error}</p>
+							<button type="button" data-testid="due-practice-error-close" onClick={onCloseError} className="shrink-0 rounded-md px-2 py-1 hover:bg-accent">
+								Close
+							</button>
+						</div>
+					)}
 					<ul className="max-h-[min(9rem,24dvh)] overflow-y-auto">
 						{steps.map((step) => (
 							<li key={`${step.lessonChatId}/${step.stepId}`}>
@@ -96,7 +105,7 @@ export function DuePracticeSection({
 /** The home screen's section with its data and the practice start. */
 export function DuePracticeControl() {
 	const due = useDuePractice();
-	const { busy, error, start, setup } = useStepPracticeStart();
+	const { busy, error, clearError, start, setup } = useStepPracticeStart();
 	// A refused start can mean that the list is old (the lesson was deleted,
 	// or its plan changed): read it again.
 	useEffect(() => {
@@ -110,6 +119,7 @@ export function DuePracticeControl() {
 				error={error}
 				onPractice={(step) => start({ lessonChatId: step.lessonChatId, stepIds: [step.stepId] }, [step.stepTitle])}
 				onRetry={refreshDuePractice}
+				onCloseError={clearError}
 			/>
 			{setup}
 		</>

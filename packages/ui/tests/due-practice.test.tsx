@@ -45,7 +45,7 @@ const pushed: string[] = [];
 
 function Home() {
 	const due = useDuePractice();
-	return <DuePracticeSection due={due} busy={false} error={null} onPractice={(s) => practiced.push(s.stepId)} onRetry={refreshDuePractice} />;
+	return <DuePracticeSection due={due} busy={false} error={null} onPractice={(s) => practiced.push(s.stepId)} onRetry={refreshDuePractice} onCloseError={() => {}} />;
 }
 const settle = () => act(async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0)); });
 async function mount(node = <><Home /><DuePracticeSidebarEntry /></>) {
@@ -205,6 +205,19 @@ describe("due practice", () => {
 		assert.equal(find("sidebar-due-count")!.textContent, "2");
 	});
 
+	it("reads the new day's list at midnight, with no focus and no event (one read for both parts)", async () => {
+		const midnight = new Date(2026, 11, 11).getTime();
+		clock = midnight - 60;
+		answers = [[step("a", -2)], [step("a", -2), step("b", 1)]];
+		await mount();
+		assert.equal(urls.length, 1);
+		clock = midnight + 1_000;
+		await act(async () => new Promise((resolve) => setTimeout(resolve, 150)));
+		await settle();
+		assert.equal(urls.length, 2);
+		assert.deepEqual(texts("due-step-title"), ["Step a", "Step b"]);
+	});
+
 	it("folds the list and keeps the count", async () => {
 		answers = [[step("a", -2)]];
 		await mount();
@@ -225,7 +238,7 @@ describe("due practice", () => {
 
 	it("stops the rows while a practice starts, and shows why a start failed", async () => {
 		answers = [[]];
-		await mount(<DuePracticeSection due={{ steps: [step("a", -2)], failed: false, open: true, now: NOW }} busy error="A step is no longer in the lesson plan. Open the plan again." onPractice={() => {}} onRetry={() => {}} />);
+		await mount(<DuePracticeSection due={{ steps: [step("a", -2)], failed: false, open: true, now: NOW }} busy error="A step is no longer in the lesson plan. Open the plan again." onPractice={() => {}} onRetry={() => {}} onCloseError={() => {}} />);
 		assert.ok(find("due-step")!.hasAttribute("disabled"));
 		assert.match(find("due-practice-error")!.textContent!, /no longer in the lesson plan/);
 	});

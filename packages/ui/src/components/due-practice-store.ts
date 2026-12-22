@@ -5,10 +5,10 @@
  *
  * It reads again when a turn settles (the server writes the review before
  * that event), when the session list changes (a deleted lesson), when the
- * event channel connects again, and when the window gets focus.
+ * event channel connects again, when the window gets focus, and at midnight.
  */
 import { useEffect, useSyncExternalStore } from "react";
-import { dueToday, parsePracticeDueResponse, type DueStepView } from "@orbitutor/core";
+import { dueToday, localDayNumber, parsePracticeDueResponse, type DueStepView } from "@orbitutor/core";
 import { useNotifyHub } from "#ui/components/server-events.tsx";
 
 export interface DuePractice {
@@ -83,6 +83,13 @@ function subscribe(listener: () => void): () => void {
 	};
 }
 
+/** The time to the next local midnight. */
+function msToMidnight(now: number): number {
+	const next = new Date(now);
+	next.setHours(24, 0, 0, 0);
+	return next.getTime() - now;
+}
+
 /** The due steps of the learner's day, most overdue first. */
 export interface DuePracticeToday {
 	steps: DueStepView[];
@@ -113,5 +120,14 @@ export function useDuePractice(): DuePracticeToday {
 			for (const off of offs) off();
 		};
 	}, [hub]);
+	// A window that stays in front all night gets no focus event.
+	useEffect(() => {
+		if (state.checkedAt === 0) return;
+		const timer = setTimeout(() => {
+			// The first of the two parts reads; the other one finds a new read.
+			if (localDayNumber(lastRead) !== localDayNumber(Date.now())) refreshDuePractice();
+		}, msToMidnight(state.checkedAt));
+		return () => clearTimeout(timer);
+	}, [state.checkedAt]);
 	return { steps: dueToday(state.steps ?? [], state.checkedAt), failed: state.failed, open: state.open, now: state.checkedAt };
 }

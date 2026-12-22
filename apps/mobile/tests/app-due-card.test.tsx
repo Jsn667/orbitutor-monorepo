@@ -210,6 +210,8 @@ it("says that a step left the plan and reads the list again (error state)", asyn
 		/no longer in the lesson plan/,
 	);
 	await waitFor(() => expect(tab.queryByTestId("due-step-a")).toBeNull());
+	await fireEvent.press(tab.getByTestId("due-start-error-close"));
+	expect(tab.queryByTestId("due-card")).toBeNull();
 	expect(screen).toHavePathname("/practice");
 });
 
@@ -258,6 +260,23 @@ it("keeps the last known list with its time when a later read fails on the compu
 	expect(await tab.findByTestId("due-error")).toBeTruthy();
 	expect(tab.getByTestId("due-updated")).toHaveTextContent(/^Last updated .+\.$/);
 	expect(tab.getByTestId("due-step-a")).toBeEnabled();
+});
+
+it("turns practice off when a read fails on the network before the phone knows that it is offline", async () => {
+	mac.practiceDue = [step("a", -2)];
+	const tab = await openTab();
+	await tab.findByTestId("due-step-a");
+	await waitFor(() => expect(mac.eventListeners).toBeGreaterThan(0));
+	offline = true;
+	await act(async () => mac.emit("turn-settled", { chatId: "p" }));
+	expect(await tab.findByTestId("due-offline")).toHaveTextContent(
+		/^Practice needs your computer\./,
+	);
+	expect(tab.getByTestId("due-step-a")).toBeDisabled();
+	offline = false;
+	await fireEvent.press(tab.getByTestId("due-retry"));
+	await waitFor(() => expect(tab.getByTestId("due-step-a")).toBeEnabled());
+	expect(tab.queryByTestId("due-offline")).toBeNull();
 });
 
 it("reads the list again on pull to refresh", async () => {

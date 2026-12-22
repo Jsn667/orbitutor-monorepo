@@ -129,8 +129,18 @@ export function DueCard({ due }: { due: DuePractice }) {
 					</View>
 				) : null}
 				{practice.error ? (
-					<View style={styles.pad}>
-						<ErrorText testID="due-start-error">{practice.error}</ErrorText>
+					<View style={[styles.pad, styles.errorRow]}>
+						<View style={styles.rowText}>
+							<ErrorText testID="due-start-error">{practice.error}</ErrorText>
+						</View>
+						<Pressable
+							testID="due-start-error-close"
+							accessibilityRole="button"
+							onPress={practice.clearError}
+							hitSlop={SPACE.sm}
+						>
+							<Text style={[styles.more, { color: c.primary }]}>Close</Text>
+						</Pressable>
 					</View>
 				) : null}
 				{rows.map((step, i) => (

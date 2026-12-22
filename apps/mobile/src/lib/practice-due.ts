@@ -6,7 +6,7 @@
  * shows.
  */
 import { useFocusEffect } from "expo-router";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useReducer, useRef, useState } from "react";
 
 import { useConnection, useMacFetch } from "./connection-context";
 import { useServerEvent } from "./server-events-context";
@@ -71,8 +71,10 @@ export function useDuePractice(): DuePractice {
 	const { state } = useConnection();
 	const pairing = "connection" in state ? state.connection.token : null;
 	const connected = state.status === "connected";
-	const [read, setRead] = useState(lastKnown);
-	const [error, setError] = useState<UserMessage | null>(null);
+	// The list lives in this module, so it outlives the screen. The count
+	// draws the screen again after a good read.
+	const [, redraw] = useReducer((n: number) => n + 1, 0);
+	const [failed, setFailed] = useState<{ text: UserMessage; network: boolean } | null>(null);
 	const [now, setNow] = useState(() => Date.now());
 	const latest = useRef(0);
 	const refresh = useCallback(() => {
@@ -84,27 +86,30 @@ export function useDuePractice(): DuePractice {
 				if (request !== latest.current) return;
 				const updatedAt = Date.now();
 				lastKnown = { pairing, steps, updatedAt };
-				setRead(lastKnown);
+				redraw();
 				setNow(updatedAt);
-				setError(null);
+				setFailed(null);
 			},
 			(e: unknown) => {
 				if (request !== latest.current) return;
 				setNow(Date.now());
-				setError(describeError(e));
+				// fetch rejects with a TypeError when the network fails. The
+				// connection monitor can learn it only at its next ping.
+				setFailed({ text: describeError(e), network: e instanceof TypeError });
 			},
 		);
 	}, [connected, pairing, macFetch]);
 	useFocusEffect(refresh);
 	useServerEvent("turn-settled", refresh);
 	useServerEvent("chats-changed", refresh);
-	const known = read !== null && read.pairing === pairing ? read : null;
+	const known = lastKnown !== null && lastKnown.pairing === pairing ? lastKnown : null;
+	const lost = state.status === "unreachable" || (connected && failed?.network === true);
 	return {
 		steps: known ? dueToday(known.steps, now) : [],
 		updatedAt: known?.updatedAt ?? null,
-		error: connected ? error : null,
-		offline: state.status === "unreachable",
-		canPractice: connected,
+		error: connected ? (failed?.text ?? null) : null,
+		offline: lost,
+		canPractice: connected && !lost,
 		now,
 		refresh,
 	};
