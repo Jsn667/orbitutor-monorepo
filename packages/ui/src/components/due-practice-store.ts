@@ -25,10 +25,15 @@ export interface DuePractice {
 /** A focus within this time of the last read does not read again. */
 export const DUE_FOCUS_REFRESH_MS = 60_000;
 
+/** Events that come in this time make one read (a deleted folder sends one
+ *  event for each session). The same time as the session list. */
+export const DUE_EVENT_DELAY_MS = 250;
+
 const EMPTY: DuePractice = { steps: null, failed: false, checkedAt: 0, open: true };
 let current = EMPTY;
 let latest = 0;
 let queued = false;
+let eventTimer: ReturnType<typeof setTimeout> | undefined;
 let lastRead = Number.NEGATIVE_INFINITY;
 const listeners = new Set<() => void>();
 
@@ -39,6 +44,7 @@ function publish(next: DuePractice): void {
 
 async function read(): Promise<void> {
 	const request = ++latest;
+	clearTimeout(eventTimer); // this read has the news of the events before it
 	lastRead = Date.now();
 	let steps: DueStepView[] | null = null;
 	try {
@@ -63,6 +69,12 @@ export function refreshDuePractice(): void {
 	});
 }
 
+/** Read the list again after an event, when no other event follows soon. */
+function refreshSoon(): void {
+	clearTimeout(eventTimer);
+	eventTimer = setTimeout(refreshDuePractice, DUE_EVENT_DELAY_MS);
+}
+
 /** Fold or unfold the home section. It stays so until the next load of the
  *  app. */
 export function setDuePracticeOpen(open: boolean): void {
@@ -72,6 +84,7 @@ export function setDuePracticeOpen(open: boolean): void {
 /** Forget the list (tests). */
 export function resetDuePractice(): void {
 	latest += 1;
+	clearTimeout(eventTimer);
 	lastRead = Number.NEGATIVE_INFINITY;
 	current = EMPTY;
 }
@@ -80,14 +93,13 @@ function subscribe(listener: () => void): () => void {
 	listeners.add(listener);
 	return () => {
 		listeners.delete(listener);
+		if (listeners.size === 0) clearTimeout(eventTimer);
 	};
 }
 
-/** The time to the next local midnight. */
-function msToMidnight(now: number): number {
-	const next = new Date(now);
-	next.setHours(24, 0, 0, 0);
-	return next.getTime() - now;
+/** The next local midnight after `now`. */
+function nextMidnight(now: number): number {
+	return new Date(now).setHours(24, 0, 0, 0);
 }
 
 /** The due steps of the learner's day, most overdue first. */
@@ -112,8 +124,8 @@ export function useDuePractice(): DuePracticeToday {
 	useEffect(() => {
 		if (!hub) return;
 		const offs = [
-			hub.subscribe("turn-settled", refreshDuePractice),
-			hub.subscribe("chats-changed", refreshDuePractice),
+			hub.subscribe("turn-settled", refreshSoon),
+			hub.subscribe("chats-changed", refreshSoon),
 			hub.onResync(refreshDuePractice),
 		];
 		return () => {
@@ -123,10 +135,17 @@ export function useDuePractice(): DuePracticeToday {
 	// A window that stays in front all night gets no focus event.
 	useEffect(() => {
 		if (state.checkedAt === 0) return;
-		const timer = setTimeout(() => {
-			// The first of the two parts reads; the other one finds a new read.
-			if (localDayNumber(lastRead) !== localDayNumber(Date.now())) refreshDuePractice();
-		}, msToMidnight(state.checkedAt));
+		const midnight = nextMidnight(state.checkedAt);
+		let timer: ReturnType<typeof setTimeout>;
+		const wait = () => {
+			timer = setTimeout(() => {
+				// The timer can fire before midnight when the clock was corrected.
+				if (Date.now() < midnight) wait();
+				// The first of the two parts reads; the other one finds a new read.
+				else if (localDayNumber(lastRead) !== localDayNumber(Date.now())) refreshDuePractice();
+			}, midnight - Date.now());
+		};
+		wait();
 		return () => clearTimeout(timer);
 	}, [state.checkedAt]);
 	return { steps: dueToday(state.steps ?? [], state.checkedAt), failed: state.failed, open: state.open, now: state.checkedAt };

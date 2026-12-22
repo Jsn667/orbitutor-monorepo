@@ -10,7 +10,7 @@ import { afterEach, describe, it } from "node:test";
 import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { DuePracticeSection, DuePracticeSidebarEntry } from "../src/components/due-practice.tsx";
-import { resetDuePractice, refreshDuePractice, useDuePractice } from "../src/components/due-practice-store.ts";
+import { DUE_EVENT_DELAY_MS, resetDuePractice, refreshDuePractice, useDuePractice } from "../src/components/due-practice-store.ts";
 import { ServerEventsProvider } from "../src/components/server-events.tsx";
 import { TestRouter, testRouter } from "./helpers/test-router.tsx";
 
@@ -73,6 +73,11 @@ async function press(node: HTMLElement) {
 }
 const event = async (name: string) => {
 	await act(async () => handlers.get(name)!(JSON.stringify({ chatId: "chat_9" })));
+	await eventRead();
+};
+/** Wait until the read after an event is done. */
+const eventRead = async () => {
+	await act(async () => new Promise((resolve) => setTimeout(resolve, DUE_EVENT_DELAY_MS + 50)));
 	await settle();
 };
 
@@ -177,8 +182,10 @@ describe("due practice", () => {
 		answers = [[]];
 		await mount();
 		globalThis.fetch = () => new Promise((resolve) => release.push(resolve));
-		await event("turn-settled");
-		await event("turn-settled");
+		await act(async () => onOpen());
+		await settle();
+		await act(async () => onOpen());
+		await settle();
 		release[1](Response.json({ steps: [step("new", -1)] }));
 		await settle();
 		release[0](Response.json({ steps: [step("old", -1)] }));
@@ -216,6 +223,42 @@ describe("due practice", () => {
 		await settle();
 		assert.equal(urls.length, 2);
 		assert.deepEqual(texts("due-step-title"), ["Step a", "Step b"]);
+	});
+
+	it("reads the new day's list also when the midnight timer fires early (the clock was corrected)", async () => {
+		const midnight = new Date(2026, 11, 11).getTime();
+		clock = midnight - 60;
+		answers = [[step("a", -2)], [step("a", -2), step("b", 1)]];
+		await mount();
+		clock = midnight - 20;
+		await act(async () => new Promise((resolve) => setTimeout(resolve, 65)));
+		clock = midnight + 1;
+		await act(async () => new Promise((resolve) => setTimeout(resolve, 100)));
+		await settle();
+		assert.deepEqual(texts("due-step-title"), ["Step a", "Step b"]);
+		assert.equal(urls.length, 2);
+	});
+
+	it("makes one read for many events in a short time (a deleted folder)", async () => {
+		answers = [[step("a", -2)], []];
+		await mount();
+		for (let i = 0; i < 6; i++) {
+			await act(async () => handlers.get("chats-changed")!("{}"));
+			await act(async () => new Promise((resolve) => setTimeout(resolve, 5)));
+		}
+		await eventRead();
+		assert.equal(urls.length, 2);
+		assert.ok(!find("due-practice"));
+	});
+
+	it("makes no read for an event when both parts are gone", async () => {
+		answers = [[step("a", -2)]];
+		await mount();
+		await act(async () => handlers.get("chats-changed")!("{}"));
+		await act(async () => root!.unmount());
+		root = undefined;
+		await eventRead();
+		assert.equal(urls.length, 1);
 	});
 
 	it("folds the list and keeps the count", async () => {
