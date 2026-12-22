@@ -59,6 +59,13 @@ const lesson = (daysAgo: number) => {
 type Answer = { status: number; body: unknown } | "offline";
 const posts: unknown[] = [];
 const show = jest.fn();
+/** The computer answers when this ends. */
+let slow: Promise<void> = Promise.resolve();
+const slowStart = () => {
+	let end!: () => void;
+	slow = new Promise((resolve) => (end = resolve));
+	return () => act(async () => end());
+};
 
 async function open(
 	messages: LhMessage[],
@@ -71,6 +78,7 @@ async function open(
 ) {
 	const fetchImpl = (async (_url: string, init?: RequestInit) => {
 		posts.push(JSON.parse(String(init?.body)));
+		await slow;
 		if (answer === "offline") throw new TypeError("Network request failed");
 		return new Response(JSON.stringify(answer.body), {
 			status: answer.status,
@@ -106,6 +114,7 @@ beforeEach(() => {
 	mockKeychain.clear();
 	mockKeychainFails = false;
 	posts.length = 0;
+	slow = Promise.resolve();
 	show.mockClear();
 	mockPush.mockClear();
 });
@@ -174,7 +183,10 @@ it("shows when the learner comes back to an app that stayed open", async () => {
 	}
 });
 
-it("makes room for the keyboard and comes back after it", async () => {
+type KeyboardEventName = "keyboardDidShow" | "keyboardDidHide";
+async function withKeyboard(
+	run: (send: (event: KeyboardEventName) => Promise<void>) => Promise<void>,
+) {
 	const heard = new Map<string, () => void>();
 	const original = Keyboard.addListener;
 	Keyboard.addListener = ((type: string, fn: () => void) => {
@@ -182,16 +194,53 @@ it("makes room for the keyboard and comes back after it", async () => {
 		return { remove: () => {} };
 	}) as unknown as typeof original;
 	try {
-		await open(lesson(3));
-		await screen.findByTestId("welcome-back");
-		await act(async () => heard.get("keyboardDidShow")!());
-		expect(screen.queryByTestId("welcome-back")).toBeNull();
-		await act(async () => heard.get("keyboardDidHide")!());
-		expect(screen.getByTestId("welcome-back")).toBeTruthy();
+		await run((event) => act(async () => heard.get(event)!()));
 	} finally {
 		await screen.unmount();
 		Keyboard.addListener = original;
 	}
+}
+
+it("makes room for the keyboard and comes back after it", () =>
+	withKeyboard(async (send) => {
+		await open(lesson(3));
+		await screen.findByTestId("welcome-back");
+		await send("keyboardDidShow");
+		expect(screen.queryByTestId("welcome-back")).toBeNull();
+		await send("keyboardDidHide");
+		expect(screen.getByTestId("welcome-back")).toBeTruthy();
+	}));
+
+it("opens the warm-up when the keyboard shows during a slow start", () =>
+	withKeyboard(async (send) => {
+		const answer = slowStart();
+		await open(lesson(3));
+		await fireEvent.press(await screen.findByTestId("welcome-back-warm-up"));
+		await send("keyboardDidShow");
+		await answer();
+		await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1));
+		expect(posts).toHaveLength(1);
+	}));
+
+it("keeps the start error for the time after the keyboard (error state)", () =>
+	withKeyboard(async (send) => {
+		const answer = slowStart();
+		await open(lesson(3), { answer: "offline" });
+		await fireEvent.press(await screen.findByTestId("welcome-back-warm-up"));
+		await send("keyboardDidShow");
+		await answer();
+		await send("keyboardDidHide");
+		expect(await screen.findByTestId("welcome-back-error")).toBeTruthy();
+	}));
+
+it("does not open the warm-up when the learner closed the card during a slow start", async () => {
+	const answer = slowStart();
+	await open(lesson(3));
+	await fireEvent.press(await screen.findByTestId("welcome-back-warm-up"));
+	await fireEvent.press(screen.getByTestId("welcome-back-close"));
+	await answer();
+	expect(posts).toHaveLength(1);
+	expect(mockPush).not.toHaveBeenCalled();
 });
 
 it("shows only the last message link in a lesson with no plan (error state)", async () => {

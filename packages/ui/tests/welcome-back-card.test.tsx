@@ -186,6 +186,28 @@ describe("WelcomeBackCard", () => {
 		assert.equal(ends.length, 2, "the reader is 94 px over the end");
 	});
 
+	it("follows the lesson again after the card closed at the end, and not when the reader is over the end", async () => {
+		const size = (scrollTop: number) => {
+			for (const [key, value] of Object.entries({ scrollHeight: 1000, clientHeight: 600, scrollTop })) Object.defineProperty(transcript, key, { configurable: true, value });
+		};
+		const later = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 80)); });
+		// The browser moved the position back, and the library read it as a scroll up.
+		atEnd = false;
+		let host = await mount();
+		size(400);
+		await click(host, "welcome-back-close");
+		await later();
+		assert.deepEqual(ends, ["instant"]);
+		await unmount();
+		local.map.clear();
+		ends = [];
+		host = await mount();
+		size(300);
+		await click(host, "welcome-back-close");
+		await later();
+		assert.deepEqual(ends, []);
+	});
+
 	it("says that the chat could not go to the message (error state)", async () => {
 		transcript.innerHTML = "";
 		const host = await mount();

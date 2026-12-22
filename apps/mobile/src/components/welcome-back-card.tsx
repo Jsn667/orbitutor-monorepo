@@ -24,7 +24,7 @@ import {
 } from "@/lib/shared";
 import { useOpening } from "@/lib/welcome-back";
 import type { StepChat } from "./show-in-chat";
-import { usePracticeStart } from "./step-card";
+import { usePracticeStart, type PracticeStart } from "./step-card";
 import { Button, ErrorText, FONT, Icon, TYPE, usePalette } from "./ui";
 import { SPACE } from "./spacing";
 
@@ -68,30 +68,46 @@ export function WelcomeBackCard(props: Props) {
 				: null,
 		[opening, lesson, tree, messages],
 	);
-	const typing = useKeyboardShown();
-	if (!card || typing) return null;
-	return <CardBody {...props} card={card} onClose={() => close(card.lastAt)} />;
-}
-
-function CardBody({
-	record,
-	tree,
-	chat,
-	card,
-	onClose,
-	onLayout,
-}: Props & { card: WelcomeBack; onClose: () => void }) {
-	const c = usePalette();
 	const macFetch = useOptionalMacFetch();
 	const onPhone = useMode() === "onPhone";
-	const titleOf = (id: string) => tree?.nodes.find((n) => n.id === id)?.title ?? id;
+	// Here, not in CardBody: a start goes on while the keyboard hides the card.
 	const practice = usePracticeStart(
 		onPhone ? null : macFetch,
 		record.id,
-		titleOf,
+		(id) => tree?.nodes.find((n) => n.id === id)?.title ?? id,
 		(id) => router.push({ pathname: "/session/[id]", params: { id } }),
-		true,
+		card !== null,
 	);
+	const typing = useKeyboardShown();
+	if (!card || typing) return null;
+	const onClose = () => {
+		practice.clearError();
+		close(card.lastAt);
+	};
+	return (
+		<CardBody
+			{...props}
+			card={card}
+			practice={onPhone || card.warmUpStepIds.length === 0 ? null : practice}
+			onClose={onClose}
+		/>
+	);
+}
+
+function CardBody({
+	tree,
+	chat,
+	card,
+	practice,
+	onClose,
+	onLayout,
+}: Props & {
+	card: WelcomeBack;
+	/** Null: no "Warm me up". */
+	practice: PracticeStart | null;
+	onClose: () => void;
+}) {
+	const c = usePalette();
 	const { current, next } = card;
 	const step =
 		tree && current ? stepChatTarget(tree, chat.nativeMessages, chat.messages, current.id) : null;
@@ -137,7 +153,7 @@ function CardBody({
 				</Text>
 			) : null}
 			<View style={styles.actions}>
-				{card.warmUpStepIds.length > 0 && !onPhone ? (
+				{practice ? (
 					<Button
 						title="Warm me up"
 						size="sm"
@@ -165,7 +181,7 @@ function CardBody({
 					/>
 				) : null}
 			</View>
-			{practice.error ? <ErrorText testID="welcome-back-error">{practice.error}</ErrorText> : null}
+			{practice?.error ? <ErrorText testID="welcome-back-error">{practice.error}</ErrorText> : null}
 		</View>
 	);
 }

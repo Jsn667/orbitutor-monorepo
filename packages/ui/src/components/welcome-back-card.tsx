@@ -126,28 +126,45 @@ function ChatLinks({ card, tree, nativeMessages, messages, transcript, scrollRef
 /** The reader is at the end within this distance: the end of the scroll
  *  library is 1 px off, and a scroll position can have a fraction. */
 const AT_END_PX = 4;
+/** After the library's own handler of the scroll event (a timer of 1 ms after
+ *  the next frame). */
+const SETTLED_MS = 50;
 
-/** The card makes the transcript's view shorter. The transcript follows only
- *  its own content, so its last lines would go out of view: go to the end again,
- *  unless the reader scrolled up. The library's state is not sufficient: when
- *  the view gets taller, the browser moves the scroll position back, and the
- *  library reads that as a scroll up. */
+/** The card changes the height of the transcript's view, and the scroll
+ *  library follows only its content. Thus:
+ *  - The card takes space: go to the end again, or the last lines go out of
+ *    view. Not when the reader scrolled up.
+ *  - The card gives space back, or closes: the browser moves the scroll position
+ *    back, and the library reads that as a scroll up. It would not follow the
+ *    next reply, so tell it again that the reader is at the end. */
 function useKeepEnd(scrollRef: Lesson["scrollRef"]): RefObject<HTMLElement | null> {
 	const card = useRef<HTMLElement>(null);
 	useEffect(() => {
 		const box = card.current!;
 		let height = 0;
-		const observer = new ResizeObserver(() => {
-			const grown = Math.max(0, box.offsetHeight - height);
-			height = box.offsetHeight;
+		let timer: number | undefined;
+		const keep = (grown: number, follows: boolean) => {
 			const scroll = scrollRef.current;
 			const view = scroll?.scrollRef.current;
 			if (!scroll || !view) return;
 			const toEnd = view.scrollHeight - view.clientHeight - view.scrollTop - grown;
-			if (scroll.state.isAtBottom || toEnd <= AT_END_PX) void scroll.scrollToBottom("instant");
+			if (follows || toEnd <= AT_END_PX) void scroll.scrollToBottom("instant");
+		};
+		const settle = () => {
+			window.clearTimeout(timer);
+			timer = window.setTimeout(() => keep(0, false), SETTLED_MS);
+		};
+		const observer = new ResizeObserver(() => {
+			const change = box.offsetHeight - height;
+			height = box.offsetHeight;
+			keep(Math.max(0, change), scrollRef.current?.state.isAtBottom ?? false);
+			if (change < 0) settle();
 		});
 		observer.observe(box);
-		return () => observer.disconnect();
+		return () => {
+			observer.disconnect();
+			settle();
+		};
 	}, [scrollRef]);
 	return card;
 }
@@ -172,12 +189,12 @@ function CardBody({ card, onClose, ...lesson }: Lesson & { card: WelcomeBack; on
 					</button>
 				</div>
 				{current ? (
-					<p className={`mt-1 ${SHORT_LINE}`} data-testid="welcome-back-current">
+					<p className={`mt-1 ${SHORT_LINE}`} title={current.title} data-testid="welcome-back-current">
 						<span className="text-muted-foreground">Your last step: </span>{current.title}
 						{current.summary ? <span className="mt-0.5 block text-muted-foreground [@media(max-height:700px)]:hidden">{current.summary}</span> : null}
 					</p>
 				) : null}
-				{next ? <p className={`mt-1 ${SHORT_LINE}`} data-testid="welcome-back-next"><span className="text-muted-foreground">Next: </span>{next.title}</p> : null}
+				{next ? <p className={`mt-1 ${SHORT_LINE}`} title={next.title} data-testid="welcome-back-next"><span className="text-muted-foreground">Next: </span>{next.title}</p> : null}
 				<div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 [@media(max-height:700px)]:mt-2 [@media(max-height:700px)]:gap-y-1">
 					{card.warmUpStepIds.length > 0 ? (
 						<button

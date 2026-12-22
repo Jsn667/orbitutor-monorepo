@@ -164,6 +164,8 @@ Rules that the code uses:
 - "Next" is a step that the lesson did not reach and whose prerequisites it did reach. A step after the current one goes first, then the plan order.
 - The limit of 3 problems is `maxProblems` on `practiceSource`. The server keeps it: the `problem` tool refuses a problem over the limit. A dismissed problem and a retest count. After the last problem, the apps do not offer **Next problem** (`nextProblemReady` in core). The composer stays, so the learner can still ask questions.
 - The card takes space from the transcript. When the reader is at the end, the transcript goes to its end again. When the reader scrolled up or used a link, it does not move.
+- After the card closes at the end of the lesson, the transcript follows the next reply (desktop and web). The scroll library reads its own shorter scroll position as a scroll up, so the card tells it again that the reader is at the end.
+- In a window of at most 700 px high, the card hides the summary and cuts each step title to one row. The smallest desktop window is 600 px high, and an open question needs the room. The full title is in the tooltip.
 - The card stays after a warm-up, because its links are still useful. A practice does not change the last message of the lesson. The card goes when the learner sends a message in the lesson or closes it.
 - Each closed lesson leaves one small entry (the lesson id and a time) on the device, also after the lesson is deleted. No code removes it: the cost is a few bytes.
 
@@ -175,6 +177,8 @@ Error states. Each has a test.
 | A plan with no step started | The card shows the first step as "Next" and **Last message**. No **Warm me up**. |
 | The plan changed and dropped a step | The card ignores the step. If the plan changes after the card shows, the start gives "A step is no longer in the lesson plan. Open the plan again." |
 | No model access when **Warm me up** starts | Desktop and web: the setup dialog opens. Phone: its message for that refusal. No session is made. |
+| The learner closes the card during a slow start | The practice does not open. Desktop and web: the app deletes it. Phone: it stays in the session list (the gateway has no delete). |
+| The phone keyboard hides the card during a slow start | The start goes on and the practice opens. An error shows when the card comes back. |
 | The phone cannot reach the computer | The card shows the shared connection message. The card and its links still work, because the phone has the lesson. |
 | The lesson runs on the phone (solo mode) | The card shows with no **Warm me up**. |
 | The last message has a time after now (a wrong clock), or messages have no time | A future time: no card. A message with no time, or with a time that no date can hold, is skipped. |
