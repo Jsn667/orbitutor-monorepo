@@ -29,3 +29,9 @@ The feature crosses the desktop, the web app and the phone, and it adds a data s
 - Old lessons need a one-time backfill of `completed` events from their transcripts.
 - The gateway allow list grows by 3 GET routes. Each change runs the `security-auditor` agent and updates the threat model.
 - Practice by proposition across lessons is not possible with this unit. A later ADR can add a proposition ledger next to this one.
+
+## Amendment (slice L1, 2026-12-22)
+
+- The ledger has a third event type: `backfill {version: 1, at}`. The one-time backfill of `completed` events for old lessons writes it last. A reader that finds it does not run the backfill again. The replay ignores it. In Postgres its row has no `lesson_chat_id`.
+- FSRS-6 is written in `packages/core/src/practice-fsrs.ts`, not taken from `ts-fsrs`. Reason: `ts-fsrs` 6.0.1 has no `node:` import, but its scheduler factory is async, it needs Node 24 or later, its default model is FSRS-7, and it adds about 1.6 MB (with `@open-spaced-repetition/srs-kit`) to the phone bundle. The tests compare the formulas with reference values from `ts-fsrs` 6.0.1 (model `fsrs-6`, `enableShortTerm` false). The repo does not depend on `ts-fsrs`.
+- The elapsed time of a review is the whole days since the last review (floor). The time of a `completed` event is the time of the message with the first call on the later step.
