@@ -53,6 +53,10 @@ describe("lastMessageAt", () => {
 	it("skips a message with no usable time", () => {
 		assert.equal(lastMessageAt([learner("m1", 10), learner("m2", undefined), learner("m3", Number.NaN)]), 10);
 	});
+	it("skips a time that is text, and takes the largest time that a date can hold", () => {
+		assert.equal(lastMessageAt([learner("m1", 10), learner("m2", "20" as unknown as number)]), 10);
+		assert.equal(lastMessageAt([learner("m1", 10), learner("m2", 8.64e15)]), 8.64e15);
+	});
 	it("uses the order, not the largest time (one message came from a fast clock)", () => {
 		assert.equal(lastMessageAt([learner("m1", 9_000), tutor("m2", 20, "x")]), 20);
 	});
@@ -83,6 +87,10 @@ describe("nextStep", () => {
 	it("is the ready step after the current one, before other ready steps", () => {
 		const tree = plan(["x", "a", "b"], [["a", "b"]]);
 		assert.equal(nextStep(tree, new Set(["a"]), "a")?.id, "b");
+	});
+	it("does not take a ready step that follows a different step", () => {
+		const tree = plan(["a", "b", "x", "y"], [["a", "x"], ["b", "y"]]);
+		assert.equal(nextStep(tree, new Set(["a", "b"]), "b")?.id, "y");
 	});
 	it("does not take a following step with a prerequisite that is not reached", () => {
 		const tree = plan(["a", "join", "other"], [["a", "join"], ["other", "join"]]);
@@ -164,6 +172,9 @@ describe("lastChatTarget", () => {
 	it("is the last message that the transcript can show", () => {
 		assert.deepEqual(target(LESSON), { kind: "first", messageId: "m2" });
 		assert.deepEqual(target([...LESSON, tutor("m4", LAST, "", "b")]), { kind: "first", messageId: "m2" }, "an open question has no anchor");
+	});
+	it("is the last one of three", () => {
+		assert.deepEqual(target([...LESSON, tutor("m4", LAST, "About c", "c")]), { kind: "first", messageId: "m4" });
 	});
 	it("is null when no message shows (error state)", () => {
 		assert.equal(target([learner("m1", LAST)]), null);

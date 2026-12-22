@@ -85,6 +85,12 @@ describe("nextProblemReady", () => {
 		assert.equal(nextProblemReady([...done(1), ...done(2)], warmUp), false);
 		assert.equal(nextProblemReady([...done(1), ...done(2), ...done(3)], warmUp), false);
 	});
+	it("finds the problem after the learner's text and next to the tutor's text", () => {
+		const learner = { id: "u1", role: "user", content: "Hello", timestamp: 1 } as unknown as LhMessage;
+		const [turn, result] = call("p1", "problem", PROBLEM) as [LhMessage & { content: unknown[] }, LhMessage];
+		const messages = [learner, { ...turn, content: [{ type: "text", text: "Here is one." }, ...turn.content] } as LhMessage, result];
+		assert.equal(nextProblemReady(messages, source), true);
+	});
 	it("does not count a pose that failed", () => {
 		assert.equal(nextProblemReady([...done(1), ...call("p2", "problem", PROBLEM, true)], { ...source, maxProblems: 2 }), true);
 	});
