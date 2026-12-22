@@ -43,6 +43,7 @@ The port of the two old repos is done (PR #35). Its inventory is in "Port histor
 
 ### Known risks
 
+- A failing assert on a page element (`assert.equal(element, null)`) can use all memory (87 GB seen). `scripts/test/dom-assert-guard.mjs` guards the ui, web and desktop tests, but it is a second guard: compare a boolean, a text or a count (`AGENTS.md`).
 - The read-only hook is a hand-written shell parser. Four review rounds found bypasses. The operating-system sandbox or a container must be the main guard (`AGENTS.md`, "Agents").
 - No branch protection on `main` is visible to the owner's account. The new `CI passed` job is ready to be the one required check (issue Q3).
 - `npm run quality:mutate` runs StrykerJS in place. A crash can leave a mutant in a source file; the script warns, and `git status` shows it.

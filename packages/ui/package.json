@@ -17,7 +17,7 @@
 	"scripts": {
 		"typecheck": "tsc --noEmit",
 		"lint": "eslint .",
-		"test": "NODE_ENV=test tsx --test tests/*.test.ts tests/*.test.tsx",
+		"test": "NODE_ENV=test tsx --test --import ../../scripts/test/dom-assert-guard.mjs tests/*.test.ts tests/*.test.tsx",
 		"sync-public": "node scripts/sync-public.mjs"
 	},
 	"dependencies": {
