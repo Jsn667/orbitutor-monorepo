@@ -14,7 +14,7 @@
  * plan-block.tsx mounts three parts: usePlanPractice, PlanPracticeBar (the
  * header) and PlanStepLayer (the rings and the click targets).
  */
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { XIcon } from "lucide-react";
 import {
@@ -171,17 +171,26 @@ export function StepCard({
 	);
 }
 
-/** The popup header's practice part: the error line of the strength read,
- *  "Practice whole topic", the start error, the open card and the setup
- *  dialog. */
-export function PlanPracticeBar({ practice }: { practice: PlanPractice }) {
+/** The start of a practice from plan steps, with its state for a surface. */
+export interface StepPracticeStart {
+	busy: boolean;
+	/** Why the last start failed. */
+	error: string | null;
+	clearError: () => void;
+	/** Make the practice of `source` and open it. Without model access the
+	 *  setup dialog opens and no session is made. */
+	start: (source: PracticeSource, stepTitles: readonly string[]) => void;
+	/** The surface renders it: the setup dialog. */
+	setup: ReactNode;
+}
+
+/** The one practice start of the plan popup and the due list (slice L3). */
+export function useStepPracticeStart(): StepPracticeStart {
 	const router = useRouter();
 	const { catalog, configured, zeroKeys } = useModelSetup(true);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [setupOpen, setSetupOpen] = useState(false);
-	const { chatId, tree, strength, selected } = practice;
-	useEffect(() => setError(null), [chatId, selected]);
 	const mounted = useRef(false);
 	useEffect(() => {
 		mounted.current = true;
@@ -189,25 +198,39 @@ export function PlanPracticeBar({ practice }: { practice: PlanPractice }) {
 			mounted.current = false;
 		};
 	}, []);
-	const topic = topicPracticeSteps([...strength.views.values()]);
-	const titleOf = (id: string) => tree?.nodes.find((n) => n.id === id)?.title ?? id;
-
-	const start = (stepIds: string[]) => {
-		if (!chatId || stepIds.length === 0 || busy) return;
+	const clearError = useCallback(() => setError(null), []);
+	const start = (source: PracticeSource, stepTitles: readonly string[]) => {
+		if (source.stepIds.length === 0 || busy) return;
 		if (catalog && (!configured || zeroKeys)) {
 			setSetupOpen(true);
 			return;
 		}
 		setBusy(true);
 		setError(null);
-		void requestStepPractice(fetch, { lessonChatId: chatId, stepIds }, practicePrompt(stepIds.map(titleOf))).then((outcome) => {
-			// The learner closed the plan during the start: do not move them.
+		void requestStepPractice(fetch, source, practicePrompt(stepTitles)).then((outcome) => {
+			// The learner left the surface during the start: do not move them.
 			if (!mounted.current) return outcome.kind === "open" ? discardPractice(fetch, outcome.id) : undefined;
 			setBusy(false);
 			if (outcome.kind === "open") router.push(outcome.path);
 			else if (outcome.kind === "setup") setSetupOpen(true);
 			else setError(outcome.message);
 		});
+	};
+	return { busy, error, clearError, start, setup: <SetupDialog open={setupOpen} onClose={() => setSetupOpen(false)} onDone={() => setSetupOpen(false)} /> };
+}
+
+/** The popup header's practice part: the error line of the strength read,
+ *  "Practice whole topic", the start error, the open card and the setup
+ *  dialog. */
+export function PlanPracticeBar({ practice }: { practice: PlanPractice }) {
+	const { busy, error, clearError, start: startPractice, setup } = useStepPracticeStart();
+	const { chatId, tree, strength, selected } = practice;
+	useEffect(clearError, [clearError, chatId, selected]);
+	const topic = topicPracticeSteps([...strength.views.values()]);
+	const titleOf = (id: string) => tree?.nodes.find((n) => n.id === id)?.title ?? id;
+
+	const start = (stepIds: string[]) => {
+		if (chatId) startPractice({ lessonChatId: chatId, stepIds }, stepIds.map(titleOf));
 	};
 
 	const node = selected ? tree?.nodes.find((n) => n.id === selected) : undefined;
@@ -231,7 +254,7 @@ export function PlanPracticeBar({ practice }: { practice: PlanPractice }) {
 			{node ? (
 				<StepCard node={node} view={strength.views.get(node.id)} loading={strength.loading} loadError={strength.error} busy={busy} error={error} onPractice={() => start([node.id])} onClose={() => practice.select(null)} />
 			) : null}
-			<SetupDialog open={setupOpen} onClose={() => setSetupOpen(false)} onDone={() => setSetupOpen(false)} />
+			{setup}
 		</>
 	);
 }
