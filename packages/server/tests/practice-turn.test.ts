@@ -141,4 +141,41 @@ describe("persistTurn and the review ledger", () => {
 		assert.equal(chatStore.getChat(id)!.messages.length, 2);
 		assert.ok(errors.some((line) => line.includes("[practice]") && line.includes(id)));
 	});
+
+	it("writes the review of a concluded problem in a practice from steps (slice L2)", () => {
+		const record = chatStore.createChat("Practice", "practice", { lessonChatId: "lesson-x", stepIds: ["a"] });
+		const store = memoryStore();
+		const turn = [
+			{ role: "assistant", timestamp: T0, content: [{ type: "toolCall", id: "p1", name: "problem", arguments: { statement: "S", mode: "recall", modelSolution: "M", step: "a" } }] },
+			{ role: "toolResult", toolCallId: "p1", toolName: "problem", content: [], isError: false, timestamp: T0 },
+			{ role: "assistant", timestamp: T0 + 9, content: [{ type: "toolCall", id: "k1", name: "conclude", arguments: { outcome: "solvedWithHints" } }] },
+			{ role: "toolResult", toolCallId: "k1", toolName: "conclude", content: [], isError: false, timestamp: T0 + 9 },
+		] as unknown as AgentMessage[];
+		persistTurn(chatStore, record.id, 0, turn, false, store);
+		assert.deepEqual(store.events, [{ type: "review", lessonChatId: "lesson-x", stepId: "a", practiceChatId: record.id, grade: "hard", at: new Date(T0 + 9).toISOString() }]);
+	});
+
+	it("writes no review for a free practice, and a review write failure does not fail the turn (error state)", () => {
+		const free = chatStore.createChat("Free", "practice");
+		const store = memoryStore();
+		const conclude = [
+			{ role: "assistant", timestamp: T0, content: [{ type: "toolCall", id: "p2", name: "problem", arguments: { statement: "S", mode: "recall", modelSolution: "M" } }] },
+			{ role: "toolResult", toolCallId: "p2", toolName: "problem", content: [], isError: false, timestamp: T0 },
+			{ role: "assistant", timestamp: T0, content: [{ type: "toolCall", id: "k2", name: "conclude", arguments: { outcome: "solved" } }] },
+			{ role: "toolResult", toolCallId: "k2", toolName: "conclude", content: [], isError: false, timestamp: T0 },
+		] as unknown as AgentMessage[];
+		persistTurn(chatStore, free.id, 0, conclude, false, store);
+		assert.deepEqual(store.events, []);
+		const fromSteps = chatStore.createChat("Practice", "practice", { lessonChatId: "lesson-x", stepIds: ["a"] });
+		const errors = captureErrors();
+		try {
+			const broken: PracticeReviewStore = { readEvents: () => { throw new Error("disk gone"); }, appendEvents: () => {} };
+			const saved = persistTurn(chatStore, fromSteps.id, 0, conclude, false, broken);
+			assert.equal(saved.length, 4);
+		} finally {
+			errors.restore();
+		}
+		assert.equal(chatStore.getChat(fromSteps.id)!.messages.length, 4);
+		assert.ok(errors.lines.some((line) => line.includes("review events not written")), errors.lines.join("\n"));
+	});
 });

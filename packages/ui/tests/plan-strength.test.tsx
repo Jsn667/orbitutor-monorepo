@@ -13,7 +13,8 @@ import { blockLayout, chartMeasure } from "../src/components/plan-layout.ts";
 import { PlanDiagram, PlanPopup } from "../src/components/plan-block.tsx";
 import { loadPlanStrength, ringArc, StrengthNotice, StrengthRings, type PlanStrength } from "../src/components/plan-strength.tsx";
 
-const render = (node: ReactNode) => renderMarkup(<InteractionLayersProvider>{node}</InteractionLayersProvider>);
+import { TestRouter } from "./helpers/test-router.tsx";
+const render = (node: ReactNode) => renderMarkup(<TestRouter><InteractionLayersProvider>{node}</InteractionLayersProvider></TestRouter>);
 const NOW = new Date(2026, 11, 1, 10).getTime();
 const TOMORROW = new Date(2026, 11, 2, 10).toISOString();
 const view = (stepId: string, level: PracticeStepView["level"] = "new"): PracticeStepView => ({ stepId, level, completedAt: null, dueAt: TOMORROW, sessions: 0 });
