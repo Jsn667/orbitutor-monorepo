@@ -12,7 +12,7 @@ import { chainsForSelection, formatChainLine } from "@orbitutor/core/chains";
 import type { ChatSettings } from "@orbitutor/core/contracts";
 import type { LhMessage } from "@orbitutor/core/native-messages";
 import type { ChatStore, GraphStore, PracticeReviewStore } from "@orbitutor/core/ports";
-import type { PracticeGrade, ReviewEvent } from "@orbitutor/core/practice-ledger";
+import { GRADE_RANK, type PracticeGrade, type ReviewEvent } from "@orbitutor/core/practice-ledger";
 import {
 	newPracticeContextMessage,
 	practiceTitle,
@@ -103,8 +103,6 @@ export function startStepPractice(deps: PracticeStartDeps, source: PracticeSourc
 		return { status: 500, body: { error: PRACTICE_START_FAILED } };
 	}
 }
-
-const GRADE_RANK: Record<PracticeGrade, number> = { again: 0, hard: 1, good: 2 };
 
 /**
  * Write the `review` events of a practice session (PLAN.md 4.4): one for

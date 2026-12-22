@@ -307,6 +307,13 @@ describe("sessionStepGrades", () => {
 		assert.deepEqual(sessionStepGrades(["a", "b"], conclude("solved", T0)), []);
 	});
 
+	it("uses the problem that showed, not a refused pose before it", () => {
+		const refused = pose("b", T0 + 1) as unknown as { isError?: boolean }[];
+		refused[1]!.isError = true;
+		const messages = [...pose("a", T0), ...(refused as unknown as LhMessage[]), ...conclude("solved", T0 + 2)];
+		assert.deepEqual(sessionStepGrades(["a", "b"], messages), [{ stepId: "a", grade: "good", at: T0 + 2 }]);
+	});
+
 	it("drops a step that is not in the session", () => {
 		const messages = [...pose("zz", T0), ...conclude("solved", T0 + 1)];
 		assert.deepEqual(sessionStepGrades(["a", "b"], messages), []);
