@@ -101,7 +101,10 @@ Error states (PLAN.md section 6). Each has a test.
 | The practice body is not valid (no step, more than 5 steps, a bad id) | `400 "The practice steps are not valid."` No session. |
 | The phone cannot reach the computer | The step card shows the last known ring and "Practice needs your computer. Connect to it, and then try again." The practice buttons are off. |
 | The model poses a problem with a `step` that is not in the session | The tool refuses the call with the list of the session's steps. The model poses again. |
-| A problem has no `step` in a session with more than one step | No review for that problem. One step: the problem counts for that step. |
+| A problem has no `step` in a session with more than one step | The tool refuses the call with the list of the session's steps, so that no result is lost. One step: the problem counts for that step. |
+| The step strengths did not load | The card shows the read error, not "not complete". While they load, it shows "Loading…" (desktop and web). |
+| The learner closes the plan during a slow start | The practice does not open. Desktop and web: the app deletes it. Phone: it stays in the session list (the gateway has no delete). |
+| The browser cannot keep the first message | "The practice could not start. Try again." The app deletes the session. |
 | The ledger cannot be written at the end of a practice turn | Logged. The turn is saved. The next turn writes the missing reviews (idempotent). |
 | A problem is dismissed | No review (PLAN.md 4.4). |
 

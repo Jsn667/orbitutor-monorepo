@@ -170,7 +170,7 @@ export function PlanSheet({
 		onClose();
 		if (onOpenSession) onOpenSession(sessionId);
 		else router.push({ pathname: "/session/[id]", params: { id: sessionId } });
-	});
+	}, visible);
 	const showCard = (stepId: string | null) => {
 		practice.clearError();
 		setOpenStep(stepId);

@@ -69,9 +69,9 @@ for (const kind of ["chains", "diagram", "plan"] as const) {
 		assert.equal(frame.getAttribute("role"), kind === "chains" ? null : "region");
 		const sidebar = document.querySelector<HTMLElement>('[data-testid="sidebar"]')!;
 		assert.equal(controller.isElementEligible(sidebar), true);
-		assert.equal(sidebar.closest("[inert], [aria-hidden='true']"), null);
-		if (kind !== "chains") assert.equal(document.activeElement, document.body, "views introduce no modal initial-focus default");
-		sidebar.focus(); assert.equal(document.activeElement, sidebar, "no focus containment");
+		assert.ok(!sidebar.closest("[inert], [aria-hidden='true']"));
+		if (kind !== "chains") assert.ok(document.activeElement === document.body, "views introduce no modal initial-focus default");
+		sidebar.focus(); assert.ok(document.activeElement === sidebar, "no focus containment");
 		const event = await escape(sidebar);
 		assert.equal(event.defaultPrevented, true); assert.equal(closes, 1);
 	});

@@ -682,6 +682,7 @@ export function PlanPopup({ messages, chatId, onClose }: { messages: readonly Po
 	};
 	const moveDrag = (e: React.PointerEvent<HTMLDivElement>) => {
 		const d = dragRef.current;
+		if (d && (e.buttons & 1) === 0) return endDrag(e); // the button went up outside the view
 		if (!d || (!d.moved && Math.hypot(e.clientX - d.px, e.clientY - d.py) < 4)) return; // under 4 px: a click on a step
 		if (!d.moved) e.currentTarget.setPointerCapture(e.pointerId);
 		d.moved = true;
@@ -727,8 +728,8 @@ export function PlanPopup({ messages, chatId, onClose }: { messages: readonly Po
 				if (e.target === e.currentTarget) onClose();
 			}}
 		>
-			<div className="mb-2 flex items-center gap-2">
-				<span className="text-sm font-medium">The plan</span>
+			<div className="relative mb-2 flex items-center gap-2">
+				<span className="shrink-0 text-sm font-medium">The plan</span>
 				<span className="text-xs text-muted-foreground">live — statuses derive from your check outcomes</span>
 				<PlanPracticeBar practice={practice} />
 				<Hint label="Close" binding="escape" side="left">

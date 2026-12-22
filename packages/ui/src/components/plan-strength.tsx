@@ -20,9 +20,12 @@ export interface PlanStrength {
 	views: ReadonlyMap<string, PracticeStepView>;
 	/** A message for the learner when the data could not load. */
 	error: string | null;
+	/** True until the first read ends: a step with no view is not known yet. */
+	loading?: boolean;
 }
 
 const NONE: PlanStrength = { views: new Map(), error: null };
+const LOADING: PlanStrength = { ...NONE, loading: true };
 const LOAD_ERROR = "Step strength could not load.";
 
 /** One read of the lesson's step strengths. Never throws: a refusal, a bad
@@ -65,7 +68,7 @@ export function usePlanStrength(chatId: string | undefined): PlanStrength {
 			live = false;
 		};
 	}, [chatId, settled]);
-	return read && read.chatId === chatId ? read.strength : NONE;
+	return read && read.chatId === chatId ? read.strength : chatId ? LOADING : NONE;
 }
 
 /** The filled part of the ring for each level (0 to 1). */

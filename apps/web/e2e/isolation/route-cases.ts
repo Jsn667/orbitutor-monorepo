@@ -129,7 +129,7 @@ export const ROUTE_CASES: Record<string, RouteCases> = {
 		},
 	},
 	"/api/chat": { methods: { POST: { kind: "foreign-body", resource: "chat", waitsOn: ["WS2", "WS4", "WS5"], bodies: (ids) => [{ chatId: ids.chatId, input: { type: "text", text: "A writes into B's chat" } }] } } },
-	"/api/chats": { methods: { GET: own("chat"), POST: own("chat", ["WS2"], { body: { title: "A's own chat" } }) } },
+	"/api/chats": { methods: { GET: own("chat"), POST: own("chat", ["WS2"], { bodies: (ids) => [{ title: "A's own chat" }, { practiceSource: { lessonChatId: ids.chatId, stepIds: ["a"] } }], note: "slice L2: a practice from B's lesson is a 404" }) } },
 	"/api/chats/[id]": { methods: { GET: chat(), PUT: chat(), DELETE: chat() } },
 	"/api/chats/[id]/artifact-ui": { methods: { POST: chat() } },
 	"/api/chats/[id]/dismiss": { methods: { POST: chat() } },

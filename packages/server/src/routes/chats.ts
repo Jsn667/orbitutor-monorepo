@@ -29,10 +29,10 @@ export async function GET() {
 function postStepPractice(raw: unknown): Response {
 	const source = parsePracticeSource(raw);
 	if (!source) return Response.json({ error: "The practice steps are not valid." }, { status: 400 });
-	const strong = readSettingsRecord()?.models?.strong;
-	if (!strong?.model) return Response.json(modelsNotConfigured(["strong"]), { status: 503 });
 	const foreign = foreignChatRefusal(source.lessonChatId, { error: LESSON_NOT_FOUND });
 	if (foreign) return foreign;
+	const strong = readSettingsRecord()?.models?.strong;
+	if (!strong?.model) return Response.json(modelsNotConfigured(["strong"]), { status: 503 });
 	const result = startStepPractice({ chatStore: stores.chatStore, graphStore: stores.graphStore, strong }, source);
 	return Response.json(result.body, { status: result.status });
 }
