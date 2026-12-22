@@ -15,6 +15,8 @@ export interface PluginProblemInput<Q = JsonValue> {
   statement: string;
   mode: "recall" | "discrimination" | "composition";
   target?: string[];
+  /** The plan step of a practice from lesson steps. */
+  step?: string;
   modelSolution: string;
   payload: Q;
 }

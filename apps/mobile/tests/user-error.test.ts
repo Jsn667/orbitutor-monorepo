@@ -230,6 +230,10 @@ describe("the computer's practice refusals", () => {
 				log,
 			),
 		).toBe("The phone asked for a lesson that is not valid. Go back and open the lesson again.");
+		const steps = "The practice steps are not valid.";
+		expect(describeError(new SessionApiError(steps, 400, { error: steps }), log)).toBe(
+			"The computer cannot use these practice steps. Update OrbiTutor on the phone.",
+		);
 		expect(log).not.toHaveBeenCalled();
 	});
 });

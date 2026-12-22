@@ -16,6 +16,7 @@
 
 import { Type, type Static } from "typebox";
 import { practiceProblemInputSchema } from "@orbitutor/core/practice-problems";
+import { practiceStepIdsOf, type PracticeSource } from "@orbitutor/core/practice-source";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { resolveTargetId } from "@orbitutor/core/chains";
 import { readTool } from "./read.ts";
@@ -33,7 +34,7 @@ import { healEncodedArguments, healToolRecord } from "./heal.ts";
 /** The record-reading context the gates need (the plan-tools idiom). */
 export interface PracticeToolContext {
 	chatId: string;
-	chatStore: { getChat(id: string): { messages: LhMessage[]; kind?: string } | null };
+	chatStore: { getChat(id: string): { messages: LhMessage[]; kind?: string; practiceSource?: PracticeSource } | null };
 	/** The WHOLE-graph node list, read fresh per pose (owner round 9 — the
 	 *  mastery-trace contract): targets validate against every proposition,
 	 *  not just the session's picks, so pickless sessions and future
@@ -59,13 +60,19 @@ export interface PracticeToolContext {
  *  this closure — the intra-turn truth the record cannot hold yet. */
 export interface PracticeGate {
 	problemActive: boolean;
+	/** The plan steps of a practice from steps (slice L2): the only values
+	 *  of the problem's `step` field. Null: the session has no steps. */
+	stepIds?: readonly string[] | null;
 }
 
 /** Seed the turn's gate from the record (result-aware activeProblemOf —
  *  only a cleanly-posed problem counts). */
 export function createPracticeGate(ctx: PracticeToolContext): PracticeGate {
 	const record = ctx.chatStore.getChat(ctx.chatId);
-	return { problemActive: record ? activeProblemOf(record.messages) !== null : false };
+	return {
+		problemActive: record ? activeProblemOf(record.messages) !== null : false,
+		stepIds: practiceStepIdsOf(record),
+	};
 }
 
 // ─── problem: the pose ───────────────────────────────────────────────────────
@@ -120,8 +127,13 @@ export function problemTool(
 }
 
 /** One synchronous admission for native AND plugin poses; no await can split the gate. */
-export function admitPracticeProblem(gate: PracticeGate, input: { target?: string[] }, graphNodes?: PracticeToolContext["graphNodes"], toolName = "problem") {
+export function admitPracticeProblem(gate: PracticeGate, input: { target?: string[]; step?: string }, graphNodes?: PracticeToolContext["graphNodes"], toolName = "problem") {
 	if (gate.problemActive) return invalidInputResult(toolName, ["a problem is already active — call conclude on it before posing the next one"]);
+	if (input.step !== undefined) {
+		const steps = gate.stepIds ?? [];
+		if (steps.length === 0) return invalidInputResult(toolName, ["this session has no plan steps — omit step"]);
+		if (!steps.includes(input.step)) return invalidInputResult(toolName, [`step ${JSON.stringify(input.step)} is not a step of this session — use one of: ${steps.join(", ")}`]);
+	} else if ((gate.stepIds?.length ?? 0) > 1) return invalidInputResult(toolName, [`step is missing — this session practices more than one plan step; use one of: ${gate.stepIds!.join(", ")}`]);
 	if (graphNodes && input.target?.length) {
 		const list = graphNodes();
 		const unknown = input.target.filter(target => resolveTargetId(target, list) === null);

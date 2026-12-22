@@ -1,7 +1,8 @@
 import { renderToStaticMarkup as renderMarkup } from "react-dom/server";
 import type { ReactNode } from "react";
 import { InteractionLayersProvider } from "../src/components/interaction-layers.tsx";
-const renderToStaticMarkup = (node: ReactNode) => renderMarkup(<InteractionLayersProvider>{node}</InteractionLayersProvider>);
+import { TestRouter } from "./helpers/test-router.tsx";
+const renderToStaticMarkup = (node: ReactNode) => renderMarkup(<TestRouter><InteractionLayersProvider>{node}</InteractionLayersProvider></TestRouter>);
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { PlanBlock, PlanPopup, type PopupMessage } from "../src/components/plan-block.tsx";
@@ -338,7 +339,8 @@ describe("plan popup (live derivation)", () => {
 	it("derives statuses at click time: latest tagged call → current, earlier → visited (glowing)", () => {
 		const html = renderToStaticMarkup(<PlanPopup messages={messages()} onClose={() => {}} />);
 		assert.match(html, /data-testid="plan-popup"/);
-		assert.match(html, /<\/svg><\/div><svg [^>]*data-plan-probe=""/, "the probe sits outside the popup's pan/zoom transform");
+		// The transform holds the diagram and then the step targets (slice L2).
+		assert.match(html, /<\/svg><div[^>]*data-testid="plan-step-targets"><button[\s\S]*?<\/button><\/div><\/div><svg [^>]*data-plan-probe=""/, "the probe sits outside the popup's pan/zoom transform");
 		assert.match(html, /data-testid="plan-node-a" data-status="visited"/);
 		assert.match(html, /data-testid="plan-node-b" data-status="current"/);
 		assert.match(html, /data-testid="plan-node-c" data-status="upcoming"/);

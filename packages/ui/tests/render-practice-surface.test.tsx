@@ -255,6 +255,14 @@ describe("GraphContextCard", () => {
 		assert.ok(!html.includes("chain"));
 	});
 
+	it("names the plan steps of a practice from steps (slice L2)", async () => {
+		const host = renderToStaticMarkup(<GraphContextCard data={{ propositions: [], chains: [], steps: [{ id: "a", title: "Uneven pull" }] }} />);
+		assert.ok(host.includes("1 step</span>"), "no \"0 propositions\"");
+		const both = renderToStaticMarkup(<GraphContextCard initialOpen data={{ propositions: [{ id: "n1", name: "A", statement: "S." }], chains: [], steps: [{ id: "a", title: "Uneven pull" }, { id: "b", title: "Two bulges" }] }} />);
+		assert.ok(both.includes("2 steps · 1 proposition</span>"));
+		assert.match(both, /graph-context-step-a[^>]*>Uneven pull</);
+	});
+
 	it("the marker projects to the card's part (projectView fold)", () => {
 		const view = projectView([newGraphContextMessage(
 			[{ id: "n1", name: "A", statement: "S." }], [],

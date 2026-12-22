@@ -37,6 +37,7 @@ const p = <T>(value: T): Params<T> => ({ params: Promise.resolve(value) });
 async function loadRoutes() {
 	return {
 		chats: await import("../app/api/chats/route.ts"),
+		settings: await import("../app/api/settings/[section]/route.ts"),
 		chat: await import("../app/api/chats/[id]/route.ts"),
 		sideChats: await import("../app/api/chats/[id]/side-chats/route.ts"),
 		sideThread: await import("../app/api/chats/[id]/side-chats/[threadId]/route.ts"),
@@ -105,6 +106,16 @@ describe("hosted: foreign ids answer 404", () => {
 		await assertNotFound(await routes.sideChats.POST(alice.request(`/api/chats/${bobChat}/side-chats`, { json: { anchor: { messageId: "m", block: 0 }, text: "hi" } }), p({ id: bobChat })), { error: "Unknown chat" });
 		await assertNotFound(await routes.sideThread.PATCH(alice.request(`/api/chats/${bobChat}/side-chats/t1`, { method: "PATCH", json: null }), p({ id: bobChat, threadId: "t1" })), { error: "Unknown chat" });
 		await assertNotFound(await routes.sideStop.POST(alice.request(`/api/chats/${bobChat}/side-chats/t1/stop`, { method: "POST" }), p({ id: bobChat, threadId: "t1" })), { error: "Unknown chat" });
+	});
+
+	it("POST /api/chats with a practice from another user's lesson is 404, as a missing lesson, and makes no session (slice L2)", async () => {
+		// Alice has no model: without the owner check the answer is 503, not 404.
+		const count = async () => ((await (await (routes.chats.GET as unknown as (r: Request) => Promise<Response>)(alice.request("/api/chats"))).json()) as { chats: unknown[] }).chats.length;
+		const before = await count();
+		for (const lessonChatId of [bobChat, "chat_never_existed"]) {
+			await assertNotFound(await routes.chats.POST(alice.request("/api/chats", { json: { practiceSource: { lessonChatId, stepIds: ["a"] } } })), { error: "The lesson does not exist." });
+		}
+		assert.equal(await count(), before);
 	});
 
 	it("DELETE /api/graph/sources/folders/[id] is 404 with a bad mode or scope, and Bob's folder survives", async () => {
