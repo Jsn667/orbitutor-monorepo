@@ -61,11 +61,9 @@ appId: com.orbitutor.app
 - tapOn:
     id: "open-settings"
 - extendedWaitUntil:
-    visible: "Forget this Mac"
+    visible:
+      id: "where-lessons-run"
     timeout: 10000
-- assertVisible:
-    id: "mac-name"
-    text: "Test Mac"
 - assertNotVisible: "Graph"
 - takeScreenshot: tabs-4-settings
 - tapOn:

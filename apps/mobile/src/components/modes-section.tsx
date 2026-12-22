@@ -1,61 +1,98 @@
 /**
- * The "Where lessons run" section of Settings (issue 24 part A). Every
- * learner sees it. The mode in use shows "In use". A mode that is not built
- * yet shows "Coming soon" and has no action. The developer switches for the
- * flags stay in the developer section.
+ * Where lessons run: the cards of the first screen and of "Where lessons run"
+ * in Settings. The mode in use has a check mark. A mode that this build does
+ * not offer shows "Coming soon" and has no action.
  */
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { alpha, FONT, Icon, LABEL, Section, TYPE, usePalette } from "@/components/ui";
+import { alpha, FONT, Icon, LABEL, TYPE, usePalette } from "@/components/ui";
 import { SPACE } from "@/components/spacing";
-import { MODES, type ModeId } from "@/lib/feature-flags";
+import { MODES, type Flags, type ModeId } from "@/lib/feature-flags";
 
 /** The learner-facing text of each mode. The developer section keeps the short MODES text. */
-const LEARNER_TEXT: Record<ModeId, string> = {
-	macRemote: "Lessons run in OrbiTutor on your Mac. Keep the desktop app open.",
-	onPhone: "Lessons run on this phone, with Sign in with ChatGPT. No Mac needed.",
-	cloudHost: "Lessons run on your own server, so your Mac can stay off.",
+export const LEARNER_MODES: Record<ModeId, { title: string; detail: string }> = {
+	macRemote: {
+		title: "On your computer",
+		detail: "Lessons run in OrbiTutor on your computer. Keep the desktop app open.",
+	},
+	onPhone: { title: "On this phone", detail: "Lessons run on this phone. No computer needed." },
+	cloudHost: {
+		title: "On your own server",
+		detail: "Lessons run on your own server, so your computer can stay off.",
+	},
 };
 
-export function ModesSection({ inUse }: { inUse: ModeId }) {
-	return (
-		<Section
-			title="Where lessons run"
-			hint="This beta runs lessons on your Mac. The other ways are on the way."
-			testID="modes-section"
-		>
-			{MODES.map((mode) => (
-				<ModeRow key={mode.id} id={mode.id} title={mode.title} inUse={mode.id === inUse} />
-			))}
-		</Section>
-	);
+export function ModeCards({
+	inUse,
+	flags,
+	onChoose,
+}: {
+	inUse: ModeId;
+	flags: Flags;
+	onChoose: (mode: ModeId) => void;
+}) {
+	return MODES.map(({ id }) => {
+		const { title, detail } = LEARNER_MODES[id];
+		// A computer is always possible. No build has the own server yet (issue 13).
+		const offered = id === "macRemote" || (id === "onPhone" && flags.onPhone);
+		return (
+			<ChoiceCard
+				key={id}
+				title={title}
+				detail={detail}
+				inUse={id === inUse}
+				onPress={offered && id !== inUse ? () => onChoose(id) : undefined}
+				testID={`mode-${id}`}
+			/>
+		);
+	});
 }
 
-function ModeRow({ id, title, inUse }: { id: ModeId; title: string; inUse: boolean }) {
+/** One choice. With no action it is the one in use, or it is not offered yet. */
+export function ChoiceCard({
+	title,
+	detail,
+	inUse = false,
+	onPress,
+	testID,
+}: {
+	title: string;
+	detail: string;
+	inUse?: boolean;
+	onPress?: () => void;
+	testID: string;
+}) {
 	const c = usePalette();
+	const soon = !inUse && !onPress;
 	return (
-		<View
-			style={[
+		<Pressable
+			onPress={onPress}
+			disabled={!onPress}
+			testID={testID}
+			accessibilityRole={onPress ? "button" : undefined}
+			accessibilityLabel={
+				inUse ? `${title}, in use` : soon ? `${title}, coming soon, not available` : title
+			}
+			accessibilityHint={onPress ? detail : undefined}
+			style={({ pressed }) => [
 				styles.card,
 				inUse
 					? { borderColor: c.primary, backgroundColor: alpha(c.primary, 0.08) }
-					: { borderColor: alpha(c.line, 0.7), borderStyle: "dashed" },
+					: soon
+						? { borderColor: alpha(c.line, 0.7), borderStyle: "dashed" }
+						: { borderColor: c.line, backgroundColor: c.panel, opacity: pressed ? 0.7 : 1 },
 			]}
-			testID={`mode-${id}`}
-			accessible
-			accessibilityLabel={`${title}, ${inUse ? "in use" : "coming soon, not available"}`}
 		>
 			<View style={styles.text}>
 				<View style={styles.titleRow}>
-					<Text style={[styles.title, { color: inUse ? c.text : c.muted }]}>{title}</Text>
-					{inUse ? null : <Text style={[LABEL, { color: c.accent }]}>Coming soon</Text>}
+					<Text style={[styles.title, { color: soon ? c.muted : c.text }]}>{title}</Text>
+					{soon ? <Text style={[LABEL, { color: c.accent }]}>Coming soon</Text> : null}
 				</View>
-				<Text style={[styles.detail, { color: alpha(c.muted, inUse ? 1 : 0.8) }]}>
-					{LEARNER_TEXT[id]}
-				</Text>
+				<Text style={[styles.detail, { color: alpha(c.muted, soon ? 0.8 : 1) }]}>{detail}</Text>
 			</View>
 			{inUse ? <Icon name="checkmark" size={14} color={c.text} /> : null}
-		</View>
+			{onPress ? <Icon name="chevron.right" size={12} color={c.muted} /> : null}
+		</Pressable>
 	);
 }
 

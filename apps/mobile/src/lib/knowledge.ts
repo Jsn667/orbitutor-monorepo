@@ -54,7 +54,9 @@ import { describeError, userMessage, type UserMessage } from "./user-error";
 // ─── Texts (docs/ISSUES.md issue 08, error states) ──────────────────────────
 
 /** State 2: an older fork build refuses the graph routes (403). */
-export const KNOWLEDGE_OLD_MAC = userMessage("Update OrbiTutor on your Mac to see your knowledge.");
+export const KNOWLEDGE_OLD_MAC = userMessage(
+	"Update OrbiTutor on your computer to see your knowledge.",
+);
 /** State 3: the Mac sent a body that is not valid, or another server failure. */
 export const KNOWLEDGE_NOT_LOADED = userMessage(
 	"Your knowledge could not be loaded. Pull to try again.",
@@ -559,7 +561,7 @@ export function chainSheet(
 /** State 1: the Mac is not reachable, or a new read failed; the last graph stays. */
 export const KNOWLEDGE_STALE = userMessage("Not up to date");
 /** No graph yet, and the phone is not connected. */
-export const KNOWLEDGE_OFFLINE = userMessage("Connect to the Mac to see your knowledge.");
+export const KNOWLEDGE_OFFLINE = userMessage("Connect to the computer to see your knowledge.");
 export const KNOWLEDGE_LOADING = userMessage("Loading…");
 
 /** What the Graph tab shows now. */

@@ -4,13 +4,18 @@
  */
 import type { NativeStackNavigationOptions } from "expo-router/native-stack";
 
+import { useColorScheme } from "react-native";
+
 import { FONT, usePalette } from "./ui";
 
 export function useStackOptions(): NativeStackNavigationOptions {
 	const c = usePalette();
+	const dark = useColorScheme() === "dark";
 	return {
 		headerStyle: { backgroundColor: c.bg },
 		headerTintColor: c.text,
+		// iOS takes the color of its own text from the system mode, not from the theme.
+		statusBarStyle: dark ? "light" : "dark",
 		// Screen titles in the desktop's title font (CMU Serif Bold).
 		headerTitleStyle: { fontFamily: FONT.title, fontWeight: "700", fontSize: 20 },
 		headerShadowVisible: true,

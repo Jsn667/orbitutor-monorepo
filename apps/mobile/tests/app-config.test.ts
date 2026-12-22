@@ -4,6 +4,10 @@
  * with each build of master, and a bad override must stop the build with
  * a clear message (docs/RELEASES.md).
  */
+import fs from "node:fs";
+import path from "node:path";
+
+import app from "../app.json";
 import { buildNumber } from "../app.config";
 
 describe("buildNumber", () => {
@@ -20,5 +24,20 @@ describe("buildNumber", () => {
 			expect(() => buildNumber({ IOS_BUILD_NUMBER: bad })).toThrow(
 				`IOS_BUILD_NUMBER must be a positive whole number, not "${bad}".`,
 			);
+	});
+});
+
+/**
+ * The expo-font paths in app.json. npm workspaces put the font packages
+ * in the root node_modules, not in apps/mobile/node_modules. A path that
+ * does not exist stops the iOS prebuild.
+ */
+describe("expo-font paths", () => {
+	it("point to files that exist", () => {
+		const plugin = app.expo.plugins.find((p: unknown) => Array.isArray(p) && p[0] === "expo-font");
+		const fonts = (plugin as [string, { fonts: string[] }])[1].fonts;
+		expect(fonts.length).toBeGreaterThan(0);
+		const missing = fonts.filter((f) => !fs.existsSync(path.resolve(__dirname, "..", f)));
+		expect(missing).toEqual([]);
 	});
 });

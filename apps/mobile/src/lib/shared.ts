@@ -13,6 +13,7 @@ export {
 } from "@orbitutor/core/session-core";
 export {
 	AUTH_PROVIDER_KEYS,
+	DICTATION_LANGUAGES,
 	CLAUDE_CODE_PROVIDER,
 	MODELS_NOT_CONFIGURED_CODE,
 	PROVIDER_KEY_MISSING_CODE,
@@ -119,6 +120,7 @@ export {
 } from "@orbitutor/core/usage-format";
 export {
 	sessionCacheHitRate,
+	sessionCost,
 	subscriptionLabel,
 	subscriptionLabels,
 	type SessionPricing,
@@ -231,4 +233,50 @@ export {
 } from "@orbitutor/core/contracts/graph";
 export type { JobRecord } from "@orbitutor/core/contracts/jobs";
 export { danglingQuestionOf, problemCountOf } from "@orbitutor/core/native-messages";
-export { sanitizeUserSettings, type UserSettings } from "@orbitutor/core/settings";
+export {
+	graphToolsEnabled,
+	resolveConversationSpec,
+	resolveSettings,
+} from "@orbitutor/core/settings-resolution";
+export {
+	COMPACTION_THRESHOLD_FLOOR,
+	DEFAULT_THINKING_ORDER,
+	EXTRACTION_CHUNK_TOKENS_FLOOR,
+	FACTORY_SETTINGS,
+	sanitizeUserSettings,
+	type AppearanceSettings,
+	type ModelSlotName,
+	type UserSettings,
+} from "@orbitutor/core/settings";
+// Lessons on this phone (issue 12): the desktop's input rules and event bus.
+export {
+	ChatInputError,
+	dismissAppends,
+	inputAppends,
+	parseChatInput,
+	parseDismissInput,
+	parseUserSteerInput,
+	retryDrops,
+	assertNativeSubmissionTarget,
+	type DismissInput,
+} from "@orbitutor/core/input-events";
+export { emit, subscribe } from "@orbitutor/core/events";
+export { buildProbeHandoffSteer, steerDelivered } from "@orbitutor/core/contracts/jobs";
+export { titleFromPrompt } from "@orbitutor/core/contracts/graph";
+export type { CallUsage } from "@orbitutor/core/contracts/chat";
+export {
+	asAgentMessages,
+	hasProbeDone,
+	hasUnresolvedQuestion,
+	needsContinuation,
+	newMessageId,
+	newUserSteer,
+} from "@orbitutor/core/native-messages";
+// The desktop's themes (issue 12 E4).
+export {
+	BUILTIN_THEMES,
+	DEFAULT_THEME_ID,
+	resolveTheme,
+	themeVars,
+	type Theme,
+} from "@orbitutor/core/themes";

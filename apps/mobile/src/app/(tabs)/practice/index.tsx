@@ -12,6 +12,7 @@ import { SPACE } from "@/components/spacing";
 import { TabScreen } from "@/components/tab-screen";
 import { ErrorBanner, FONT, TYPE, usePalette } from "@/components/ui";
 import { useConnection } from "@/lib/connection-context";
+import { isReady } from "@/lib/connection-monitor";
 import {
 	practiceBadge,
 	practiceGroups,
@@ -38,7 +39,7 @@ function countOf(chat: ChatListItem) {
 export default function PracticeTab() {
 	const { state } = useConnection();
 	const c = usePalette();
-	const connected = state.status === "connected";
+	const connected = isReady(state);
 	const list = useSessionList(connected);
 	const chats = useMemo(
 		() => (list.chats === null ? null : list.chats.filter((chat) => kindOf(chat) === "practice")),
@@ -66,7 +67,7 @@ export default function PracticeTab() {
 		>
 			{list.error ? <ErrorBanner testID="sessions-error" text={list.error} /> : null}
 			{chats === null ? (
-				note(connected ? "Loading…" : "Connect to the Mac to see your sessions.")
+				note(connected ? "Loading…" : "Connect to the computer to see your sessions.")
 			) : chats.length === 0 ? (
 				note("Start a practice session to begin.")
 			) : (

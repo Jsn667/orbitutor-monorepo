@@ -1,4 +1,9 @@
 {
   "extends": "../../apps/mobile/tsconfig.json",
-  "include": ["**/*.ts", "**/*.tsx", "../../apps/mobile/src/types/island-pages.d.ts"]
+  "include": [
+    "**/*.ts",
+    "**/*.tsx",
+    "../../apps/mobile/src/types/island-pages.d.ts",
+    "../../apps/mobile/src/types/solo-engine.d.ts"
+  ]
 }

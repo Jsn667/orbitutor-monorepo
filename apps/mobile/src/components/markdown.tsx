@@ -48,7 +48,7 @@ import { openLink } from "@/lib/open-link";
 import { CopyLabel, CopyTarget, useCopy } from "./copy";
 import { FORMULA_ERROR, MathIsland, MermaidIsland, type IslandStyle } from "./islands";
 import { RevealSlot, useReportReady, useRevealScope } from "./reveal";
-import { ErrorText, FONT, usePalette, type Palette } from "./ui";
+import { ErrorText, FONT, usePalette, useReading, type Palette } from "./ui";
 import { EXPAND_INSET, ExpandButton, NativeZoomPane, ZoomViewer } from "./zoom-viewer";
 import { commentLines } from "@/lib/code-comments";
 import { SPACE } from "./spacing";
@@ -274,7 +274,7 @@ function Block({ node, ctx }: { node: RootContent; ctx: Ctx }): ReactNode {
 			if (hasInlineMath(node.children)) return <MathParagraph nodes={node.children} ctx={ctx} />;
 			return <Text style={base}>{inlines(node.children, ctx)}</Text>;
 		case "heading": {
-			const size = HEADING_SIZE[node.depth] ?? fontSizeOf(base);
+			const size = Math.max(HEADING_SIZE[node.depth] ?? 0, fontSizeOf(base));
 			return (
 				<Text
 					accessibilityRole="header"
@@ -887,7 +887,7 @@ export function Markdown({
 	testID?: string;
 }) {
 	// Reading text uses the prose font unless the surface sets another.
-	const base: TextStyle = { fontFamily: FONT.prose, ...StyleSheet.flatten(style) };
+	const base = useReading({ fontFamily: FONT.prose, ...StyleSheet.flatten(style) });
 	return (
 		<View testID={testID}>
 			<MarkdownBoundary text={text} base={base}>

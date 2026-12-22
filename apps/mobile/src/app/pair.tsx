@@ -9,6 +9,7 @@
  */
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from "expo-camera";
 import * as Device from "expo-device";
+import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, TextInput, View } from "react-native";
 
@@ -56,7 +57,9 @@ export default function PairScreen() {
 				signal: controller.signal,
 				onWaitingForAllow: () => setWaiting(true),
 			});
-			// The root layout now shows the home screen.
+			// The root layout now shows the home screen. From Settings, "Where
+			// lessons run" moves the lessons to the computer.
+			if (state.status === "onPhone") router.back();
 		} catch (err) {
 			// Cancel is not an error: the screen is ready for a new code.
 			if (!(err instanceof PairingCancelledError)) setError(describeError(err));
@@ -78,7 +81,7 @@ export default function PairScreen() {
 				<Section title="Allow this phone" first>
 					<View style={styles.waiting} accessibilityLiveRegion="polite">
 						<Spinner />
-						<Body testID="pair-waiting">Confirm on the Mac: click Allow.</Body>
+						<Body testID="pair-waiting">Confirm on the computer: click Allow.</Body>
 					</View>
 					<Button title="Cancel" kind="plain" onPress={cancel} testID="pair-cancel" />
 				</Section>
@@ -112,7 +115,7 @@ export default function PairScreen() {
 			<Section title="Scan the QR code" first>
 				<Body muted>
 					{
-						'On your Mac, open OrbiTutor. Select "Phone Access…" in the OrbiTutor menu, turn it on, and click "Show QR code".'
+						'On your computer, open OrbiTutor. On a Mac, select "Phone Access…" in the OrbiTutor menu. On Windows, select it in Settings, General. Turn it on, and click "Show QR code".'
 					}
 				</Body>
 				{scanning ? (
@@ -142,7 +145,7 @@ export default function PairScreen() {
 				)}
 			</Section>
 			<Section title="Or paste the pairing text">
-				<Body muted>{'On the Mac, click "Copy pairing text". Then paste it here.'}</Body>
+				<Body muted>{'On the computer, click "Copy pairing text". Then paste it here.'}</Body>
 				<TextInput
 					testID="pairing-text"
 					accessibilityLabel="Pairing text"

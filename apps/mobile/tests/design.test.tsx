@@ -8,7 +8,8 @@ import { StyleSheet } from "react-native";
 
 import { CONFIDENCE_COLORS, confidenceColor } from "@/components/confidence-rail";
 import { Transcript } from "@/components/transcript";
-import { alpha, PALETTES } from "@/components/ui";
+import { alpha } from "@/components/ui";
+import { PALETTES } from "@/lib/palette";
 import type { AnsweredCard } from "@/lib/answer-card";
 import { TOOL_INPUT_MAX, TOOL_OUTPUT_MAX, headlineArg, outputText, toolRow } from "@/lib/tool-row";
 import type { TranscriptRow } from "@/lib/transcript";

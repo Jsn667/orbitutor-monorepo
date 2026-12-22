@@ -74,9 +74,9 @@ it("a tap on a row records an open with all five marks in order", async () => {
 	expect(open!.build).toMatchObject({ device: "iPhone 13 Pro Max", type: "dev" });
 });
 
-it("the panel in Settings shows the open, and Clear asks first", async () => {
+it("the panel in General shows the open, and Clear asks first", async () => {
 	await openFromRow();
-	await act(async () => router.push("/settings"));
+	await act(async () => router.push("/general"));
 	expect(await screen.findByText("Developer: performance")).toBeTruthy();
 	expect(screen.getByTestId("perf-opens")).toHaveTextContent("1");
 	expect(screen.getByTestId("perf-build")).toHaveTextContent(/^Dev · .+ · iPhone 13 Pro Max$/);

@@ -88,9 +88,9 @@ import {
 } from "./user-error";
 
 export const ABORT_FAILED = userMessage(
-	"The phone could not stop the turn. It still runs on the Mac. Try again in a moment.",
+	"The phone could not stop the turn. It still runs. Try again in a moment.",
 );
-export const COMPACTING = userMessage("The Mac is making the history shorter…");
+export const COMPACTING = userMessage("OrbiTutor is making the history shorter…");
 
 /** How often the phone reads the record while the Mac compacts. */
 export const COMPACTION_RECHECK_MS = 30_000;

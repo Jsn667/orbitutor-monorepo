@@ -8,11 +8,12 @@
 import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { useAppearance } from "@/lib/appearance";
 import { perf } from "@/lib/perf";
 import { rowNote } from "@/lib/teach-shelf";
 import type { ChatListItem } from "@/lib/shared";
 import { SPACE } from "./spacing";
-import { Button, FONT, Icon, LABEL, Spinner, TYPE, usePalette } from "./ui";
+import { Button, FONT, Icon, LABEL, Spinner, TYPE, usePalette, useSessionNameFont } from "./ui";
 
 export function openSession(id: string) {
 	perf.startOpen(id);
@@ -42,6 +43,7 @@ export function ContinueCardFrame({
 	ids: ContinueCardIds;
 }) {
 	const c = usePalette();
+	const nameFont = useSessionNameFont();
 	return (
 		<View style={styles.group}>
 			<Text style={[LABEL, styles.label, { color: c.muted }]} accessibilityRole="header">
@@ -52,7 +54,7 @@ export function ContinueCardFrame({
 				style={[styles.card, styles.continue, { backgroundColor: c.panel, borderColor: c.line }]}
 			>
 				<View style={styles.continueTop}>
-					<Text style={[styles.continueTitle, { color: c.text }]} numberOfLines={2}>
+					<Text style={[styles.continueTitle, nameFont, { color: c.text }]} numberOfLines={2}>
 						{chat.title}
 					</Text>
 					<View style={[styles.badge, { borderColor: c.line }]}>
@@ -90,6 +92,8 @@ function Row({
 }) {
 	const c = usePalette();
 	const note = rowNote(chat);
+	// The desktop's compact row: one line in the UI font, with no note.
+	const compact = useAppearance().compactSessionList;
 	return (
 		// Not `Link asChild`: it drops a style function, and the pressed fill needs one.
 		<Pressable
@@ -100,15 +104,20 @@ function Row({
 			accessibilityHint={onLongPress ? "Long press for more actions." : undefined}
 			style={({ pressed }) => [
 				styles.row,
+				compact ? styles.rowCompact : null,
 				first ? null : { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
 				pressed ? { backgroundColor: c.hover } : null,
 			]}
 		>
+			{compact && chat.busy ? <Spinner size={10} /> : null}
 			<View style={styles.rowText}>
-				<Text style={[styles.title, { color: c.text }]} numberOfLines={2}>
+				<Text
+					style={[compact ? styles.titleCompact : styles.title, { color: c.text }]}
+					numberOfLines={compact ? 1 : 2}
+				>
 					{chat.title}
 				</Text>
-				{note ? (
+				{note && !compact ? (
 					<View style={styles.note}>
 						{chat.busy ? <Spinner size={10} /> : null}
 						<Text style={[styles.noteText, { color: c.accent }]}>{note}</Text>
@@ -209,7 +218,7 @@ const styles = StyleSheet.create({
 	card: { borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, overflow: "hidden" },
 	continue: { padding: SPACE.md, gap: SPACE.sm },
 	continueTop: { flexDirection: "row", alignItems: "flex-start", gap: SPACE.sm },
-	continueTitle: { ...TYPE.lg, fontFamily: FONT.title, fontWeight: "700", flex: 1 },
+	continueTitle: { ...TYPE.lg, flex: 1 },
 	badge: {
 		flexDirection: "row",
 		alignItems: "center",
@@ -228,8 +237,10 @@ const styles = StyleSheet.create({
 		paddingHorizontal: SPACE.md,
 		paddingVertical: SPACE.sm,
 	},
+	rowCompact: { minHeight: 36, paddingVertical: SPACE.xs },
 	rowText: { flex: 1, gap: SPACE.xs },
 	title: { fontFamily: FONT.prose, fontSize: 15, lineHeight: 20 },
+	titleCompact: { ...TYPE.sm, fontFamily: FONT.ui },
 	note: { flexDirection: "row", alignItems: "center", gap: SPACE.xs },
 	noteText: { ...TYPE.xs, fontFamily: FONT.ui },
 	count: { ...TYPE.sm, fontFamily: FONT.prose },

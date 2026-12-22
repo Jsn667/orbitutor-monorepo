@@ -98,6 +98,8 @@ import path from "node:path";
 const FORK = process.env.LH_FORK_DIR
 	? path.resolve(process.env.LH_FORK_DIR)
 	: path.resolve(import.meta.dirname, "../../desktop");
+// The fake provider helper is in packages/server since the monorepo split.
+const SERVER_PACKAGE = path.resolve(import.meta.dirname, "../../../packages/server");
 const PAIRING_FILE = path.resolve(import.meta.dirname, "../e2e/.pairing.txt");
 const CONTROL_FILE = path.resolve(import.meta.dirname, "../e2e/.control.txt");
 
@@ -321,7 +323,7 @@ async function main() {
 		path.join(FORK, "electron/phone-access.cjs"),
 	);
 	const { startFakeProvider } = await import(
-		path.join(FORK, "tests/helpers/fake-openai-provider.ts")
+		path.join(SERVER_PACKAGE, "tests/helpers/fake-openai-provider.ts")
 	);
 	const { startDevServer } = await import(path.join(FORK, "tests/helpers/next-dev-server.ts"));
 

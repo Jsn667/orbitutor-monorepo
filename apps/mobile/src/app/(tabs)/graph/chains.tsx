@@ -51,6 +51,7 @@ import {
 import { useGraphKnowledge } from "@/lib/knowledge-context";
 import { DEFAULT_CHAIN_SORT, type ChainSort } from "@/lib/shared";
 import { useConnection } from "@/lib/connection-context";
+import { isReady } from "@/lib/connection-monitor";
 
 /** The indent of one level in a card (an opened folder or source). */
 const INDENT = SPACE.lg;
@@ -244,7 +245,7 @@ function Entries({
 	});
 }
 
-function ChainsView({ knowledge, stale }: { knowledge: Knowledge; stale: string | null }) {
+export function ChainsView({ knowledge, stale }: { knowledge: Knowledge; stale: string | null }) {
 	const c = usePalette();
 	const [query, setQuery] = useState("");
 	const [sort, setSort] = useState<ChainSort>(DEFAULT_CHAIN_SORT);
@@ -336,7 +337,7 @@ export default function ChainsScreen() {
 	const { state } = useConnection();
 	const c = usePalette();
 	const data = useGraphKnowledge();
-	const view = graphTabView(data.knowledge, data.error, state.status === "connected");
+	const view = graphTabView(data.knowledge, data.error, isReady(state));
 
 	return (
 		<Screen

@@ -150,7 +150,7 @@ describe("practice rows", () => {
 
 	it("thinking with images says to open them on the Mac", async () => {
 		await draw([...pose("call_p1"), thinkingMarker("call_p1", "See my sketch.", 2)]);
-		expect(screen.getByText("2 images. Open them on the Mac.")).toBeTruthy();
+		expect(screen.getByText("2 images. Open them on the computer.")).toBeTruthy();
 	});
 });
 
