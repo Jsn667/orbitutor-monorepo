@@ -1,0 +1,31 @@
+# 0003. Spaced practice uses a review ledger per plan step, scheduled with FSRS
+
+- Status: accepted (2026-12-21, owner)
+
+## Context
+
+The owner wants OrbiTutor to make practice from lessons and to schedule it again after growing gaps (spaced repetition). The plan is `docs/practice/PLAN.md`.
+
+Today a practice result exists only as a `conclude` tool call inside a practice transcript. Plan step completion is not stored. It is calculated from the lesson transcript each time. Plan steps have no link to the knowledge graph. To show a due list across all lessons, OrbiTutor must not read every chat file on each request.
+
+The feature crosses the desktop, the web app and the phone, and it adds a data store, routes on the phone gateway and a field on `ChatRecord`.
+
+## Decision
+
+1. The unit of spaced practice is the plan step. The key is `(lessonChatId, stepId)`.
+2. An append-only **review ledger** holds two event types:
+   - `completed {lessonChatId, stepId, at}`: the lesson moved past the step.
+   - `review {lessonChatId, stepId, practiceChatId, grade, at}`: one practice session's result for the step (the lowest grade in that session).
+     The desktop writes `<dataDir>/practice/reviews.jsonl`. The web app writes the Postgres table `practice_reviews`, one row for each event, scoped to the user. Both go through one store interface in `packages/server`.
+3. The step state (stability, difficulty, due date, level) is never stored. `packages/core` calculates it by a replay of the ledger with FSRS (default parameters, desired retention 0.9, whole days, first gap 1 day after completion).
+4. `ChatRecord` gets an optional `practiceSource: {lessonChatId, stepIds}`. The `problem` tool gets an optional `step` field.
+5. The phone reads practice data from the paired computer through new GET routes on the gateway allow list. It does not keep its own ledger until the solo mode has sync.
+
+## Consequences
+
+- A change of the FSRS parameters, or a fit to the learner's own history, needs no migration: replay the ledger.
+- The ledger grows by one line for each complete step and each practiced step. A learner with 100 lessons of 10 steps and daily practice has some thousands of lines a year. The replay must be measured in L1 (target: under 50 ms for 10,000 lines on the owner's Mac). If it is slower, add a cache that the ledger can rebuild.
+- A new `plan_init` can remove or rename steps. Events for a step that is no longer in the plan stay in the ledger and do not show.
+- Old lessons need a one-time backfill of `completed` events from their transcripts.
+- The gateway allow list grows by 3 GET routes. Each change runs the `security-auditor` agent and updates the threat model.
+- Practice by proposition across lessons is not possible with this unit. A later ADR can add a proposition ledger next to this one.

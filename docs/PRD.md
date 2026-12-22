@@ -38,6 +38,7 @@ Design question for slices A to E4 (needs the owner's approval, `apps/desktop/AG
 7. Open setup questions for the owner: when the full suite runs, and the performance budgets (load time, frame time, memory).
 8. Web app follow-ups from ADR 0001: the KEK in a key management service, a log of each key use, the privacy text.
 9. Web app accounts with a paid subscription to OrbiTutor's own model access (owner plan, 2026-12-21). Add its threats to the threat model first.
+10. Learning features (owner's main priority): issues L1 to L8, design `docs/practice/PLAN.md`, ADR 0003.
 
 ### Decisions (owner)
 
@@ -45,6 +46,7 @@ Design question for slices A to E4 (needs the owner's approval, `apps/desktop/AG
 - 2026-12-21: ADR 0001. Phone and desktop: nobody but the learner can read the keys. Web app: keys encrypted at rest, decrypted in memory for one request, described plainly to users.
 - 2026-12-21: a separate `security-auditor` agent for security-sensitive changes, with a read-only Bash hook.
 - 2026-12-21: decisions that cross apps go in `docs/adr/`.
+- 2026-12-21: ADR 0003. Spaced practice per plan step with FSRS and a review ledger, in all three apps.
 
 ### Known risks
 
@@ -63,3 +65,7 @@ OrbiTutor is a tutor app for learners. The desktop app (Electron and Next.js), t
 - Goal: one repo where a change to the shared core is tested against every app that uses it.
 - Goal: the learner's keys and data stay safe (`.claude/claude-security-guidance.md`, ADR 0001).
 - Non-goal: upstream LearnHarness syncs (paused since 2026-12-07).
+
+## Learning features
+
+The owner's priorities, highest first: spaced practice from lessons, a calm streak, a step click that shows the step in the chat, and an onboarding wizard. All three apps get each feature in the same slice. The design is `docs/practice/PLAN.md`, the data decision is ADR 0003, and the slices are issues L1 to L8 in `docs/ISSUES.md`.
