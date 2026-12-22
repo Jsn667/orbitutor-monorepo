@@ -45,6 +45,8 @@ test("allowlist passes the phone's chat, stream, event and read routes", () => {
 		["GET", "/api/stt/token"],
 		["GET", "/api/graph/sources"],
 		["POST", "/api/graph/sources"],
+		// Slice L6: the study summary (read-only; the time zone rides the query).
+		["GET", "/api/study/summary"],
 	]) assert.equal(phoneRouteAllowed(method, p), true, `${method} ${p}`);
 });
 
@@ -83,6 +85,13 @@ test("allowlist refuses credentials, providers, prompts, settings writes, delete
 		["GET", "/api/chats//stream"],
 		["GET", "/"],
 		["GET", "/chat/new"],
+		// Slice L6: only GET of the study summary itself.
+		["POST", "/api/study/summary"],
+		["PUT", "/api/study/summary"],
+		["DELETE", "/api/study/summary"],
+		["GET", "/api/study"],
+		["GET", "/api/study/summary/x"],
+		["GET", "/api/study/summary/"],
 	]) assert.equal(phoneRouteAllowed(method, p), false, `${method} ${p}`);
 });
 

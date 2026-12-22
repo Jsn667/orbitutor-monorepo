@@ -24,6 +24,7 @@ import {
 	type ChatRecord,
 } from "@/lib/shared";
 import type { LocalStore } from "@/store/local-store";
+import { studySummary } from "@orbitutor/core/study-summary";
 
 import { SoloRefusal, TurnRunningError, type LessonTurns } from "./lesson-turns";
 
@@ -238,6 +239,13 @@ export function createLocalFetch(
 				return new LocalResponse(200, until(init.signal, eventStream()));
 			case "GET /api/settings":
 				return json({ settings: store.settings.readSettings() });
+			case "GET /api/study/summary":
+				return json(
+					studySummary(
+						myChats().flatMap((c) => chats.getChat(c.id) ?? []),
+						{ now: Date.now(), timeZone: url.searchParams.get("tz") },
+					),
+				);
 			case "GET /api/stt/token": {
 				const grant = await dictationToken?.();
 				return json(grant?.body ?? {}, grant?.status ?? 502);
