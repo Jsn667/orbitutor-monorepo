@@ -103,6 +103,9 @@ export * from "./auth-keys.ts";
 // recommended-models.ts (WS10, hosted onboarding): the provisional per-provider
 // Strong/Cheap/Vision picks onboarding offers. Pure, browser-safe.
 export * from "./recommended-models.ts";
+// onboarding.ts (slice L7): the wizard's pages and its saved "done" or
+// "skipped" state. Pure, browser-safe.
+export * from "./onboarding.ts";
 // keyboard.ts: the shortcut registry + binding normalization (pure, browser-safe).
 export * from "./keyboard.ts";
 export * from "./plugin-shortcuts.ts";
