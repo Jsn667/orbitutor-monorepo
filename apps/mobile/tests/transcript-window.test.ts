@@ -104,6 +104,29 @@ describe("the open at a message (issue 08 slice C2)", () => {
 		expect(rows[messageRow(rows, done, "a3")!]).toMatchObject({ kind: "question", id: "q2" });
 	});
 
+	it("finds the right question when an old record repeats a tool call id (slice L4)", () => {
+		const asked = (id: string) => ({
+			id,
+			role: "assistant" as const,
+			parts: [
+				{
+					type: "tool-quiz",
+					toolCallId: "call_0",
+					sourceMessageId: id,
+					sourceContentIndex: 0,
+					state: "output-available",
+					input: { question: `Question of ${id}?` },
+					output: { kind: "quiz" },
+				},
+			],
+		});
+		const old = view([...messages, asked("m1"), asked("m2")]);
+		const rows = transcriptRows(old);
+		const first = messageRow(rows, old, "m1")!;
+		expect(rows[first]).toMatchObject({ question: "Question of m1?" });
+		expect(messageRow(rows, old, "m2")).toBe(first + 1);
+	});
+
 	it("a message that is not in the record, a user message or no message gives no row (state 15)", () => {
 		const rows = transcriptRows(messages);
 		expect(messageRow(rows, messages, "gone")).toBeNull();

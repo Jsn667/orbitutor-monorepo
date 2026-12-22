@@ -182,3 +182,20 @@ it("does not reveal a message that is outside the transcript, or with no transcr
 	assert.equal(revealMessage("m1", null, null), false);
 	assert.deepEqual(spotlit(), []);
 });
+
+it("keeps the highlight for its full time when the learner jumps to the same step again", async () => {
+	await mount();
+	mock.timers.enable({ apis: ["setTimeout"] });
+	try {
+		const transcript = document.getElementById("message-m1")!.parentElement!;
+		assert.equal(revealMessage("m1", transcript, null), true);
+		mock.timers.tick(1_500);
+		assert.equal(revealMessage("m1", transcript, null), true);
+		mock.timers.tick(1_900);
+		assert.deepEqual(spotlit(), ["message-m1"]);
+		mock.timers.tick(200);
+		assert.deepEqual(spotlit(), []);
+	} finally {
+		mock.timers.reset();
+	}
+});

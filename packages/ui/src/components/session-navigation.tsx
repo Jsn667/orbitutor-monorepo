@@ -23,11 +23,15 @@ export function scrollSessionTarget(target: Range | HTMLElement, scope: HTMLElem
 	}
 }
 
+/** The end of each highlight: a second jump to a message starts its time again. */
+const highlightTimers = new WeakMap<HTMLElement, number>();
+
 /** Scroll the open transcript to an element of it, and highlight it for 2 seconds. */
 export function revealMessageElement(message: HTMLElement, transcript: HTMLElement, scroll: SessionScrollContext | null): void {
 	scrollSessionTarget(message, transcript, scroll);
+	window.clearTimeout(highlightTimers.get(message));
 	message.classList.add("lh-source-highlight");
-	window.setTimeout(() => message.classList.remove("lh-source-highlight"), 2_000);
+	highlightTimers.set(message, window.setTimeout(() => message.classList.remove("lh-source-highlight"), 2_000));
 }
 
 /** Scroll the open transcript to a message and highlight it. False when the
