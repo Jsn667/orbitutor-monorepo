@@ -151,7 +151,7 @@ Follow-up (older than L4): while the phone's plan sheet closes, it shows "The te
 
 The card at the top of a lesson after a gap of 2 or more days, with the last step, the next step, links and **Warm me up** (at most 3 problems on the last 1 to 3 steps). No model call for the card.
 
-State: built on `feat/l5-welcome-back` (2026-12-22). It uses the practice start and the step span of L2, and the chat targets and jumps of L4. The rules are in `packages/core/src/welcome-back.ts`.
+State: PR #46 against `feat/learning` (2026-12-22). Built, tested, reviewed, and checked in the real desktop server (Chrome) and on the iPhone 17 Simulator. Not checked: the Electron window and the web app. It uses the practice start and the step span of L2, and the chat targets and jumps of L4. The rules are in `packages/core/src/welcome-back.ts`.
 
 Rules that the code uses:
 
