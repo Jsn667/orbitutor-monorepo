@@ -13,7 +13,7 @@ import { createHash } from "node:crypto";
 import { PATHS } from "#server/config.ts";
 import { emit } from "@orbitutor/core/events";
 import type { ChatStore } from "@orbitutor/core/ports";
-import type { PracticeSource } from "@orbitutor/core/practice-source";
+import { copyPracticeSource, type PracticeSource } from "@orbitutor/core/practice-source";
 import type { ChatRecord, ChatSettings, ChatSummary, ExtractionRunUsage, ImageSnapshot, PlanTree, SideChatThread, TurnUsage } from "@orbitutor/core/contracts";
 import { CURRENT_CHAT_VERSION } from "@orbitutor/core/contracts";
 import type { LhMessage } from "@orbitutor/core/native-messages";
@@ -46,7 +46,7 @@ function createChat(title: string, kind?: "practice", practiceSource?: PracticeS
 		// Practice sessions carry the marker; teach stays ABSENT (absence
 		// reads as teach — pre-practice records never migrate).
 		...(kind === "practice" ? { kind: "practice" as const } : {}),
-		...(kind === "practice" && practiceSource ? { practiceSource: { lessonChatId: practiceSource.lessonChatId, stepIds: [...practiceSource.stepIds] } } : {}),
+		...(kind === "practice" && practiceSource ? { practiceSource: copyPracticeSource(practiceSource) } : {}),
 	};
 	fs.mkdirSync(PATHS.chats, { recursive: true });
 	writeChat(record);

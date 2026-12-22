@@ -65,7 +65,7 @@ function practiceContext(deps: PracticeStartDeps, source: PracticeSource): Pract
 	const chains = picked.length > 0 ? chainsForSelection(picked, deps.graphStore.readChains()).map((c) => formatChainLine(c, byId)) : [];
 	return {
 		title: practiceTitle(lesson.title, steps.map((s) => s.title)),
-		message: newPracticeContextMessage(lesson.title, steps, chains) as LhMessage,
+		message: newPracticeContextMessage(lesson.title, steps, chains, source.maxProblems) as LhMessage,
 	};
 }
 

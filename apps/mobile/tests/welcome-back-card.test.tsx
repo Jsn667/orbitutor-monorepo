@@ -65,7 +65,7 @@ async function open(
 	{
 		plan = tree,
 		answer = { status: 200, body: { id: "chat_w" } },
-		mode = "mac",
+		mode = "macRemote",
 		isLesson = true,
 	}: { plan?: PlanTree | null; answer?: Answer; mode?: ModeId; isLesson?: boolean } = {},
 ) {
@@ -77,7 +77,17 @@ async function open(
 			headers: { "content-type": "application/json" },
 		});
 	}) as unknown as typeof fetch;
-	const store = createFlagStore({ read: async () => null, write: async () => {} }, () => mode);
+	let saved: string | null = null;
+	const store = createFlagStore({
+		defaults: { macRemote: true, onPhone: true, cloudHost: false },
+		storage: {
+			read: async () => saved,
+			write: async (value) => void (saved = value),
+			clear: async () => void (saved = null),
+		},
+	});
+	await store.load();
+	await store.choose(mode);
 	return render(
 		<FlagsProvider store={store}>
 			<MacFetchContext.Provider value={fetchImpl}>
@@ -144,10 +154,12 @@ it("shows and closes when the Keychain fails (error state)", async () => {
 
 it("shows when the learner comes back to an app that stayed open", async () => {
 	const listeners: ((s: AppStateStatus) => void)[] = [];
-	const spy = jest.spyOn(AppState, "addEventListener").mockImplementation((_type, fn) => {
-		listeners.push(fn as (s: AppStateStatus) => void);
-		return { remove: () => {} } as ReturnType<typeof AppState.addEventListener>;
-	});
+	// Not a spy: its restore would also drop React Native's own mock.
+	const original = AppState.addEventListener;
+	AppState.addEventListener = ((_type: string, fn: (s: AppStateStatus) => void) => {
+		listeners.push(fn);
+		return { remove: () => {} };
+	}) as unknown as typeof original;
 	const realNow = Date.now;
 	try {
 		await open(lesson(0));
@@ -157,16 +169,18 @@ it("shows when the learner comes back to an app that stayed open", async () => {
 		expect(await screen.findByTestId("welcome-back")).toBeTruthy();
 	} finally {
 		Date.now = realNow;
-		spy.mockRestore();
+		await screen.unmount();
+		AppState.addEventListener = original;
 	}
 });
 
 it("makes room for the keyboard and comes back after it", async () => {
 	const heard = new Map<string, () => void>();
-	const spy = jest.spyOn(Keyboard, "addListener").mockImplementation((type, fn) => {
-		heard.set(type, fn as () => void);
-		return { remove: () => {} } as ReturnType<typeof Keyboard.addListener>;
-	});
+	const original = Keyboard.addListener;
+	Keyboard.addListener = ((type: string, fn: () => void) => {
+		heard.set(type, fn);
+		return { remove: () => {} };
+	}) as unknown as typeof original;
 	try {
 		await open(lesson(3));
 		await screen.findByTestId("welcome-back");
@@ -175,7 +189,8 @@ it("makes room for the keyboard and comes back after it", async () => {
 		await act(async () => heard.get("keyboardDidHide")!());
 		expect(screen.getByTestId("welcome-back")).toBeTruthy();
 	} finally {
-		spy.mockRestore();
+		await screen.unmount();
+		Keyboard.addListener = original;
 	}
 });
 
@@ -194,8 +209,7 @@ it("Warm me up starts a practice of the last steps with at most 3 problems", asy
 	);
 	expect(posts).toEqual([
 		{
-			title:
-				"Practice these steps of the lesson with me: Alpha, Beta. Give me at most 3 problems.",
+			title: "Practice these steps of the lesson with me: Alpha, Beta. Give me at most 3 problems.",
 			kind: "practice",
 			practiceSource: { lessonChatId: "chat_1", stepIds: ["a", "b"], maxProblems: 3 },
 		},
@@ -204,8 +218,17 @@ it("Warm me up starts a practice of the last steps with at most 3 problems", asy
 
 it.each<[string, Answer]>([
 	["the phone cannot reach the computer", "offline"],
-	["the computer has no model access", { status: 503, body: { error: "x", code: "models_not_configured", missing: ["strong"] } }],
-	["a step left the plan", { status: 409, body: { error: "A step is no longer in the lesson plan. Open the plan again." } }],
+	[
+		"the computer has no model access",
+		{ status: 503, body: { error: "x", code: "models_not_configured", missing: ["strong"] } },
+	],
+	[
+		"a step left the plan",
+		{
+			status: 409,
+			body: { error: "A step is no longer in the lesson plan. Open the plan again." },
+		},
+	],
 ])("shows a message and opens nothing when %s (error state)", async (_name, answer) => {
 	await open(lesson(3), { answer });
 	await fireEvent.press(await screen.findByTestId("welcome-back-warm-up"));

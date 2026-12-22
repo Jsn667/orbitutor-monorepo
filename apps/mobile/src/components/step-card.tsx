@@ -140,7 +140,10 @@ export function StepCard({
 					accessibilityLabel="Close the step card"
 					hitSlop={SPACE.md}
 					testID="step-card-close"
-					style={({ pressed }) => [styles.close, { backgroundColor: pressed ? c.hover : "transparent" }]}
+					style={({ pressed }) => [
+						styles.close,
+						{ backgroundColor: pressed ? c.hover : "transparent" },
+					]}
 				>
 					<Icon name="xmark" size={14} color={c.muted} />
 				</Pressable>

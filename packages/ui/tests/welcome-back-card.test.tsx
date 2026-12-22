@@ -27,6 +27,7 @@ let storageFails = false;
 Object.assign(globalThis, {
 	window: dom.window,
 	document: dom.document,
+	Event: dom.window.Event,
 	Element: dom.window.Element,
 	HTMLElement: dom.window.HTMLElement,
 	IS_REACT_ACT_ENVIRONMENT: true,
@@ -145,6 +146,7 @@ describe("WelcomeBackCard", () => {
 
 	it("goes when the learner sends a message", async () => {
 		const host = await mount();
+		assert.ok(find(host, "welcome-back"));
 		await act(async () => root!.render(element({ messages: [...lesson(3), { id: "m9", role: "user", content: "hi", timestamp: Date.now() } as unknown as LhMessage] })));
 		assert.equal(find(host, "welcome-back"), null);
 	});

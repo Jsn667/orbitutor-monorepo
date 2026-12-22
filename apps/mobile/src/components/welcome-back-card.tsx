@@ -156,9 +156,7 @@ function CardBody({
 					/>
 				) : null}
 			</View>
-			{practice.error ? (
-				<ErrorText testID="welcome-back-error">{practice.error}</ErrorText>
-			) : null}
+			{practice.error ? <ErrorText testID="welcome-back-error">{practice.error}</ErrorText> : null}
 		</View>
 	);
 }

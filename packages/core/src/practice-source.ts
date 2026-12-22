@@ -29,6 +29,9 @@ export const MAX_PRACTICE_STEPS = 5;
  *  characters (about 1500 tokens). */
 export const STEP_EXCERPT_MAX_CHARS = 6000;
 
+/** The highest problem limit that a practice source can ask for. */
+export const MAX_PROBLEM_LIMIT = 10;
+
 const MAX_STEP_ID_CHARS = 200;
 const CHAT_ID = /^[A-Za-z0-9_-]+$/;
 
@@ -36,18 +39,33 @@ const CHAT_ID = /^[A-Za-z0-9_-]+$/;
 export interface PracticeSource {
 	lessonChatId: string;
 	stepIds: string[];
+	/** The most problems in the session (a warm-up, slice L5). Absent: no
+	 *  limit. The problem tool refuses a problem over the limit. */
+	maxProblems?: number;
 }
 
 /** The source of a request body, or null when it is not valid: a lesson id,
- *  and 1 to MAX_PRACTICE_STEPS different step ids. */
+ *  1 to MAX_PRACTICE_STEPS different step ids, and an optional problem
+ *  limit from 1 to MAX_PROBLEM_LIMIT. */
 export function parsePracticeSource(value: unknown): PracticeSource | null {
 	if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
-	const { lessonChatId, stepIds } = value as { lessonChatId?: unknown; stepIds?: unknown };
+	const { lessonChatId, stepIds, maxProblems } = value as { lessonChatId?: unknown; stepIds?: unknown; maxProblems?: unknown };
 	if (typeof lessonChatId !== "string" || !CHAT_ID.test(lessonChatId)) return null;
 	if (!Array.isArray(stepIds) || stepIds.length === 0 || stepIds.length > MAX_PRACTICE_STEPS) return null;
 	if (!stepIds.every((id) => typeof id === "string" && id !== "" && id.length <= MAX_STEP_ID_CHARS)) return null;
 	if (new Set(stepIds).size !== stepIds.length) return null;
-	return { lessonChatId, stepIds: [...(stepIds as string[])] };
+	if (maxProblems !== undefined && !(Number.isInteger(maxProblems) && (maxProblems as number) >= 1 && (maxProblems as number) <= MAX_PROBLEM_LIMIT)) return null;
+	return copyPracticeSource({ lessonChatId, stepIds: stepIds as string[], maxProblems: maxProblems as number | undefined });
+}
+
+/** A copy with the known fields only, for the session record. */
+export function copyPracticeSource(source: PracticeSource): PracticeSource {
+	const { lessonChatId, stepIds, maxProblems } = source;
+	return { lessonChatId, stepIds: [...stepIds], ...(maxProblems === undefined ? {} : { maxProblems }) };
+}
+
+function problemsText(count: number): string {
+	return `at most ${count} ${count === 1 ? "problem" : "problems"}`;
 }
 
 /** The step ids of a practice record; null when it has no source. */
@@ -123,7 +141,7 @@ export interface PracticeContextDetails {
 /** The session's first message: a graph-context marker that holds the
  *  steps (ids, titles, summaries), each step's lesson excerpt and the steps'
  *  propositions. The problem tool's `step` field takes these step ids. */
-export function newPracticeContextMessage(lessonTitle: string, steps: readonly PracticeStepContext[], chains: readonly string[]): LhMarkerMessage {
+export function newPracticeContextMessage(lessonTitle: string, steps: readonly PracticeStepContext[], chains: readonly string[], maxProblems?: number): LhMarkerMessage {
 	const picks = new Map<string, GraphContextPick>();
 	for (const step of steps) for (const p of step.propositions) if (!picks.has(p.id)) picks.set(p.id, p);
 	const lines = [
@@ -142,6 +160,9 @@ export function newPracticeContextMessage(lessonTitle: string, steps: readonly P
 		lines.push("Propositions (id — name: statement; the problem tool's target field uses these ids):");
 		for (const p of picks.values()) lines.push(`- [${p.id}] ${p.name}: ${p.statement}`);
 	}
+	if (maxProblems !== undefined) {
+		lines.push("", `This session is a short warm-up: pose ${problemsText(maxProblems)} in total, on different steps first. After the last one, wrap the session in text and send the learner back to the lesson.`);
+	}
 	if (chains.length > 0) lines.push("", "Reasoning chains among them (premises → conclusion):", ...chains.map((c) => `- ${c}`));
 	const details: PracticeContextDetails = {
 		propositions: [...picks.values()],
@@ -158,10 +179,12 @@ export function practiceTitle(lessonTitle: string, stepTitles: readonly string[]
 
 /** The first message of a practice session, which the app sends as the
  *  learner when the session opens: it starts the model. */
-export function practicePrompt(stepTitles: readonly string[]): string {
-	return stepTitles.length === 1
+export function practicePrompt(stepTitles: readonly string[], maxProblems?: number): string {
+	const limit = maxProblems === undefined ? "" : ` Give me ${problemsText(maxProblems)}.`;
+	const steps = stepTitles.length === 1
 		? `Practice the step "${stepTitles[0]}" with me.`
 		: `Practice these steps of the lesson with me: ${stepTitles.join(", ")}.`;
+	return steps + limit;
 }
 
 /** The steps of a whole-topic practice: the most due first (the earliest

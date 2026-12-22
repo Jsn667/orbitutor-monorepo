@@ -19,7 +19,10 @@ const keyFor = (chatId: string) => `lh.welcomeBack.${chatId}`;
 /** The `lastAt` of the closed card; null when none is stored. Never throws. */
 export async function readClosed(chatId: string): Promise<number | null> {
 	try {
-		const value = Number.parseInt((await SecureStore.getItemAsync(keyFor(chatId), OPTIONS)) ?? "", 10);
+		const value = Number.parseInt(
+			(await SecureStore.getItemAsync(keyFor(chatId), OPTIONS)) ?? "",
+			10,
+		);
 		return Number.isFinite(value) ? value : null;
 	} catch {
 		return null;
@@ -42,7 +45,10 @@ export interface Opening {
 }
 
 /** Null until the stored close is known, so a closed card does not flash. */
-export function useOpening(chatId: string): { opening: Opening | null; close: (lastAt: number) => void } {
+export function useOpening(chatId: string): {
+	opening: Opening | null;
+	close: (lastAt: number) => void;
+} {
 	const [opening, setOpening] = useState<Opening | null>(null);
 	useEffect(() => {
 		let live = true;

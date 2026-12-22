@@ -22,7 +22,7 @@ export async function startStepPractice(
 	stepTitles: readonly string[],
 	prompts: OpeningPrompts = openingPrompts,
 ): Promise<string> {
-	const first = practicePrompt(stepTitles);
+	const first = practicePrompt(stepTitles, source.maxProblems);
 	const res = await fetchImpl("/api/chats", {
 		method: "POST",
 		headers: { "content-type": "application/json" },
