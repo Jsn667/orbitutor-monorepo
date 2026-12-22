@@ -101,6 +101,7 @@ export const EXPORT_TABLES = [
 	{ table: "plugin_agent_records", orderBy: "plugin_id, id" },
 	{ table: "plugin_task_records", orderBy: "plugin_id, id" },
 	{ table: "uploads", orderBy: "created_at, id" },
+	{ table: "practice_reviews", orderBy: "seq" },
 ] as const;
 
 /** Tables with a user column that are deliberately NOT exported as rows:
