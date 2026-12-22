@@ -67,6 +67,24 @@ describe("prefillFromSlots and prefillLevels with the recommendation (tester)", 
 		assert.equal(prefillLevels({ models: [...openaiRows, other], providers: [], slots }, true).strong, "high");
 	});
 
+	it("a pin without a saved level gets the level of its own model (provider and id)", () => {
+		const levelled = (provider: string, id: string, level: "low" | "medium" | "high"): ModelCatalogEntry => ({ ...row(id, provider), supportedLevels: [level] });
+		// Each model supports one level, so a fresh pick of it gets that level.
+		const models = [levelled("x", "m", "high"), levelled("y", "n", "medium"), levelled("y", "m", "low")];
+		const slots = { strong: { model: { provider: "y", id: "m" } }, cheap: null, vision: null };
+		assert.deepEqual(prefillLevels({ models, providers: [], slots }), { strong: "low" });
+		assert.deepEqual(prefillLevels({ models, providers: [], slots }, true), { strong: "low" });
+	});
+
+	it("a pin keeps its saved level when its model is not in the catalog", () => {
+		const slots = { strong: { model: { provider: "gone", id: "vanished" }, thinkingLevel: "medium" as const }, cheap: null, vision: null };
+		assert.deepEqual(prefillLevels({ models: openaiRows, providers: [], slots }), { strong: "medium" });
+	});
+
+	it("a catalog without slots (an older shape) prefills no level and does not fail", () => {
+		assert.deepEqual(prefillLevels({ models: openaiRows, providers: [] }), {});
+	});
+
 	it("with recommend and no full recommendation, nothing prefills", () => {
 		assert.deepEqual(prefillFromSlots([row("some-model", "groq")], noPins, true), {});
 		assert.deepEqual(prefillLevels(undefined, true), {});
