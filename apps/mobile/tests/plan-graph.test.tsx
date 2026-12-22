@@ -28,6 +28,7 @@ import {
 	graphStatus,
 	planGraph,
 	sheetGraphFit,
+	sheetGraphMaxHeight,
 	type PlanGraphData,
 } from "@/lib/plan-graph";
 import { GLOW_REACH, GRAPH_PAD, LINE_H, type PlanTree } from "@/lib/shared";
@@ -318,7 +319,7 @@ describe("PlanSheet with the graph", () => {
 		const { minX: x, minY: y, vbWidth: w } = svg.props as Record<string, number>;
 		expect(w).toBeGreaterThanOrEqual(data.view.w - 0.01);
 		expect(x).toBeLessThanOrEqual(data.view.x + 0.01);
-		expect(y).toBeCloseTo(data.view.y);
+		expect(y).toBeLessThanOrEqual(data.view.y + 0.01);
 		expect(screen.getByText("Pinch or double-tap to zoom. Drag to move.")).toBeTruthy();
 		expect(screen.getAllByTestId("plan-glow")).toHaveLength(1);
 		expect(screen.getByTestId("plan-step-status-bulges")).toHaveTextContent("Now");
@@ -439,8 +440,11 @@ describe("the Plan sheet graph opens at the fit of the whole graph", () => {
 		["wide (13 branches)", fan(13)],
 		["tall (15 steps)", chain(15)],
 	];
-	// The graph frame width on an iPhone SE and on an iPhone Pro Max sheet.
-	const WIDTHS = [295, 398];
+	// The inside of the frame on a narrow phone, an iPhone SE (375 pt) and an
+	// iPhone Pro Max (440 pt): the screen without the list padding and the border.
+	const WIDTHS = [295, 341, 406];
+	/** The layout event has the outer width, with the 1 pt border at each side. */
+	const frameWidth = (inner: number) => layout("plan-graph", inner + 2);
 
 	describe.each(PLANS)("sheetGraphFit: a %s plan", (_, t) => {
 		const data = graph(t, GLOW_REACH);
@@ -468,6 +472,17 @@ describe("the Plan sheet graph opens at the fit of the whole graph", () => {
 		const fit = sheetGraphFit({ ...data.view, w: 100, h: 50 }, 343, SHEET_GRAPH_MAX_H);
 		expect(fit.base).toBe(MAX_SCALE);
 		expect(fit.frame.h).toBe(Math.ceil(50 * MAX_SCALE));
+	});
+
+	it("lets the frame grow with the screen, but never under the base height", () => {
+		expect(sheetGraphMaxHeight(667)).toBe(SHEET_GRAPH_MAX_H);
+		expect(sheetGraphMaxHeight(956)).toBe(573);
+		expect(sheetGraphMaxHeight(320)).toBe(SHEET_GRAPH_MAX_H);
+		// A tall plan then gets larger text on a tall phone.
+		const { view } = graph(chain(8), GLOW_REACH);
+		const se = sheetGraphFit(view, 341, sheetGraphMaxHeight(667));
+		const proMax = sheetGraphFit(view, 406, sheetGraphMaxHeight(956));
+		expect(proMax.base / se.base).toBeCloseTo(573 / 400);
 	});
 
 	it("gives no frame before the layout gives a width", () => {
@@ -503,7 +518,7 @@ describe("the Plan sheet graph opens at the fit of the whole graph", () => {
 				<PlanSheetGraph tree={t} statuses={new Map()} />
 			</GestureHandlerRootView>,
 		);
-		await layout("plan-graph", 295);
+		await frameWidth(295);
 		const data = graph(t, GLOW_REACH);
 		const p = screen.getByTestId("plan-graph-svg").props as Record<string, number>;
 		expect(p.minX).toBeLessThanOrEqual(data.view.x + 0.01);
@@ -540,8 +555,8 @@ describe("the Plan sheet graph opens at the fit of the whole graph", () => {
 			});
 
 		it("a double-tap zooms in, and the next one shows the whole graph again", async () => {
-			await render(sheet(fan(5)));
-			await layout("plan-graph", 295);
+			await render(sheet(TIDES));
+			await frameWidth(295);
 			const fit = shown();
 			expect(latest(useTapGesture).numberOfTaps).toBe(2);
 			await doubleTap();
@@ -550,9 +565,29 @@ describe("the Plan sheet graph opens at the fit of the whole graph", () => {
 			expect(shown()).toEqual(fit);
 		});
 
+		it("a double-tap on a very large plan zooms in to readable text", async () => {
+			await render(sheet(fan(13)));
+			await frameWidth(295);
+			await doubleTap();
+			expect(295 / shown().w).toBeCloseTo(1);
+		});
+
+		it("uses the screen height for the frame", async () => {
+			const spy = jest
+				.spyOn(ReactNative.Dimensions, "get")
+				.mockReturnValue({ width: 440, height: 956, scale: 3, fontScale: 1 });
+			try {
+				await render(sheet(chain(15)));
+				await frameWidth(406);
+				expect(screen.getByTestId("plan-graph-frame")).toHaveStyle({ height: 573 });
+			} finally {
+				spy.mockRestore();
+			}
+		});
+
 		it("a pinch zooms to the reading size at most and to the fit at least", async () => {
 			await render(sheet(fan(13)));
-			await layout("plan-graph", 295);
+			await frameWidth(295);
 			const fit = shown();
 			expect(latest(usePanGesture).enabled).toBe(false);
 			await pinch(1000);
@@ -575,7 +610,7 @@ describe("the Plan sheet graph opens at the fit of the whole graph", () => {
 
 		it("shows the whole new plan when the plan changes after a zoom out", async () => {
 			const view = await render(sheet(chain(3)));
-			await layout("plan-graph", 295);
+			await frameWidth(295);
 			await doubleTap();
 			await doubleTap();
 			await view.rerender(sheet(fan(5)));

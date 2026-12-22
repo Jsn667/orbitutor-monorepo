@@ -21,7 +21,14 @@ import {
 	usePinchGesture,
 	useTapGesture,
 } from "react-native-gesture-handler";
-import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
+import {
+	Pressable,
+	StyleSheet,
+	Text,
+	View,
+	useWindowDimensions,
+	type LayoutChangeEvent,
+} from "react-native";
 import Svg, {
 	Defs,
 	FeGaussianBlur,
@@ -38,17 +45,14 @@ import {
 	DOUBLE_TAP_MAX_DELAY_MS,
 	MAX_SCALE,
 	NODE_FONT,
-	SHEET_GRAPH_MAX_H,
 	canPan,
 	clampViewport,
-	doubleTapViewport,
 	fitViewport,
 	fitScale,
 	graphStatus,
-	panViewport,
-	pinchViewport,
 	planGraph,
 	sheetGraphFit,
+	sheetGraphMaxHeight,
 	viewWindow,
 	type GraphStatus,
 	type GraphViewport,
@@ -65,6 +69,7 @@ import {
 	STROKE_W,
 	type PlanTree,
 } from "@/lib/shared";
+import { createGraphGesture } from "./plan-graph-gesture";
 import { SPACE } from "./spacing";
 import { FONT, TYPE, usePalette, type Palette } from "./ui";
 import { useReportReady } from "./reveal";
@@ -292,93 +297,6 @@ export function PlanBlock({
 	);
 }
 
-interface GestureState {
-	view: { x: number; y: number; w: number; h: number };
-	frame: { w: number; h: number };
-	base: number;
-	maxZoom: number;
-	current: GraphViewport | null;
-}
-
-type Point = { x: number; y: number };
-
-/**
- * The pinch, drag and double-tap of the Plan sheet graph, for react-native-gesture-handler
- * (native recognizers: a JS PanResponder loses its touches to the sheet's
- * scroll view). The callbacks run on the JS thread and read the latest render
- * through `sync` (called in a layout effect). `onActive` tells the sheet to
- * stop its own scroll while a pinch or drag runs.
- */
-function createGraphGesture(
-	setVp: (vp: GraphViewport) => void,
-	onActive: (active: boolean) => void,
-) {
-	let live: GestureState | null = null;
-	let pinchStart: { vp: GraphViewport; focus: Point | null } | null = null;
-	let panStart: GraphViewport | null = null;
-	return {
-		sync: (state: GestureState | null) => {
-			live = state;
-		},
-		pinchBegin: () => {
-			if (!live?.current) return;
-			pinchStart = { vp: live.current, focus: null };
-			onActive(true);
-		},
-		pinchUpdate: (e: { scale: number; focalX: number; focalY: number }) => {
-			if (!live || !pinchStart) return;
-			const to = { x: e.focalX, y: e.focalY };
-			// The first update gives the point where the fingers started.
-			pinchStart.focus ??= to;
-			setVp(
-				pinchViewport(
-					live.view,
-					live.frame,
-					live.base,
-					pinchStart.vp,
-					e.scale,
-					pinchStart.focus,
-					to,
-					live.maxZoom,
-				),
-			);
-		},
-		pinchEnd: () => {
-			pinchStart = null;
-			onActive(false);
-		},
-		panBegin: () => {
-			if (!live?.current) return;
-			panStart = live.current;
-			onActive(true);
-		},
-		panUpdate: (e: { translationX: number; translationY: number }) => {
-			// A pinch moves the graph itself.
-			if (!live || !panStart || pinchStart) return;
-			setVp(
-				panViewport(
-					live.view,
-					live.frame,
-					live.base,
-					panStart,
-					e.translationX,
-					e.translationY,
-					live.maxZoom,
-				),
-			);
-		},
-		panEnd: () => {
-			panStart = null;
-			onActive(false);
-		},
-		/** Zoom in around the tap, or back to the fit when zoomed in. */
-		doubleTap: (e: { x: number; y: number }) => {
-			if (!live?.current) return;
-			setVp(doubleTapViewport(live.view, live.frame, live.base, live.current, e));
-		},
-	};
-}
-
 /** The graph at the top of the Plan sheet, with the step statuses, pinch
  *  zoom, drag and double-tap (user decision 2026-11-15). It opens at the
  *  fit of the whole graph (owner's phone check, 2026-12-22). */
@@ -398,16 +316,17 @@ export function PlanSheetGraph({
 	const [vp, setVp] = useState<GraphViewport | null>(null);
 	const [g] = useState(() => createGraphGesture(setVp, (active) => onActive?.(active)));
 
-	const { base, frame, maxZoom } = data
-		? sheetGraphFit(data.view, width, SHEET_GRAPH_MAX_H)
-		: sheetGraphFit({ w: 0, h: 0 }, 0, SHEET_GRAPH_MAX_H);
+	const maxH = sheetGraphMaxHeight(useWindowDimensions().height);
+	// The measured width includes the border.
+	const fit = sheetGraphFit(data?.view ?? { w: 0, h: 0 }, width - 2 * BORDER, maxH);
+	const { base, frame, maxZoom } = fit;
 	// The clamp keeps a stored viewport right when the plan or the width changes.
 	const current =
 		data && width > 0
 			? clampViewport(data.view, frame, base, vp ?? fitViewport(data.view, frame, base), maxZoom)
 			: null;
 	useLayoutEffect(() => {
-		g.sync(data ? { view: data.view, frame, base, maxZoom, current } : null);
+		g.sync(data ? { ...fit, view: data.view, current } : null);
 	});
 	const pannable = !!(data && current && canPan(data.view, frame, base, current));
 	// One finger drags only when there is something to move; else the
@@ -484,11 +403,14 @@ export function PlanSheetGraph({
 	);
 }
 
+/** The border of the Plan sheet graph. */
+const BORDER = 1;
+
 const styles = StyleSheet.create({
 	center: { flexGrow: 1, justifyContent: "center", alignItems: "center" },
 	/** The desktop plan viewport: rounded-xl border. */
 	sheetGraph: {
-		borderWidth: 1,
+		borderWidth: BORDER,
 		borderRadius: 16,
 		paddingBottom: SPACE.sm,
 		gap: SPACE.xs,

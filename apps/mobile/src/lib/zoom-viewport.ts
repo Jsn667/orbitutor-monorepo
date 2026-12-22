@@ -115,14 +115,16 @@ export const DOUBLE_TAP_ZOOM = 2.5;
 export const DOUBLE_TAP_MAX_DELAY_MS = 350;
 
 /** A double-tap at `at` (a point in the frame): from the fit, zoom in to
- *  `DOUBLE_TAP_ZOOM` around that point; when zoomed in, back to the fit. */
+ *  `zoom` around that point; when zoomed in, back to the fit. */
 export function doubleTapViewport(
 	view: Box,
 	frame: Size,
 	base: number,
 	vp: GraphViewport,
 	at: { x: number; y: number },
+	zoom: number = DOUBLE_TAP_ZOOM,
 ): GraphViewport {
 	if (vp.zoom > 1.01) return fitViewport(view, frame, base);
-	return pinchViewport(view, frame, base, vp, DOUBLE_TAP_ZOOM / vp.zoom, at);
+	const maxZoom = Math.max(MAX_ZOOM, zoom);
+	return pinchViewport(view, frame, base, vp, zoom / vp.zoom, at, at, maxZoom);
 }

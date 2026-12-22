@@ -10,7 +10,7 @@
  * cycle draws each step one time.
  */
 import type { StepStatus } from "./plan";
-import { MAX_ZOOM } from "./zoom-viewport";
+import { DOUBLE_TAP_ZOOM, MAX_ZOOM } from "./zoom-viewport";
 import {
 	GRAPH_PAD,
 	LINE_H,
@@ -134,16 +134,24 @@ export function fitScale(width: number, available: number): number {
 	return Math.min(MAX_SCALE, available / width);
 }
 
-/** The tallest Plan sheet graph frame, in points. A taller graph is drawn
- *  smaller, so that the whole graph shows when the sheet opens. */
+/** The tallest Plan sheet graph frame on a small phone, in points. A taller
+ *  graph is drawn smaller, so that the whole graph shows when the sheet opens. */
 export const SHEET_GRAPH_MAX_H = 400;
 
-/** The Plan sheet graph at the start: the scale of zoom 1, the frame, and
- *  the largest zoom. */
+/** The tallest frame for this screen height: 60% of the screen, so a tall
+ *  phone draws a tall plan larger and still shows the start of the list. */
+export function sheetGraphMaxHeight(screenH: number): number {
+	return Math.max(SHEET_GRAPH_MAX_H, Math.floor(screenH * 0.6));
+}
+
+/** The Plan sheet graph at the start: the scale of zoom 1, the frame, the
+ *  largest zoom, and the zoom of a double-tap (at least the size where one
+ *  graph unit is one point: 11 pt text). */
 export interface SheetGraphFit {
 	base: number;
 	frame: { w: number; h: number };
 	maxZoom: number;
+	tapZoom: number;
 }
 
 /**
@@ -158,15 +166,16 @@ export function sheetGraphFit(
 	width: number,
 	maxH: number,
 ): SheetGraphFit {
-	if (!(width > 0)) return { base: 1, frame: { w: 0, h: 0 }, maxZoom: MAX_ZOOM };
-	if (!(view.w > 0) || !(view.h > 0) || !(maxH > 0)) {
-		return { base: 1, frame: { w: width, h: 0 }, maxZoom: MAX_ZOOM };
+	if (!(width > 0) || !(view.w > 0) || !(view.h > 0) || !(maxH > 0)) {
+		const frame = { w: Math.max(0, width), h: 0 };
+		return { base: 1, frame, maxZoom: MAX_ZOOM, tapZoom: DOUBLE_TAP_ZOOM };
 	}
 	const base = Math.min(MAX_SCALE, width / view.w, maxH / view.h);
 	return {
 		base,
 		frame: { w: width, h: Math.min(maxH, Math.ceil(view.h * base)) },
 		maxZoom: Math.max(MAX_ZOOM, MAX_SCALE / base),
+		tapZoom: Math.max(DOUBLE_TAP_ZOOM, 1 / base),
 	};
 }
 
