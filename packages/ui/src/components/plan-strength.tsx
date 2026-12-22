@@ -11,8 +11,7 @@
  * diagram itself does not change.
  */
 import { useEffect, useState } from "react";
-import { parsePracticeStepsResponse, ringText, type PracticeStepView } from "@orbitutor/core/practice-steps";
-import type { StrengthLevel } from "@orbitutor/core/practice-ledger";
+import { parsePracticeStepsResponse, ringText, type PracticeStepView, type StrengthLevel } from "@orbitutor/core";
 import type { LayoutNode, PlanLayout } from "#ui/components/plan-layout.ts";
 import { useNotifyHub } from "#ui/components/server-events.tsx";
 

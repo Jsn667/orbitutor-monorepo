@@ -79,9 +79,7 @@ const ROUTES = [
 	{ methods: ["GET"], pattern: /^\/api\/settings$/ },
 	{ methods: ["GET"], pattern: /^\/api\/graph(\/(status|sources|costs))?$/ },
 	{ methods: ["GET"], pattern: /^\/api\/stt\/token$/ },
-	// Slice L1 (practice): the strength ring of each step of one lesson.
-	// Read only; the route answers only the paired computer's own lessons.
-	{ methods: ["GET"], pattern: /^\/api\/practice\/steps$/ },
+	{ methods: ["GET"], pattern: /^\/api\/practice\/steps$/ }, // slice L1: step strength, read only
 ];
 
 /** Folder ids and names: at most this many characters. */
