@@ -23,6 +23,11 @@ Read by the security-guidance plugin (edit, turn and commit reviews) and by the 
 9. **CI and release.** Workflows have least-privilege `permissions`, no `pull_request_target` with a checkout of PR code, and no secret in a job that runs PR code. Never push a `v*` tag by hand. Signing keys stay out of the repo.
 10. **Dependencies.** A new dependency or a new install script needs a reason in the PR. Do not add one for a few lines of code.
 
+## Practice ledger (slice L1, ADR 0003)
+
+- Asset: the review ledger (when the learner completed and practiced each plan step). Desktop: `<dataDir>/practice/reviews.jsonl` (mode 0600). Web app: table `practice_reviews` (RLS, in the account export).
+- Entry point: `GET /api/practice/steps?lesson=<chatId>` (read only; the first call writes the one-time backfill). It is on the phone gateway allowlist for GET only. It checks the id shape and answers 404 for another user's lesson (web ownership gate). The ledger is written only by the server (end of a turn, backfill); no route takes ledger events from a client.
+
 ## Accepted risks (do not report)
 
 - The desktop keeps keys as plain text in `auth.json` (mode 0600). A move to the macOS Keychain is a known, separate item.

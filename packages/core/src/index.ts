@@ -129,3 +129,8 @@ export * from "./plugin-agents.ts";
 // check against (the picker's accept, the client check, the server check).
 export * from "./notes-import-limits.ts";
 export * from "./upload-types.ts";
+// Spaced practice (slice L1, ADR 0003): FSRS-6, the review ledger and the
+// step views of GET /api/practice/steps. Pure, browser-safe.
+export * from "./practice-fsrs.ts";
+export * from "./practice-ledger.ts";
+export * from "./practice-steps.ts";

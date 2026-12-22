@@ -95,7 +95,7 @@ export async function pgContractAdapter(): Promise<ContractAdapter & { db: TestD
 	let users = 0;
 	const modules = [
 		pgChatModule, pgJobModule, pgPluginRecordModule,
-		unavailableModule(["graphStore", "sourceOrganizationStore", "settingsStore", "themeStore", "authStore", "promptOverrideStore",
+		unavailableModule(["graphStore", "sourceOrganizationStore", "settingsStore", "themeStore", "authStore", "promptOverrideStore", "practiceReviewStore",
 			"customAuthStore", "fileAccessSettingsStore", "renderSettingsStore", "graphFormatStore"], "not under contract here"),
 	] as never;
 	return {

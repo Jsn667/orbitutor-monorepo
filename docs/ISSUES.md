@@ -48,6 +48,8 @@ The design is `docs/practice/PLAN.md` (agreed with the owner 2026-12-21). The da
 
 ### L1. Step completion and the strength ring
 
+State: PR #40 (`feat/l1-strength-ring`, 2026-12-22), ready for the merge. Mutation score of the core files 98.09 % (the survivors are equivalent). The validator passed the desktop. The phone criteria 5 and 6 passed in the Simulator (iPhone 17, paired with a test computer). Replay time: ADR 0003 amendment.
+
 1. `packages/core`: FSRS (check that `ts-fsrs` bundles with Metro; else write the formulas), the grade map, the replay of the ledger, the 4 levels and the due text. Mutation tested.
 2. `packages/server`: the review ledger store (desktop file, interface for the web app), `completed` events at the end of a turn that moves past a step, and the one-time backfill for old lessons.
 3. `apps/web`: the `practice_reviews` table and migration.
@@ -56,6 +58,26 @@ The design is `docs/practice/PLAN.md` (agreed with the owner 2026-12-21). The da
 6. Measure the replay time for 10,000 ledger lines (ADR 0003).
 
 Done when: a lesson that moves past a step shows the "New" ring on that step in all three apps, and old lessons show rings after the backfill.
+
+Error states (each has a test):
+
+| State | Behaviour |
+| --- | --- |
+| Ledger missing or empty | No events. The backfill writes the old lessons' events. |
+| Broken ledger line or row | Skipped and logged; the good lines give their steps. |
+| Last ledger line cut | The next append starts a new line. |
+| Ledger cannot be read | `500 "The practice data could not be read."`; the phone says "The computer could not read the practice data. Try again later." |
+| Ledger write fails at the end of a turn | Logged; the turn is saved. The next turn writes the missing events. |
+| A lesson cannot be read during the backfill | Logged and skipped; the backfill finishes. |
+| The backfill cannot be written | Logged; the route answers from the ledger as it is and tries again at the next read. |
+| Plan changed (step not in the plan) | The step keeps its lines and shows no ring. |
+| Lesson deleted | `404 "The lesson does not exist."`; the lines stay. |
+| Bad or missing lesson id | `400 "The lesson id is missing or not valid."` |
+| Another user's lesson (web) | 404, the same answer as a missing lesson. |
+| Desktop or web read fails | No rings; the popup says "Step strength could not load." |
+| Phone cannot reach the computer | The last known rings with "Last updated …" (with the date when it is not today) and the connection error. |
+| Phone gets a body that is not valid | "The computer sent step data that the phone cannot read. Update OrbiTutor on the computer." |
+| Lessons that run on the phone | No ring and no read (solo mode is out of scope). |
 
 ### L2. Step card and practice from a step
 

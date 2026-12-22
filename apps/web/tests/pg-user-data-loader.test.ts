@@ -31,7 +31,7 @@ const { LeaseLostError } = await import("../server/pg/types.ts");
 type TestDb = Awaited<ReturnType<typeof startTestDb>>;
 type Blobs = ReturnType<typeof memoryBlobs>;
 
-const OTHERS = unavailableModule(["graphStore", "sourceOrganizationStore", "settingsStore", "themeStore", "authStore", "promptOverrideStore",
+const OTHERS = unavailableModule(["graphStore", "sourceOrganizationStore", "settingsStore", "themeStore", "authStore", "promptOverrideStore", "practiceReviewStore",
 	"customAuthStore", "fileAccessSettingsStore", "renderSettingsStore", "graphFormatStore"], "not under test");
 const MODULES = [pgChatModule, pgJobModule, pgPluginRecordModule, OTHERS] as never;
 

@@ -401,6 +401,7 @@ function SessionBody({
 		[planOpen, tree, state.nativeMessages],
 	);
 	const openPlan = useCallback(() => setPlanOpen(true), []);
+	const closePlan = useCallback(() => setPlanOpen(false), []);
 	const stopTurn = session.stopTurn;
 	const hasPlan = tree !== null;
 	// Stable options: new header functions on each render make the
@@ -531,7 +532,7 @@ function SessionBody({
 			edges={["bottom", "left", "right"]}
 		>
 			<Stack.Screen options={headerOptions} />
-			<PlanSheet visible={planOpen} steps={steps} tree={tree} onClose={() => setPlanOpen(false)} />
+			<PlanSheet visible={planOpen} steps={steps} tree={tree} id={record.id} onClose={closePlan} />
 			<KeyboardAvoidingView
 				behavior="padding"
 				keyboardVerticalOffset={headerHeight}

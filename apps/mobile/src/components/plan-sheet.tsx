@@ -5,16 +5,26 @@
  * session header opens it. Issue 05 slice E puts the graph with the step
  * statuses on top of the list (user decision 2026-11-15); when the layout
  * fails, only the list shows (error state 14).
+ *
+ * Slice L1 (docs/practice/PLAN.md 4.5): each complete step shows its
+ * strength ring and text ("New · Due tomorrow") from the computer. When the
+ * computer cannot be reached, the last known data shows with "Last
+ * updated …" and the error. Lessons that run on this phone show no ring.
  */
 import { useMemo, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaView } from "react-native-safe-area-context";
+import Svg, { Circle } from "react-native-svg";
+
+import { useOptionalMacFetch } from "@/lib/connection-context";
+import { useMode } from "@/lib/flags-context";
+import { lastUpdatedText, useStepStrength, type StepStrength } from "@/lib/practice-steps";
 
 import type { PlanStep, StepStatus } from "@/lib/plan";
-import type { PlanTree } from "@/lib/shared";
+import { ringText, type PlanTree, type PracticeStepView, type StrengthLevel } from "@/lib/shared";
 import { PlanSheetGraph } from "./plan-graph";
-import { alpha, Body, FONT, Icon, LABEL, TYPE, usePalette, type Palette } from "./ui";
+import { alpha, Body, ErrorText, FONT, Icon, LABEL, TYPE, usePalette, type Palette } from "./ui";
 import { SPACE } from "./spacing";
 
 const STATUS_TEXT: Record<StepStatus, string> = {
@@ -36,13 +46,55 @@ function StepMark({ status, c }: { status: StepStatus; c: Palette }) {
 	);
 }
 
-function StepRow({ step }: { step: PlanStep }) {
+/** The filled part of the ring for each level (as the desktop ring). */
+const RING_ARC: Record<StrengthLevel, number> = { new: 0, weak: 1 / 3, okay: 2 / 3, strong: 1 };
+const RING_R = 7;
+const RING_W = 2.5;
+const RING_C = 2 * Math.PI * RING_R;
+
+function ringColor(level: StrengthLevel, c: Palette): string {
+	return { new: c.muted, weak: c.warning, okay: c.primary, strong: c.ok }[level];
+}
+
+function StrengthRing({ view, c }: { view: PracticeStepView; c: Palette }) {
+	const arc = RING_ARC[view.level];
+	const size = 2 * (RING_R + RING_W);
+	return (
+		<Svg
+			width={size}
+			height={size}
+			viewBox={`${-size / 2} ${-size / 2} ${size} ${size}`}
+			testID={`plan-step-ring-${view.stepId}`}
+		>
+			<Circle
+				r={RING_R}
+				fill="none"
+				stroke={view.level === "new" ? c.muted : c.line}
+				strokeWidth={RING_W}
+				strokeDasharray={view.level === "new" ? "3 2.5" : undefined}
+			/>
+			{arc > 0 ? (
+				<Circle
+					r={RING_R}
+					fill="none"
+					stroke={ringColor(view.level, c)}
+					strokeWidth={RING_W}
+					strokeDasharray={`${arc * RING_C} ${RING_C}`}
+					rotation={-90}
+				/>
+			) : null}
+		</Svg>
+	);
+}
+
+function StepRow({ step, view, now }: { step: PlanStep; view?: PracticeStepView; now: number }) {
 	const c = usePalette();
+	const strength = view ? ringText(view, now) : null;
 	const upcoming = step.status === "upcoming";
 	return (
 		<View
 			style={[styles.step, { marginLeft: Math.min(step.depth, 6) * SPACE.lg, borderColor: c.line }]}
-			accessibilityLabel={`${step.title}. ${STATUS_TEXT[step.status]}.`}
+			accessibilityLabel={`${step.title}. ${STATUS_TEXT[step.status]}.${strength ? ` ${strength}.` : ""}`}
 			testID={`plan-step-${step.id}`}
 		>
 			<View style={styles.markBox}>
@@ -63,6 +115,14 @@ function StepRow({ step }: { step: PlanStep }) {
 				{step.summary ? (
 					<Text style={[styles.summary, { color: c.muted }]}>{step.summary}</Text>
 				) : null}
+				{view && strength ? (
+					<View style={styles.strength}>
+						<StrengthRing view={view} c={c} />
+						<Text style={[LABEL, { color: c.muted }]} testID={`plan-step-strength-${step.id}`}>
+							{strength}
+						</Text>
+					</View>
+				) : null}
 			</View>
 			<Text
 				style={[LABEL, styles.status, { color: step.status === "current" ? c.text : c.muted }]}
@@ -74,18 +134,38 @@ function StepRow({ step }: { step: PlanStep }) {
 	);
 }
 
+function StrengthNotice({ strength }: { strength: StepStrength | null }) {
+	const c = usePalette();
+	if (!strength?.error) return null;
+	return (
+		<View style={styles.notice}>
+			<ErrorText testID="plan-strength-error">{strength.error}</ErrorText>
+			{strength.updatedAt !== null ? (
+				<Text style={[styles.summary, { color: c.muted }]} testID="plan-strength-updated">
+					{lastUpdatedText(strength.updatedAt, strength.checkedAt)}
+				</Text>
+			) : null}
+		</View>
+	);
+}
+
 export function PlanSheet({
 	visible,
 	steps,
 	tree,
+	id,
 	onClose,
 }: {
 	visible: boolean;
 	steps: PlanStep[] | null;
 	tree: PlanTree | null;
+	/** The lesson's chat id: its step strengths show (slice L1). None: no rings. */
+	id?: string;
 	onClose: () => void;
 }) {
 	const c = usePalette();
+	const onPhone = useMode() === "onPhone";
+	const strength = useStepStrength(useOptionalMacFetch(), id, visible && !onPhone);
 	const statuses = useMemo(
 		() => new Map((steps ?? []).map((s) => [s.id, s.status] as const)),
 		[steps],
@@ -128,8 +208,14 @@ export function PlanSheet({
 										<PlanSheetGraph tree={tree} statuses={statuses} onActive={setGraphActive} />
 									</View>
 								) : null}
+								<StrengthNotice strength={strength} />
 								{steps.map((s) => (
-									<StepRow key={s.id} step={s} />
+									<StepRow
+										key={s.id}
+										step={s}
+										view={strength?.views.get(s.id)}
+										now={strength?.checkedAt ?? 0}
+									/>
 								))}
 							</>
 						) : (
@@ -171,4 +257,6 @@ const styles = StyleSheet.create({
 	title: { ...TYPE.prose, fontFamily: FONT.prose },
 	summary: { ...TYPE.base, fontFamily: FONT.prose },
 	status: { lineHeight: 24 },
+	strength: { flexDirection: "row", alignItems: "center", gap: SPACE.sm },
+	notice: { gap: SPACE.xs, paddingVertical: SPACE.sm },
 });

@@ -202,3 +202,34 @@ describe("describeError", () => {
 		});
 	});
 });
+
+describe("the computer's practice refusals", () => {
+	it("has a clear text for each", () => {
+		const log = jest.fn();
+		expect(
+			describeError(
+				new SessionApiError("The practice data could not be read.", 500, {
+					error: "The practice data could not be read.",
+				}),
+				log,
+			),
+		).toBe("The computer could not read the practice data. Try again later.");
+		expect(
+			describeError(
+				new SessionApiError("The lesson does not exist.", 404, {
+					error: "The lesson does not exist.",
+				}),
+				log,
+			),
+		).toBe("This lesson is not on the computer anymore.");
+		expect(
+			describeError(
+				new SessionApiError("The lesson id is missing or not valid.", 400, {
+					error: "The lesson id is missing or not valid.",
+				}),
+				log,
+			),
+		).toBe("The phone asked for a lesson that is not valid. Go back and open the lesson again.");
+		expect(log).not.toHaveBeenCalled();
+	});
+});
