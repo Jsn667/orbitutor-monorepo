@@ -22,6 +22,7 @@ import { derivedNodeStatus, derivePlanStatuses } from "@orbitutor/core";
 import { Hint } from "#ui/components/ui/hint.tsx";
 import { useAppearance } from "#ui/components/settings/appearance.tsx";
 import { InteractionLayerOwner, useInteractionLayer } from "./interaction-layers";
+import { StrengthNotice, StrengthRings, usePlanStrength } from "#ui/components/plan-strength.tsx";
 
 /**
  * PLAN BLOCKS — the plan lives in the chat (wave 4): persisted
@@ -589,14 +590,14 @@ const POPUP_PAD = GLOW_REACH;
  * territory. Surface 80% + blur (owner decision): the transcript ghosts
  * through while the focus owns the session area.
  */
-export function PlanPopup({ messages, onClose }: { messages: readonly PopupMessage[]; onClose: () => void }) {
+export function PlanPopup({ messages, chatId, onClose }: { messages: readonly PopupMessage[]; chatId?: string; onClose: () => void }) {
 	const tree = useMemo(() => latestTree(messages), [messages]);
 	const statuses = useMemo(
 		() => (tree ? derivePlanStatuses(tree, messages as Parameters<typeof derivePlanStatuses>[1]) : null),
 		[tree, messages],
 	);
 	const statusOf = (id: string): PlanNodeStatus => (statuses ? derivedNodeStatus(statuses, id) : "upcoming");
-
+	const strength = usePlanStrength(chatId); // slice L1: the ring of each complete step
 	const rootRef = useRef<HTMLDivElement>(null);
 	const layer = useInteractionLayer({
 		kind: "view", enabled: true, rootRef,
@@ -635,9 +636,7 @@ export function PlanPopup({ messages, onClose }: { messages: readonly PopupMessa
 	// top-left zoom:1 state (owner, plan-graph round 4).
 	const [settled, setSettled] = useState(false);
 
-	useEffect(() => {
-		if (atFloor) userAdjustedRef.current = false;
-	}, [atFloor]);
+	useEffect(() => { if (atFloor) userAdjustedRef.current = false; }, [atFloor]);
 	useEffect(() => {
 		if (userAdjustedRef.current || !size.w || !size.h) return;
 		setView(fitGraphView(box, size, fitZoom));
@@ -729,6 +728,7 @@ export function PlanPopup({ messages, onClose }: { messages: readonly PopupMessa
 			<div className="mb-2 flex items-center gap-2">
 				<span className="text-sm font-medium">The plan</span>
 				<span className="text-xs text-muted-foreground">live — statuses derive from your check outcomes</span>
+				<StrengthNotice strength={strength} />
 				<Hint label="Close" binding="escape" side="left">
 <button
 					type="button"
@@ -780,6 +780,7 @@ export function PlanPopup({ messages, onClose }: { messages: readonly PopupMessa
 								pad={POPUP_PAD}
 								naturalSize
 							/>
+							<StrengthRings strength={strength} layout={plan.layout} nodes={tree.nodes} pad={POPUP_PAD} />
 						</div>
 						<PlanLayoutProbe probe={plan.probe} />
 						<div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between p-2">
