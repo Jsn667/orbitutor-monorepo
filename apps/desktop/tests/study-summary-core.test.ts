@@ -269,6 +269,11 @@ describe("studyActivitiesOf", () => {
 		};
 		assert.deepEqual(studyActivitiesOf(chat), [{ at: 50, kind: "lesson", solved: false }]);
 	});
+	it("skips a time after the largest valid date, and the summary still works", () => {
+		const chat: StudyChat = { id: "t", messages: [user("u1", 8.64e15 + 1), user("u2", 8.64e15)] };
+		assert.deepEqual(studyActivitiesOf(chat), [{ at: 8.64e15, kind: "lesson", solved: false }]);
+		assert.equal(studySummary([{ id: "t", messages: [user("u1", 9e15)] }], { now: Date.parse("2026-12-21T10:00:00Z"), timeZone: "UTC" }).studyDays, 0);
+	});
 	it("counts the time 0 and skips a time that is a string", () => {
 		const chat: StudyChat = { id: "t", messages: [user("u1", 0), user("u2", "50" as unknown as number)] };
 		assert.deepEqual(studyActivitiesOf(chat), [{ at: 0, kind: "lesson", solved: false }]);

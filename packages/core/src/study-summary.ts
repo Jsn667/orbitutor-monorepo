@@ -165,8 +165,10 @@ function mondayOf(day: number): number {
 
 // ─── Activities ──────────────────────────────────────────────────────────────
 
-/** A usable message time: a finite, non-negative number (Number.isFinite refuses non-numbers). */
-const validTime = (at: unknown): at is number => Number.isFinite(at) && (at as number) >= 0;
+/** The largest time that a JS Date can hold; Intl throws on a later time. */
+const MAX_TIME = 8.64e15;
+/** A usable message time: a finite number from 0 to MAX_TIME (Number.isFinite refuses non-numbers). */
+const validTime = (at: unknown): at is number => Number.isFinite(at) && (at as number) >= 0 && (at as number) <= MAX_TIME;
 
 /** The learner messages of a lesson and the concluded problems of a
  *  practice session, in record order. Broken messages are skipped. */
