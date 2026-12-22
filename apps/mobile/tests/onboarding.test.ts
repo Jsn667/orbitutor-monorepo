@@ -134,3 +134,57 @@ describe("phoneOnboardingDue", () => {
 		expect(phoneOnboardingDue(all, { setUp: false })).toBe(false);
 	});
 });
+
+describe("edges of the record (tester)", () => {
+	it("does not tell listeners about a save that failed", async () => {
+		const storage = memory();
+		const store = createOnboardingStore(storage);
+		await store.load();
+		const seen = jest.fn();
+		store.subscribe(seen);
+		storage.fail = true;
+		await store.setPage("welcome", "done");
+		expect(seen).not.toHaveBeenCalled();
+	});
+
+	it("keeps the other pages when a page gets a new status", async () => {
+		const storage = memory(JSON.stringify({ v: 1, pages: { welcome: "done", phone: "done" } }));
+		const store = createOnboardingStore(storage);
+		await store.load();
+		expect(await store.setPage("phone", "skipped")).toBe(true);
+		expect(JSON.parse(storage.value()!)).toEqual({
+			v: 1,
+			pages: { welcome: "done", phone: "skipped" },
+		});
+	});
+
+	it("after a failed read, saves a step (Run setup again) and still shows no wizard by itself", async () => {
+		const storage = memory();
+		storage.readFails = true;
+		const store = createOnboardingStore(storage);
+		await store.load();
+		expect(await store.setPage("welcome", "done")).toBe(true);
+		expect(JSON.parse(storage.value()!)).toEqual({ v: 1, pages: { welcome: "done" } });
+		const snapshot = store.getSnapshot();
+		expect(snapshot).toMatchObject({ loaded: true, failed: true });
+		expect(snapshot.section.pages).toEqual({ welcome: "done" });
+		expect(phoneOnboardingDue(snapshot, { setUp: false })).toBe(false);
+	});
+
+	it("reads a record with no version, or a JSON null, as empty", async () => {
+		for (const raw of [JSON.stringify({ pages: { welcome: "done" } }), "null"]) {
+			const store = createOnboardingStore(memory(raw));
+			await store.load();
+			expect(store.getSnapshot()).toEqual({ loaded: true, failed: false, section: { pages: {} } });
+		}
+	});
+
+	it("is true for a started wizard on a phone that is not set up", () => {
+		const snapshot = {
+			loaded: true,
+			failed: false,
+			section: { pages: { welcome: "done" as const } },
+		};
+		expect(phoneOnboardingDue(snapshot, { setUp: false })).toBe(true);
+	});
+});
