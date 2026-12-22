@@ -1,9 +1,12 @@
 // Run: node --test .claude/hooks/
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
-import { check } from "./read-only-bash.mjs";
+import { check } from "./read-only-bash-check.mjs";
 
 const HOOK = fileURLToPath(new URL("./read-only-bash.mjs", import.meta.url));
 
@@ -20,6 +23,13 @@ const allowed = [
 	"sed -n 1,80p apps/desktop/electron/phone-access.cjs",
 	"find apps/web/db/migrations -name '*.sql'",
 	"cat package.json | jq .dependencies",
+	"npm audit --omit=dev --json",
+	"sed -n '10,40p' apps/web/server/crypto.ts",
+	"sed -n 5p file",
+	"git branch --list 'feat/*'",
+	"git branch -a",
+	"git remote -v",
+	"sort -u list.txt",
 ];
 
 const blocked = [
@@ -53,6 +63,27 @@ const blocked = [
 	"grep x file | sh",
 	"ls\nrm x",
 	"",
+	// Bypasses found by the plugin's commit review (2026-12-21).
+	"npm audit fix",
+	"npm audit fix --force",
+	"npm audit signatures",
+	"git diff --outp=/tmp/x main",
+	"git log --out=/tmp/x",
+	"git diff --ext main",
+	"git grep -O foo",
+	"git grep --open foo",
+	"sort -uo out in",
+	"sort --outp=out in",
+	"sort --compress-program=sh in",
+	"sed -n '1w out' file",
+	"sed -n '1,5W out' file",
+	"sed -n 'e rm x' file",
+	"sed -n '1r /etc/passwd' file",
+	"sed -n --in-place=bak 1p file",
+	"git branch -a -D main",
+	"git branch --list -d main",
+	"git branch -r -m a b",
+	"git remote -v add evil https://example.com",
 ];
 
 describe("read-only-bash", () => {
@@ -72,6 +103,20 @@ describe("read-only-bash", () => {
 		const out = run("git push");
 		assert.equal(out.code, 2);
 		assert.match(out.stderr, /read-only agent/);
+	});
+
+	it("still checks when it runs through a symlinked path", () => {
+		const dir = mkdtempSync(join(tmpdir(), "ro-hook-"));
+		const link = join(dir, "hook.mjs");
+		symlinkSync(HOOK, link);
+		try {
+			assert.throws(
+				() => execFileSync(process.execPath, [link], { input: JSON.stringify({ tool_name: "Bash", tool_input: { command: "rm -rf x" } }), stdio: ["pipe", "pipe", "pipe"] }),
+				(error) => error.status === 2,
+			);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
 
 	it("blocks when the hook input is not JSON", () => {
