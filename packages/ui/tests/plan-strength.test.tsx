@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import type { PracticeStepView } from "@orbitutor/core/practice-steps";
 import { InteractionLayersProvider } from "../src/components/interaction-layers.tsx";
 import { blockLayout, chartMeasure } from "../src/components/plan-layout.ts";
-import { PlanPopup } from "../src/components/plan-block.tsx";
+import { PlanDiagram, PlanPopup } from "../src/components/plan-block.tsx";
 import { loadPlanStrength, ringArc, StrengthNotice, StrengthRings, type PlanStrength } from "../src/components/plan-strength.tsx";
 
 const render = (node: ReactNode) => renderMarkup(<InteractionLayersProvider>{node}</InteractionLayersProvider>);
@@ -67,6 +67,41 @@ describe("StrengthRings", () => {
 		const gone: PlanStrength = { views: new Map([["gone", view("gone")]]), error: null };
 		const html = render(<StrengthRings strength={gone} layout={layout} nodes={nodes} pad={4} now={NOW} />);
 		assert.doesNotMatch(html, /plan-ring-/);
+	});
+
+	it("uses the same box and viewBox as the plan diagram, so the rings line up with the steps", () => {
+		const moved = { ...layout, originX: -12, originY: -6 };
+		const svgTag = (html: string) => /<svg[^>]*>/.exec(html)![0];
+		const attr = (tag: string, name: string) => new RegExp(` ${name}="([^"]*)"`).exec(tag)?.[1];
+		const diagram = svgTag(render(<PlanDiagram layout={moved} nodes={nodes} edges={[{ from: "a", to: "b" }]} statusOf={() => "upcoming"} markerId="m" pad={4} naturalSize />));
+		const rings = svgTag(render(<StrengthRings strength={strength} layout={moved} nodes={nodes} pad={4} now={NOW} />));
+		const viewBox = attr(diagram, "viewBox")!;
+		assert.equal(attr(rings, "viewBox"), viewBox);
+		// The diagram draws 1 svg unit as 1 px (naturalSize): its width is the viewBox width.
+		const [, , boxW, boxH] = viewBox.split(" ");
+		assert.match(diagram, new RegExp(`width:${boxW}px`));
+		assert.equal(attr(rings, "width"), boxW);
+		assert.equal(attr(rings, "height"), boxH);
+	});
+
+	it("draws New as an empty dashed ring, and fills the other levels by their arc", () => {
+		const all: PlanStrength = { views: new Map(nodes.map((n, i) => [n.id, view(n.id, (["new", "weak", "okay"] as const)[i])])), error: null };
+		const html = render(<StrengthRings strength={all} layout={layout} nodes={nodes} pad={4} now={NOW} />);
+		const ring = (id: string) => new RegExp(`data-testid="plan-ring-${id}".*?</g>`).exec(html)![0];
+		const circles = (id: string) => [...ring(id).matchAll(/<circle ([^>]*)>/g)].map((m) => m[1]!);
+		const attr = (circle: string, name: string) => new RegExp(`${name}="([^"]*)"`).exec(circle)?.[1];
+		// The New ring: the background disc and one dashed track, no filled arc.
+		const fresh = circles("a");
+		assert.equal(fresh.length, 2);
+		assert.ok(attr(fresh[1]!, "stroke-dasharray"));
+		for (const [id, level] of [["b", "weak"], ["c", "okay"]] as const) {
+			const [, track, arc] = circles(id);
+			assert.equal(attr(track!, "stroke-dasharray"), undefined, `${level}: the track is solid`);
+			const r = Number(attr(arc!, "r"));
+			const [filled, total] = attr(arc!, "stroke-dasharray")!.split(" ").map(Number);
+			assert.ok(Math.abs(total! - 2 * Math.PI * r) < 1e-6, `${level}: the dash period is the circumference`);
+			assert.ok(Math.abs(filled! - ringArc(level) * 2 * Math.PI * r) < 1e-6, `${level}: the arc is ${ringArc(level)} of the ring`);
+		}
 	});
 
 	it("draws nothing with no complete step", () => {

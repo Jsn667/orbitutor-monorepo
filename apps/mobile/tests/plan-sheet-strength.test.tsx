@@ -66,7 +66,10 @@ async function showSheet(mode: ModeId, fetchImpl: typeof fetch, id: string | und
 	);
 }
 
-const good = { lessonChatId: "chat_1", steps: [{ stepId: "a", level: "new", completedAt: null, dueAt: due, sessions: 0 }] };
+const good = {
+	lessonChatId: "chat_1",
+	steps: [{ stepId: "a", level: "new", completedAt: null, dueAt: due, sessions: 0 }],
+};
 
 beforeEach(() => clearLastKnownSteps());
 

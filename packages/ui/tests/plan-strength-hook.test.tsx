@@ -70,6 +70,28 @@ it("reads once on open, and again when a turn of this lesson settles", async () 
 	assert.equal(calls.length, 1, "another lesson's turn does not read");
 	await act(async () => emit!("turn-settled", JSON.stringify({ chatId: "chat_1" })));
 	assert.equal(calls.length, 2);
+	await act(async () => emit!("turn-settled", JSON.stringify({ chatId: "chat_1" })));
+	assert.equal(calls.length, 3, "each settled turn reads again");
+});
+
+it("follows the new lesson's turns after the lesson changes", async () => {
+	await mount("chat_1");
+	await act(async () => root!.render(<ServerEventsProvider connect={() => source}><Harness chatId="chat_2" /></ServerEventsProvider>));
+	assert.equal(calls.length, 2);
+	await act(async () => emit!("turn-settled", JSON.stringify({ chatId: "chat_1" })));
+	assert.equal(calls.length, 2, "the old lesson's turn does not read");
+	await act(async () => emit!("turn-settled", JSON.stringify({ chatId: "chat_2" })));
+	assert.deepEqual(calls.at(-1), "/api/practice/steps?lesson=chat_2");
+	assert.equal(calls.length, 3);
+});
+
+it("reads once and does not fail without the server event hub", async () => {
+	const host = document.createElement("div");
+	document.body.appendChild(host);
+	root = createRoot(host);
+	await act(async () => root!.render(<Harness chatId="chat_1" />));
+	assert.deepEqual(calls, ["/api/practice/steps?lesson=chat_1"]);
+	assert.equal(seen, 1);
 });
 
 it("ignores a late answer for the previous lesson after the lesson changes", async () => {

@@ -108,7 +108,11 @@ describe("loadStepStrength", () => {
 	});
 
 	it("clears the error and keeps the new data after a good read that follows a failure", async () => {
-		await loadStepStrength(answer({ lessonChatId: "chat_1", steps: [step("a")] }), "chat_1", now - 5000);
+		await loadStepStrength(
+			answer({ lessonChatId: "chat_1", steps: [step("a")] }),
+			"chat_1",
+			now - 5000,
+		);
 		expect((await loadStepStrength(offline, "chat_1", now)).error).toBeTruthy();
 		const next = await loadStepStrength(
 			answer({ lessonChatId: "chat_1", steps: [step("b")] }),
