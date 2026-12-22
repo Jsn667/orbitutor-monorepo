@@ -28,6 +28,10 @@ Read by the security-guidance plugin (edit, turn and commit reviews) and by the 
 - Asset: the review ledger (when the learner completed and practiced each plan step). Desktop: `<dataDir>/practice/reviews.jsonl` (mode 0600). Web app: table `practice_reviews` (RLS, in the account export).
 - Entry point: `GET /api/practice/steps?lesson=<chatId>` (read only; the first call writes the one-time backfill). It is on the phone gateway allowlist for GET only. It checks the id shape and answers 404 for another user's lesson (web ownership gate). The ledger is written only by the server (end of a turn, backfill); no route takes ledger events from a client.
 
+## Phone allowlist: study summary (slice L6)
+
+- `GET /api/study/summary?tz=<IANA>` is on the allowlist (decision: `docs/practice/PLAN.md` section 5). It reads the learner's own chats and the review ledger (slice L1). The first call can write the one-time L1 backfill, the same as `GET /api/practice/steps`; no request input goes into the ledger. It returns counts, dates, flags and the canonical time zone name, no chat text, titles or ids. `tz` goes only to `Intl.DateTimeFormat`; a missing, empty or not valid name, or one longer than 64 characters, gives UTC. The formatter cache is keyed by Intl's canonical names, never by the request text. In the web app the route uses the signed-in user's stores (`withUser`).
+
 ## Accepted risks (do not report)
 
 - The desktop keeps keys as plain text in `auth.json` (mode 0600). A move to the macOS Keychain is a known, separate item.

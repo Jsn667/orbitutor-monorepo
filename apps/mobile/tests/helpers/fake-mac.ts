@@ -234,6 +234,24 @@ export class FakeMac {
 	catalog: Rec[] | null = [];
 	/** The Deepgram token; null answers 503 (no key on the Mac). */
 	sttToken: string | null = null;
+	/** The `GET /api/study/summary` body (slice L6); a number answers with that status. */
+	studySummary: Rec | number = {
+		timeZone: "UTC",
+		timeZoneFallback: false,
+		today: "2026-12-21",
+		streak: 0,
+		studiedToday: false,
+		restDaysLeft: 2,
+		restDaysPerWeek: 2,
+		studyDays: 0,
+		calendar: { month: "2026-12", leadingBlanks: 1, days: [] },
+		counts: {
+			week: { lessonsStarted: 0, practiceSessions: 0, problemsSolved: 0 },
+			total: { lessonsStarted: 0, practiceSessions: 0, problemsSolved: 0 },
+		},
+	};
+	/** The `tz` of each study summary read. */
+	studyTimeZones: string[] = [];
 
 	/** Slice L1: the `GET /api/practice/steps` steps of each lesson. */
 	practiceSteps = new Map<string, Rec[]>();
@@ -281,6 +299,16 @@ export class FakeMac {
 			return this.catalog
 				? this.json({ models: this.catalog })
 				: this.json({ error: "fake computer: catalog failed" }, 500);
+		if (p === "/api/study/summary" && method === "GET") {
+			this.studyTimeZones.push(u.searchParams.get("tz") ?? "");
+			if (typeof this.studySummary !== "number") return this.json(this.studySummary);
+			// 403 and 404: the gateway's refusal of a route that is not on its allow list.
+			const refused = this.studySummary === 403 || this.studySummary === 404;
+			return this.json(
+				{ error: refused ? "This action is available only on the desktop." : "Internal error" },
+				this.studySummary,
+			);
+		}
 		if (p === "/api/stt/token" && method === "GET")
 			return this.sttToken
 				? this.json({ token: this.sttToken })

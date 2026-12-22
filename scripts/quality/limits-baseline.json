@@ -2,7 +2,7 @@
 	"lines": {
 		"apps/desktop/electron/chatgpt.cjs": 543,
 		"apps/desktop/electron/main.cjs": 915,
-		"apps/desktop/electron/phone-access.cjs": 938,
+		"apps/desktop/electron/phone-access.cjs": 937,
 		"apps/desktop/src/agent/claude-code/stream.ts": 752,
 		"apps/mobile/src/app/session/[id].tsx": 832,
 		"apps/mobile/src/components/artifact-card.tsx": 605,

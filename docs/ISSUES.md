@@ -111,6 +111,40 @@ The card at the top of a lesson after a gap of 2 or more days, with the last ste
 3. Desktop and web: on the home screen. Phone: at the top of the Practice tab.
 4. No notifications and no loss text.
 
+State: done. PR #37 is merged into `feat/learning`. "Steps complete" reads the review ledger of slice L1 through its store and the core replay (`replayLedger`). It counts the first completion of each step of the lessons that still exist. A completion is no study day. The summary runs the L1 one-time backfill first, so old lessons count. Solo mode on the phone has no ledger, so it shows no "Steps complete" row.
+
+Cost: the server keeps the activities of each chat in a per-user cache (`registryState`) with the chat's `updatedAt` and message count. It reads a full chat again only when the chat changed. One summary does one Intl call for each 15-minute block (`localDayMemo`), not for each activity. Measured CPU time for 200 chats with 40,000 messages: about 670 ms before, about 110 to 165 ms after (`listChats` alone: 65 to 90 ms). The desktop and the web app read again on focus at most once a minute while the panel is closed. The phone reads again on pull to refresh. "Steps complete" adds the cost of the L1 steps route to each summary: two full ledger reads (the backfill check and the replay), one parse, one sort and one FSRS replay. This is some milliseconds for a few thousand ledger lines.
+
+Rules that the code uses. The owner accepted them and the text "No rest days left this week" (2026-12-22); they are now in PLAN.md 4.9:
+
+- A dismissed practice problem is no study (it gives no review either, PLAN.md 4.4).
+- A practice session counts in "Practice sessions" when it has at least one concluded problem. A lesson counts in "Lessons started" when it has at least one learner message. Each one counts in the week of its first activity.
+- "Problems solved" counts the outcomes `solved` and `solvedWithHints`.
+- Only the missed days inside the run use rest days. A new run always starts with the full rest days of its week.
+- "Steps complete" counts each step that the learner ever completed in a lesson that still exists, also when a later plan change removed the step. A step counts in the week of its first completion.
+- The L1 backfill dates a completion with no message time at the time of the backfill, so such a step can count in the week of the first summary read.
+- Calendar shades: 0 (no study), 1 (1 to 4 activities), 2 (5 to 14), 3 (15 or more). An activity is one learner message or one concluded problem.
+
+Error states (each has a message and a test):
+
+| Error state                                                                  | What the learner sees                                                                             | Tests                                                                             |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| The time zone name is missing, empty, longer than 64 characters or not valid | The days use UTC. The line "The days use UTC, because the time zone of this device is not known." | `study-summary-core`, `study-summary-route`, `study-summary-ui`, `app-study-card` |
+| No study yet                                                                 | "0 study days" and "A lesson message or a practice problem makes a study day." No loss text.      | `study-summary-core`, `study-labels-core`, `study-summary-ui`, `app-study-card`   |
+| A chat file that is not valid JSON                                           | The store skips it. The other chats count.                                                        | `study-summary-route`                                                             |
+| A chat whose messages cannot be read                                         | The server skips it and logs it. The other chats count.                                           | `study-summary-core`, `study-summary-route`                                       |
+| A message with a missing or broken time, or a time after today               | The message does not count.                                                                       | `study-summary-core`                                                              |
+| Desktop and web: the route fails or sends a bad body                         | "The study days could not be read." and Try again.                                                | `study-summary-ui`, `study-summary-control`                                       |
+| A calendar day in the body that is not valid                                 | The day does not show. The other days show (one check in core: `study-parse.ts`).                 | `study-parse-core`, `study-summary-control`, `study-api`                          |
+| Phone: an older computer (403 or 404)                                        | "Update OrbiTutor on your computer to see your study days."                                       | `study-api`, `app-study-card`                                                     |
+| Phone: a body that is not valid                                              | "The computer sent study days that are not valid."                                                | `study-api`, `app-study-card`                                                     |
+| Phone: a server error (5xx except 502)                                       | "The computer could not read your study days. Try again." and Try again. The card keeps its data. | `study-api`, `app-study-card`                                                     |
+| Phone: the request fails on the network                                      | The shared text "The phone lost the connection to the computer. …" and Try again.                 | `app-study-card`                                                                  |
+| The review ledger cannot be read                                             | No "Steps complete" row. The other counts show. The server logs it.                               | `study-summary-route`, `study-steps-core`, `study-summary-ui`                     |
+| The L1 backfill cannot be written                                            | The server logs it. The count uses the ledger as it is.                                           | `study-summary-route` (backfill written)                                          |
+| A body with no steps count, or a bad one (an older server, phone solo mode)  | No "Steps complete" row. The rest of the summary shows.                                           | `study-steps-core`, `study-summary-ui`, `app-study-card`                          |
+| Phone: no connection                                                         | The card does not show. The tab says to connect (as before).                                      | existing Practice tab tests                                                       |
+
 ### L7. Onboarding wizard, desktop and web
 
 The full-screen wizard (PLAN.md 4.10) at the first start, with Skip and Back on each page, and "Run setup again" in Settings. It uses the existing settings components.

@@ -121,6 +121,14 @@ Calm design (owner decision). Research summary: Duolingo uses daily streaks, fre
 - No notifications, no badges, no "you lost your streak" text. When a run ends, the streak shows the new run from 0 and the calendar keeps the old days.
 - The day boundary is the learner's local time zone. The client sends its IANA time zone name with each request for the streak.
 
+Decided rules of slice L6 (owner, 2026-12-22: "im good with L6 decisions"):
+
+- A dismissed practice problem is no study.
+- "Lessons started" and "Practice sessions" count each session in the week of its first activity. "Problems solved" counts the outcomes `solved` and `solvedWithHints`. "Steps complete" counts the first completion of each step of the lessons that still exist.
+- Only the missed days inside the run use rest days. A new run always starts with the full rest days of its week.
+- Calendar shades: 0 (no study), 1 (1 to 4 activities), 2 (5 to 14), 3 (15 or more).
+- The text "No rest days left this week" is calm enough. It stays.
+
 ### 4.10 Onboarding wizard
 
 A full-screen wizard at the first start, one step on each page, with **Skip** on each page and **Back**. It shows again from Settings ("Run setup again").
