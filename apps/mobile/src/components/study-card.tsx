@@ -198,8 +198,8 @@ const styles = StyleSheet.create({
 	streak: { ...TYPE.lg, fontFamily: FONT.ui },
 	line: { ...TYPE.xs, fontFamily: FONT.ui },
 	month: { gap: SPACE.xs },
-	/** A compact grid: 7 columns, at most 280 points wide. */
-	grid: { flexDirection: "row", flexWrap: "wrap", maxWidth: 280 },
+	/** 7 columns across the card, the same width as the counts (at most 420 points on an iPad). */
+	grid: { flexDirection: "row", flexWrap: "wrap", width: "100%", maxWidth: 420 },
 	cell: { width: CELL, padding: SPACE.xs },
 	day: { aspectRatio: 1, borderRadius: 4 },
 	weekday: { ...TYPE.xs, fontFamily: FONT.ui, textAlign: "center" },
