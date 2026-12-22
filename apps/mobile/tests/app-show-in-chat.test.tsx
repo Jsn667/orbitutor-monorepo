@@ -152,6 +152,9 @@ it("shows the nearest message and says so (error state: the first message does n
 	await fireEvent.press(await screen.findByTestId("step-card-show-in-chat"));
 	expect(await screen.findByText(line(6))).toBeTruthy();
 	expect(await screen.findByText(STEP_NEAREST_MESSAGE)).toBeTruthy();
+	// It has its own place under the transcript: it covers no line of the message.
+	const notice = screen.getByTestId("show-in-chat-notice");
+	expect(StyleSheet.flatten(notice.props.style).position).not.toBe("absolute");
 	await fireEvent.press(screen.getByTestId("show-in-chat-notice-close"));
 	expect(screen.queryByTestId("show-in-chat-notice")).toBeNull();
 });

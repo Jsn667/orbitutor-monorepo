@@ -619,11 +619,11 @@ function SessionBody({
 							</View>
 						) : null}
 					</ScrollView>
-					{inChat.notice}
 					{latest ? <LatestButton onPress={goToLatest} /> : null}
 				</View>
 				{/* The composer stays under the transcript, above the keyboard. */}
 				<View style={styles.bottom}>
+					{inChat.notice}
 					{session.queuedSteers.length > 0 ? (
 						<View testID="queued-steers" style={{ gap: SPACE.xs }}>
 							{session.queuedSteers.map((q) => (
