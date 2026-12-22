@@ -280,6 +280,15 @@ export {
 	themeVars,
 	type Theme,
 } from "@orbitutor/core/themes";
+export {
+	firstOpenPage,
+	onboardingDue,
+	sanitizeOnboarding,
+	withPageStatus,
+	type OnboardingPageId,
+	type OnboardingPageStatus,
+	type OnboardingSettings,
+} from "@orbitutor/core/onboarding";
 // Slice L1 (practice): the strength ring of each complete plan step.
 export {
 	parsePracticeStepsResponse,
