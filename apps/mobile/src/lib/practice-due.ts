@@ -6,10 +6,10 @@
  * shows.
  */
 import { useFocusEffect } from "expo-router";
-import { useCallback, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 
 import { useConnection, useMacFetch } from "./connection-context";
-import { useServerEvent } from "./server-events-context";
+import { useServerEvent, useServerResync } from "./server-events-context";
 import { failure } from "./sessions";
 import { dueToday, parsePracticeDueResponse, type DueStepView } from "./shared";
 import { describeError, UserFacingError, userMessage, type UserMessage } from "./user-error";
@@ -31,6 +31,10 @@ export async function readPracticeDue(fetchImpl: typeof fetch): Promise<DueStepV
 	if (!body) throw new UserFacingError(DUE_BODY_NOT_VALID);
 	return body.steps;
 }
+
+/** Events that come in this time make one read (a deleted folder sends one
+ *  event for each session). The same time as the desktop. */
+const EVENT_DELAY_MS = 250;
 
 interface KnownDue {
 	/** The pairing that gave the list. */
@@ -63,9 +67,10 @@ export interface DuePractice {
 	refresh: () => void;
 }
 
-/** Reads the list when the tab gets focus, when the computer connects, after
- *  each turn and when the session list changes. Lessons that run on the
- *  phone: no read and no list (solo mode is out of scope). */
+/** Reads the list when the tab gets focus, when the computer connects, when
+ *  the app comes back, after each turn and when the session list changes.
+ *  Lessons that run on the phone: no read and no list (solo mode is out of
+ *  scope). */
 export function useDuePractice(): DuePractice {
 	const macFetch = useMacFetch();
 	const { state } = useConnection();
@@ -100,8 +105,19 @@ export function useDuePractice(): DuePractice {
 		);
 	}, [connected, pairing, macFetch]);
 	useFocusEffect(refresh);
-	useServerEvent("turn-settled", refresh);
-	useServerEvent("chats-changed", refresh);
+	useServerResync(refresh);
+	const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+	const newest = useRef(refresh);
+	useEffect(() => {
+		newest.current = refresh;
+	}, [refresh]);
+	const refreshSoon = () => {
+		clearTimeout(timer.current);
+		timer.current = setTimeout(() => newest.current(), EVENT_DELAY_MS);
+	};
+	useEffect(() => () => clearTimeout(timer.current), []);
+	useServerEvent("turn-settled", refreshSoon);
+	useServerEvent("chats-changed", refreshSoon);
 	const known = lastKnown !== null && lastKnown.pairing === pairing ? lastKnown : null;
 	const lost = state.status === "unreachable" || (connected && failed?.network === true);
 	return {

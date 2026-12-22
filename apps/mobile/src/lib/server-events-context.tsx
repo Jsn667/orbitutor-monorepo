@@ -47,6 +47,17 @@ export function useEventHub(): EventHub {
 	return hub;
 }
 
+/** Runs on each new connection of the channel, also when the app comes back
+ *  to the foreground: events can be lost before it, so read the truth again. */
+export function useServerResync(listener: () => void) {
+	const hub = useEventHub();
+	const latest = useRef(listener);
+	useEffect(() => {
+		latest.current = listener;
+	});
+	useEffect(() => hub.onResync(() => latest.current()), [hub]);
+}
+
 /** Listen to one event type while the component is on screen. */
 export function useServerEvent(type: string, listener: EventListener) {
 	const hub = useEventHub();

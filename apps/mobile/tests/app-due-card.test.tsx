@@ -341,3 +341,46 @@ it("does not open the practice after the learner left the tab during a slow star
 	await act(async () => jest.advanceTimersByTimeAsync(50));
 	expect(screen).toHavePathname("/graph");
 });
+
+it("reads the list again when the app comes back and the computer was never away", async () => {
+	mac.practiceDue = [step("a", -2)];
+	const tab = await openTab();
+	await tab.findByTestId("due-step-a");
+	// The learner practices step a on the computer; the phone's channel is closed.
+	mac.practiceDue = [step("b", 0)];
+	await reopenApp();
+	expect(await tab.findByTestId("due-step-b")).toBeTruthy();
+	expect(tab.queryByTestId("due-step-a")).toBeNull();
+});
+
+it("shows the new day when the app comes back the next morning", async () => {
+	mac.practiceDue = [step("a", 0), step("b", 1)];
+	const tab = await openTab();
+	expect(await tab.findByTestId("due-text-a")).toHaveTextContent("Weak · Due today");
+	expect(tab.queryByTestId("due-step-b")).toBeNull();
+	const clock = jest.spyOn(Date, "now").mockReturnValue(Date.now() + DAY);
+	try {
+		await reopenApp();
+		expect(await tab.findByTestId("due-text-b")).toHaveTextContent("Weak · Due today");
+		expect(tab.getByTestId("due-text-a")).toHaveTextContent("Weak · Overdue by 1 day");
+	} finally {
+		clock.mockRestore();
+	}
+});
+
+it("makes one read for many events in a short time (a deleted folder)", async () => {
+	mac.practiceDue = [step("a", -2)];
+	const tab = await openTab();
+	await tab.findByTestId("due-step-a");
+	await act(async () => jest.advanceTimersByTimeAsync(1_000));
+	const reads = () => requests.filter((r) => r === "GET /api/practice/due").length;
+	const before = reads();
+	mac.practiceDue = [];
+	for (let i = 0; i < 6; i++) {
+		await act(async () => mac.emit("chats-changed", {}));
+		await act(async () => jest.advanceTimersByTimeAsync(5));
+	}
+	await waitFor(() => expect(tab.queryByTestId("due-card")).toBeNull());
+	await act(async () => jest.advanceTimersByTimeAsync(1_000));
+	expect(reads()).toBe(before + 1);
+});
