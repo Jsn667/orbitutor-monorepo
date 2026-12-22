@@ -27,7 +27,6 @@ let storageFails = false;
 Object.assign(globalThis, {
 	window: dom.window,
 	document: dom.document,
-	Event: dom.window.Event,
 	Element: dom.window.Element,
 	HTMLElement: dom.window.HTMLElement,
 	IS_REACT_ACT_ENVIRONMENT: true,
@@ -38,7 +37,11 @@ Object.assign(globalThis, {
 	},
 });
 const restoreModalDom = installModalDom(dom);
-after(() => restoreModalDom());
+after(async () => {
+	// The setup dialog's focus scope sends its unmount event in a timer.
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	restoreModalDom();
+});
 
 const DAY = 86_400_000;
 const tree: PlanTree = {
