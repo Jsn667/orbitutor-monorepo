@@ -9,7 +9,7 @@
 		"apps/mobile/src/components/graph-canvas.tsx": 612,
 		"apps/mobile/src/components/markdown.tsx": 943,
 		"apps/mobile/src/components/transcript.tsx": 503,
-		"apps/mobile/src/components/ui.tsx": 585,
+		"apps/mobile/src/components/ui.tsx": 541,
 		"apps/mobile/src/lib/knowledge.ts": 591,
 		"apps/mobile/src/lib/pairing.ts": 501,
 		"apps/mobile/src/lib/use-session.ts": 611,
