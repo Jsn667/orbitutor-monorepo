@@ -16,7 +16,7 @@ The feature crosses the desktop, the web app and the phone, and it adds a data s
 2. An append-only **review ledger** holds two event types:
    - `completed {lessonChatId, stepId, at}`: the lesson moved past the step.
    - `review {lessonChatId, stepId, practiceChatId, grade, at}`: one practice session's result for the step (the lowest grade in that session).
-     The desktop writes `<dataDir>/practice/reviews.jsonl`. The web app writes the Postgres table `practice_reviews`, one row for each event, scoped to the user. Both go through one store interface in `packages/server`.
+   - Storage: the desktop writes `<dataDir>/practice/reviews.jsonl`. The web app writes the Postgres table `practice_reviews`, one row for each event, scoped to the user. Both go through one store interface in `packages/server`.
 3. The step state (stability, difficulty, due date, level) is never stored. `packages/core` calculates it by a replay of the ledger with FSRS (default parameters, desired retention 0.9, whole days, first gap 1 day after completion).
 4. `ChatRecord` gets an optional `practiceSource: {lessonChatId, stepIds}`. The `problem` tool gets an optional `step` field.
 5. The phone reads practice data from the paired computer through new GET routes on the gateway allow list. It does not keep its own ledger until the solo mode has sync.
