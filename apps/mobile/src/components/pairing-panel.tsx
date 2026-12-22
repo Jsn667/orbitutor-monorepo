@@ -28,14 +28,26 @@ import { PairingCancelledError } from "@/lib/pairing";
 import { describeError, userMessage, type UserMessage } from "@/lib/user-error";
 import { SPACE } from "@/components/spacing";
 
-export function PairingPanel({ onPaired }: { onPaired: () => void }) {
+export function PairingPanel({
+	onPaired,
+	onError,
+}: {
+	onPaired: () => void;
+	/** Shows the message somewhere else (the wizard's footer) in place of the
+	 *  banner below the Pair button. Null clears it. */
+	onError?: (message: UserMessage | null) => void;
+}) {
 	const { state, monitor } = useConnection();
 	const c = usePalette();
 	const [permission, requestPermission] = useCameraPermissions();
 	const [scanning, setScanning] = useState(false);
 	const [text, setText] = useState("");
 	const [busy, setBusy] = useState(false);
-	const [error, setError] = useState<UserMessage | null>(null);
+	const [error, setOwnError] = useState<UserMessage | null>(null);
+	function setError(message: UserMessage | null) {
+		if (onError) onError(message);
+		else setOwnError(message);
+	}
 	/** True while the Mac asks the user to allow this phone. */
 	const [waiting, setWaiting] = useState(false);
 	const handled = useRef(false); // the camera reports the same code many times

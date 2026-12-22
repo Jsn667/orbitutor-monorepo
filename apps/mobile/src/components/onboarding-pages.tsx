@@ -122,6 +122,7 @@ export function OnboardingPageBody({
 	pairedWith,
 	lessonsReady,
 	onPaired,
+	onPairingError,
 }: {
 	page: PhoneOnboardingPage;
 	/** The name of the paired computer, or null. */
@@ -129,6 +130,8 @@ export function OnboardingPageBody({
 	/** A lesson can start: the phone is paired, or lessons run on this phone. */
 	lessonsReady: boolean;
 	onPaired: () => void;
+	/** The pairing panel's message, for the wizard's footer. */
+	onPairingError: (message: UserMessage | null) => void;
 }) {
 	switch (page) {
 		case "welcome":
@@ -146,7 +149,7 @@ export function OnboardingPageBody({
 					{pairedWith !== null ? (
 						<Body testID="onboarding-paired">{ONBOARDING_COPY.phone.paired(pairedWith)}</Body>
 					) : (
-						<PairingPanel onPaired={onPaired} />
+						<PairingPanel onPaired={onPaired} onError={onPairingError} />
 					)}
 				</View>
 			);

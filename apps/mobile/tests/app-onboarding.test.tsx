@@ -217,13 +217,18 @@ it("an expired pairing code says so, and the page stays", async () => {
 	await renderRouter(APP, { initialUrl: "/" });
 	await fireEvent.press(await screen.findByTestId("onboarding-next"));
 	await pair();
-	expect(
-		await screen.findByText(
-			"The pairing code is not valid or has expired. Show a new QR code on the computer.",
-		),
-	).toBeTruthy();
+	// In the footer, next to the buttons: a message below the Pair button can
+	// be under the footer on a small phone (Simulator check, slice L8).
+	expect(await screen.findByTestId("onboarding-pair-error")).toHaveTextContent(
+		"The pairing code is not valid or has expired. Show a new QR code on the computer.",
+	);
+	expect(screen.queryByTestId("pair-error")).toBeNull();
 	await step("Step 2 of 4");
 	expect(saved().pages.phone).toBeUndefined();
+	// Another page has no pairing message.
+	await fireEvent.press(screen.getByTestId("onboarding-back"));
+	await step("Step 1 of 4");
+	expect(screen.queryByTestId("onboarding-pair-error")).toBeNull();
 });
 
 it("a pairing with no network says so, and the page stays", async () => {
@@ -353,7 +358,7 @@ describe("more error states and ends (tester)", () => {
 		await renderRouter(APP, { initialUrl: "/" });
 		await fireEvent.press(await screen.findByTestId("onboarding-next"));
 		await pair();
-		expect(await screen.findByTestId("pair-error")).toBeTruthy();
+		expect(await screen.findByTestId("onboarding-pair-error")).toBeTruthy();
 		expect(screen.getByTestId("onboarding-skip").props.accessibilityState.disabled).toBe(false);
 		await fireEvent.press(screen.getByTestId("onboarding-skip"));
 		await step("Step 3 of 4");
@@ -372,7 +377,7 @@ describe("more error states and ends (tester)", () => {
 		expect(await screen.findByText("Confirm on the computer: click Allow.")).toBeTruthy();
 		await fireEvent.press(screen.getByTestId("pair-cancel"));
 		expect(await screen.findByTestId("pairing-text")).toBeTruthy();
-		expect(screen.queryByTestId("pair-error")).toBeNull();
+		expect(screen.queryByTestId("onboarding-pair-error")).toBeNull();
 		expect(screen.queryByTestId("onboarding-error")).toBeNull();
 		await step("Step 2 of 4");
 		expect(saved().pages.phone).toBeUndefined();

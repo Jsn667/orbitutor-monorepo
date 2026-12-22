@@ -38,11 +38,14 @@ export default function OnboardingScreen() {
 	const [index, setIndex] = useState(() => (again ? 0 : firstOpenPage(snapshot.section, PAGES)));
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<UserMessage | null>(null);
+	/** The pairing panel's message: in the footer, where a small phone shows it. */
+	const [pairError, setPairError] = useState<UserMessage | null>(null);
 	/** The page and the save of now. A pairing result can come from an older
 	 *  render, after the learner left the page. */
 	const now = useRef({ index, busy: false });
 	function go(next: number) {
 		now.current.index = next;
+		setPairError(null);
 		setIndex(next);
 	}
 
@@ -116,11 +119,15 @@ export default function OnboardingScreen() {
 						pairedWith={pairedWith}
 						lessonsReady={lessonsReady}
 						onPaired={() => void complete("done", PAGES.indexOf("phone"))}
+						onPairingError={setPairError}
 					/>
 				</View>
 			</ScrollView>
 			<View style={[styles.footer, { borderColor: c.line }]}>
 				{error ? <ErrorText testID="onboarding-error">{error}</ErrorText> : null}
+				{pairError && page === "phone" ? (
+					<ErrorText testID="onboarding-pair-error">{pairError}</ErrorText>
+				) : null}
 				{allowed ? null : (
 					<Text style={[styles.step, { color: c.muted }]} testID="onboarding-needed">
 						{ONBOARDING_COPY.phone.needed}
