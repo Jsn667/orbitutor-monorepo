@@ -30,7 +30,7 @@ Read by the security-guidance plugin (edit, turn and commit reviews) and by the 
 
 ## Phone allowlist: study summary (slice L6)
 
-- `GET /api/study/summary?tz=<IANA>` is on the allowlist (decision: `docs/practice/PLAN.md` section 5). It only reads the learner's own chats and returns counts, dates, flags and the canonical time zone name, no chat text, titles or ids. `tz` goes only to `Intl.DateTimeFormat`; a missing, empty or not valid name, or one longer than 64 characters, gives UTC. The formatter cache is keyed by Intl's canonical names, never by the request text. In the web app the route uses the signed-in user's stores (`withUser`).
+- `GET /api/study/summary?tz=<IANA>` is on the allowlist (decision: `docs/practice/PLAN.md` section 5). It reads the learner's own chats and the review ledger (slice L1). The first call can write the one-time L1 backfill, the same as `GET /api/practice/steps`; no request input goes into the ledger. It returns counts, dates, flags and the canonical time zone name, no chat text, titles or ids. `tz` goes only to `Intl.DateTimeFormat`; a missing, empty or not valid name, or one longer than 64 characters, gives UTC. The formatter cache is keyed by Intl's canonical names, never by the request text. In the web app the route uses the signed-in user's stores (`withUser`).
 
 ## Accepted risks (do not report)
 

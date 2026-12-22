@@ -61,23 +61,23 @@ Done when: a lesson that moves past a step shows the "New" ring on that step in 
 
 Error states (each has a test):
 
-| State                                       | Behaviour                                                                                                                      |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Ledger missing or empty                     | No events. The backfill writes the old lessons' events.                                                                        |
-| Broken ledger line or row                   | Skipped and logged; the good lines give their steps.                                                                           |
-| Last ledger line cut                        | The next append starts a new line.                                                                                             |
-| Ledger cannot be read                       | `500 "The practice data could not be read."`; the phone says "The computer could not read the practice data. Try again later." |
-| Ledger write fails at the end of a turn     | Logged; the turn is saved. The next turn writes the missing events.                                                            |
-| A lesson cannot be read during the backfill | Logged and skipped; the backfill finishes.                                                                                     |
-| The backfill cannot be written              | Logged; the route answers from the ledger as it is and tries again at the next read.                                           |
-| Plan changed (step not in the plan)         | The step keeps its lines and shows no ring.                                                                                    |
-| Lesson deleted                              | `404 "The lesson does not exist."`; the lines stay.                                                                            |
-| Bad or missing lesson id                    | `400 "The lesson id is missing or not valid."`                                                                                 |
-| Another user's lesson (web)                 | 404, the same answer as a missing lesson.                                                                                      |
-| Desktop or web read fails                   | No rings; the popup says "Step strength could not load."                                                                       |
-| Phone cannot reach the computer             | The last known rings with "Last updated …" (with the date when it is not today) and the connection error.                      |
-| Phone gets a body that is not valid         | "The computer sent step data that the phone cannot read. Update OrbiTutor on the computer."                                    |
-| Lessons that run on the phone               | No ring and no read (solo mode is out of scope).                                                                               |
+| State | Behaviour |
+| --- | --- |
+| Ledger missing or empty | No events. The backfill writes the old lessons' events. |
+| Broken ledger line or row | Skipped and logged; the good lines give their steps. |
+| Last ledger line cut | The next append starts a new line. |
+| Ledger cannot be read | `500 "The practice data could not be read."`; the phone says "The computer could not read the practice data. Try again later." |
+| Ledger write fails at the end of a turn | Logged; the turn is saved. The next turn writes the missing events. |
+| A lesson cannot be read during the backfill | Logged and skipped; the backfill finishes. |
+| The backfill cannot be written | Logged; the route answers from the ledger as it is and tries again at the next read. |
+| Plan changed (step not in the plan) | The step keeps its lines and shows no ring. |
+| Lesson deleted | `404 "The lesson does not exist."`; the lines stay. |
+| Bad or missing lesson id | `400 "The lesson id is missing or not valid."` |
+| Another user's lesson (web) | 404, the same answer as a missing lesson. |
+| Desktop or web read fails | No rings; the popup says "Step strength could not load." |
+| Phone cannot reach the computer | The last known rings with "Last updated …" (with the date when it is not today) and the connection error. |
+| Phone gets a body that is not valid | "The computer sent step data that the phone cannot read. Update OrbiTutor on the computer." |
+| Lessons that run on the phone | No ring and no read (solo mode is out of scope). |
 
 ### L2. Step card and practice from a step
 
@@ -113,7 +113,7 @@ The card at the top of a lesson after a gap of 2 or more days, with the last ste
 
 State: built on branch `feat/l6-streak` (PR #37). "Steps complete" reads the review ledger of slice L1 through its store and the core replay (`replayLedger`). It counts the first completion of each step of the lessons that still exist. A completion is no study day. The summary runs the L1 one-time backfill first, so old lessons count. Solo mode on the phone has no ledger, so it shows no "Steps complete" row.
 
-Cost: the server keeps the activities of each chat in a per-user cache (`registryState`) with the chat's `updatedAt` and message count. It reads a full chat again only when the chat changed. One summary does one Intl call for each 15-minute block (`localDayMemo`), not for each activity. Measured CPU time for 200 chats with 40,000 messages: about 670 ms before, about 110 to 165 ms after (`listChats` alone: 65 to 90 ms). The desktop and the web app read again on focus at most once a minute while the panel is closed. The phone reads again on pull to refresh.
+Cost: the server keeps the activities of each chat in a per-user cache (`registryState`) with the chat's `updatedAt` and message count. It reads a full chat again only when the chat changed. One summary does one Intl call for each 15-minute block (`localDayMemo`), not for each activity. Measured CPU time for 200 chats with 40,000 messages: about 670 ms before, about 110 to 165 ms after (`listChats` alone: 65 to 90 ms). The desktop and the web app read again on focus at most once a minute while the panel is closed. The phone reads again on pull to refresh. "Steps complete" adds the cost of the L1 steps route to each summary: two full ledger reads (the backfill check and the replay), one parse, one sort and one FSRS replay. This is some milliseconds for a few thousand ledger lines.
 
 Rules that the code uses (not in PLAN.md 4.9 before):
 
@@ -121,6 +121,8 @@ Rules that the code uses (not in PLAN.md 4.9 before):
 - A practice session counts in "Practice sessions" when it has at least one concluded problem. A lesson counts in "Lessons started" when it has at least one learner message. Each one counts in the week of its first activity.
 - "Problems solved" counts the outcomes `solved` and `solvedWithHints`.
 - Only the missed days inside the run use rest days. A new run always starts with the full rest days of its week.
+- "Steps complete" counts each step that the learner ever completed in a lesson that still exists, also when a later plan change removed the step. A step counts in the week of its first completion.
+- The L1 backfill dates a completion with no message time at the time of the backfill, so such a step can count in the week of the first summary read.
 - Calendar shades: 0 (no study), 1 (1 to 4 activities), 2 (5 to 14), 3 (15 or more). An activity is one learner message or one concluded problem.
 
 Error states (each has a message and a test):

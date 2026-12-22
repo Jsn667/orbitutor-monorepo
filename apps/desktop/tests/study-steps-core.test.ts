@@ -85,4 +85,10 @@ describe("studyCountRows", () => {
 		const rows = studyCountRows({ week: counts(1), total: counts(3) } as never);
 		assert.deepEqual(rows.map((r) => r.key), ["lessonsStarted", "practiceSessions", "problemsSolved"]);
 	});
+	it("leaves out the steps row when only the week or only the total has the count", () => {
+		for (const [week, total] of [[counts(1, 2), counts(3)], [counts(1), counts(3, 4)]]) {
+			const rows = studyCountRows({ week, total } as never);
+			assert.equal(rows.some((r) => r.key === "stepsComplete"), false);
+		}
+	});
 });

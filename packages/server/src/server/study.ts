@@ -54,7 +54,7 @@ function stepCompletionTimes(lessonIds: ReadonlySet<string>, now: number): numbe
 	try {
 		ensurePracticeBackfill(stores.practiceReviewStore, stores.chatStore, now);
 	} catch (error) {
-		console.error("[study summary] the practice backfill was not written:", error);
+		console.error("[study summary] the practice backfill did not run:", error);
 	}
 	try {
 		const times: number[] = [];

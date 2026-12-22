@@ -140,6 +140,27 @@ describe("GET /api/study/summary", () => {
 		assert.match(fs.readFileSync(PRACTICE_LEDGER_FILE, "utf8"), /"type":"backfill"/);
 	});
 
+	it("counts the steps in the ledger as it is when the backfill cannot be written", async () => {
+		const lesson = stores.chatStore.createChat("Fractions");
+		const t = new Date().toISOString();
+		stores.practiceReviewStore.appendEvents([{ type: "completed", lessonChatId: lesson.id, stepId: "a", at: t }]);
+		const append = stores.practiceReviewStore.appendEvents;
+		stores.practiceReviewStore.appendEvents = () => {
+			throw new Error("disk full");
+		};
+		const logged: unknown[][] = [];
+		const error = console.error;
+		console.error = (...args: unknown[]) => { logged.push(args); };
+		try {
+			const s = await summary("?tz=UTC");
+			assert.equal(s.counts.total.stepsComplete, 1);
+			assert.ok(logged.some((args) => String(args[0]).includes("backfill did not run")));
+		} finally {
+			stores.practiceReviewStore.appendEvents = append;
+			console.error = error;
+		}
+	});
+
 	it("leaves steps complete out, logs it and keeps the summary, when the ledger cannot be read", async () => {
 		const chat = stores.chatStore.createChat("Good");
 		stores.chatStore.saveMessages(chat.id, [user("u1", Date.now())]);
