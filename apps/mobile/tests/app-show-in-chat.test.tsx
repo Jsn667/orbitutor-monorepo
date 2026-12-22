@@ -8,6 +8,7 @@ import { fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-li
 import path from "node:path";
 
 import { act } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 
 import { clearLastKnownSteps } from "@/lib/practice-steps";
 import { STEP_LESSON_DELETED, STEP_NEAREST_MESSAGE, STEP_NOT_IN_CHAT } from "@/lib/shared";
@@ -55,18 +56,21 @@ const quiz = (id: string, nodeId: string) => ({
 
 let mac: FakeMac;
 let deleted: boolean;
+let offline: boolean;
 beforeEach(() => {
 	mockKeychain.clear();
 	mockKeychain.set("lh.connection.v1", pairedConnection());
 	clearLastKnownSteps();
 	mac = new FakeMac();
 	deleted = false;
+	offline = false;
 	const handle = mac.handle;
-	globalThis.fetch = jest.fn(async (url: string, init?: RequestInit) =>
-		deleted && String(url).includes("/api/practice/steps")
+	globalThis.fetch = jest.fn(async (url: string, init?: RequestInit) => {
+		if (offline) throw new TypeError("Network request failed");
+		return deleted && String(url).includes("/api/practice/steps")
 			? new Response(JSON.stringify({ error: "The lesson does not exist." }), { status: 404 })
-			: handle(url, init as RequestInit),
-	) as unknown as typeof fetch;
+			: handle(url, init as RequestInit);
+	}) as unknown as typeof fetch;
 });
 
 /** Step a starts at message 5, step b at message 60 of 80. `alpha` is the content of message 5. */
@@ -161,4 +165,40 @@ it("says that the lesson was deleted (error state)", async () => {
 	await openCard("a");
 	expect(await screen.findByText(STEP_LESSON_DELETED)).toBeTruthy();
 	expect(screen.queryByTestId("step-card-show-in-chat")).toBeNull();
+});
+
+/** The background colors of the views around a line of the transcript. */
+function backgrounds(text: string): unknown[] {
+	const colors: unknown[] = [];
+	for (let node = screen.getByText(text).parent; node; node = node.parent)
+		colors.push(StyleSheet.flatten(node.props.style)?.backgroundColor);
+	return colors.filter((color) => color !== undefined);
+}
+
+it("highlights the step's first message, and not the next one", async () => {
+	await openLesson();
+	await openCard("a");
+	await fireEvent.press(await screen.findByTestId("step-card-show-in-chat"));
+	const around = backgrounds(line(6));
+	expect(backgrounds(line(5)).filter((color) => !around.includes(color))).toHaveLength(1);
+});
+
+it("starts at the step's message when it is already in the last page", async () => {
+	await openLesson();
+	expect(screen.getByText(line(59))).toBeTruthy();
+	await openCard("b");
+	await fireEvent.press(await screen.findByTestId("step-card-show-in-chat"));
+	await waitFor(() => expect(screen.queryByText(line(59))).toBeNull());
+	expect(screen.getByText(line(60))).toBeTruthy();
+	expect(screen.getByText(line(79))).toBeTruthy();
+	expect(screen.queryByTestId("later-rows")).toBeNull();
+});
+
+it("goes to the step while the computer cannot be reached (error state: no connection)", async () => {
+	await openLesson();
+	offline = true;
+	await openCard("a");
+	await fireEvent.press(await screen.findByTestId("step-card-show-in-chat"));
+	expect(await screen.findByText(line(5))).toBeTruthy();
+	expect(screen.queryByText(line(79))).toBeNull();
 });
