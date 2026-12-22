@@ -86,6 +86,20 @@ test("allowlist refuses credentials, providers, prompts, settings writes, delete
 	]) assert.equal(phoneRouteAllowed(method, p), false, `${method} ${p}`);
 });
 
+// Slice L1 (practice): the strength ring of each step, read only.
+test("allowlist passes GET of the practice steps only", () => {
+	assert.equal(phoneRouteAllowed("GET", "/api/practice/steps"), true);
+	for (const [method, p] of [
+		["POST", "/api/practice/steps"],
+		["PUT", "/api/practice/steps"],
+		["DELETE", "/api/practice/steps"],
+		["GET", "/api/practice"],
+		["GET", "/api/practice/steps/x"],
+		["GET", "/api/practice/reviews"],
+		["GET", "/api/practice/steps/../../keys"],
+	]) assert.equal(phoneRouteAllowed(method, p), false, `${method} ${p}`);
+});
+
 test("allowlist decodes the path once before the traversal check", () => {
 	for (const [method, p] of [
 		["GET", "/api/chats/%2e%2e%2fkeys"],
