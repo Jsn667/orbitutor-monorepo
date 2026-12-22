@@ -46,3 +46,8 @@ The feature crosses the desktop, the web app and the phone, and it adds a data s
 - **The session context.** The server adds the step titles, the summaries, the step's text from the lesson (at most 6000 characters, cut with "…") and the step's propositions as a `graph-context` marker. There is no new message type, so the message code of the phone and the desktop does not change.
 - **The practice is made only when it opens.** `POST /api/chats` with `practiceSource` makes the session and its context. No model runs until the app sends the first message. Without a Strong model, the server answers 503 `models_not_configured` and makes nothing. A failure after the session is made deletes it.
 - **Ownership.** The server reads the lesson chat named in `practiceSource`. It applies the same owner check as every other chat id from a request (`foreignChatRefusal`), so a user of the web app cannot practice from the lesson of another user.
+
+## Amendment (slice L5, 2026-12-22)
+
+- **A problem limit.** `practiceSource` gets an optional `maxProblems` (a whole number from 1 to 10). The welcome back card sends 3. The server stores it on the session, tells the model in the session context, and the `problem` tool refuses a problem over the limit. The prompt alone is not a guarantee. The count uses `problemCountOf`, so a dismissed problem counts and a refused call does not.
+- **A review of the current step.** A warm-up can include the current step, which is not complete yet. Its review goes into the ledger as usual (`completedAt` stays null until the lesson moves past the step).

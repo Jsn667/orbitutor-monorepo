@@ -121,6 +121,36 @@ Done when: a step that is due today shows in all three apps, and it leaves the l
 
 The card at the top of a lesson after a gap of 2 or more days, with the last step, the next step, links and **Warm me up** (at most 3 problems on the last 1 to 3 steps). No model call for the card.
 
+State: built on `feat/l5-welcome-back` (2026-12-22). It uses the practice start and the step span of L2, and the chat targets and jumps of L4. The rules are in `packages/core/src/welcome-back.ts`.
+
+Rules that the code uses:
+
+- The gap is 2 local calendar days, not 48 hours. "2 days ago" then means the same as for the learner, and a change to or from summer time does not move the limit.
+- The last message is the last learner or tutor message in the order of the lesson. The largest time does not count, so one message from a wrong clock does not hide the card for good.
+- The card sits over the transcript, not in it: a lesson opens at its end, so a card in the transcript would be out of view. On the phone it goes away while the keyboard shows.
+- A return to a window or an app that stayed open counts as an open of the lesson.
+- A close stores the time of the last message, on this device only (browser storage, or the Keychain on the phone). The card shows again only after a newer message and a new gap.
+- The warm-up takes the last 1 to 3 different steps that the lesson reached, with the current step. The current step can get a review before it is complete.
+- "Next" is a step that the lesson did not reach and whose prerequisites it did reach. A step after the current one goes first, then the plan order.
+- The limit of 3 problems is `maxProblems` on `practiceSource`. The server keeps it: the `problem` tool refuses a problem over the limit. A dismissed problem counts.
+
+Error states. Each has a test.
+
+| State | Behaviour and message |
+| --- | --- |
+| A lesson with no plan | The card shows the days and **Last message**. No steps and no **Warm me up**: a practice needs a step. The link is still useful, so the card shows. |
+| A plan with no step started | The card shows the first step as "Next" and **Last message**. No **Warm me up**. |
+| The plan changed and dropped a step | The card ignores the step. If the plan changes after the card shows, the start gives "A step is no longer in the lesson plan. Open the plan again." |
+| No model access when **Warm me up** starts | Desktop and web: the setup dialog opens. Phone: its message for that refusal. No session is made. |
+| The phone cannot reach the computer | The card shows the shared connection message. The card and its links still work, because the phone has the lesson. |
+| The lesson runs on the phone (solo mode) | The card shows with no **Warm me up**. |
+| The last message has a time after now (a wrong clock), or messages have no time | A future time: no card. Messages with no time are skipped. |
+| The time zone name is not known | The days use UTC. |
+| The chat cannot scroll to a message | Desktop and web: "The chat could not go to this message. Try again." Phone: the notice of L4. |
+| The browser storage or the Keychain fails | The close holds until the lesson opens again. |
+| The model poses a fourth problem | The tool refuses it and tells the model to end the session. |
+| `maxProblems` is not a whole number from 1 to 10 | `400 "The practice steps are not valid."` No session. |
+
 ### L6. Streak and study calendar
 
 1. `packages/core`: study days in a time zone, the run with 2 rest days each week, the month calendar and the counts. Mutation tested.

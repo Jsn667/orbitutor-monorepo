@@ -21,7 +21,7 @@ The port of the two old repos is done (PR #35). Its inventory is in "Port histor
 
 ### Next
 
-1. Learning features (owner's main priority): issues L1 to L8 in `docs/ISSUES.md`, design `docs/practice/PLAN.md`, ADR 0003. L1 (PR #40), L7 and L8 are on `main`. L6 (streak, PR #37) is merged into `feat/learning`. L2 (step card) is in progress.
+1. Learning features (owner's main priority): issues L1 to L8 in `docs/ISSUES.md`, design `docs/practice/PLAN.md`, ADR 0003. L1 (PR #40), L7 and L8 are on `main`. L6 (streak, PR #37) is merged into `feat/learning`. L2 (step card, `feat/l2-step-card`) and L4 (show in chat, `feat/l4-show-in-chat`) are built. L5 (welcome back card, `feat/l5-welcome-back`) is built on L2 and L4, so merge it after them.
 2. Slice F (the assistants on the phone) and slice D (two-way sync) are the next phone work, in `apps/mobile/docs/ISSUES.md`. Never release the solo version without two-way sync.
 3. Close the old PRs (`cnovelles/orbitutor` #21, `cnovelles/orbitutor-mobile` #47 to #54) and archive the two old repos (owner's yes first).
 4. The one-time quality audit (`docs/ISSUES.md`, issue Q1).
