@@ -95,6 +95,22 @@ describe("GET /api/practice/due", () => {
 	});
 });
 
+describe("GET /api/practice/due with no ledger", () => {
+	it("gives an empty list when there are no lessons and no ledger file", async () => {
+		assert.ok(!fs.existsSync(PRACTICE_LEDGER_FILE));
+		const res = await GET();
+		assert.equal(res.status, 200);
+		assert.deepEqual(await res.json(), { steps: [] });
+	});
+
+	it("finds the old lessons when the ledger file is empty", async () => {
+		const id = lesson("Lesson", NOW - 3 * DAY_MS);
+		fs.mkdirSync(path.dirname(PRACTICE_LEDGER_FILE), { recursive: true });
+		fs.writeFileSync(PRACTICE_LEDGER_FILE, "");
+		assert.deepEqual((await steps()).map((s) => s.lessonChatId), [id]);
+	});
+});
+
 describe("duePracticeSteps", () => {
 	const at = (ms: number) => new Date(ms).toISOString();
 	const record = (id: string) => ({ id, title: id, tree: { nodes: [{ id: "a", title: "A" }], edges: [], version: 1 } });
@@ -129,6 +145,15 @@ describe("duePracticeSteps", () => {
 		assert.deepEqual(duePracticeSteps(f.store, f.chats, NOW).steps.map((s) => s.lessonChatId), ["due", "due2"]);
 		assert.equal(f.ledgerReads(), 1);
 		assert.deepEqual(f.reads, ["due", "due2"]);
+	});
+
+	it("gives the steps of the ledger when the backfill cannot be written", () => {
+		const error = mock.method(console, "error", () => {});
+		const events = [{ type: "completed", lessonChatId: "due", stepId: "a", at: at(NOW - 5 * DAY_MS) }];
+		const store = { readEvents: () => events, appendEvents: () => { throw new Error("disk full"); } } as unknown as PracticeReviewStore;
+		const chats = { listChats: () => [], getChat: record } as unknown as ChatStore;
+		assert.deepEqual(duePracticeSteps(store, chats, NOW).steps.map((s) => s.lessonChatId), ["due"]);
+		assert.equal(error.mock.callCount(), 1);
 	});
 
 	it("skips and logs a lesson that cannot be read", () => {
