@@ -8,8 +8,8 @@
  * shows the card with no "Warm me up".
  */
 import { router } from "expo-router";
-import { useMemo } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useMemo, useState } from "react";
+import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { useOptionalMacFetch } from "@/lib/connection-context";
 import { useMode } from "@/lib/flags-context";
@@ -35,6 +35,19 @@ interface Props {
 	chat: StepChat;
 }
 
+/** The keyboard leaves no room for the card and the transcript on a small phone. */
+function useKeyboardShown(): boolean {
+	const [shown, setShown] = useState(false);
+	useEffect(() => {
+		const subs = [
+			Keyboard.addListener("keyboardDidShow", () => setShown(true)),
+			Keyboard.addListener("keyboardDidHide", () => setShown(false)),
+		];
+		return () => subs.forEach((sub) => sub.remove());
+	}, []);
+	return shown;
+}
+
 export function WelcomeBackCard(props: Props) {
 	const { chatId, lesson, tree, chat } = props;
 	const { opening, close } = useOpening(chatId);
@@ -52,7 +65,8 @@ export function WelcomeBackCard(props: Props) {
 				: null,
 		[opening, lesson, tree, messages],
 	);
-	if (!card) return null;
+	const typing = useKeyboardShown();
+	if (!card || typing) return null;
 	return <CardBody {...props} card={card} onClose={() => close(card.lastAt)} />;
 }
 

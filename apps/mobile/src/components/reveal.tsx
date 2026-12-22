@@ -36,10 +36,13 @@ import {
 	type RevealGate,
 	type RevealKey,
 } from "@/lib/reveal-gate";
-import { Spinner } from "./ui";
+import { Spinner, usePalette } from "./ui";
 
 /** The fade of a block that was hidden. */
 const FADE_MS = 200;
+
+/** The row (its place in the record) that "Show in chat" highlights (slice L4). */
+export const SpotlightContext = createContext<number | null>(null);
 
 const GateContext = createContext<RevealGate | null>(null);
 
@@ -179,6 +182,8 @@ export function RevealSlot({
 	const [fade] = useState(() => new Animated.Value(1));
 	const wasHidden = useRef(false);
 	const reduceMotion = useReduceMotion();
+	const c = usePalette();
+	const spotlight = useContext(SpotlightContext) === order[0] ? { backgroundColor: c.hover } : null;
 
 	const group = useMemo<Group>(() => {
 		const push = () => {
@@ -246,7 +251,7 @@ export function RevealSlot({
 				</View>
 			) : null}
 			<Animated.View
-				style={shown ? { marginTop: space, opacity: fade } : styles.hidden}
+				style={shown ? [{ marginTop: space, opacity: fade }, spotlight] : styles.hidden}
 				pointerEvents={shown ? "auto" : "none"}
 				accessibilityElementsHidden={!shown}
 				importantForAccessibility={shown ? "auto" : "no-hide-descendants"}

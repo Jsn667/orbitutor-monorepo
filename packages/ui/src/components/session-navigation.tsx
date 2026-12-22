@@ -23,6 +23,22 @@ export function scrollSessionTarget(target: Range | HTMLElement, scope: HTMLElem
 	}
 }
 
+/** Scroll the open transcript to an element of it, and highlight it for 2 seconds. */
+export function revealMessageElement(message: HTMLElement, transcript: HTMLElement, scroll: SessionScrollContext | null): void {
+	scrollSessionTarget(message, transcript, scroll);
+	message.classList.add("lh-source-highlight");
+	window.setTimeout(() => message.classList.remove("lh-source-highlight"), 2_000);
+}
+
+/** Scroll the open transcript to a message and highlight it. False when the
+ *  transcript does not draw the message. */
+export function revealMessage(messageId: string, transcript: HTMLElement | null, scroll: SessionScrollContext | null): boolean {
+	const message = transcript?.ownerDocument.getElementById(messageAnchorId(messageId));
+	if (!transcript || !message || !transcript.contains(message)) return false;
+	revealMessageElement(message, transcript, scroll);
+	return true;
+}
+
 /** React owns message markup; this controller adds no messages or content.
  * Arrival on a full load is the browser's own hash scroll; this watcher owns
  * SPA arrivals (graph links) and later hash changes. The mount path polls on

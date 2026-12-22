@@ -53,9 +53,9 @@ import { StatsBar } from "#ui/components/stats-bar.tsx";
 import { useServerEvent, useServerResync } from "#ui/components/server-events.tsx";
 import {
 	isProviderKeyRefusal,
-	firstSourceTextParts,
+	messageAnchorParts,
 	cliContextWindowOf,
-	messageAnchorId,
+	partAnchorId,
 	sideEntryPoints,
 	sideSegmentId,
 	textPartMessageId,
@@ -65,7 +65,8 @@ import {
 	type LhMessage,
 	type ModelSlotName,
 } from "@orbitutor/core";
-import { PlanBlock, PlanPopup, latestTree } from "#ui/components/plan-block.tsx";
+import { PlanBlock, latestTree } from "#ui/components/plan-block.tsx";
+import { LessonPlan } from "#ui/components/lesson-plan.tsx";
 import { PlanMarginalia, planExists } from "#ui/components/plan-window.tsx";
 import { MermaidOverlay, SessionMermaidContext, type SessionImage } from "#ui/components/session-overlay.tsx";
 import { AbortTurnDialog, type AbortMode } from "#ui/components/abort-turn-dialog.tsx";
@@ -76,10 +77,10 @@ import { PluginQuestionDock } from "./plugin-question-dock";
 import { PluginQuestionPart } from "./plugin-question-part";
 import { pluginQuestionKeySuppressed, composingQuestionKey } from "./plugin-question-keys";
 import { capturePluginQuestionDismissal, confirmPluginQuestionDismissal, type PluginQuestionDismissalTarget } from "./plugin-question-dismissal";
-import { pendingPluginQuestionOf, pluginQuestionCallsOf } from "@orbitutor/core";
-import { pluginQuestionOccurrenceKey, type PluginQuestionSnapshot } from "@orbitutor/core";
+import { pendingPluginQuestionOf, pluginQuestionCallsOf, pluginQuestionOccurrenceKey, type PluginQuestionSnapshot } from "@orbitutor/core";
 import type { PluginQuestionDraft } from "@orbitutor/core/session-core";
 import { SessionFind } from "#ui/components/session-find.tsx";
+import { WelcomeBackCard } from "#ui/components/welcome-back-card.tsx";
 import { SessionMessageNavigation } from "#ui/components/session-navigation.tsx";
 import { SelectionToolbar } from "#ui/components/selection-toolbar.tsx";
 import { createCiteAction, type CitationEditTarget } from "#ui/components/citation-actions.ts";
@@ -91,9 +92,8 @@ import { useSideThread, type SideThreadOpenArgs } from "#ui/components/use-side-
 import { useRouter } from "next/navigation";
 import { PracticeDock } from "#ui/components/practice-dock.tsx";
 import { PluginProblemDock, type PluginProblemDockProps } from "./plugin-problem-dock";
-import { practiceProblemForCall } from "@orbitutor/core";
 import { PluginProblemSubmitted } from "./plugin-problem-submitted";
-import { readPluginProblemSubmission, pluginProblemById } from "@orbitutor/core";
+import { practiceProblemForCall, readPluginProblemSubmission, pluginProblemById } from "@orbitutor/core";
 import { ThinkingCard, ProblemCard, type PracticeThinkingData } from "#ui/components/practice-cards.tsx";
 import { GraphContextCard, type GraphContextData } from "#ui/components/graph-context-card.tsx";
 import { TopBar } from "#ui/components/top-bar.tsx";
@@ -353,7 +353,7 @@ export function Chat({
 	};
 	const textTarget = (): Extract<PluginSubmissionTarget, { type: "text" }> | undefined => surfaceTarget ? { type: "text", sessionId: chatId, sessionKind: kind === "practice" ? "practice" : "teaching", surfaceTarget, channels: ["content"] } : undefined;
 	const scrollContextRef = useRef<StickToBottomContext | null>(null);
-	const sourceTextParts = useMemo(() => firstSourceTextParts(messages), [messages]);
+	const anchorParts = useMemo(() => messageAnchorParts(messages), [messages]);
 	const newestTurnFrom = newestLearnerTurnFrom(messages);
 	const sideEntries = useMemo(() => sideEntryPoints(nativeMessages, messages), [nativeMessages, messages]);
 
@@ -1068,10 +1068,9 @@ export function Chat({
 	const citationActions = useMemo<CitationActions>(() => ({
 		editComment: (citation, source) => setCitationEdit({ citation, link: source.link, start: source.start, host: source.host, input: source.host.closest<HTMLElement>("[data-file-path-input]") ?? undefined }),
 		openSource: (citation) => {
-			const context = scrollContextRef.current;
 			revealCitationSource({
 				transcript: transcriptElementRef.current,
-				scroll: context ? { scrollRef: context.scrollRef, stopScroll: context.stopScroll } : null,
+				scroll: scrollContextRef.current,
 				citation,
 				currentChatId: chatId,
 				navigate: (href) => router.push(href),
@@ -1758,6 +1757,7 @@ export function Chat({
 				</TopBar>
 
 				<SessionFind scopeRef={sessionFindScopeRef} scrollContextRef={scrollContextRef} />
+				<WelcomeBackCard chatId={chatId} lesson={kind !== "practice"} tree={planTree} nativeMessages={nativeMessages} messages={messages} transcript={transcriptElement} scrollRef={scrollContextRef} />
 				<div ref={sessionFindScopeRef} className="relative flex min-h-0 flex-1">
 				<Conversation className="h-full min-w-0 flex-1" initial="instant" contextRef={scrollContextRef}>
 					<SessionMessageNavigation />
@@ -1893,7 +1893,7 @@ export function Chat({
 									<MessageContent className="w-full">
 											{m.parts.map((part, pi) => {
 												if (part.pluginProblem) return <ProblemCard key={pi} part={{ ...part, state: part.state ?? "input-available", toolCallId: part.toolCallId ?? "" }} />;
-												if (part.pluginQuestion) return <PluginQuestionPart key={pi} part={part} chatId={chatId} />;
+												if (part.pluginQuestion) return <div key={pi} id={partAnchorId(anchorParts, part)} className="lh-source-passage"><PluginQuestionPart part={part} chatId={chatId} /></div>;
 												const isLastPart = mi === messages.length - 1 && pi === m.parts.length - 1;
 												// The step boundary where teaching begins (round 8): when
 												// the teach flip happens in a LATER step, its PhaseDivider
@@ -1925,7 +1925,7 @@ export function Chat({
 												switch (part.type) {
 													case "text": {
 														const sourceId = textPartMessageId(part.id);
-														const anchor = sourceId && sourceTextParts.get(sourceId) === part.id ? messageAnchorId(sourceId) : undefined;
+														const anchor = partAnchorId(anchorParts, part);
 														return (
 															<div key={part.id || pi} id={anchor} data-source-message-id={sourceId ?? undefined} className="lh-source-passage">
 																<MessageResponse>{part.text}</MessageResponse>
@@ -1970,7 +1970,7 @@ export function Chat({
 														// transcript; answered ones render as graded records.
 														if (part.state === "output-available") {
 															return (
-																<AnsweredCard key={pi} answer={part.output as QuestionAnswerData} input={part.input} toolCallId={part.toolCallId} />
+																<div key={pi} id={partAnchorId(anchorParts, part)} className="lh-source-passage"><AnsweredCard answer={part.output as QuestionAnswerData} input={part.input} toolCallId={part.toolCallId} /></div>
 															);
 														}
 														return null;
@@ -2217,7 +2217,7 @@ export function Chat({
 						onClose={() => setFigureFocus(null)}
 					/>
 				)}
-				{planOpen && <PlanPopup messages={messages} chatId={chatId} onClose={() => setPlanOpen(false)} />}
+				<LessonPlan open={planOpen} messages={messages} nativeMessages={nativeMessages} chatId={chatId} transcript={transcriptElement} scrollRef={scrollContextRef} onClose={() => setPlanOpen(false)} />
 				<SelectionToolbar viewport={transcriptElement} actions={selectionActions} />
 				{citationEdit && (
 					<CitationCommentPopover

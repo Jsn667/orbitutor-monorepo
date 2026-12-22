@@ -189,7 +189,6 @@ export {
 	type RegionSplat,
 } from "@orbitutor/core/graph-canvas-geometry";
 export {
-	firstSourceTextParts,
 	messageIdFromHash,
 	propositionSessionHref,
 } from "@orbitutor/core/session-navigation";
@@ -302,3 +301,21 @@ export {
 	topicPracticeSteps,
 	type PracticeSource,
 } from "@orbitutor/core/practice-source";
+// Slice L4: "Show in chat" on the step card.
+export {
+	SHOW_IN_CHAT,
+	STEP_LESSON_DELETED,
+	STEP_NEAREST_MESSAGE,
+	STEP_NOT_IN_CHAT,
+	STEP_SCROLL_FAILED,
+	messageAnchorParts,
+	stepChatTarget,
+	type StepChatTarget,
+} from "@orbitutor/core/step-chat-target";
+// Slice L5: the welcome back card.
+export {
+	WARM_UP_MAX_PROBLEMS,
+	lastChatTarget,
+	welcomeBack,
+	type WelcomeBack,
+} from "@orbitutor/core/welcome-back";

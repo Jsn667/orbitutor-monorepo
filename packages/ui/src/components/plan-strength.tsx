@@ -20,6 +20,8 @@ export interface PlanStrength {
 	views: ReadonlyMap<string, PracticeStepView>;
 	/** A message for the learner when the data could not load. */
 	error: string | null;
+	/** The server says that the lesson does not exist anymore. */
+	deleted?: boolean;
 }
 
 const NONE: PlanStrength = { views: new Map(), error: null };
@@ -30,6 +32,7 @@ const LOAD_ERROR = "Step strength could not load.";
 export async function loadPlanStrength(fetchImpl: typeof fetch, chatId: string): Promise<PlanStrength> {
 	try {
 		const res = await fetchImpl(`/api/practice/steps?lesson=${encodeURIComponent(chatId)}`);
+		if (res.status === 404) return { views: new Map(), error: LOAD_ERROR, deleted: true };
 		const body = res.ok ? parsePracticeStepsResponse(await res.json()) : null;
 		if (!body) return { views: new Map(), error: LOAD_ERROR };
 		return { views: new Map(body.steps.map((step) => [step.stepId, step])), error: null };

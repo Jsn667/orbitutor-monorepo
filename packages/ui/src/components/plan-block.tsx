@@ -22,7 +22,7 @@ import { derivedNodeStatus, derivePlanStatuses } from "@orbitutor/core";
 import { Hint } from "#ui/components/ui/hint.tsx";
 import { useAppearance } from "#ui/components/settings/appearance.tsx";
 import { InteractionLayerOwner, useInteractionLayer } from "./interaction-layers";
-import { PlanPracticeBar, PlanStepLayer, usePlanPractice } from "#ui/components/plan-practice.tsx";
+import { PlanPracticeBar, PlanStepLayer, usePlanPractice, type StepChat } from "#ui/components/plan-practice.tsx";
 
 /**
  * PLAN BLOCKS — the plan lives in the chat (wave 4): persisted
@@ -590,7 +590,7 @@ const POPUP_PAD = GLOW_REACH;
  * territory. Surface 80% + blur (owner decision): the transcript ghosts
  * through while the focus owns the session area.
  */
-export function PlanPopup({ messages, chatId, onClose }: { messages: readonly PopupMessage[]; chatId?: string; onClose: () => void }) {
+export function PlanPopup({ messages, chatId, chat, onClose }: { messages: readonly PopupMessage[]; chatId?: string; chat?: StepChat; onClose: () => void }) {
 	const tree = useMemo(() => latestTree(messages), [messages]);
 	const statuses = useMemo(
 		() => (tree ? derivePlanStatuses(tree, messages as Parameters<typeof derivePlanStatuses>[1]) : null),
@@ -730,7 +730,7 @@ export function PlanPopup({ messages, chatId, onClose }: { messages: readonly Po
 			<div className="mb-2 flex items-center gap-2">
 				<span className="text-sm font-medium">The plan</span>
 				<span className="text-xs text-muted-foreground">live — statuses derive from your check outcomes</span>
-				<PlanPracticeBar practice={practice} />
+				<PlanPracticeBar practice={practice} chat={chat} />
 				<Hint label="Close" binding="escape" side="left">
 <button
 					type="button"

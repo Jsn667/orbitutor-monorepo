@@ -2,8 +2,8 @@
  * Slice L5 on the phone: the welcome back card (src/components/
  * welcome-back-card.tsx, docs/practice/PLAN.md 4.8) and its error states.
  */
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import { AppState, type AppStateStatus } from "react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { AppState, Keyboard, type AppStateStatus } from "react-native";
 
 import { WelcomeBackCard } from "@/components/welcome-back-card";
 import { MacFetchContext } from "@/lib/connection-context";
@@ -153,11 +153,28 @@ it("shows when the learner comes back to an app that stayed open", async () => {
 		await open(lesson(0));
 		expect(screen.queryByTestId("welcome-back")).toBeNull();
 		Date.now = () => realNow() + 3 * DAY;
-		const { act } = jest.requireActual<typeof import("@testing-library/react-native")>("@testing-library/react-native");
 		await act(async () => listeners.forEach((fn) => fn("active")));
 		expect(await screen.findByTestId("welcome-back")).toBeTruthy();
 	} finally {
 		Date.now = realNow;
+		spy.mockRestore();
+	}
+});
+
+it("makes room for the keyboard and comes back after it", async () => {
+	const heard = new Map<string, () => void>();
+	const spy = jest.spyOn(Keyboard, "addListener").mockImplementation((type, fn) => {
+		heard.set(type, fn as () => void);
+		return { remove: () => {} } as ReturnType<typeof Keyboard.addListener>;
+	});
+	try {
+		await open(lesson(3));
+		await screen.findByTestId("welcome-back");
+		await act(async () => heard.get("keyboardDidShow")!());
+		expect(screen.queryByTestId("welcome-back")).toBeNull();
+		await act(async () => heard.get("keyboardDidHide")!());
+		expect(screen.getByTestId("welcome-back")).toBeTruthy();
+	} finally {
 		spy.mockRestore();
 	}
 });

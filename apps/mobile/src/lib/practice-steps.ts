@@ -7,7 +7,7 @@
  */
 import { useEffect, useState } from "react";
 
-import { failure } from "./sessions";
+import { failure, SessionApiError } from "./sessions";
 import { parsePracticeStepsResponse, type PracticeStepView } from "./shared";
 import { describeError, UserFacingError, userMessage, type UserMessage } from "./user-error";
 
@@ -35,8 +35,20 @@ export interface StepStrength {
 	updatedAt: number | null;
 	/** Why the last read failed; null after a good read. */
 	error: UserMessage | null;
+	/** The computer says that the lesson does not exist anymore. */
+	deleted?: boolean;
 	/** Epoch ms of this read (good or not): the "now" of the due texts. */
 	checkedAt: number;
+}
+
+/** An older computer also answers 404, for the route. Only this text means
+ *  that the lesson is gone (packages/server/src/routes/practice/steps.ts). */
+function isLessonDeleted(error: unknown): boolean {
+	return (
+		error instanceof SessionApiError &&
+		error.status === 404 &&
+		error.message === "The lesson does not exist."
+	);
 }
 
 const lastKnown = new Map<
@@ -67,6 +79,7 @@ export async function loadStepStrength(
 			views: known?.views ?? new Map(),
 			updatedAt: known?.updatedAt ?? null,
 			error: describeError(error),
+			...(isLessonDeleted(error) ? { deleted: true } : {}),
 			checkedAt: now,
 		};
 	}
