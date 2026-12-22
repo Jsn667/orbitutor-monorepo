@@ -16,9 +16,19 @@
 // 300 characters of each side). For all other values they call the original
 // function, so nothing else changes.
 //
-// Limits: a node deeper than MAX_DEPTH, or in another kind of object (a Map,
-// a class instance), is not found. `partialDeepStrictEqual` with a node is
-// compared like `deepStrictEqual`. Thus this is only a second guard. The best
+// No side effects: a passing equal, strictEqual, notEqual or notStrictEqual
+// looks into nothing, and the search reads property descriptors, so it calls
+// no getter. The item-by-item compare next to a node reads a getter as
+// node:assert does.
+//
+// Limits:
+// - A node deeper than MAX_DEPTH, under a getter, or in another kind of
+//   object (a Map, a class instance) is not found.
+// - The checks for a node read `nodeType`, `nodeName`, `length` and `item`, so
+//   a getter or a Proxy with these names runs on a failing check.
+// - Next to a node, the compare ignores symbol keys and the prototype of a
+//   plain object, and `partialDeepStrictEqual` works like `deepStrictEqual`.
+// Thus this is only a second guard. The best
 // form in a test is a boolean, a text or a count:
 // `assert.ok(!host.querySelector(...))`, not `assert.equal(host.querySelector(...), null)`.
 import assert from "node:assert";
@@ -124,10 +134,12 @@ function sameDeep(a, b, originalDeep, depth = 0) {
 		return x.every(([key, da]) => {
 			const db = y.get(key);
 			if (!db) return false;
-			// A getter is never called: two accessors are equal when they are the same functions.
-			if (isAccessor(da) || isAccessor(db))
-				return isAccessor(da) && isAccessor(db) && da.get === db.get && da.set === db.set;
-			return sameDeep(da.value, db.value, originalDeep, depth + 1);
+			// The same accessor functions are equal without a call. Else read the
+			// values, as node:assert does (this compare runs only next to a DOM node).
+			if (isAccessor(da) && isAccessor(db) && da.get === db.get && da.set === db.set) return true;
+			const va = isAccessor(da) ? da.get?.call(a) : da.value;
+			const vb = isAccessor(db) ? db.get?.call(b) : db.value;
+			return sameDeep(va, vb, originalDeep, depth + 1);
 		});
 	}
 	try {
@@ -191,7 +203,9 @@ function guard(target, strict) {
 		const wrapped = function (...args) {
 			const [actual, expected, message] = args;
 			// equal and the like compare by identity (or loose ==): a pass needs no look into the values.
-			if (!deep && shallowPasses(name, negate, strict, actual, expected)) return;
+			// With fewer than 2 arguments, node:assert throws ERR_MISSING_ARGS.
+			if (!deep && args.length >= 2 && shallowPasses(name, negate, strict, actual, expected))
+				return;
 			if (!holdsDom(actual) && !holdsDom(expected)) {
 				try {
 					// The same arguments: Node refuses an explicit `undefined` message.

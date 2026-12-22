@@ -246,6 +246,31 @@ out([
 			assert.deepEqual(r, [0, 0, 0]);
 		});
 
+		it("compares two different getters next to an element by their values, as node:assert does", async () => {
+			const r = ok(
+				await run(`${counter}
+const passes = (f) => { try { f(); return true; } catch { return false; } };
+out([passes(() => a.deepStrictEqual({ el, h: spy() }, { el, h: spy() })), passes(() => a.deepStrictEqual({ el, h: spy() }, { el, h: { get content() { return [2]; }, id: 1 } }))]);`),
+			);
+			assert.deepEqual(r, [true, false]);
+		});
+
+		it("gives the same results as node:assert for plain values", async () => {
+			const body = `
+const a = (await import("node:assert/strict")).default;
+const loose = (await import("node:assert")).default;
+const result = (f) => { try { f(); return "pass"; } catch (e) { return e.code ?? e.name; } };
+const boxed = { valueOf: () => 1 };
+out([
+	result(() => a.equal(0, -0)), result(() => loose.equal(0, -0)), result(() => a.strictEqual(NaN, NaN)),
+	result(() => loose.notEqual(NaN, NaN)), result(() => a.equal(null, undefined)), result(() => loose.equal(null, undefined)),
+	result(() => loose.equal(boxed, 1)), result(() => loose.notEqual(boxed, 1)), result(() => a.equal(boxed, 1)),
+	result(() => loose.equal(undefined)), result(() => loose.notEqual(1)), result(() => a.strictEqual()), result(() => a.notStrictEqual(1)),
+	result(() => loose.equal(1, "1")), result(() => loose.equal(1n, 1)), result(() => a.deepEqual([, 1], [undefined, 1])),
+]);`;
+			assert.deepEqual(ok(await run(body)), ok(await run(body, { guard: false })));
+		});
+
 		it("keeps the loose rule of equal and notEqual for plain values", async () => {
 			const r = ok(
 				await run(`
