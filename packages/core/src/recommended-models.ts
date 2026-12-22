@@ -59,3 +59,16 @@ export function resolveRecommendedSlots(
 	}
 	return out;
 }
+
+/** The recommended slots of the first provider in the catalog whose
+ *  recommendation resolves (the catalog lists only connected providers).
+ *  The onboarding wizard prefills its model pickers with them (slice L7). */
+export function firstRecommendedSlots(
+	models: readonly ModelCatalogEntry[],
+): Record<ModelSlotName, ModelCatalogEntry> | undefined {
+	for (const provider of new Set(models.map((m) => m.provider))) {
+		const picks = resolveRecommendedSlots(provider, models);
+		if (picks) return picks;
+	}
+	return undefined;
+}

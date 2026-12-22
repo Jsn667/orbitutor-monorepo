@@ -50,6 +50,7 @@ import type { ModelsSettings } from "@orbitutor/core";
 import { MENU_CLOSE_EVENT, MENU_OPEN_EVENT } from "#ui/components/menu-shell.tsx";
 import { notifySettingsSaved } from "#ui/components/settings-signal.ts";
 import { KeysSection } from "./keys-section.tsx";
+import { RunSetupAgain } from "#ui/components/onboarding/run-setup-again.tsx";
 import { Hint } from "#ui/components/ui/hint.tsx";
 import { AppearanceSection, GraphSection } from "./appearance-section.tsx";
 import { KeyboardSection } from "./keyboard-section.tsx";
@@ -413,6 +414,7 @@ export function SettingsDialogBody({
 			{/* Header — the app's quiet CMU title language. */}
 			<header className="flex h-15 shrink-0 items-center gap-3 border-b border-border px-5">
 				<h2 className="font-title text-2xl tracking-tight">Settings</h2>
+				<RunSetupAgain onClose={onClose} />
 				<Hint
 						// Esc closes through the shared interaction owner.
 						label="Close"
@@ -423,7 +425,7 @@ export function SettingsDialogBody({
 					type="button"
 					aria-label="Close settings"
 					data-testid="settings-close"
-					className="ml-auto size-7 rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+					className="size-7 rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 					onClick={onClose}
 				>
 					<svg
@@ -440,8 +442,7 @@ export function SettingsDialogBody({
 			</header>
 
 			<div className="flex min-h-0 flex-1">
-				{/* Left nav — mono labels and theme-inherited decorative icons,
-					    active = bg-accent. */}
+				{/* Left nav: mono labels, theme-inherited decorative icons, active = bg-accent. */}
 				<nav
 					aria-label="Settings sections"
 					data-testid="settings-nav"
@@ -469,12 +470,10 @@ export function SettingsDialogBody({
 					))}
 				</nav>
 
-				{/* Content column — one section at a time, this scrolls — and
-				    LOCKS while any MenuShell is open (owner ruling: no
-				    scrolling with a dropdown down; MenuShell announces
-				    open/close, the count keeps overlap honest). The lock
-				    intercepts wheel/touch instead of hiding the scrollbar —
-				    nothing may shift when the lock engages. */}
+				{/* Content column: one section at a time; it scrolls, and LOCKS while any
+				    MenuShell is open (owner ruling: no scrolling with a dropdown down;
+				    MenuShell announces open/close, the count keeps overlap honest). The
+				    lock intercepts wheel/touch, so nothing shifts when it engages. */}
 				<div
 					ref={contentRef}
 					className="min-w-0 flex-1 overflow-y-auto"

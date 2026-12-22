@@ -24,8 +24,7 @@ import { useAppearance } from "#ui/components/settings/appearance.tsx";
 import { SourceDragRow } from "#ui/components/source-folder-tree.tsx";
 import { OverlayScrollArea } from "#ui/components/overlay-scroll.tsx";
 import { useServerEvent, useServerResync } from "#ui/components/server-events.tsx";
-import type { ChatListItem } from "@orbitutor/core";
-import { kbdEventForAction } from "@orbitutor/core";
+import { kbdEventForAction, type ChatListItem } from "@orbitutor/core";
 import { notifySettingsSaved } from "#ui/components/settings-signal.ts";
 import { PluginWidgets } from "#ui/components/plugins.tsx";
 import { PluginSidebarActions } from "#ui/components/plugin-chrome.tsx";
@@ -33,6 +32,7 @@ import { HostContentRootContext, HostRouteLifetimeProvider } from "#ui/component
 import { isInteractionScopeEligible } from "#ui/components/plugin-input-focus.ts";
 import { InteractionLayersProvider, useInteractionLayers, useOptionalInteractionLayers } from "#ui/components/interaction-layers.tsx";
 import { StartupMessage, type StartupMessageOffer } from "#ui/components/startup-message.tsx";
+import { AppOnboarding } from "#ui/components/onboarding/onboarding-wizard.tsx";
 import { useAppFacts, useAppSlots } from "#ui/providers.tsx";
 
 /**
@@ -1249,7 +1249,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 				    matters for the events it dispatches, never for DOM priority. */}
 				<KeyboardShortcuts />
 				<PluginWidgets />
-				<StartupMessage />
+				<StartupMessage /><AppOnboarding />
 			</SettingsDialogProvider></InteractionLayersProvider>
 		</HostContentRootContext.Provider>
 		</HostRouteLifetimeProvider>

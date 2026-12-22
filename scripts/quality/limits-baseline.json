@@ -20,7 +20,7 @@
 		"packages/core/src/plugin-questions.ts": 513,
 		"packages/core/src/question-core.ts": 907,
 		"packages/core/src/session-core.ts": 1290,
-		"packages/core/src/settings.ts": 951,
+		"packages/core/src/settings.ts": 954,
 		"packages/core/src/side-chat.ts": 620,
 		"packages/core/src/view.ts": 533,
 		"packages/server/plugins/flashcards/src/backend.cjs": 571,
@@ -31,7 +31,7 @@
 		"packages/server/src/server/chat-handler.ts": 1016,
 		"packages/server/src/server/jobs.ts": 819,
 		"packages/server/src/server/plugin-host.ts": 633,
-		"packages/server/src/server/settings-body.ts": 526,
+		"packages/server/src/server/settings-body.ts": 528,
 		"packages/ui/src/components/activity-dock.tsx": 541,
 		"packages/ui/src/components/chain-table.tsx": 781,
 		"packages/ui/src/components/chat.tsx": 3067,
@@ -45,8 +45,8 @@
 		"packages/ui/src/components/settings/agent-section.tsx": 1005,
 		"packages/ui/src/components/settings/appearance-section.tsx": 603,
 		"packages/ui/src/components/settings/keys-section.tsx": 1061,
-		"packages/ui/src/components/settings/settings-dialog.tsx": 596,
-		"packages/ui/src/components/setup-dialog.tsx": 612,
+		"packages/ui/src/components/settings/settings-dialog.tsx": 595,
+		"packages/ui/src/components/setup-dialog.tsx": 551,
 		"packages/ui/src/components/sidebar.tsx": 1258
 	},
 	"complexity": {

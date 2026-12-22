@@ -5,7 +5,7 @@
  * discipline, same as the per-chat and defaults routes); sections are
  * independent, so partial writes can never clobber each other.
  *
- *   section ∈ general | chat | agent | appearance | graph | compaction | models | dictation
+ *   section ∈ general | chat | agent | appearance | graph | compaction | models | dictation | claudeCode | onboarding
  *   Body: the complete desired section object. Parse + validate strictly
  *   (server/settings-body.ts): a bad shape/type is a 400 carrying the
  *   supported list where one exists. The chat and models sections
@@ -53,7 +53,8 @@ type AnySectionParser = (body: unknown) => SettingsBodyResult<unknown>;
 
 export async function PUT(request: Request, ctx: { params: Promise<{ section: string }> }) {
 	const { section } = await ctx.params;
-	const parser = (SETTINGS_SECTIONS as Record<string, AnySectionParser>)[section];
+	// Own keys only: "constructor" or "__proto__" must not reach a prototype function.
+	const parser = Object.hasOwn(SETTINGS_SECTIONS, section) ? (SETTINGS_SECTIONS as Record<string, AnySectionParser>)[section] : undefined;
 	if (!parser) {
 		return Response.json(
 			{ error: `unknown settings section "${section}"`, supported: Object.keys(SETTINGS_SECTIONS) },
