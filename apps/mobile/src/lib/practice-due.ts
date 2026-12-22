@@ -1,0 +1,109 @@
+/**
+ * Slice L3 (docs/practice/PLAN.md 4.6): the due steps of all lessons, from
+ * the computer (`GET /api/practice/due` through the gateway). The phone keeps
+ * the last known list in memory, the same as the strength rings. The list
+ * belongs to one pairing: after a new pairing, the old computer's list never
+ * shows.
+ */
+import { useFocusEffect } from "expo-router";
+import { useCallback, useRef, useState } from "react";
+
+import { useConnection, useMacFetch } from "./connection-context";
+import { useServerEvent } from "./server-events-context";
+import { failure } from "./sessions";
+import { dueToday, parsePracticeDueResponse, type DueStepView } from "./shared";
+import { describeError, UserFacingError, userMessage, type UserMessage } from "./user-error";
+
+export const DUE_UPDATE_NEEDED = userMessage(
+	"Update OrbiTutor on your computer to see your due practice.",
+);
+export const DUE_BODY_NOT_VALID = userMessage(
+	"The computer sent due practice that the phone cannot read. Update OrbiTutor on the computer.",
+);
+
+/** The due list of the computer. Throws a UserFacingError or a SessionApiError. */
+export async function readPracticeDue(fetchImpl: typeof fetch): Promise<DueStepView[]> {
+	const res = await fetchImpl("/api/practice/due");
+	// An older computer has no such route on its allow list (403) or at all (404).
+	if (res.status === 403 || res.status === 404) throw new UserFacingError(DUE_UPDATE_NEEDED);
+	if (!res.ok) throw await failure(res);
+	const body = parsePracticeDueResponse(await res.json().catch(() => null));
+	if (!body) throw new UserFacingError(DUE_BODY_NOT_VALID);
+	return body.steps;
+}
+
+interface KnownDue {
+	/** The pairing that gave the list. */
+	pairing: string;
+	steps: DueStepView[];
+	updatedAt: number;
+}
+
+let lastKnown: KnownDue | null = null;
+
+/** Forget the last known list (tests). */
+export function clearLastKnownDue(): void {
+	lastKnown = null;
+}
+
+export interface DuePractice {
+	/** The steps that are due on the phone's day (the last known list after a failure). */
+	steps: DueStepView[];
+	/** Epoch ms of the read that gave `steps`; null when nothing is known. */
+	updatedAt: number | null;
+	/** Why the last read failed; null after a good read. */
+	error: UserMessage | null;
+	/** True when the phone cannot reach the computer. */
+	offline: boolean;
+	/** True when the phone can ask the computer for a practice now. */
+	canPractice: boolean;
+	/** The "now" of the list and its texts. */
+	now: number;
+	/** Read again (pull to refresh, Try again). */
+	refresh: () => void;
+}
+
+/** Reads the list when the tab gets focus, when the computer connects, after
+ *  each turn and when the session list changes. Lessons that run on the
+ *  phone: no read and no list (solo mode is out of scope). */
+export function useDuePractice(): DuePractice {
+	const macFetch = useMacFetch();
+	const { state } = useConnection();
+	const pairing = "connection" in state ? state.connection.token : null;
+	const connected = state.status === "connected";
+	const [error, setError] = useState<UserMessage | null>(null);
+	const [now, setNow] = useState(() => Date.now());
+	const latest = useRef(0);
+	const refresh = useCallback(() => {
+		setNow(Date.now());
+		if (!connected || pairing === null) return;
+		const request = ++latest.current;
+		readPracticeDue(macFetch).then(
+			(steps) => {
+				if (request !== latest.current) return;
+				const updatedAt = Date.now();
+				lastKnown = { pairing, steps, updatedAt };
+				setNow(updatedAt);
+				setError(null);
+			},
+			(e: unknown) => {
+				if (request !== latest.current) return;
+				setNow(Date.now());
+				setError(describeError(e));
+			},
+		);
+	}, [connected, pairing, macFetch]);
+	useFocusEffect(refresh);
+	useServerEvent("turn-settled", refresh);
+	useServerEvent("chats-changed", refresh);
+	const known = lastKnown !== null && lastKnown.pairing === pairing ? lastKnown : null;
+	return {
+		steps: known ? dueToday(known.steps, now) : [],
+		updatedAt: known?.updatedAt ?? null,
+		error: connected ? error : null,
+		offline: state.status === "unreachable",
+		canPractice: connected,
+		now,
+		refresh,
+	};
+}

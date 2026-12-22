@@ -1,12 +1,13 @@
 /**
- * The Practice tab (issue 20, slice C): the study card (slice L6), the
- * "Continue practice" card, then the practice sessions by time (Today, This
- * week, Earlier) with the problem count on each row. The desktop keeps
- * practice sessions out of the folders.
+ * The Practice tab (issue 20, slice C): the "Due" section (slice L3), the
+ * study card (slice L6), the "Continue practice" card, then the practice
+ * sessions by time (Today, This week, Earlier) with the problem count on
+ * each row. The desktop keeps practice sessions out of the folders.
  */
 import { useMemo } from "react";
 import { RefreshControl, StyleSheet, Text, View } from "react-native";
 
+import { DueCard } from "@/components/due-card";
 import { kindOf, useSessionList } from "@/components/session-list";
 import { ContinueCardFrame, ShelfSectionView } from "@/components/shelf";
 import { SPACE } from "@/components/spacing";
@@ -15,6 +16,7 @@ import { TabScreen } from "@/components/tab-screen";
 import { ErrorBanner, FONT, TYPE, usePalette } from "@/components/ui";
 import { useConnection } from "@/lib/connection-context";
 import { isReady } from "@/lib/connection-monitor";
+import { useDuePractice } from "@/lib/practice-due";
 import {
 	practiceBadge,
 	practiceGroups,
@@ -43,6 +45,7 @@ export default function PracticeTab() {
 	const c = usePalette();
 	const connected = isReady(state);
 	const list = useSessionList(connected);
+	const due = useDuePractice();
 	const study = useStudySummary(connected);
 	const chats = useMemo(
 		() => (list.chats === null ? null : list.chats.filter((chat) => kindOf(chat) === "practice")),
@@ -65,6 +68,7 @@ export default function PracticeTab() {
 					refreshing={list.busy && list.chats !== null}
 					onRefresh={() => {
 						list.refresh();
+						due.refresh();
 						study.refresh();
 					}}
 					tintColor={c.muted}
@@ -72,6 +76,7 @@ export default function PracticeTab() {
 			}
 		>
 			{list.error ? <ErrorBanner testID="sessions-error" text={list.error} /> : null}
+			<DueCard due={due} />
 			<StudyCard study={study} />
 			{chats === null ? (
 				note(connected ? "Loading…" : "Connect to the computer to see your sessions.")

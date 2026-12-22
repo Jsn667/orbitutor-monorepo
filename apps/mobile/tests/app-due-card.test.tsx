@@ -1,0 +1,129 @@
+/**
+ * Slice L3: the "Due" section at the top of the Practice tab. It lists the
+ * due steps of all lessons, makes the practice only on a tap, and has clear
+ * messages for its error states (docs/practice/PLAN.md 6).
+ */
+
+import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
+import path from "node:path";
+
+import { clearLastKnownDue } from "@/lib/practice-due";
+import { FakeMac, pairedConnection } from "./helpers/fake-mac";
+import { inTab } from "./helpers/tabs";
+
+const mockKeychain = new Map<string, string>();
+jest.mock("expo-secure-store", () => ({
+	AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY: 0,
+	WHEN_UNLOCKED_THIS_DEVICE_ONLY: 6,
+	getItemAsync: async (key: string) => mockKeychain.get(key) ?? null,
+	setItemAsync: async (key: string, value: string) => void mockKeychain.set(key, value),
+	deleteItemAsync: async (key: string) => void mockKeychain.delete(key),
+}));
+jest.mock("expo-device", () => ({ deviceName: "Test iPhone" }));
+jest.mock("@/lib/native-pinned-fetch", () => ({
+	nativePinnedFetch: () => {
+		const f = globalThis.fetch as typeof fetch;
+		return (url: string, init: RequestInit) => f(url, init);
+	},
+}));
+jest.mock("expo-camera", () => ({
+	CameraView: () => null,
+	useCameraPermissions: () => [{ granted: false }, async () => ({ granted: false })],
+}));
+
+const APP = path.resolve(__dirname, "../src/app");
+jest.setTimeout(20_000);
+const DAY = 24 * 60 * 60 * 1000;
+
+const step = (stepId: string, days: number, over: Record<string, unknown> = {}) => ({
+	lessonChatId: "lesson-1",
+	lessonTitle: "Fourier series",
+	stepId,
+	stepTitle: `Step ${stepId}`,
+	level: "weak",
+	dueAt: new Date(Date.now() + days * DAY).toISOString(),
+	sessions: 1,
+	...over,
+});
+
+let mac: FakeMac;
+let offline: boolean;
+/** "METHOD path" of each request that reached the computer. */
+let requests: string[];
+beforeEach(() => {
+	clearLastKnownDue();
+	mockKeychain.clear();
+	mockKeychain.set("lh.connection.v1", pairedConnection());
+	mac = new FakeMac();
+	offline = false;
+	requests = [];
+	globalThis.fetch = jest.fn(async (url: string, init?: RequestInit) => {
+		if (offline) throw new TypeError("Network request failed");
+		requests.push(`${init?.method ?? "GET"} ${new URL(url).pathname}`);
+		return mac.handle(url, init);
+	}) as unknown as typeof fetch;
+});
+
+async function openTab() {
+	await renderRouter(APP, { initialUrl: "/practice" });
+	return inTab("practice");
+}
+
+it("lists the steps that are due today above the study days, and makes no practice before a tap", async () => {
+	mac.practiceDue = [step("a", -2), step("b", 0), step("c", 1)];
+	const tab = await openTab();
+	expect(await tab.findByTestId("due-step-a")).toBeTruthy();
+	expect(tab.getByTestId("due-text-a")).toHaveTextContent("Weak · Overdue by 2 days");
+	expect(tab.getByTestId("due-text-b")).toHaveTextContent("Weak · Due today");
+	expect(tab.queryByTestId("due-step-c")).toBeNull();
+	expect(await tab.findByTestId("study-card")).toBeTruthy();
+	const tree = JSON.stringify(screen.toJSON());
+	expect(tree.indexOf('"due-card"')).toBeLessThan(tree.indexOf('"study-card"'));
+	expect(requests).not.toContain("POST /api/chats");
+});
+
+it("shows no section when no step is due", async () => {
+	mac.practiceDue = [step("c", 1)];
+	const tab = await openTab();
+	expect(await tab.findByTestId("study-card")).toBeTruthy();
+	await waitFor(() => expect(requests).toContain("GET /api/practice/due"));
+	expect(tab.queryByTestId("due-card")).toBeNull();
+});
+
+it("shows 5 steps first, and all of them on a tap", async () => {
+	mac.practiceDue = ["a", "b", "c", "d", "e", "f"].map((id, i) => step(id, i - 9));
+	const tab = await openTab();
+	expect(await tab.findByTestId("due-step-e")).toBeTruthy();
+	expect(tab.queryByTestId("due-step-f")).toBeNull();
+	await fireEvent.press(tab.getByTestId("due-more"));
+	expect(tab.getByTestId("due-step-f")).toBeTruthy();
+	expect(tab.getByTestId("due-more")).toHaveTextContent("Show fewer");
+});
+
+it("asks for an update when the computer has no due list (error state: older computer)", async () => {
+	mac.practiceDue = { status: 403, body: { error: "Not allowed" } };
+	const tab = await openTab();
+	expect(await tab.findByTestId("due-error")).toHaveTextContent(
+		"Update OrbiTutor on your computer to see your due practice.",
+	);
+});
+
+it("shows a clear message for a server error, and Try again reads the list", async () => {
+	mac.practiceDue = { status: 500, body: { error: "The practice data could not be read." } };
+	const tab = await openTab();
+	expect(await tab.findByTestId("due-error")).toHaveTextContent(
+		"The computer could not read the practice data. Try again later.",
+	);
+	mac.practiceDue = [step("a", -2)];
+	await fireEvent.press(tab.getByTestId("due-retry"));
+	expect(await tab.findByTestId("due-step-a")).toBeTruthy();
+	expect(tab.queryByTestId("due-error")).toBeNull();
+});
+
+it("shows a clear message for a body that is not valid", async () => {
+	mac.practiceDue = { status: 200, body: { steps: "x" } };
+	const tab = await openTab();
+	expect(await tab.findByTestId("due-error")).toHaveTextContent(
+		"The computer sent due practice that the phone cannot read. Update OrbiTutor on the computer.",
+	);
+});
