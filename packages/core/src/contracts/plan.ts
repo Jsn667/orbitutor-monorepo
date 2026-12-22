@@ -130,12 +130,21 @@ import type { LhMessage } from "../native-messages.ts";
 import { posedPluginQuestionOfPart } from "../tool-parts.ts";
 import { readPluginQuestionMessageAnnotation } from "../plugin-questions.ts";
 
-/** The same derivation over the NATIVE record: quiz CALLS only (any state —
- *  a dangling call still moves position; results feed nothing). */
-export function derivePlanStatusesLh(tree: PlanTree, messages: readonly LhMessage[]): DerivedPlanStatuses {
+/** One stay on a step: the step and the index of the message that holds
+ *  its first tagged call. Consecutive calls on one step are one stay. */
+export interface PlanRun {
+	nodeId: string;
+	messageIndex: number;
+}
+
+/** The stays of the NATIVE record in order: quiz CALLS only (any state —
+ *  a dangling call still moves position; results feed nothing). The plan
+ *  statuses and the practice step completions (practice-ledger.ts) both
+ *  read it. */
+export function planRunsLh(tree: PlanTree, messages: readonly LhMessage[]): PlanRun[] {
 	const ids = new Set(tree.nodes.map((n) => n.id));
-	const runs: string[] = [];
-	for (const m of messages) {
+	const runs: PlanRun[] = [];
+	for (const [messageIndex, m] of messages.entries()) {
 		if ((m as { role?: string }).role !== "assistant") continue;
 		const content = (m as { content?: unknown }).content;
 		if (!Array.isArray(content)) continue;
@@ -146,9 +155,15 @@ export function derivePlanStatusesLh(tree: PlanTree, messages: readonly LhMessag
 			const input = annotation.status === "posed" ? annotation.snapshot.input : block.arguments;
 			const nodeId = (input as { nodeId?: unknown } | undefined)?.nodeId;
 			if (typeof nodeId !== "string" || !ids.has(nodeId)) continue;
-			if (runs.at(-1) !== nodeId) runs.push(nodeId);
+			if (runs.at(-1)?.nodeId !== nodeId) runs.push({ nodeId, messageIndex });
 		}
 	}
+	return runs;
+}
+
+/** The same derivation over the NATIVE record (planRunsLh). */
+export function derivePlanStatusesLh(tree: PlanTree, messages: readonly LhMessage[]): DerivedPlanStatuses {
+	const runs = planRunsLh(tree, messages).map((run) => run.nodeId);
 	const current = runs.at(-1) ?? null;
 	const visited = new Set(runs.slice(0, -1));
 	return { current, visited };
