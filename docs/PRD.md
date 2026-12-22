@@ -8,11 +8,11 @@ Updated 2026-12-21, after the agent setup.
 
 ### Done
 
-| Branch (local, not pushed)     | What                                                                                                                |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| `feat/desktop-windows-pairing` | Pair an iPhone on Windows and Linux (ported from the old desktop fork, `def68242`). 159 related desktop tests pass. |
-| `chore/security-auditor`       | Threat model, `security-auditor` agent, read-only Bash hook (112 tests), ADR 0001 (who can read learner keys).      |
-| `chore/agent-setup`            | This PRD, the worktree, port and sandbox rules, the CI gate job, the quality checks and the project agents.         |
+| Branch (local, not pushed)             | What                                                                                                                |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `feat/desktop-windows-pairing` (local) | Pair an iPhone on Windows and Linux (ported from the old desktop fork, `def68242`). 159 related desktop tests pass. |
+| `feat/agent-setup` (pushed, no PR yet) | Threat model, `security-auditor` agent, read-only Bash hook (112 tests), ADR 0001 (who can read learner keys).      |
+| `chore/agent-setup`                    | This PRD, the worktree, port and sandbox rules, the CI gate job, the quality checks and the project agents.         |
 
 ### In progress: move from the two old repos into this monorepo
 
@@ -29,7 +29,7 @@ Design question for slices A to E4 (needs the owner's approval, `apps/desktop/AG
 
 ### Next
 
-1. The owner decides where the branches go: push access to this repo, or a fork. Nothing is pushed yet.
+1. Open a PR for `feat/agent-setup` (CI runs only on PRs and on `main`) and check the first CI run, mainly the bundle budget (issue Q3). The owner has push access; work goes on feature branches, never straight to `main`.
 2. Port the phone wording and ChatGPT sign-in.
 3. Get the solo engine design approved, then port slices A to E4.
 4. The one-time quality audit (`docs/ISSUES.md`, issue Q1).
