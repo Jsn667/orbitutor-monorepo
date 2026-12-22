@@ -41,3 +41,58 @@ Needs an owner of the repo.
 1. Make `CI passed` the one required status check for `main`. It fails when any CI job fails or is cancelled, and it passes when a path filter skips a job.
 2. Require a PR for each change to `main`.
 3. Done (2026-12-21): the first CI run (PR #34) measured the web bundle on Linux at 3,901.1 KB, under the 3,910 KB budget.
+
+## L. Learning features (spaced practice, streak, step card, onboarding)
+
+The design is `docs/practice/PLAN.md` (agreed with the owner 2026-12-21). The data decision is ADR 0003. Each slice is vertical: it changes the desktop, the web app and the phone together (owner decision), and it is one branch and one PR. Build them in this order. Before code, each slice lists its error states (PLAN.md section 6) and gives each one a message and a test. Pure logic in `packages/core` passes `npm run quality:mutate`.
+
+### L1. Step completion and the strength ring
+
+1. `packages/core`: FSRS (check that `ts-fsrs` bundles with Metro; else write the formulas), the grade map, the replay of the ledger, the 4 levels and the due text. Mutation tested.
+2. `packages/server`: the review ledger store (desktop file, interface for the web app), `completed` events at the end of a turn that moves past a step, and the one-time backfill for old lessons.
+3. `apps/web`: the `practice_reviews` table and migration.
+4. Route `GET /api/practice/steps?lesson=`, on the phone gateway allow list (run `security-auditor`).
+5. Desktop, web and phone: each complete step in the plan view shows its ring ("New", due tomorrow).
+6. Measure the replay time for 10,000 ledger lines (ADR 0003).
+
+Done when: a lesson that moves past a step shows the "New" ring on that step in all three apps, and old lessons show rings after the backfill.
+
+### L2. Step card and practice from a step
+
+1. The step card in the plan view (desktop, web) and as a sheet (phone): title, summary, ring, due text, session count, **Practice this step**.
+2. **Practice whole topic** on the plan view (at most 5 steps, most due first).
+3. `practiceSource` on `ChatRecord`, the step span and the step-to-proposition link in `packages/core`, and the optional `step` field on the `problem` tool.
+4. A concluded problem writes a `review` event (lowest grade for each step in the session).
+
+Done when: a practice from a step asks about that step, and its result changes the ring and the due date in all three apps.
+
+### L3. Due list
+
+1. Route `GET /api/practice/due` (gateway allow list, `security-auditor`).
+2. Desktop and web: a "Due practice" section on the home screen and a count in the sidebar. Phone: a "Due" section at the top of the Practice tab.
+3. A click opens the practice for that step (made when opened, no model call before).
+
+Done when: a step that is due today shows in all three apps, and it leaves the list after the practice.
+
+### L4. Show in chat
+
+**Show in chat** on the step card closes the plan view and scrolls the lesson to the first message of the step span (desktop, web and phone, with the phone's existing message param).
+
+### L5. Welcome back card
+
+The card at the top of a lesson after a gap of 2 or more days, with the last step, the next step, links and **Warm me up** (at most 3 problems on the last 1 to 3 steps). No model call for the card.
+
+### L6. Streak and study calendar
+
+1. `packages/core`: study days in a time zone, the run with 2 rest days each week, the month calendar and the counts. Mutation tested.
+2. Route `GET /api/study/summary?tz=` (gateway allow list, `security-auditor`).
+3. Desktop and web: on the home screen. Phone: at the top of the Practice tab.
+4. No notifications and no loss text.
+
+### L7. Onboarding wizard, desktop and web
+
+The full-screen wizard (PLAN.md 4.10) at the first start, with Skip and Back on each page, and "Run setup again" in Settings. It uses the existing settings components.
+
+### L8. Onboarding wizard, phone
+
+The phone wizard: welcome, pairing (the existing screen), dictation, first lesson. Check on the Simulator (SE and Pro Max).

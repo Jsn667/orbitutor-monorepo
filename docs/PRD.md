@@ -4,32 +4,32 @@
 
 This section is the source of truth for work done and work left in the monorepo. Update it at the end of each logical step. Keep it under 7000 characters. Each app keeps its own detailed history (for example `apps/mobile/docs/PRD.md`, which still describes the time before the monorepo).
 
-Updated 2026-12-21, after PR #35 (the port) was opened.
+Updated 2026-12-22, after PR #35 (the port) was merged and PR #36 (the learning features plan) was opened.
 
 ### Done
 
-| Branch                | What                                                                                                                |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `feat/port-old-repos` | Pair an iPhone on Windows and Linux (ported from the old desktop fork, `def68242`). 159 related desktop tests pass. |
-| PR #34 (merged)       | Threat model, `security-auditor` agent, read-only Bash hook (112 tests), ADR 0001 (who can read learner keys).      |
-| PR #34 (merged)       | This PRD, the worktree, port and sandbox rules, the CI gate job, the quality checks and the project agents.         |
+| Branch          | What                                                                                                                                                             |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PR #35 (merged) | The whole port of the two old repos (merge `629a42da`). CI 21/21. Simulator: a paired lesson passes on iPhone 17 (x86_64); solo mode not run (needs a real key). |
+| PR #34 (merged) | Threat model, `security-auditor` agent, read-only Bash hook (112 tests), ADR 0001 (who can read learner keys).                                                   |
+| PR #34 (merged) | This PRD, the worktree, port and sandbox rules, the CI gate job, the quality checks and the project agents.                                                      |
 
-### In progress: move from the two old repos into this monorepo
+### Done: move from the two old repos into this monorepo
 
 Owner goal (2026-12-21): this monorepo replaces `cnovelles/orbitutor` (desktop fork) and `cnovelles/orbitutor-mobile` (phone). Port every own change, then do all work here. The histories share no commits, so each change is ported by patch with the paths remapped.
 
 Inventory (checked 2026-12-21 against both old repos and their PRs):
 
-| Change                                                                    | State                                                                                                  |
-| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Desktop: Windows and Linux pairing (`def68242`, old PR #21)               | Ported on `feat/port-old-repos`. The desktop has no other own commit after the split point `88699b3a`. |
-| Phone: "computer", not "Mac" (old PR #47)                                 | Ported.                                                                                                |
-| Phone: ChatGPT sign-in, 3 commits (old PR #48)                            | Ported. Its decision is D-024 here.                                                                    |
-| Phone: README (old PR #53)                                                | Ported, with the monorepo setup.                                                                       |
-| Phone: solo slices A to E4 (old PRs #49 to #52, #54)                      | Ported. The engine now builds from `packages/server` and `packages/core` (ADR 0002).                   |
-| Phone: slice F plan and the keys decision (`feat/12-f-assistants`, no PR) | Ported. The keys decision is D-028, limited by ADR 0001.                                               |
-| Phone: `perf/24-d-sliding-window`                                         | Not ported: the owner decided not to merge the custom scroll window.                                   |
-| Upstream LearnHarness branches in the desktop clone                       | Not ours. Upstream syncs are paused.                                                                   |
+| Change                                                                    | State                                                                                  |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Desktop: Windows and Linux pairing (`def68242`, old PR #21)               | Ported (PR #35). The desktop has no other own commit after the split point `88699b3a`. |
+| Phone: "computer", not "Mac" (old PR #47)                                 | Ported.                                                                                |
+| Phone: ChatGPT sign-in, 3 commits (old PR #48)                            | Ported. Its decision is D-024 here.                                                    |
+| Phone: README (old PR #53)                                                | Ported, with the monorepo setup.                                                       |
+| Phone: solo slices A to E4 (old PRs #49 to #52, #54)                      | Ported. The engine now builds from `packages/server` and `packages/core` (ADR 0002).   |
+| Phone: slice F plan and the keys decision (`feat/12-f-assistants`, no PR) | Ported. The keys decision is D-028, limited by ADR 0001.                               |
+| Phone: `perf/24-d-sliding-window`                                         | Not ported: the owner decided not to merge the custom scroll window.                   |
+| Upstream LearnHarness branches in the desktop clone                       | Not ours. Upstream syncs are paused.                                                   |
 
 The solo engine design is decided: ADR 0002 (owner, 2026-12-21).
 
@@ -37,9 +37,9 @@ After the port: close the old PRs with a link to the monorepo PR, archive the tw
 
 ### Next
 
-1. PR #35 (`feat/port-old-repos`, the whole port): read its CI result and fix any failure. Then run one lesson on the phone in the iOS Simulator with the monorepo build. Merge only with the owner's yes (merge commit, author email `278555343+cnovelles@users.noreply.github.com`). The owner has push access; work goes on feature branches, never straight to `main`.
+1. Learning features (owner's main priority): issues L1 to L8 in `docs/ISSUES.md`, design `docs/practice/PLAN.md`, ADR 0003. Start with L1 (step completion and the ring) and L6 (streak), in parallel, each on its own branch from `main`.
 2. Slice F (the assistants on the phone) and slice D (two-way sync) are the next phone work, in `apps/mobile/docs/ISSUES.md`. Never release the solo version without two-way sync.
-3. Close and archive the old repos (owner's yes first).
+3. Close the old PRs (`cnovelles/orbitutor` #21, `cnovelles/orbitutor-mobile` #47 to #54) and archive the two old repos (owner's yes first).
 4. The one-time quality audit (`docs/ISSUES.md`, issue Q1).
 5. Evals for the agent setup (issue Q2): waits for the owner's cost limit.
 6. The required check and branch protection (issue Q3): needs a repo owner.
@@ -55,12 +55,14 @@ After the port: close the old PRs with a link to the monorepo PR, archive the tw
 - 2026-12-21: decisions that cross apps go in `docs/adr/`.
 - 2026-12-21: ADR 0002. The ChatGPT stream is shared in `packages/server`; each app gives it a bridge.
 - 2026-12-21: this monorepo replaces the two old repos. Work goes on feature branches with a PR.
+- 2026-12-21: ADR 0003. Spaced practice per plan step with FSRS and a review ledger, in all three apps.
 
 ### Known risks
 
 - The read-only hook is a hand-written shell parser. Four review rounds found bypasses. The operating-system sandbox or a container must be the main guard (`AGENTS.md`, "Agents").
 - No branch protection on `main` is visible to the owner's account. The new `CI passed` job is ready to be the one required check (issue Q3).
 - `npm run quality:mutate` runs StrykerJS in place. A crash can leave a mutant in a source file; the script warns, and `git status` shows it.
+- Solo mode was not checked on the Simulator after the port: it needs a ChatGPT sign-in or a real key, and it has no fake provider.
 - Phone build 52 on TestFlight expires before 2027-03-03. Uploads from April 2027 need Xcode 27, which needs Apple silicon; the owner's Mac is Intel.
 
 ## Context
@@ -72,3 +74,7 @@ OrbiTutor is a tutor app for learners. The desktop app (Electron and Next.js), t
 - Goal: one repo where a change to the shared core is tested against every app that uses it.
 - Goal: the learner's keys and data stay safe (`.claude/claude-security-guidance.md`, ADR 0001).
 - Non-goal: upstream LearnHarness syncs (paused since 2026-12-07).
+
+## Learning features
+
+The owner's priorities, highest first: spaced practice from lessons, a calm streak, a step click that shows the step in the chat, and an onboarding wizard. All three apps get each feature in the same slice. The design is `docs/practice/PLAN.md`, the data decision is ADR 0003, and the slices are issues L1 to L8 in `docs/ISSUES.md`.
