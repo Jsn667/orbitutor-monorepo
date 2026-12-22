@@ -4,7 +4,7 @@
 
 This section is the source of truth for work done and work left in the monorepo. Update it at the end of each logical step. Keep it under 7000 characters. Each app keeps its own detailed history (for example `apps/mobile/docs/PRD.md`, which still describes the time before the monorepo).
 
-Updated 2026-12-21, after the first port branch.
+Updated 2026-12-21, after the port of all old-repo changes.
 
 ### Done
 
@@ -20,25 +20,25 @@ Owner goal (2026-12-21): this monorepo replaces `cnovelles/orbitutor` (desktop f
 
 Inventory (checked 2026-12-21 against both old repos and their PRs):
 
-| Change                                                                    | State                                                                                                                           |
-| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Desktop: Windows and Linux pairing (`def68242`, old PR #21)               | Ported on `feat/port-old-repos`. The desktop has no other own commit after the split point `88699b3a`.                          |
-| Phone: "computer", not "Mac" (old PR #47)                                 | Ported.                                                                                                                         |
-| Phone: ChatGPT sign-in, 3 commits (old PR #48)                            | Ported. Its decision is D-024 here.                                                                                             |
-| Phone: README (old PR #53)                                                | Ported, with the monorepo setup.                                                                                                |
-| Phone: solo slices A to E4 (old PRs #49 to #52, #54)                      | Blocked by the design question below.                                                                                           |
-| Phone: slice F plan and the keys decision (`feat/12-f-assistants`, no PR) | Docs only. They depend on the solo slices' docs, so they come after them. The keys decision becomes D-028, limited by ADR 0001. |
-| Phone: `perf/24-d-sliding-window`                                         | Not ported: the owner decided not to merge the custom scroll window.                                                            |
-| Upstream LearnHarness branches in the desktop clone                       | Not ours. Upstream syncs are paused.                                                                                            |
+| Change                                                                    | State                                                                                                  |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Desktop: Windows and Linux pairing (`def68242`, old PR #21)               | Ported on `feat/port-old-repos`. The desktop has no other own commit after the split point `88699b3a`. |
+| Phone: "computer", not "Mac" (old PR #47)                                 | Ported.                                                                                                |
+| Phone: ChatGPT sign-in, 3 commits (old PR #48)                            | Ported. Its decision is D-024 here.                                                                    |
+| Phone: README (old PR #53)                                                | Ported, with the monorepo setup.                                                                       |
+| Phone: solo slices A to E4 (old PRs #49 to #52, #54)                      | Ported. The engine now builds from `packages/server` and `packages/core` (ADR 0002).                   |
+| Phone: slice F plan and the keys decision (`feat/12-f-assistants`, no PR) | Ported. The keys decision is D-028, limited by ADR 0001.                                               |
+| Phone: `perf/24-d-sliding-window`                                         | Not ported: the owner decided not to merge the custom scroll window.                                   |
+| Upstream LearnHarness branches in the desktop clone                       | Not ours. Upstream syncs are paused.                                                                   |
 
-Design question for slices A to E4 (needs the owner's approval, `apps/desktop/AGENTS.md`): the phone's lesson engine bundles the desktop's ChatGPT stream (`apps/desktop/src/agent/chatgpt-stream.ts`), and `apps/mobile` must not depend on `apps/desktop`. Proposal: move the stream into `packages/server` with its bridge passed in as a parameter, then point `apps/mobile/scripts/solo-engine/build.cjs` at `packages/server` and `packages/core`.
+The solo engine design is decided: ADR 0002 (owner, 2026-12-21).
 
 After the port: close the old PRs with a link to the monorepo PR, archive the two old repos (owner's yes first), and point the docs and memory at this repo.
 
 ### Next
 
 1. Open a PR for `feat/port-old-repos` and check CI. The owner has push access; work goes on feature branches, never straight to `main`.
-2. Get the solo engine design approved, then port slices A to E4, then slice F and the keys decision.
+2. Slice F (the assistants on the phone) and slice D (two-way sync) are the next phone work, in `apps/mobile/docs/ISSUES.md`. Never release the solo version without two-way sync.
 3. Close and archive the old repos (owner's yes first).
 4. The one-time quality audit (`docs/ISSUES.md`, issue Q1).
 5. Evals for the agent setup (issue Q2): waits for the owner's cost limit.
@@ -53,6 +53,7 @@ After the port: close the old PRs with a link to the monorepo PR, archive the tw
 - 2026-12-21: ADR 0001. Phone and desktop: nobody but the learner can read the keys. Web app: keys encrypted at rest, decrypted in memory for one request, described plainly to users.
 - 2026-12-21: a separate `security-auditor` agent for security-sensitive changes, with a read-only Bash hook.
 - 2026-12-21: decisions that cross apps go in `docs/adr/`.
+- 2026-12-21: ADR 0002. The ChatGPT stream is shared in `packages/server`; each app gives it a bridge.
 - 2026-12-21: this monorepo replaces the two old repos. Work goes on feature branches with a PR.
 
 ### Known risks
