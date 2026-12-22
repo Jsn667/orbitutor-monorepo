@@ -15,7 +15,12 @@
  *   of the graph (its viewBox), so the text stays sharp at each zoom.
  */
 import { useCallback, useId, useLayoutEffect, useMemo, useState } from "react";
-import { GestureDetector, usePanGesture, usePinchGesture } from "react-native-gesture-handler";
+import {
+	GestureDetector,
+	usePanGesture,
+	usePinchGesture,
+	useTapGesture,
+} from "react-native-gesture-handler";
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import Svg, {
 	Defs,
@@ -30,16 +35,19 @@ import Svg, {
 
 import type { StepStatus } from "@/lib/plan";
 import {
+	DOUBLE_TAP_MAX_DELAY_MS,
 	MAX_SCALE,
 	NODE_FONT,
+	SHEET_GRAPH_MAX_H,
 	canPan,
+	doubleTapViewport,
 	fitViewport,
 	fitScale,
-	graphScale,
 	graphStatus,
 	panViewport,
 	pinchViewport,
 	planGraph,
+	sheetGraphFit,
 	viewWindow,
 	type GraphStatus,
 	type GraphViewport,
@@ -283,21 +291,18 @@ export function PlanBlock({
 	);
 }
 
-/** The tallest Plan sheet graph frame, in points. A taller graph is
- *  dragged up and down inside it. */
-const MAX_FRAME_H = 400;
-
 interface GestureState {
 	view: { x: number; y: number; w: number; h: number };
 	frame: { w: number; h: number };
 	base: number;
+	maxZoom: number;
 	current: GraphViewport | null;
 }
 
 type Point = { x: number; y: number };
 
 /**
- * The pinch and drag of the Plan sheet graph, for react-native-gesture-handler
+ * The pinch, drag and double-tap of the Plan sheet graph, for react-native-gesture-handler
  * (native recognizers: a JS PanResponder loses its touches to the sheet's
  * scroll view). The callbacks run on the JS thread and read the latest render
  * through `sync` (called in a layout effect). `onActive` tells the sheet to
@@ -333,6 +338,7 @@ function createGraphGesture(
 					e.scale,
 					pinchStart.focus,
 					to,
+					live.maxZoom,
 				),
 			);
 		},
@@ -349,18 +355,32 @@ function createGraphGesture(
 			// A pinch moves the graph itself.
 			if (!live || !panStart || pinchStart) return;
 			setVp(
-				panViewport(live.view, live.frame, live.base, panStart, e.translationX, e.translationY),
+				panViewport(
+					live.view,
+					live.frame,
+					live.base,
+					panStart,
+					e.translationX,
+					e.translationY,
+					live.maxZoom,
+				),
 			);
 		},
 		panEnd: () => {
 			panStart = null;
 			onActive(false);
 		},
+		/** Zoom in around the tap, or back to the fit when zoomed in. */
+		doubleTap: (e: { x: number; y: number }) => {
+			if (!live?.current) return;
+			setVp(doubleTapViewport(live.view, live.frame, live.base, live.current, e, live.maxZoom));
+		},
 	};
 }
 
 /** The graph at the top of the Plan sheet, with the step statuses, pinch
- *  zoom and drag (user decision 2026-11-15). */
+ *  zoom, drag and double-tap (user decision 2026-11-15). It opens at the
+ *  fit of the whole graph (owner's phone check, 2026-12-22). */
 export function PlanSheetGraph({
 	tree,
 	statuses,
@@ -377,13 +397,12 @@ export function PlanSheetGraph({
 	const [vp, setVp] = useState<GraphViewport | null>(null);
 	const [g] = useState(() => createGraphGesture(setVp, (active) => onActive?.(active)));
 
-	const base = data ? graphScale(data.view.w, width) : 1;
-	const frame = data
-		? { w: width, h: Math.min(MAX_FRAME_H, Math.ceil(data.view.h * base)) }
-		: { w: 0, h: 0 };
+	const { base, frame, maxZoom } = data
+		? sheetGraphFit(data.view, width, SHEET_GRAPH_MAX_H)
+		: sheetGraphFit({ w: 0, h: 0 }, 0, SHEET_GRAPH_MAX_H);
 	const current = data && width > 0 ? (vp ?? fitViewport(data.view, frame, base)) : null;
 	useLayoutEffect(() => {
-		g.sync(data ? { view: data.view, frame, base, current } : null);
+		g.sync(data ? { view: data.view, frame, base, maxZoom, current } : null);
 	});
 	const pannable = !!(data && current && canPan(data.view, frame, base, current));
 	// One finger drags only when there is something to move; else the
@@ -407,6 +426,13 @@ export function PlanSheetGraph({
 		onUpdate: g.pinchUpdate,
 		onFinalize: g.pinchEnd,
 	});
+	const tap = useTapGesture({
+		runOnJS: true,
+		disableReanimated: true,
+		numberOfTaps: 2,
+		maxDelay: DOUBLE_TAP_MAX_DELAY_MS,
+		onActivate: g.doubleTap,
+	});
 
 	// Error state 14: no graph, the list still shows.
 	if (!data) return null;
@@ -423,26 +449,32 @@ export function PlanSheetGraph({
 			<GestureDetector gesture={pan}>
 				<View>
 					<GestureDetector gesture={pinch}>
-						<View
-							style={[styles.frame, { height: frame.h }]}
-							accessible
-							accessibilityLabel={`Plan diagram, ${data.boxes.length} steps. The list below has each step and its status.`}
-							testID="plan-graph-frame"
-						>
-							{current ? (
-								<PlanGraph
-									data={data}
-									scale={base}
-									statusOf={statusOf}
-									frame={{ ...frame, window: viewWindow(frame, base, current) }}
-									testID="plan-graph-svg"
-								/>
-							) : null}
+						<View>
+							<GestureDetector gesture={tap}>
+								<View
+									style={[styles.frame, { height: frame.h }]}
+									accessible
+									accessibilityLabel={`Plan diagram, ${data.boxes.length} steps. The list below has each step and its status.`}
+									testID="plan-graph-frame"
+								>
+									{current ? (
+										<PlanGraph
+											data={data}
+											scale={base}
+											statusOf={statusOf}
+											frame={{ ...frame, window: viewWindow(frame, base, current) }}
+											testID="plan-graph-svg"
+										/>
+									) : null}
+								</View>
+							</GestureDetector>
 						</View>
 					</GestureDetector>
 				</View>
 			</GestureDetector>
-			<Text style={[styles.hint, { color: c.muted }]}>Pinch to zoom. Drag to move.</Text>
+			<Text style={[styles.hint, { color: c.muted }]}>
+				Pinch or double-tap to zoom. Drag to move.
+			</Text>
 		</View>
 	);
 }

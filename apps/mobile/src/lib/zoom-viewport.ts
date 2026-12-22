@@ -13,7 +13,8 @@
 // the SVG keeps the size of its frame and shows a window of the graph (its
 // viewBox), so the text stays sharp at each zoom.
 
-/** The largest zoom (the desktop's ZOOM_MAX). */
+/** The largest zoom (the desktop's ZOOM_MAX). A caller can allow more
+ *  (the Plan sheet graph, when its fit is small). */
 export const MAX_ZOOM = 4;
 
 /** The zoom (1 is the fit) and the top-left corner of the window, in
@@ -40,14 +41,16 @@ function clampAxis(start: number, size: number, origin: number, extent: number):
 	return Math.min(Math.max(start, origin), origin + extent - size);
 }
 
-/** The viewport with the zoom in range and the window inside the graph. */
+/** The viewport with the zoom between 1 and `maxZoom`, and the window
+ *  inside the graph. */
 export function clampViewport(
 	view: Box,
 	frame: Size,
 	base: number,
 	vp: GraphViewport,
+	maxZoom: number = MAX_ZOOM,
 ): GraphViewport {
-	const zoom = Math.min(MAX_ZOOM, Math.max(1, Number.isFinite(vp.zoom) ? vp.zoom : 1));
+	const zoom = Math.min(maxZoom, Math.max(1, Number.isFinite(vp.zoom) ? vp.zoom : 1));
 	const w = viewWindow(frame, base, { ...vp, zoom });
 	return {
 		zoom,
@@ -69,9 +72,10 @@ export function panViewport(
 	vp: GraphViewport,
 	dx: number,
 	dy: number,
+	maxZoom: number = MAX_ZOOM,
 ): GraphViewport {
 	const k = base * vp.zoom;
-	return clampViewport(view, frame, base, { ...vp, x: vp.x - dx / k, y: vp.y - dy / k });
+	return clampViewport(view, frame, base, { ...vp, x: vp.x - dx / k, y: vp.y - dy / k }, maxZoom);
 }
 
 /** A pinch by `factor` that starts at `focus` and ends at `to` (points in
@@ -85,14 +89,15 @@ export function pinchViewport(
 	factor: number,
 	focus: { x: number; y: number },
 	to: { x: number; y: number } = focus,
+	maxZoom: number = MAX_ZOOM,
 ): GraphViewport {
 	if (!(factor > 0) || !Number.isFinite(factor)) return vp;
-	const zoom = Math.min(MAX_ZOOM, Math.max(1, vp.zoom * factor));
+	const zoom = Math.min(maxZoom, Math.max(1, vp.zoom * factor));
 	const k0 = base * vp.zoom;
 	const k1 = base * zoom;
 	const px = vp.x + focus.x / k0;
 	const py = vp.y + focus.y / k0;
-	return clampViewport(view, frame, base, { zoom, x: px - to.x / k1, y: py - to.y / k1 });
+	return clampViewport(view, frame, base, { zoom, x: px - to.x / k1, y: py - to.y / k1 }, maxZoom);
 }
 
 /** True when a one-finger drag can move the graph: it is zoomed in, or it
@@ -117,7 +122,8 @@ export function doubleTapViewport(
 	base: number,
 	vp: GraphViewport,
 	at: { x: number; y: number },
+	maxZoom: number = MAX_ZOOM,
 ): GraphViewport {
 	if (vp.zoom > 1.01) return fitViewport(view, frame, base);
-	return pinchViewport(view, frame, base, vp, DOUBLE_TAP_ZOOM / vp.zoom, at);
+	return pinchViewport(view, frame, base, vp, DOUBLE_TAP_ZOOM / vp.zoom, at, at, maxZoom);
 }

@@ -14,15 +14,15 @@ import type { PlanStep, StepStatus } from "@/lib/plan";
 import {
 	MAX_SCALE,
 	MAX_ZOOM,
-	MIN_SCALE,
+	SHEET_GRAPH_MAX_H,
 	canPan,
 	fitViewport,
 	panViewport,
 	pinchViewport,
 	viewWindow,
-	graphScale,
 	graphStatus,
 	planGraph,
+	sheetGraphFit,
 	type PlanGraphData,
 } from "@/lib/plan-graph";
 import { GLOW_REACH, GRAPH_PAD, LINE_H, type PlanTree } from "@/lib/shared";
@@ -174,23 +174,6 @@ describe("planGraph", () => {
 	});
 });
 
-describe("graphScale", () => {
-	it("fits the width, but never above the desktop text cap", async () => {
-		expect(graphScale(100, 1000)).toBe(MAX_SCALE);
-		expect(graphScale(300, 330)).toBeCloseTo(1.1);
-	});
-
-	it("never goes under the minimum text size: a wide graph scrolls sideways", async () => {
-		expect(graphScale(2000, 343)).toBe(MIN_SCALE);
-		expect(2000 * MIN_SCALE).toBeGreaterThan(343);
-	});
-
-	it("uses 1 before the width is known", async () => {
-		expect(graphScale(300, 0)).toBe(1);
-		expect(graphScale(Number.NaN, 300)).toBe(1);
-	});
-});
-
 describe("PlanGraph", () => {
 	it("draws the one-color block: no glow, every arrow strong", async () => {
 		await render(<PlanGraph data={graph(TIDES)} scale={1} />);
@@ -282,7 +265,7 @@ describe("PlanBlock (the transcript row)", () => {
 		}
 	});
 
-	it("W10. fits a wide graph to the width, under the minimum text size", async () => {
+	it("W10. fits a wide graph to the width", async () => {
 		const wide = tree(
 			[
 				["root", "Start"],
@@ -293,7 +276,7 @@ describe("PlanBlock (the transcript row)", () => {
 		await render(<PlanBlock id="w" tree={wide} label="x" onOpen={jest.fn()} fallback={null} />);
 		await layout("plan-block-w", 343);
 		const data = graph(wide);
-		expect(data.view.w * MIN_SCALE).toBeGreaterThan(343);
+		expect(data.view.w).toBeGreaterThan(343);
 		const svg = screen.getByTestId("plan-svg-w");
 		expect(Number(svg.props.width ?? svg.props.bbWidth)).toBeCloseTo(343);
 	});
@@ -320,7 +303,7 @@ describe("PlanSheet with the graph", () => {
 		expect(w).toBeGreaterThanOrEqual(data.view.w - 0.01);
 		expect(x).toBeLessThanOrEqual(data.view.x + 0.01);
 		expect(y).toBeCloseTo(data.view.y);
-		expect(screen.getByText("Pinch to zoom. Drag to move.")).toBeTruthy();
+		expect(screen.getByText("Pinch or double-tap to zoom. Drag to move.")).toBeTruthy();
 		expect(screen.getAllByTestId("plan-glow")).toHaveLength(1);
 		expect(screen.getByTestId("plan-step-status-bulges")).toHaveTextContent("Now");
 		expect(
@@ -400,9 +383,117 @@ describe("pinch zoom and drag (the desktop popup rules, as a viewBox window)", (
 		expect(back.y).toBe(0);
 	});
 
-	it("lets a wide graph at the minimum text size be dragged at the fit", () => {
+	it("lets a graph wider than the frame be dragged at zoom 1", () => {
 		const wide = { x: 0, y: 0, w: 1000, h: 100 };
-		const vp = fitViewport(wide, { w: 343, h: 91 }, MIN_SCALE);
-		expect(canPan(wide, { w: 343, h: 91 }, MIN_SCALE, vp)).toBe(true);
+		const vp = fitViewport(wide, { w: 343, h: 91 }, 0.9);
+		expect(canPan(wide, { w: 343, h: 91 }, 0.9, vp)).toBe(true);
+	});
+});
+
+// The owner's phone check (2026-12-22): a wide plan was cut at the right
+// edge of the Plan sheet, because the sheet kept the 10 pt text minimum and
+// the zoom could not go under it. The sheet now opens at the fit of the
+// whole graph, and the pinch can zoom in until the text is readable.
+describe("the Plan sheet graph opens at the fit of the whole graph", () => {
+	/** A chain of `n` steps (a tall plan). */
+	const chain = (n: number): PlanTree =>
+		tree(
+			Array.from({ length: n }, (_, i) => [`s${i}`, `Step ${i + 1}: the idea of part ${i + 1}`]),
+			Array.from({ length: n - 1 }, (_, i) => [`s${i}`, `s${i + 1}`]),
+		);
+	/** One start step with `n` branches that join again (a wide plan). */
+	const fan = (n: number): PlanTree =>
+		tree(
+			[
+				["root", "What a signal is"],
+				...Array.from({ length: n }, (_, i): [string, string] => [
+					`b${i}`,
+					`No response is a part of branch ${i + 1}`,
+				]),
+				["end", "Two noise numbers"],
+			],
+			[
+				...Array.from({ length: n }, (_, i): [string, string] => ["root", `b${i}`]),
+				...Array.from({ length: n }, (_, i): [string, string] => [`b${i}`, "end"]),
+			],
+		);
+	const PLANS: [string, PlanTree][] = [
+		["small", TIDES],
+		["wide (5 branches)", fan(5)],
+		["wide (13 branches)", fan(13)],
+		["tall (15 steps)", chain(15)],
+	];
+	// The graph frame width on an iPhone SE and on an iPhone Pro Max sheet.
+	const WIDTHS = [295, 398];
+
+	describe.each(PLANS)("sheetGraphFit: a %s plan", (_, t) => {
+		const data = graph(t, GLOW_REACH);
+		it.each(WIDTHS)("puts the whole graph in a frame %d points wide", (width) => {
+			const fit = sheetGraphFit(data.view, width, SHEET_GRAPH_MAX_H);
+			expect(fit.frame.w).toBe(width);
+			expect(fit.frame.h).toBeLessThanOrEqual(SHEET_GRAPH_MAX_H);
+			expect(data.view.w * fit.base).toBeLessThanOrEqual(fit.frame.w + 0.01);
+			expect(data.view.h * fit.base).toBeLessThanOrEqual(fit.frame.h + 0.01);
+			expect(fit.base).toBeLessThanOrEqual(MAX_SCALE);
+			// The pinch can always zoom in to the reading text size.
+			expect(fit.base * fit.maxZoom).toBeGreaterThanOrEqual(MAX_SCALE - 1e-9);
+			expect(fit.maxZoom).toBeGreaterThanOrEqual(MAX_ZOOM);
+			// The start window shows the whole graph.
+			const w = viewWindow(fit.frame, fit.base, fitViewport(data.view, fit.frame, fit.base));
+			expect(w.x).toBeLessThanOrEqual(data.view.x + 0.01);
+			expect(w.y).toBeLessThanOrEqual(data.view.y + 0.01);
+			expect(w.x + w.w).toBeGreaterThanOrEqual(data.view.x + data.view.w - 0.01);
+			expect(w.y + w.h).toBeGreaterThanOrEqual(data.view.y + data.view.h - 0.01);
+		});
+	});
+
+	it("keeps a small plan at the reading text size, with a frame as tall as the graph", () => {
+		const data = graph(TIDES, GLOW_REACH);
+		const fit = sheetGraphFit({ ...data.view, w: 100, h: 50 }, 343, SHEET_GRAPH_MAX_H);
+		expect(fit.base).toBe(MAX_SCALE);
+		expect(fit.frame.h).toBe(Math.ceil(50 * MAX_SCALE));
+	});
+
+	it("gives no frame before the layout gives a width", () => {
+		const fit = sheetGraphFit({ w: 300, h: 200 }, 0, SHEET_GRAPH_MAX_H);
+		expect(fit.frame).toEqual({ w: 0, h: 0 });
+		expect(sheetGraphFit({ w: Number.NaN, h: 1 }, 300, 400).base).toBe(1);
+	});
+
+	it("lets the pinch zoom past MAX_ZOOM when the fit is small, and drags keep that zoom", () => {
+		const view = { x: 0, y: 0, w: 2000, h: 100 };
+		const fit = sheetGraphFit(view, 300, SHEET_GRAPH_MAX_H);
+		const start = fitViewport(view, fit.frame, fit.base);
+		const vp = pinchViewport(
+			view,
+			fit.frame,
+			fit.base,
+			start,
+			100,
+			{ x: 0, y: 0 },
+			undefined,
+			fit.maxZoom,
+		);
+		expect(vp.zoom).toBeCloseTo(fit.maxZoom);
+		expect(fit.maxZoom).toBeGreaterThan(MAX_ZOOM);
+		expect(panViewport(view, fit.frame, fit.base, vp, -20, 0, fit.maxZoom).zoom).toBeCloseTo(
+			fit.maxZoom,
+		);
+	});
+
+	it.each(PLANS)("PlanSheetGraph shows the whole %s plan at the start", async (_, t) => {
+		await render(
+			<GestureHandlerRootView>
+				<PlanSheetGraph tree={t} statuses={new Map()} />
+			</GestureHandlerRootView>,
+		);
+		await layout("plan-graph", 295);
+		const data = graph(t, GLOW_REACH);
+		const p = screen.getByTestId("plan-graph-svg").props as Record<string, number>;
+		expect(p.minX).toBeLessThanOrEqual(data.view.x + 0.01);
+		expect(p.minY).toBeLessThanOrEqual(data.view.y + 0.01);
+		expect(p.minX + p.vbWidth).toBeGreaterThanOrEqual(data.view.x + data.view.w - 0.01);
+		expect(p.minY + p.vbHeight).toBeGreaterThanOrEqual(data.view.y + data.view.h - 0.01);
+		expect(screen.getByText("Pinch or double-tap to zoom. Drag to move.")).toBeTruthy();
 	});
 });
