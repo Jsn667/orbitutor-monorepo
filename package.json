@@ -23,7 +23,11 @@
     "test": "turbo run test",
     "format:check": "turbo run format:check",
     "codemod:core-imports": "node scripts/codemod-core-imports.ts",
-    "sync-upstream": "sh scripts/sync-upstream.sh"
+    "sync-upstream": "sh scripts/sync-upstream.sh",
+    "quality:limits": "node scripts/quality/limits.mjs",
+    "quality:bundle": "node scripts/quality/bundle.mjs apps/web apps/web/.next-e2e",
+    "quality:mutate": "node scripts/quality/mutate.mjs",
+    "quality:test": "node --test scripts/quality/ .claude/hooks/"
   },
   "dependencies": {
     "react": "19.3.0",
@@ -35,6 +39,7 @@
     "react-dom": "$react-dom"
   },
   "devDependencies": {
+    "@stryker-mutator/core": "10.1.1",
     "concurrently": "^10.0.5",
     "prettier": "3.10.1",
     "tsx": "^4.19.0",
