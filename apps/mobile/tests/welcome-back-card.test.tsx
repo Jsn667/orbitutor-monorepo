@@ -92,8 +92,7 @@ async function open(
 		<FlagsProvider store={store}>
 			<MacFetchContext.Provider value={fetchImpl}>
 				<WelcomeBackCard
-					chatId="chat_1"
-					lesson={isLesson}
+					record={{ id: "chat_1", kind: isLesson ? undefined : "practice" }}
 					tree={plan}
 					chat={{ messages: projectView(messages), nativeMessages: messages, show }}
 				/>

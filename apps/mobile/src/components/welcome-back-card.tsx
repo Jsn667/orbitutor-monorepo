@@ -18,6 +18,7 @@ import {
 	lastChatTarget,
 	stepChatTarget,
 	welcomeBack,
+	type ChatKind,
 	type PlanTree,
 	type WelcomeBack,
 } from "@/lib/shared";
@@ -28,9 +29,8 @@ import { Button, ErrorText, FONT, Icon, TYPE, usePalette } from "./ui";
 import { SPACE } from "./spacing";
 
 interface Props {
-	chatId: string;
-	/** False in a practice session. */
-	lesson: boolean;
+	/** A practice session shows no card. */
+	record: { id: string; kind?: ChatKind };
 	tree: PlanTree | null;
 	chat: StepChat;
 }
@@ -49,8 +49,9 @@ function useKeyboardShown(): boolean {
 }
 
 export function WelcomeBackCard(props: Props) {
-	const { chatId, lesson, tree, chat } = props;
-	const { opening, close } = useOpening(chatId);
+	const { record, tree, chat } = props;
+	const lesson = record.kind !== "practice";
+	const { opening, close } = useOpening(record.id);
 	const messages = chat.nativeMessages;
 	const card = useMemo(
 		() =>
@@ -71,7 +72,7 @@ export function WelcomeBackCard(props: Props) {
 }
 
 function CardBody({
-	chatId,
+	record,
 	tree,
 	chat,
 	card,
@@ -81,7 +82,7 @@ function CardBody({
 	const macFetch = useOptionalMacFetch();
 	const onPhone = useMode() === "onPhone";
 	const titleOf = (id: string) => tree?.nodes.find((n) => n.id === id)?.title ?? id;
-	const practice = usePracticeStart(onPhone ? null : macFetch, chatId, titleOf, (id) =>
+	const practice = usePracticeStart(onPhone ? null : macFetch, record.id, titleOf, (id) =>
 		router.push({ pathname: "/session/[id]", params: { id } }),
 	);
 	const { current, next } = card;

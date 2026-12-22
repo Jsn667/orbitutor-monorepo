@@ -506,12 +506,7 @@ function SessionBody({
 				keyboardVerticalOffset={headerHeight}
 				style={styles.screen}
 			>
-				<WelcomeBackCard
-					chatId={record.id}
-					lesson={record.kind !== "practice"}
-					tree={tree}
-					chat={inChat.chat}
-				/>
+				<WelcomeBackCard record={record} tree={tree} chat={inChat.chat} />
 				<View style={styles.screen}>
 					<ScrollView
 						key={jumps}

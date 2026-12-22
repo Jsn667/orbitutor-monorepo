@@ -47,6 +47,7 @@ export {
 	toolQuestionKind,
 	type AnswerRequest,
 	type ChatInput,
+	type ChatKind,
 	type ChatListItem,
 	type DockSelection,
 	type LhMessage,
