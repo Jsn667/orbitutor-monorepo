@@ -40,4 +40,4 @@ Needs an owner of the repo.
 
 1. Make `CI passed` the one required status check for `main`. It fails when any CI job fails or is cancelled, and it passes when a path filter skips a job.
 2. Require a PR for each change to `main`.
-3. Confirm on the first CI run that the web bundle budget (`scripts/quality/bundle-budget.json`, measured on macOS) matches the Linux build. If the Linux build is larger, set the budget from the CI number, with the reason in the PR.
+3. Done (2026-12-21): the first CI run (PR #34) measured the web bundle on Linux at 3,901.1 KB, under the 3,910 KB budget.
