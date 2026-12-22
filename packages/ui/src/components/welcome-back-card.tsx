@@ -9,7 +9,7 @@
  * The browser keeps the close, one key for each lesson. When the storage
  * fails, the close holds until the lesson opens again.
  */
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useEffect, useMemo, useState, type RefObject } from "react";
 import type { StickToBottomContext } from "use-stick-to-bottom";
 import { XIcon } from "lucide-react";
 import {
@@ -123,52 +123,6 @@ function ChatLinks({ card, tree, nativeMessages, messages, transcript, scrollRef
 	);
 }
 
-/** The reader is at the end within this distance: the end of the scroll
- *  library is 1 px off, and a scroll position can have a fraction. */
-const AT_END_PX = 4;
-/** After the library's own handler of the scroll event (a timer of 1 ms after
- *  the next frame). */
-const SETTLED_MS = 50;
-
-/** The card changes the height of the transcript's view, and the scroll
- *  library follows only its content. Thus:
- *  - The card takes space: go to the end again, or the last lines go out of
- *    view. Not when the reader scrolled up.
- *  - The card gives space back, or closes: the browser moves the scroll position
- *    back, and the library reads that as a scroll up. It would not follow the
- *    next reply, so tell it again that the reader is at the end. */
-function useKeepEnd(scrollRef: Lesson["scrollRef"]): RefObject<HTMLElement | null> {
-	const card = useRef<HTMLElement>(null);
-	useEffect(() => {
-		const box = card.current!;
-		let height = 0;
-		let timer: number | undefined;
-		const keep = (grown: number, follows: boolean) => {
-			const scroll = scrollRef.current;
-			const view = scroll?.scrollRef.current;
-			if (!scroll || !view) return;
-			const toEnd = view.scrollHeight - view.clientHeight - view.scrollTop - grown;
-			if (follows || toEnd <= AT_END_PX) void scroll.scrollToBottom("instant");
-		};
-		const settle = () => {
-			window.clearTimeout(timer);
-			timer = window.setTimeout(() => keep(0, false), SETTLED_MS);
-		};
-		const observer = new ResizeObserver(() => {
-			const change = box.offsetHeight - height;
-			height = box.offsetHeight;
-			keep(Math.max(0, change), scrollRef.current?.state.isAtBottom ?? false);
-			if (change < 0) settle();
-		});
-		observer.observe(box);
-		return () => {
-			observer.disconnect();
-			settle();
-		};
-	}, [scrollRef]);
-	return card;
-}
-
 /** A short window (the smallest desktop window is 600 px high) needs its room
  *  for an open question: the step lines take one row there, with no summary. */
 const SHORT_LINE = "[@media(max-height:700px)]:truncate";
@@ -176,9 +130,8 @@ const SHORT_LINE = "[@media(max-height:700px)]:truncate";
 function CardBody({ card, onClose, ...lesson }: Lesson & { card: WelcomeBack; onClose: () => void }) {
 	const practice = useStepPractice(lesson.chatId, lesson.tree);
 	const { current, next } = card;
-	const box = useKeepEnd(lesson.scrollRef);
 	return (
-		<section ref={box} aria-label="Welcome back" data-testid="welcome-back" className="lh-transcript-column mx-auto w-full shrink-0 px-6 pt-2">
+		<section aria-label="Welcome back" data-testid="welcome-back" className="lh-transcript-column mx-auto w-full shrink-0 px-6 pt-2">
 			<div className="rounded-xl border bg-card p-4 text-sm shadow-sm [@media(max-height:700px)]:p-3">
 				<div className="flex items-start gap-2">
 					<h2 className="flex-1 font-medium">
