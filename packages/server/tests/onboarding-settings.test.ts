@@ -123,6 +123,13 @@ describe("parseOnboardingSettingsBody", () => {
 	it("rejects pages that is not an object", () => {
 		for (const bad of ["x", [], 1, null]) assert.equal(parseOnboardingSettingsBody({ pages: bad }).ok, false);
 	});
+	it("each rejection carries a message for the 400 (tester)", () => {
+		for (const bad of [null, [], { pages: "x" }, { pages: [] }, { pages: { tour: "done" } }, { pages: { welcome: "seen" } }]) {
+			const r = parseOnboardingSettingsBody(bad);
+			assert.equal(r.ok, false);
+			if (!r.ok) assert.ok(r.error.trim().length > 0, `a message for ${JSON.stringify(bad)}`);
+		}
+	});
 	it("rejects an unknown page and a status other than done or skipped", () => {
 		const unknown = parseOnboardingSettingsBody({ pages: { tour: "done" } });
 		assert.equal(unknown.ok, false);
