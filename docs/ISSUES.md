@@ -93,6 +93,11 @@ The card at the top of a lesson after a gap of 2 or more days, with the last ste
 
 The full-screen wizard (PLAN.md 4.10) at the first start, with Skip and Back on each page, and "Run setup again" in Settings. It uses the existing settings components.
 
+State (2026-12-22): built on branch `feat/l7-onboarding`, PR open. Decision: ADR 0004 (one wizard replaces the web app's old first-run screen).
+
+- Code: `packages/core/src/onboarding.ts` (pages, "done" or "skipped" for each page, when it shows), `packages/server/src/server/onboarding-body.ts` (`PUT /api/settings/onboarding`), `packages/ui/src/components/onboarding/` (wizard, pages, "Run setup again"). The desktop fills the new `PhonePairing` slot.
+- Error states, each with a test: a key that fails its check (the Providers section's inline message, Next stays off), no model access (Next off with a hint), a failed status write (alert, the page stays), a settings record that cannot load (no wizard), a model catalog that cannot load and a failed model save (the setup flow's messages), and the lesson page after skipped model access (a warning, Finish opens no lesson). A cancelled ChatGPT sign-in keeps the desktop row's own message.
+
 ### L8. Onboarding wizard, phone
 
 The phone wizard: welcome, pairing (the existing screen), dictation, first lesson. Check on the Simulator (SE and Pro Max).

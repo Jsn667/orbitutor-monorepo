@@ -414,6 +414,7 @@ export function SettingsDialogBody({
 			{/* Header — the app's quiet CMU title language. */}
 			<header className="flex h-15 shrink-0 items-center gap-3 border-b border-border px-5">
 				<h2 className="font-title text-2xl tracking-tight">Settings</h2>
+				<RunSetupAgain onClose={onClose} />
 				<Hint
 						// Esc closes through the shared interaction owner.
 						label="Close"
@@ -424,7 +425,7 @@ export function SettingsDialogBody({
 					type="button"
 					aria-label="Close settings"
 					data-testid="settings-close"
-					className="ml-auto size-7 rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+					className="size-7 rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 					onClick={onClose}
 				>
 					<svg
@@ -467,7 +468,6 @@ export function SettingsDialogBody({
 							{s.id === lastManagement && <hr className="my-2 border-border" />}
 						</div>
 					))}
-					<RunSetupAgain onClose={onClose} />
 				</nav>
 
 				{/* Content column: one section at a time; it scrolls, and LOCKS while any

@@ -9,7 +9,7 @@ export function RunSetupAgain({ onClose }: { onClose: () => void }) {
 			type="button"
 			data-testid="settings-run-setup"
 			onClick={() => { onClose(); openOnboarding(); }}
-			className="mt-auto w-full shrink-0 rounded-sm px-3 py-1.5 text-left font-ui text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+			className="ml-auto shrink-0 rounded-sm px-2 py-1 font-ui text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 		>
 			Run setup again
 		</button>
