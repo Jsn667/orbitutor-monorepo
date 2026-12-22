@@ -47,11 +47,16 @@ export function importsModule(text, name) {
 	).test(text);
 }
 
-/** The `--import` helper of a workspace's test script, if it has one. */
+/** The `--import` flags of a workspace's test script (the DOM assert guard and
+ *  the workspace's own helper), in order. A mutant must run with the same preloads. */
+export function testImports(script) {
+	return [...script.matchAll(/--import\s+(\S+)/g)].map((m) => `--import ${m[1]} `).join("");
+}
+
 function testHelper(workspace) {
-	const script =
-		JSON.parse(readFileSync(join(ROOT, workspace, "package.json"), "utf8")).scripts?.test ?? "";
-	return /--import\s+(\S+)/.exec(script)?.[1];
+	return testImports(
+		JSON.parse(readFileSync(join(ROOT, workspace, "package.json"), "utf8")).scripts?.test ?? "",
+	);
 }
 
 /** For each workspace, the test files that import one of the source files. */
@@ -101,7 +106,7 @@ function main() {
 		const helper = testHelper(workspace);
 		console.log(`mutate: ${workspace}: ${files.length} test files`);
 		parts.push(
-			`(cd ${workspace} && NODE_ENV=test npx tsx --test --test-reporter=dot ${helper ? `--import ${helper} ` : ""}${files.join(" ")})`,
+			`(cd ${workspace} && NODE_ENV=test npx tsx --test --test-reporter=dot ${helper}${files.join(" ")})`,
 		);
 	}
 	const tmp = join(ROOT, ".stryker-tmp");

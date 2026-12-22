@@ -27,7 +27,7 @@
     "quality:limits": "node scripts/quality/limits.mjs",
     "quality:bundle": "node scripts/quality/bundle.mjs apps/web apps/web/.next-e2e",
     "quality:mutate": "node scripts/quality/mutate.mjs",
-    "quality:test": "node --test scripts/quality/ .claude/hooks/"
+    "quality:test": "node --test scripts/quality/ scripts/test/ .claude/hooks/"
   },
   "dependencies": {
     "react": "19.3.0",
