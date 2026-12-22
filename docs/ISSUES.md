@@ -102,7 +102,7 @@ State (2026-12-22): built on branch `feat/l7-onboarding`, PR #38 ready for the m
 
 The phone wizard: welcome, pairing (the existing screen), dictation, first lesson. Check on the Simulator (SE and Pro Max).
 
-State: in progress on `feat/l8-phone-onboarding`.
+State: PR #39 (`feat/l8-phone-onboarding`), ready for the merge. Tester, reviewer and security-auditor ran; the review findings are fixed. Simulator: checked on an iPhone 17 (the welcome page also on an iPhone SE). The check found that the pairing message was under the footer; the wizard now shows it in the footer. Not checked yet: the iPhone SE and Pro Max sizes for pages 2 to 4 (the Simulator panel needs the owner's approval for each new device), and a real pairing with a test computer in the wizard (the Jest tests cover it).
 
 Design: the wizard is the route `/onboarding` of the phone (`apps/mobile/src/app/onboarding.tsx`). Its pages are welcome, pair with a computer (`phone`), dictation and lesson. The phone keeps the page statuses in its own Keychain record (D-029 in `apps/mobile/docs/DECISIONS.md`) and uses the `@orbitutor/core/onboarding` rules. "Run setup again" is in the header of Settings, as on the desktop.
 
