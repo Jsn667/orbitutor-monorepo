@@ -88,7 +88,7 @@ Error states (each has a test):
 
 Done when: a practice from a step asks about that step, and its result changes the ring and the due date in all three apps.
 
-State: PR #44 into `feat/learning` (2026-12-22). The tester, the desktop validator, the reviewer and the security-auditor are done, and their findings are fixed. The Simulator check of the phone comes last.
+State: PR #44 into `feat/learning` (2026-12-22). The tester, the validator (desktop and phone), the reviewer and the security-auditor are done, and their findings are fixed.
 
 Error states (PLAN.md section 6). Each has a test.
 
