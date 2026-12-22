@@ -12,7 +12,7 @@ Read by the security-guidance plugin (edit, turn and commit reviews) and by the 
 
 ## Rules (a change that breaks one is a finding)
 
-1. **Keys go only to their own provider.** A key or token never goes to an OrbiTutor server, a log, analytics, a crash report, a research page, a demo, a figure or sync. Phone: `apps/mobile/docs/DECISIONS.md` (the keys decision). Desktop: `packages/server/src/store/auth.ts` (`auth.json`, mode 0600).
+1. **Keys (`docs/adr/0001-who-can-read-learner-keys.md`).** Phone and desktop: a key stays on the device and goes only to its own provider, never to an OrbiTutor server, sync, analytics or a crash report (phone: iOS Keychain; desktop: `packages/server/src/store/auth.ts`, `auth.json` mode 0600). Web app: a key is encrypted at rest, decrypted only in memory for one request to its own provider, used only by its owner's requests, and deleted with the account. Everywhere: a key never goes to a log, a research page, a demo, a figure or another provider. OrbiTutor's own provider keys (subscriptions) are server secrets, never in the database or a browser.
 2. **No key or provider error body in a log or in text for the user.** Show a fixed message. Error bodies can echo a key.
 3. **Phone gateway** (`apps/desktop/electron/phone-access*.cjs`): HTTPS only; the pairing code is single use and limited per address; each new phone needs "Allow this phone?" on the computer; device tokens expire after 30 days without use; only private networks and real Tailscale interfaces are trusted; a path is decoded before the traversal check; the phone reaches only the allowlisted routes. Never widen the allowlist or the trusted networks without a decision.
 4. **Phone network** (`apps/mobile`): requests to the computer go only through the pinned fetch (`src/lib/native-pinned-fetch.ts`), with no redirects. Requests to a model provider go only to that provider's own hosts, from one file. ATS is off, so these files are the only guard (`docs/TRANSPORT-SECURITY.md`).
@@ -27,10 +27,7 @@ Read by the security-guidance plugin (edit, turn and commit reviews) and by the 
 
 - The desktop keeps keys as plain text in `auth.json` (mode 0600). A move to the macOS Keychain is a known, separate item.
 - iOS ATS is off, by design (rule 4).
-
-## Open conflict (report if a change makes it worse)
-
-The web app stores user keys encrypted on the server. The server can decrypt them, so its operators could read them. This conflicts with rule 1 for the phone and the desktop. The owner has not decided this yet.
+- The web app server can decrypt the keys that it stores, so its operators could read them (ADR 0001). Report a change that widens who or what can decrypt or read them.
 
 ## Not findings
 
