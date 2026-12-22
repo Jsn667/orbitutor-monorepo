@@ -7,9 +7,19 @@ import { useStickToBottomContext } from "use-stick-to-bottom";
 const READER_MS = 1_000;
 const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "]);
 const FIELDS = "input, textarea, select, [contenteditable]:not([contenteditable=false])";
+/** Space presses these, and does not scroll. */
+const CONTROLS = "button, summary, [role=button]";
 
-/** Tells whether the reader scrolls `view` now. The wheel is not here, because
- *  the scroll library reads it itself. */
+/** Tells whether a key can scroll the transcript. Tab can, from each place:
+ *  the browser scrolls to the new focus. */
+function scrolls({ key, target }: KeyboardEvent): boolean {
+	if (key === "Tab") return true;
+	const at = target as Partial<Element>;
+	return SCROLL_KEYS.has(key) && !at.closest?.(FIELDS) && !(key === " " && at.closest?.(CONTROLS));
+}
+
+/** Tells whether the reader scrolls `view` now. The library reads the wheel
+ *  itself, but not over the dock (`forwardDockWheel`) or over a code block. */
 function watchReader(view: HTMLElement, signal: AbortSignal): () => boolean {
 	let held = false;
 	let last = -Infinity;
@@ -22,9 +32,8 @@ function watchReader(view: HTMLElement, signal: AbortSignal): () => boolean {
 	document.addEventListener("pointercancel", release, passive);
 	// The browser can omit the release of the scroll bar.
 	document.addEventListener("pointermove", (event) => { if (event.buttons === 0) release(); }, passive);
-	document.addEventListener("keydown", (event) => {
-		if (SCROLL_KEYS.has(event.key) && !(event.target as Element).closest?.(FIELDS)) now();
-	}, passive);
+	document.addEventListener("keydown", (event) => { if (scrolls(event)) now(); }, passive);
+	document.addEventListener("wheel", (event) => { if (event.deltaY < 0) now(); }, passive);
 	return () => held || performance.now() - last < READER_MS;
 }
 
@@ -40,8 +49,11 @@ function watchReader(view: HTMLElement, signal: AbortSignal): () => boolean {
  *   give it the corrected position as the known one.
  * - The view gets shorter: the last lines go out of view. Go to the end again.
  *
- * A reader who scrolled up or used a link stays where they are: this hook
- * never changes `escapedFromLock` or `isAtBottom` for them.
+ * A reader who scrolls up or uses a link stays where they are: `watchReader`
+ * keeps their scrolls for the library, and `stopScroll` is not undone here.
+ *
+ * `lastScrollTop` and `ignoreScrollToTop` are internal state of the library.
+ * After an update of use-stick-to-bottom, check this file again.
  */
 export function useFollowEnd(): void {
 	const { scrollRef, scrollToBottom, state } = useStickToBottomContext();

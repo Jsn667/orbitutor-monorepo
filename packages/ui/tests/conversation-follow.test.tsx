@@ -76,6 +76,9 @@ const correct = async (above: number, below = 0) => {
 };
 const press = (type: string, init: object, target: EventTarget = view) => act(() => { target.dispatchEvent(Object.assign(new dom.window.Event(type, { bubbles: true }), init)); });
 
+const add = (tag: string) => document.body.appendChild(document.createElement(tag));
+const field = () => add("textarea");
+
 beforeEach(async () => {
 	layout = { top: 0, view: 740, content: 40_000 };
 	const host = document.createElement("div");
@@ -171,7 +174,12 @@ describe("a reader who left the end", () => {
 	});
 
 	const inputs: [string, () => void][] = [
-		["a key", () => press("keydown", { key: "PageUp" })],
+		...["ArrowUp", "PageUp", "Home", " "].map((key): [string, () => void] => [`the key "${key}"`, () => press("keydown", { key })]),
+		["the page in focus and a key", () => press("keydown", { key: "PageUp" }, document.body)],
+		// The browser scrolls to the new focus, also from the composer.
+		["Tab", () => press("keydown", { key: "Tab" }, field())],
+		// The library does not get a wheel over the dock (dock-height.ts forwards it) or over a code block.
+		["the wheel over the composer", () => press("wheel", { deltaY: -100 }, document.body)],
 		["the scroll bar", () => press("pointerdown", {})],
 		["a touch", () => press("touchmove", {})],
 	];
@@ -197,10 +205,28 @@ describe("input that does not scroll the transcript", () => {
 		press("pointermove", { buttons: 0 });
 		await correct(100);
 		assert.equal(follows(), true);
-		const field = document.createElement("textarea");
-		document.body.appendChild(field);
-		press("keydown", { key: "ArrowUp" }, field);
+		press("keydown", { key: "ArrowUp" }, field());
 		press("keydown", { key: "Enter" });
+		press("wheel", { deltaY: 100 });
+		await correct(100);
+		assert.equal(follows(), true);
+	});
+
+	it("does not stop the follow: Space on a button, for example to close the card over the transcript", async () => {
+		const inside = document.createElement("button");
+		view.appendChild(inside);
+		for (const button of [add("button"), inside]) {
+			press("keydown", { key: " " }, button);
+			layout.view += 100;
+			layout.top = layout.content - layout.view;
+			await scrolled();
+			assert.equal(follows(), true);
+		}
+	});
+
+	it("does not stop the follow later than a moment after the key", async () => {
+		press("keydown", { key: "PageUp" });
+		await wait(1_100);
 		await correct(100);
 		assert.equal(follows(), true);
 	});
