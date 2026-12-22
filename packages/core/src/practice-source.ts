@@ -19,7 +19,7 @@ import {
 	type LhMarkerMessage,
 	type LhMessage,
 } from "./native-messages.ts";
-import { gradeForOutcome, type PracticeGrade } from "./practice-ledger.ts";
+import { GRADE_RANK, gradeForOutcome, type PracticeGrade } from "./practice-ledger.ts";
 import type { PracticeStepView } from "./practice-steps.ts";
 
 /** The most steps in one practice session (PLAN.md 4.1: whole topic). */
@@ -206,8 +206,6 @@ export interface SessionStepGrade {
 	/** Epoch ms of the step's first concluded problem in the session. */
 	at: number;
 }
-
-const GRADE_RANK: Record<PracticeGrade, number> = { again: 0, hard: 1, good: 2 };
 
 /** Each step's lowest grade in the session, from the clean `conclude` calls.
  *  A problem's step is its `step` field; with no field, the session's only

@@ -196,6 +196,15 @@ describe("replayLedger", () => {
 		assert.equal(lowered.lastReviewAt, r1);
 	});
 
+	it("lowers an old session's grade at its own time, also after a newer session", () => {
+		const r1 = T0 + DAY_MS;
+		const r2 = r1 + 3 * DAY_MS;
+		const late = replayLedger([completed("a", T0), review("a", "good", r1, "p1"), review("a", "good", r2, "p2"), review("a", "again", r2 + DAY_MS, "p1")]).get(stepKey("lesson-1", "a"))!;
+		const direct = replayLedger([completed("a", T0), review("a", "again", r1, "p1"), review("a", "good", r2, "p2")]).get(stepKey("lesson-1", "a"))!;
+		assert.deepEqual(late, direct);
+		assert.equal(late.sessions, 2);
+	});
+
 	it("never raises the grade of a session with a later line", () => {
 		const r1 = T0 + DAY_MS;
 		const raised = replayLedger([completed("a", T0), review("a", "hard", r1), review("a", "good", r1 + 1)]).get(stepKey("lesson-1", "a"))!;
