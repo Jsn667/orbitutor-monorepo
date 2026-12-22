@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
 	REST_DAYS_PER_WEEK,
+	cachedTimeZoneCount,
 	dayNumberOf,
 	dateOfDay,
 	localDayOf,
@@ -52,6 +53,16 @@ describe("resolveTimeZone", () => {
 	});
 	it("falls back for a name that is too long", () => {
 		assert.deepEqual(resolveTimeZone(`Europe/${"x".repeat(200)}`), { timeZone: "UTC", fallback: true });
+	});
+	it("gives the canonical name for a name in other letter case", () => {
+		assert.deepEqual(resolveTimeZone("europe/BERLIN"), { timeZone: "Europe/Berlin", fallback: false });
+	});
+	it("does not grow the formatter cache for case variants of one name", () => {
+		resolveTimeZone("Asia/Tokyo");
+		const before = cachedTimeZoneCount();
+		assert.ok(before >= 1, "a valid name fills the cache");
+		for (const name of ["asia/tokyo", "ASIA/TOKYO", "Asia/TOKYO", "aSiA/tOkYo"]) resolveTimeZone(name);
+		assert.equal(cachedTimeZoneCount(), before);
 	});
 	it("keeps UTC itself without a fallback flag", () => {
 		assert.deepEqual(resolveTimeZone("UTC"), { timeZone: "UTC", fallback: false });
@@ -189,6 +200,10 @@ describe("monthCalendar", () => {
 		assert.equal(monthCalendar(new Map(), day("2026-11-05")).leadingBlanks, 6); // 1 Nov 2026 is a Sunday
 		assert.equal(monthCalendar(new Map(), day("2027-02-10")).leadingBlanks, 0); // 1 Feb 2027 is a Monday
 	});
+	it("shows no count on a day after today", () => {
+		const cal = monthCalendar(new Map([[day("2026-12-25"), 4]]), day("2026-12-21"));
+		assert.deepEqual(cal.days[24], { date: "2026-12-25", count: 0, shade: 0, future: true });
+	});
 	it("knows the length of February in a leap year", () => {
 		assert.equal(monthCalendar(new Map(), day("2028-02-10")).days.length, 29);
 		assert.equal(monthCalendar(new Map(), day("2027-02-10")).days.length, 28);
@@ -253,6 +268,36 @@ describe("studyActivitiesOf", () => {
 			],
 		};
 		assert.deepEqual(studyActivitiesOf(chat), [{ at: 50, kind: "lesson", solved: false }]);
+	});
+	it("counts the time 0 and skips a time that is a string", () => {
+		const chat: StudyChat = { id: "t", messages: [user("u1", 0), user("u2", "50" as unknown as number)] };
+		assert.deepEqual(studyActivitiesOf(chat), [{ at: 0, kind: "lesson", solved: false }]);
+	});
+	it("skips a concluded problem with a broken time", () => {
+		const chat: StudyChat = { id: "p", kind: "practice", messages: [...conclude(1, Number.NaN, "solved"), ...conclude(2, 9, "solved")] };
+		assert.deepEqual(studyActivitiesOf(chat), [{ at: 9, kind: "practice", solved: true }]);
+	});
+	it("does not count a posed problem that has no conclusion", () => {
+		const chat: StudyChat = {
+			id: "p", kind: "practice",
+			messages: [assistantCall("a1", 10, "p1", "problem", { statement: "x" }), result("r1", 11, "p1", "problem")],
+		};
+		assert.deepEqual(studyActivitiesOf(chat), []);
+	});
+	it("counts a conclude with no arguments as a problem that is not solved", () => {
+		const call = { id: "a1", role: "assistant", content: [{ type: "toolCall", id: "c1", name: "conclude" }], timestamp: 10 };
+		const chat: StudyChat = { id: "p", kind: "practice", messages: [call as unknown as LhMessage, result("r1", 11, "c1", "conclude")] };
+		assert.deepEqual(studyActivitiesOf(chat), [{ at: 10, kind: "practice", solved: false }]);
+	});
+	it("needs a real tool result: another message with the call id does not conclude the problem", () => {
+		const fake = { id: "u", role: "user", toolCallId: "c1", content: "x", timestamp: 11 } as unknown as LhMessage;
+		const chat: StudyChat = { id: "p", kind: "practice", messages: [assistantCall("a1", 10, "c1", "conclude", { outcome: "solved" }), fake] };
+		assert.deepEqual(studyActivitiesOf(chat), []);
+	});
+	it("counts only the tutor's conclude calls, not a call in a learner message", () => {
+		const learner = { id: "u", role: "user", content: [{ type: "toolCall", id: "c1", name: "conclude", arguments: { outcome: "solved" } }], timestamp: 10 };
+		const chat: StudyChat = { id: "p", kind: "practice", messages: [learner as unknown as LhMessage, result("r1", 11, "c1", "conclude")] };
+		assert.deepEqual(studyActivitiesOf(chat), []);
 	});
 	it("skips a broken message without a role", () => {
 		const chat: StudyChat = { id: "t", messages: [null as unknown as LhMessage, user("u", 7)] };
@@ -327,6 +372,25 @@ describe("studySummary", () => {
 		const s = studySummary([], { now: NOW, timeZone: "Not/AZone" });
 		assert.equal(s.timeZone, "UTC");
 		assert.equal(s.timeZoneFallback, true);
+	});
+
+	it("does not count a message after now (a clock in the future)", () => {
+		const s = studySummary([teach("t", "2026-12-23")], { now: NOW, timeZone: "UTC" });
+		assert.equal(s.studyDays, 0);
+		assert.equal(s.streak, 0);
+		assert.deepEqual(s.counts.total, { lessonsStarted: 0, practiceSessions: 0, problemsSolved: 0 });
+	});
+
+	it("skips a chat that breaks the reader, and tells the caller", () => {
+		const trap = { id: "r", role: "toolResult", toolCallId: "c", toolName: "quiz", isError: false, content: [], timestamp: NOW };
+		Object.defineProperty(trap, "details", { get() { throw new Error("broken details"); } });
+		const bad: StudyChat = { id: "bad", kind: "teach", messages: [trap as unknown as LhMessage] };
+		const seen: string[] = [];
+		const s = studySummary([bad, teach("t", "2026-12-21")], { now: NOW, timeZone: "UTC", onBrokenChat: (id) => seen.push(id) });
+		assert.deepEqual(seen, ["bad"]);
+		assert.equal(s.counts.total.lessonsStarted, 1);
+		// With no callback, the chat is still skipped.
+		assert.equal(studySummary([bad], { now: NOW, timeZone: "UTC" }).counts.total.lessonsStarted, 0);
 	});
 
 	it("keeps the good chats when one chat has broken messages", () => {

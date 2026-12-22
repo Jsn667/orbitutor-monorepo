@@ -105,26 +105,38 @@ export interface StudySummary {
 
 // ─── Time zones and days ─────────────────────────────────────────────────────
 
+/** The formatters by canonical time zone name. The keys come only from
+ *  Intl's own canonical names (a finite set), never from the request text,
+ *  so case variants of one name cannot grow the map. */
 const formatters = new Map<string, Intl.DateTimeFormat>();
+
+const formatOptions = (timeZone: string): Intl.DateTimeFormatOptions => ({ timeZone, year: "numeric", month: "numeric", day: "numeric" });
 
 function formatterFor(timeZone: string): Intl.DateTimeFormat {
 	let formatter = formatters.get(timeZone);
 	if (!formatter) {
-		formatter = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "numeric", day: "numeric" });
-		formatters.set(timeZone, formatter);
+		formatter = new Intl.DateTimeFormat("en-US", formatOptions(timeZone));
+		formatters.set(formatter.resolvedOptions().timeZone, formatter);
 	}
 	return formatter;
 }
 
-/** The time zone to use: the name when it is a valid IANA name, else UTC with `fallback`. */
+/** The time zone to use: the canonical name when the name is a valid IANA
+ *  name, else UTC with `fallback`. */
 export function resolveTimeZone(name: string | null | undefined): { timeZone: string; fallback: boolean } {
 	if (typeof name !== "string" || name.length === 0 || name.length > MAX_TIME_ZONE_LENGTH) return { timeZone: "UTC", fallback: true };
 	try {
-		formatterFor(name);
-		return { timeZone: name, fallback: false };
+		const canonical = new Intl.DateTimeFormat("en-US", formatOptions(name)).resolvedOptions().timeZone;
+		formatterFor(canonical);
+		return { timeZone: canonical, fallback: false };
 	} catch {
 		return { timeZone: "UTC", fallback: true };
 	}
+}
+
+/** The number of cached formatters (for the cache test). */
+export function cachedTimeZoneCount(): number {
+	return formatters.size;
 }
 
 /** The day number of a civil date "YYYY-MM-DD". */
@@ -153,12 +165,13 @@ function mondayOf(day: number): number {
 
 // ─── Activities ──────────────────────────────────────────────────────────────
 
-const validTime = (at: unknown): at is number => typeof at === "number" && Number.isFinite(at) && at >= 0;
+/** A usable message time: a finite, non-negative number (Number.isFinite refuses non-numbers). */
+const validTime = (at: unknown): at is number => Number.isFinite(at) && (at as number) >= 0;
 
 /** The learner messages of a lesson and the concluded problems of a
  *  practice session, in record order. Broken messages are skipped. */
 export function studyActivitiesOf(chat: StudyChat): StudyActivity[] {
-	const messages = Array.isArray(chat.messages) ? chat.messages.filter((m) => m !== null && typeof m === "object") : [];
+	const messages = Array.isArray(chat.messages) ? chat.messages.filter((m) => m != null) : [];
 	return chat.kind === "practice" ? concludedProblemsOf(messages) : learnerMessagesOf(messages);
 }
 
@@ -192,7 +205,8 @@ function concludedProblemsOf(messages: readonly LhMessage[]): StudyActivity[] {
 /** The current run on `today`, from the set of study day numbers. */
 export function studyRun(studyDays: ReadonlySet<number>, today: number): StudyRun {
 	let first = Infinity;
-	for (const d of studyDays) if (d <= today && d < first) first = d;
+	// A day after today is never the first: the loop below stops at today.
+	for (const d of studyDays) if (d < first) first = d;
 	let streak = 0;
 	let inRun = false;
 	let missed = 0;
@@ -266,7 +280,8 @@ export function studySummary(
 	const { timeZone, fallback } = resolveTimeZone(options.timeZone);
 	const today = localDayOf(options.now, timeZone);
 	const weekStart = mondayOf(today);
-	const inWeek = (d: number) => d >= weekStart && d <= today;
+	// Days after today are skipped before this test.
+	const inWeek = (d: number) => d >= weekStart;
 	const perDay = new Map<number, number>();
 	const week = zeroCounts();
 	const total = zeroCounts();

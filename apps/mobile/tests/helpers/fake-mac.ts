@@ -234,6 +234,24 @@ export class FakeMac {
 	catalog: Rec[] | null = [];
 	/** The Deepgram token; null answers 503 (no key on the Mac). */
 	sttToken: string | null = null;
+	/** The `GET /api/study/summary` body (slice L6); a number answers with that status. */
+	studySummary: Rec | number = {
+		timeZone: "UTC",
+		timeZoneFallback: false,
+		today: "2026-12-21",
+		streak: 0,
+		studiedToday: false,
+		restDaysLeft: 2,
+		restDaysPerWeek: 2,
+		studyDays: 0,
+		calendar: { month: "2026-12", leadingBlanks: 1, days: [] },
+		counts: {
+			week: { lessonsStarted: 0, practiceSessions: 0, problemsSolved: 0 },
+			total: { lessonsStarted: 0, practiceSessions: 0, problemsSolved: 0 },
+		},
+	};
+	/** The `tz` of each study summary read. */
+	studyTimeZones: string[] = [];
 
 	handle = async (url: string, init?: RequestInit): Promise<Response> => {
 		const u = new URL(url);
@@ -276,6 +294,12 @@ export class FakeMac {
 			return this.catalog
 				? this.json({ models: this.catalog })
 				: this.json({ error: "fake computer: catalog failed" }, 500);
+		if (p === "/api/study/summary" && method === "GET") {
+			this.studyTimeZones.push(u.searchParams.get("tz") ?? "");
+			return typeof this.studySummary === "number"
+				? this.json({ error: "This action is available only on the desktop." }, this.studySummary)
+				: this.json(this.studySummary);
+		}
 		if (p === "/api/stt/token" && method === "GET")
 			return this.sttToken
 				? this.json({ token: this.sttToken })

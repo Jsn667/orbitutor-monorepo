@@ -1,7 +1,8 @@
 /**
- * The Practice tab (issue 20, slice C): the "Continue practice" card, then
- * the practice sessions by time (Today, This week, Earlier) with the problem
- * count on each row. The desktop keeps practice sessions out of the folders.
+ * The Practice tab (issue 20, slice C): the study card (slice L6), the
+ * "Continue practice" card, then the practice sessions by time (Today, This
+ * week, Earlier) with the problem count on each row. The desktop keeps
+ * practice sessions out of the folders.
  */
 import { useMemo } from "react";
 import { RefreshControl, StyleSheet, Text, View } from "react-native";
@@ -9,6 +10,7 @@ import { RefreshControl, StyleSheet, Text, View } from "react-native";
 import { kindOf, useSessionList } from "@/components/session-list";
 import { ContinueCardFrame, ShelfSectionView } from "@/components/shelf";
 import { SPACE } from "@/components/spacing";
+import { StudyCard } from "@/components/study-card";
 import { TabScreen } from "@/components/tab-screen";
 import { ErrorBanner, FONT, TYPE, usePalette } from "@/components/ui";
 import { useConnection } from "@/lib/connection-context";
@@ -66,6 +68,7 @@ export default function PracticeTab() {
 			}
 		>
 			{list.error ? <ErrorBanner testID="sessions-error" text={list.error} /> : null}
+			<StudyCard enabled={connected} />
 			{chats === null ? (
 				note(connected ? "Loading…" : "Connect to the computer to see your sessions.")
 			) : chats.length === 0 ? (

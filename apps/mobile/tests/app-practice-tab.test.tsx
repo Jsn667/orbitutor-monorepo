@@ -84,7 +84,7 @@ it("shows the newest practice session on the card and the sessions by time, with
 	const labels = tab
 		.getAllByRole("header")
 		.map((h) => h.props.children as string)
-		.filter((t) => t !== "Continue practice");
+		.filter((t) => t !== "Continue practice" && t !== "Study days");
 	expect(labels).toEqual(["Today", "This week", "Earlier"]);
 	expect(tab.getByTestId("time-today")).toHaveTextContent(/Linear recurrences.*Bayes rule/);
 	expect(tab.getByTestId("time-week")).toHaveTextContent(/Graph search/);
