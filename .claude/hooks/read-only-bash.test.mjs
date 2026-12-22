@@ -30,6 +30,13 @@ const allowed = [
 	"git branch -a",
 	"git remote -v",
 	"sort -u list.txt",
+	"find apps -name '*.ts' -path \"*/server/*\"",
+	"grep -rn 'a|b' packages/server/src",
+	"git log '--format=%h %s' -5",
+	"cat package.json | uniq -c",
+	"npm ls --json --depth=0",
+	"npm view left-pad version",
+	"npm explain undici --json",
 ];
 
 const blocked = [
@@ -84,6 +91,25 @@ const blocked = [
 	"git branch --list -d main",
 	"git branch -r -m a b",
 	"git remote -v add evil https://example.com",
+	// Second review (2026-12-21): word splitting, expansion, uniq, npm options.
+	"git 'diff'x --output=y",
+	"git di'ff --outp'ut=/tmp/x",
+	"git diff \"--output\"=x",
+	"find . *",
+	"find . -name x -o $DEL",
+	"git diff ~/x",
+	"ls {a,b}",
+	"cat ?",
+	"cat [ab]",
+	"echo \"$HOME\"",
+	"uniq - out",
+	"uniq -- in out",
+	"uniq in",
+	"uniq -f 1 in",
+	"npm ls --prefix=/tmp/x",
+	"npm view left-pad --userconfig=/tmp/x",
+	"npm explain --foo",
+	"sort '-'o out in",
 ];
 
 describe("read-only-bash", () => {

@@ -48,9 +48,14 @@ function gh([group, sub]) {
 
 /** npm audit only with these options; `npm audit fix` writes. */
 const NPM_AUDIT_OPTION = /^(?:--omit=\S+|--include=\S+|--json|--audit-level=\S+|--workspace=\S+|-w|--workspaces|--include-workspace-root|--production)$/;
+/** Options for npm ls, explain and view. Others (for example --prefix, --userconfig) can load another config. */
+const NPM_READ_OPTION = /^(?:--json|--all|-a|--long|-l|--parseable|-p|--depth=\d+|--omit=\S+|--workspace=\S+|-w|--workspaces|--production)$/;
 function npm([sub, ...opts]) {
 	if (sub === "audit") return opts.every((o) => NPM_AUDIT_OPTION.test(o)) ? null : "npm audit: only report options (no fix, no signatures)";
-	if (sub === "ls" || sub === "explain" || sub === "view") return null;
+	if (sub === "ls" || sub === "explain" || sub === "view") {
+		const bad = opts.find((o) => o.startsWith("-") && !NPM_READ_OPTION.test(o));
+		return bad ? `npm ${sub}: option ${bad} is not on the list` : null;
+	}
 	return `npm ${sub ?? ""}: not a read command`;
 }
 
@@ -80,19 +85,49 @@ function rg(args) {
 		: null;
 }
 
-/** `uniq in out` writes `out`. */
-const uniq = (args) => (positional(args).length > 1 ? "uniq: only one input file" : null);
+/** `uniq in out` writes `out` ("-" and "--" count as file names too), so uniq reads only from a pipe, with these options. */
+const uniq = (args) => (args.every((a) => /^-[cdui]+$/.test(a)) ? null : "uniq: only -c, -d, -u and -i, input from a pipe");
 
 /** Tools that only read, whatever their arguments. */
 const PLAIN = new Set(["cat", "head", "tail", "wc", "ls", "grep", "cut", "tr", "nl", "stat", "jq", "diff", "realpath", "dirname", "basename", "pwd", "echo", "printf", "true"]);
 const RULES = { git, gh, npm, sed, sort, find, rg, uniq };
 
-/** Splits one pipe part into words and removes the quotes around each word. */
-function words(part) {
+const PIPE = Symbol("pipe");
+/** Characters that the shell expands outside single quotes: globs, braces, "~" and variables. */
+const EXPANDS = /[$*?[\]{}~]/;
+
+/**
+ * Splits the command into words and pipes, as the shell does, or returns
+ * null when the shell could read it differently. A quoted word must be
+ * quoted from its start to its end ('a b' or "a b", never a'b' or 'a'b).
+ * Unquoted words and double-quoted words must have no expansion
+ * characters; single-quoted words are literal. So the words that this file
+ * checks are exactly the words that the shell runs.
+ */
+export function tokens(text) {
 	const out = [];
-	const re = /'([^']*)'|"([^"]*)"|(\S+)/g;
-	let m;
-	while ((m = re.exec(part))) out.push(m[1] ?? m[2] ?? m[3]);
+	let i = 0;
+	while (i < text.length) {
+		const c = text[i];
+		if (/\s/.test(c)) { i++; continue; }
+		if (c === "|") { out.push(PIPE); i++; continue; }
+		let word;
+		if (c === "'" || c === '"') {
+			const end = text.indexOf(c, i + 1);
+			if (end < 0) return null;
+			word = text.slice(i + 1, end);
+			if (c === '"' && EXPANDS.test(word.replace(/[*?[\]{}~]/g, ""))) return null; // "$x" expands; "*" does not
+			i = end + 1;
+		} else {
+			let end = i;
+			while (end < text.length && !/[\s|]/.test(text[end])) end++;
+			word = text.slice(i, end);
+			if (/['"]/.test(word) || EXPANDS.test(word)) return null;
+			i = end;
+		}
+		if (i < text.length && !/[\s|]/.test(text[i])) return null; // a quote touches other text
+		out.push(word);
+	}
 	return out;
 }
 
@@ -102,8 +137,11 @@ export function check(command) {
 	if (!text) return "empty command";
 	if (/\n/.test(text)) return "one command per call";
 	if (UNSAFE.test(text)) return "no redirects, chains, background jobs, escapes or command substitution";
-	for (const raw of text.split("|")) {
-		const [cmd, ...args] = words(raw.trim());
+	const all = tokens(text);
+	if (!all) return "quote each word whole, and use no globs, braces, ~ or $ outside single quotes";
+	const parts = [[]];
+	for (const t of all) t === PIPE ? parts.push([]) : parts.at(-1).push(t);
+	for (const [cmd, ...args] of parts) {
 		if (!cmd) return "empty pipe part";
 		const rule = RULES[cmd];
 		const reason = rule ? rule(args) : PLAIN.has(cmd) ? null : `not a read-only command: ${cmd}`;
