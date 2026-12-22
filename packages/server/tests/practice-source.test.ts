@@ -15,6 +15,7 @@ import {
 	newPracticeContextMessage,
 	parsePracticeSource,
 	practiceStepIdsOf,
+	practicePrompt,
 	practiceTitle,
 	sessionStepGrades,
 	stepExcerpt,
@@ -197,6 +198,13 @@ describe("practiceTitle", () => {
 	it("names one step, or the first step and the count", () => {
 		assert.equal(practiceTitle("Tides", ["Two bulges"]), "Practice: Two bulges");
 		assert.equal(practiceTitle("Tides", ["Two bulges", "Pull", "Spring"]), "Practice: Tides (3 steps)");
+	});
+});
+
+describe("practicePrompt", () => {
+	it("names one step, or lists the steps", () => {
+		assert.equal(practicePrompt(["Two bulges"]), 'Practice the step "Two bulges" with me.');
+		assert.equal(practicePrompt(["A", "B"]), "Practice these steps of the lesson with me: A, B.");
 	});
 });
 

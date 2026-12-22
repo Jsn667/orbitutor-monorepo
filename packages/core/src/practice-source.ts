@@ -156,6 +156,14 @@ export function practiceTitle(lessonTitle: string, stepTitles: readonly string[]
 	return stepTitles.length === 1 ? `Practice: ${stepTitles[0]}` : `Practice: ${lessonTitle} (${stepTitles.length} steps)`;
 }
 
+/** The first message of a practice session, which the app sends as the
+ *  learner when the session opens: it starts the model. */
+export function practicePrompt(stepTitles: readonly string[]): string {
+	return stepTitles.length === 1
+		? `Practice the step "${stepTitles[0]}" with me.`
+		: `Practice these steps of the lesson with me: ${stepTitles.join(", ")}.`;
+}
+
 /** The steps of a whole-topic practice: the most due first (the earliest
  *  due time), at most MAX_PRACTICE_STEPS. The plan order breaks a tie. */
 export function topicPracticeSteps(views: readonly PracticeStepView[]): string[] {
