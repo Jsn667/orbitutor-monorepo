@@ -10,6 +10,7 @@
  * cycle draws each step one time.
  */
 import type { StepStatus } from "./plan";
+import { DOUBLE_TAP_ZOOM, MAX_ZOOM } from "./zoom-viewport";
 import {
 	GRAPH_PAD,
 	LINE_H,
@@ -25,13 +26,10 @@ import {
 /** The node title size in graph units. The shared width estimate is fitted
  *  to this size (fork src/core/plan-layout-phone.ts, `estimateLineWidth`). */
 export const NODE_FONT = 11;
-/** The smallest node text on the phone, in points. A graph that must go
- *  smaller to fit scrolls sideways instead (user decision 2026-11-15). */
-export const MIN_NODE_TEXT = 10;
-/** The scale range: never larger than the desktop's cap (the reading text
- *  size), never smaller than the minimum text size. */
+/** The largest scale: the desktop's cap (the reading text size). There is
+ *  no smallest scale: a large graph fits and the learner zooms in (owner's
+ *  phone check, 2026-12-22, replaces the 10 pt minimum of 2026-11-15). */
 export const MAX_SCALE = TEXT_CAP_SCALE;
-export const MIN_SCALE = MIN_NODE_TEXT / NODE_FONT;
 
 export interface GraphBox {
 	id: string;
@@ -127,17 +125,6 @@ export function planGraph(tree: PlanTree, pad: number = GRAPH_PAD): PlanGraphDat
 }
 
 /**
- * The scale for a graph `width` units wide in `available` points: fit the
- * width, but stay between `MIN_SCALE` and `MAX_SCALE`. Under `MIN_SCALE`
- * the graph is wider than the space: the transcript block scrolls
- * sideways, and the Plan sheet graph can be dragged.
- */
-export function graphScale(width: number, available: number): number {
-	if (!(width > 0) || !(available > 0)) return 1;
-	return Math.max(MIN_SCALE, Math.min(MAX_SCALE, available / width));
-}
-
-/**
  * The scale of the transcript plan block: always fit the width (issue 05,
  * wide content, decision 3), never larger than `MAX_SCALE`. Small text is
  * read in the full-screen viewer.
@@ -147,12 +134,59 @@ export function fitScale(width: number, available: number): number {
 	return Math.min(MAX_SCALE, available / width);
 }
 
+/** The tallest Plan sheet graph frame on a small phone, in points. A taller
+ *  graph is drawn smaller, so that the whole graph shows when the sheet opens. */
+export const SHEET_GRAPH_MAX_H = 400;
+
+/** The tallest frame for this screen height: 60% of the screen, so a tall
+ *  phone draws a tall plan larger and still shows the start of the list. */
+export function sheetGraphMaxHeight(screenH: number): number {
+	return Math.max(SHEET_GRAPH_MAX_H, Math.floor(screenH * 0.6));
+}
+
+/** The Plan sheet graph at the start: the scale of zoom 1, the frame, the
+ *  largest zoom, and the zoom of a double-tap (at least the size where one
+ *  graph unit is one point: 11 pt text). */
+export interface SheetGraphFit {
+	base: number;
+	frame: { w: number; h: number };
+	maxZoom: number;
+	tapZoom: number;
+}
+
+/**
+ * The Plan sheet graph fit (owner's phone check, 2026-12-22): the whole
+ * graph in a frame `width` points wide and at most `maxH` points tall,
+ * never larger than `MAX_SCALE`. There is no minimum text size: a large
+ * plan is drawn small and the learner zooms in. Thus
+ * `maxZoom` always reaches the reading text size (`MAX_SCALE`).
+ */
+export function sheetGraphFit(
+	view: { w: number; h: number },
+	width: number,
+	maxH: number,
+): SheetGraphFit {
+	if (!(width > 0) || !(view.w > 0) || !(view.h > 0) || !(maxH > 0)) {
+		const frame = { w: Math.max(0, width), h: 0 };
+		return { base: 1, frame, maxZoom: MAX_ZOOM, tapZoom: DOUBLE_TAP_ZOOM };
+	}
+	const base = Math.min(MAX_SCALE, width / view.w, maxH / view.h);
+	return {
+		base,
+		frame: { w: width, h: Math.min(maxH, Math.ceil(view.h * base)) },
+		maxZoom: Math.max(MAX_ZOOM, MAX_SCALE / base),
+		tapZoom: Math.max(DOUBLE_TAP_ZOOM, 1 / base),
+	};
+}
+
 // ─── Pinch zoom and drag ─────────────────────────────────────────────────────
 // The math moved to src/lib/zoom-viewport.ts (the full-screen viewer uses it
 // too). These names stay here for the Plan sheet.
 export {
+	DOUBLE_TAP_MAX_DELAY_MS,
 	MAX_ZOOM,
 	canPan,
+	doubleTapViewport,
 	clampViewport,
 	fitViewport,
 	panViewport,
