@@ -140,3 +140,4 @@ export * from "./practice-steps.ts";
 export * from "./practice-source.ts";
 // Slice L3: the due list of GET /api/practice/due.
 export * from "./practice-due.ts";
+export * from "./step-chat-target.ts";

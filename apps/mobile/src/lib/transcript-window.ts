@@ -12,7 +12,7 @@
  * reaches the end and follows it again.
  */
 import type { ScrollMetrics } from "@/components/island-viewport";
-import { firstSourceTextParts, type LhViewMessage } from "./shared";
+import { messageAnchorParts, type LhViewMessage } from "./shared";
 import type { TranscriptRow } from "./transcript";
 
 /** The rows in one page. */
@@ -48,9 +48,10 @@ export interface PageWindow {
 }
 
 /**
- * The row of a message: the row of its first teacher text, as the desktop
- * anchor (`firstSourceTextParts`). Null when the message is not in the
- * record or has no teacher text (state 15: the normal open).
+ * The row of a message: its first teacher text, or its answered question
+ * when it has no text, as the desktop anchor (`messageAnchorParts`). Null
+ * when the message is not in the record or has neither (state 15: the
+ * normal open).
  */
 export function messageRow(
 	rows: readonly TranscriptRow[],
@@ -58,10 +59,13 @@ export function messageRow(
 	messageId: string | null | undefined,
 ): number | null {
 	if (!messageId) return null;
-	const partId = firstSourceTextParts(messages).get(messageId);
+	const part = messageAnchorParts(messages).get(messageId);
+	const partId = part?.id ?? part?.toolCallId;
 	if (!partId) return null;
-	const row = rows.findIndex((r) => r.kind === "text" && r.id === partId);
-	return row < 0 ? null : row;
+	// Old records can repeat a tool call id: take the row at the same place.
+	const same = messages.flatMap((m) => m.parts).filter((p) => (p.id ?? p.toolCallId) === partId);
+	const found = rows.flatMap((r, i) => (r.kind !== "divider" && r.id === partId ? [i] : []));
+	return found[same.indexOf(part!)] ?? null;
 }
 
 /** The window when the session opens: one page from `target`, or the last page. */

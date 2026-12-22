@@ -44,9 +44,11 @@ import {
 import { PlanSheet } from "@/components/plan-sheet";
 import { QuestionDock } from "@/components/question-dock";
 import { PracticeDock } from "@/components/practice-dock";
-import { RevealProvider } from "@/components/reveal";
+import { RevealProvider, SpotlightContext } from "@/components/reveal";
 import { SessionStatsLine } from "@/components/session-stats";
+import { useShowInChat } from "@/components/show-in-chat";
 import { Transcript } from "@/components/transcript";
+import { EarlierLine, LaterLine, LatestButton } from "@/components/transcript-lines";
 import {
 	alpha,
 	Body,
@@ -298,62 +300,8 @@ function PlanChip({ onPress }: { onPress: () => void }) {
 	);
 }
 
-/** "↓ Latest": over the transcript, above the composer (bug 2026-11-17). */
-function LatestButton({ onPress }: { onPress: () => void }) {
-	const c = usePalette();
-	return (
-		<View pointerEvents="box-none" style={styles.latestRow}>
-			<Pressable
-				onPress={onPress}
-				accessibilityRole="button"
-				accessibilityLabel="Go to the latest message"
-				hitSlop={SPACE.sm}
-				testID="go-latest"
-				style={({ pressed }) => [
-					styles.latest,
-					{ borderColor: c.line, backgroundColor: pressed ? c.hover : c.panel },
-				]}
-			>
-				<Icon name="arrow.down" size={13} color={c.text} />
-				<Text style={[LABEL, { color: c.text }]}>Latest</Text>
-			</Pressable>
-		</View>
-	);
-}
-
 /** Keep the visible row in place when older rows come in above it (index 0 is EarlierLine). */
 const MVCP = { minIndexForVisible: 1 };
-
-/**
- * The top of the page window: older rows are in the record but not drawn
- * yet. The next page comes in when the reader scrolls near it (D-014).
- */
-function EarlierLine({ shown }: { shown: boolean }) {
-	const c = usePalette();
-	// Always mounted, so the rows keep their child index for maintainVisibleContentPosition.
-	if (!shown) return <View />;
-	return (
-		<View style={styles.earlier} testID="earlier-rows">
-			<Spinner />
-			<Text style={[LABEL, { color: c.muted }]}>Loading earlier messages</Text>
-		</View>
-	);
-}
-
-/**
- * The bottom of a window that a graph link opened (issue 08 slice C2):
- * later rows are in the record but not drawn yet. The next page comes in
- * when the reader scrolls near it.
- */
-function LaterLine() {
-	const c = usePalette();
-	return (
-		<View style={styles.later} testID="later-rows">
-			<Spinner />
-			<Text style={[LABEL, { color: c.muted }]}>Loading later messages</Text>
-		</View>
-	);
-}
 
 function confirmStop(onStop: () => void) {
 	Alert.alert("Stop this turn?", "The partial answer stays.", [
@@ -450,7 +398,10 @@ function SessionBody({
 	};
 	// "↓ Latest" (bug 2026-11-17): more than one screen up, and no follow.
 	const [latest, setLatest] = useState(false);
-	const checkLatest = (m: ScrollMetrics) => setLatest(!follow.follows() && showsLatest(m));
+	// Before the first layout, the distance to the end is not known.
+	const checkLatest = (m: ScrollMetrics) => {
+		if (m.visible > 0) setLatest(!follow.follows() && showsLatest(m));
+	};
 	const checkEarlier = () => {
 		if (pageAsked.current || !wantsEarlier(shape.current, start)) return;
 		pageAsked.current = true;
@@ -491,6 +442,18 @@ function SessionBody({
 		if (end !== null) setPageWindow(openWindow(rows.length, null));
 		scroll.current?.scrollToEnd({ animated: true });
 	};
+	// "Show in chat" (slice L4): draw the page of a step's message, as a graph
+	// link does. A new scroll view starts at the top, which is that message.
+	const [jumps, setJumps] = useState(0);
+	const inChat = useShowInChat(state.messages, state.nativeMessages, rows, (row) => {
+		const at = openWindow(rows.length, row);
+		follow.toTop();
+		shape.current = { offset: 0, visible: 0, content: 0 };
+		pageAsked.current = false;
+		setPageWindow(at);
+		setLatest(at.end !== null);
+		setJumps((n) => n + 1);
+	});
 	// A send from a graph link's window goes to the last page, so the new turn shows.
 	const sendText = (text: string) => {
 		if (end !== null) goToLatest();
@@ -532,7 +495,14 @@ function SessionBody({
 			edges={["bottom", "left", "right"]}
 		>
 			<Stack.Screen options={headerOptions} />
-			<PlanSheet visible={planOpen} steps={steps} tree={tree} id={record.id} onClose={closePlan} />
+			<PlanSheet
+				visible={planOpen}
+				steps={steps}
+				tree={tree}
+				id={record.id}
+				onClose={closePlan}
+				chat={inChat.chat}
+			/>
 			<KeyboardAvoidingView
 				behavior="padding"
 				keyboardVerticalOffset={headerHeight}
@@ -540,6 +510,7 @@ function SessionBody({
 			>
 				<View style={styles.screen}>
 					<ScrollView
+						key={jumps}
 						ref={scroll}
 						testID="transcript-scroll"
 						contentContainerStyle={styles.content}
@@ -556,6 +527,7 @@ function SessionBody({
 							if (viewport.waiting()) requestAnimationFrame(viewport.start);
 							viewport.notify();
 							checkEnd();
+							checkLatest(shape.current);
 							checkEarlier();
 							checkLater();
 						}}
@@ -568,6 +540,7 @@ function SessionBody({
 							shape.current = { ...shape.current, visible: event.nativeEvent.layout.height };
 							viewport.notify();
 							checkEnd();
+							checkLatest(shape.current);
 						}}
 						scrollEventThrottle={100}
 					>
@@ -575,7 +548,9 @@ function SessionBody({
 						<IslandViewportContext.Provider value={viewport}>
 							<RevealProvider onIdle={onRevealIdle} hold={false}>
 								<ArtifactActionsProvider value={artifactActions}>
-									<Transcript rows={rows} start={start} end={end} onOpenPlan={openPlan} />
+									<SpotlightContext.Provider value={inChat.spotlight}>
+										<Transcript rows={rows} start={start} end={end} onOpenPlan={openPlan} />
+									</SpotlightContext.Provider>
 								</ArtifactActionsProvider>
 							</RevealProvider>
 						</IslandViewportContext.Provider>
@@ -648,6 +623,7 @@ function SessionBody({
 				</View>
 				{/* The composer stays under the transcript, above the keyboard. */}
 				<View style={styles.bottom}>
+					{inChat.notice}
 					{session.queuedSteers.length > 0 ? (
 						<View testID="queued-steers" style={{ gap: SPACE.xs }}>
 							{session.queuedSteers.map((q) => (
@@ -741,20 +717,6 @@ const styles = StyleSheet.create({
 	screen: { flex: 1 },
 	// No gap: the rows are direct children and set their own space (D-014).
 	content: { padding: SPACE.lg, flexGrow: 1 },
-	earlier: {
-		flexDirection: "row",
-		alignItems: "center",
-		justifyContent: "center",
-		gap: SPACE.sm,
-		paddingBottom: SPACE.md,
-	},
-	later: {
-		flexDirection: "row",
-		alignItems: "center",
-		justifyContent: "center",
-		gap: SPACE.sm,
-		paddingTop: SPACE.md,
-	},
 	tail: { gap: SPACE.lg, paddingTop: SPACE.lg },
 	row: { flexDirection: "row", gap: SPACE.md },
 	bottom: { paddingHorizontal: SPACE.lg, paddingBottom: SPACE.sm, gap: SPACE.sm },
@@ -762,22 +724,6 @@ const styles = StyleSheet.create({
 	practiceTag: { flexDirection: "row", alignItems: "center", gap: SPACE.xs },
 	/** Header A (user decision 2026-11-15): the title font at 17 pt in the bar. */
 	headerName: { fontSize: 17, lineHeight: 22 },
-	latestRow: {
-		position: "absolute",
-		left: 0,
-		right: 0,
-		bottom: SPACE.sm,
-		alignItems: "center",
-	},
-	latest: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: SPACE.xs,
-		borderWidth: 1,
-		borderRadius: 999,
-		paddingHorizontal: SPACE.md,
-		minHeight: 32,
-	},
 	planChip: {
 		flexDirection: "row",
 		alignItems: "center",

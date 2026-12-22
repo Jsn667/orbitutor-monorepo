@@ -36,10 +36,14 @@ import {
 	type RevealGate,
 	type RevealKey,
 } from "@/lib/reveal-gate";
-import { Spinner } from "./ui";
+import { alpha, Spinner, usePalette } from "./ui";
+import { SPACE } from "./spacing";
 
 /** The fade of a block that was hidden. */
 const FADE_MS = 200;
+
+/** The row (its place in the record) that "Show in chat" highlights (slice L4). */
+export const SpotlightContext = createContext<number | null>(null);
 
 const GateContext = createContext<RevealGate | null>(null);
 
@@ -179,6 +183,11 @@ export function RevealSlot({
 	const [fade] = useState(() => new Animated.Value(1));
 	const wasHidden = useRef(false);
 	const reduceMotion = useReduceMotion();
+	const c = usePalette();
+	const spotlit = useContext(SpotlightContext) === order[0];
+	// The blocks of one text row show one area: each highlight after the first
+	// also covers the space over its block.
+	const spotlightTop = (order[1] ?? 0) > 0 ? -space : 0;
 
 	const group = useMemo<Group>(() => {
 		const push = () => {
@@ -254,6 +263,17 @@ export function RevealSlot({
 				<GroupContext.Provider value={group}>
 					<ScopeContext.Provider value={null}>{children}</ScopeContext.Provider>
 				</GroupContext.Provider>
+				{/* Over the block: a card has its own background. */}
+				{spotlit && shown ? (
+					<View
+						style={[
+							styles.spotlight,
+							{ top: spotlightTop, backgroundColor: alpha(c.primary, 0.14) },
+						]}
+						pointerEvents="none"
+						testID="row-spotlight"
+					/>
+				) : null}
 			</Animated.View>
 		</>
 	);
@@ -263,4 +283,5 @@ const styles = StyleSheet.create({
 	// In its place, with no height: it loads and measures, but takes no space.
 	hidden: { height: 0, overflow: "hidden", opacity: 0 },
 	wait: { alignItems: "flex-start" },
+	spotlight: { position: "absolute", left: -SPACE.sm, right: -SPACE.sm, bottom: 0 },
 });

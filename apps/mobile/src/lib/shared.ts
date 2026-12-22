@@ -188,11 +188,7 @@ export {
 	type RegionAnchor,
 	type RegionSplat,
 } from "@orbitutor/core/graph-canvas-geometry";
-export {
-	firstSourceTextParts,
-	messageIdFromHash,
-	propositionSessionHref,
-} from "@orbitutor/core/session-navigation";
+export { messageIdFromHash, propositionSessionHref } from "@orbitutor/core/session-navigation";
 export type { GraphCostSummary, RecentRun, StageCost } from "@orbitutor/core/cost-summary";
 // The graph pipeline cost labels (issue 08 slice F): the cost number, the
 // cost sheet and the run pills, the same code as the desktop panel.
@@ -311,3 +307,14 @@ export {
 	topicPracticeSteps,
 	type PracticeSource,
 } from "@orbitutor/core/practice-source";
+// Slice L4: "Show in chat" on the step card.
+export {
+	SHOW_IN_CHAT,
+	STEP_LESSON_DELETED,
+	STEP_NEAREST_MESSAGE,
+	STEP_NOT_IN_CHAT,
+	STEP_SCROLL_FAILED,
+	messageAnchorParts,
+	stepChatTarget,
+	type StepChatTarget,
+} from "@orbitutor/core/step-chat-target";
