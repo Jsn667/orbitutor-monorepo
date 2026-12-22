@@ -15,12 +15,32 @@ const WHAT_COUNTS = "A lesson message or a practice problem makes a study day.";
 /** The column heads of a Monday-first month grid. */
 export const STUDY_WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"] as const;
 
-/** The count rows, in order. "Steps complete" comes with the review ledger (slice L1). */
+/** The count rows, in the order of docs/practice/PLAN.md 4.9. */
 export const STUDY_COUNT_ROWS: readonly { key: keyof StudyCounts; label: string }[] = [
 	{ key: "lessonsStarted", label: "Lessons started" },
+	{ key: "stepsComplete", label: "Steps complete" },
 	{ key: "practiceSessions", label: "Practice sessions" },
 	{ key: "problemsSolved", label: "Problems solved" },
 ];
+
+export interface StudyCountRow {
+	key: keyof StudyCounts;
+	label: string;
+	week: number;
+	total: number;
+}
+
+/** The rows to show. A count that the server left out (steps complete,
+ *  when the review ledger could not be read) has no row. */
+export function studyCountRows(counts: { week: StudyCounts; total: StudyCounts }): StudyCountRow[] {
+	const rows: StudyCountRow[] = [];
+	for (const { key, label } of STUDY_COUNT_ROWS) {
+		const week = counts.week[key];
+		const total = counts.total[key];
+		if (week !== undefined && total !== undefined) rows.push({ key, label, week, total });
+	}
+	return rows;
+}
 
 const MONTHS = [
 	"January", "February", "March", "April", "May", "June",

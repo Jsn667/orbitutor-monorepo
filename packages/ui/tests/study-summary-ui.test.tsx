@@ -78,6 +78,18 @@ describe("study summary panel", () => {
 		]);
 		assert.equal(d.querySelector('[data-testid="study-month"]')?.textContent, "December 2026");
 	});
+	it("shows the steps complete row from the review ledger, and none when the server leaves the count out", () => {
+		const counts = {
+			week: { lessonsStarted: 1, stepsComplete: 7, practiceSessions: 2, problemsSolved: 3 },
+			total: { lessonsStarted: 4, stepsComplete: 8, practiceSessions: 5, problemsSolved: 6 },
+		};
+		const d = doc(<StudySummaryPanel state={{ status: "ready", summary: summary({ counts }) }} onRetry={() => {}} />);
+		const rows = [...d.querySelectorAll('[data-testid="study-count"]')].map((r) => [...r.querySelectorAll("td,th")].map((c) => c.textContent));
+		assert.deepEqual(rows[1], ["Steps complete", "7", "8"]);
+		assert.equal(rows.length, 4);
+		const without = doc(<StudySummaryPanel state={{ status: "ready", summary: summary() }} onRetry={() => {}} />);
+		assert.equal(without.body.textContent?.includes("Steps complete"), false);
+	});
 
 	it("says that the days use UTC when the time zone was not known", () => {
 		const d = doc(<StudySummaryPanel state={{ status: "ready", summary: summary({ timeZoneFallback: true, timeZone: "UTC" }) }} onRetry={() => {}} />);

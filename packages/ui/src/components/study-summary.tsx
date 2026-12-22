@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarDaysIcon } from "lucide-react";
 import {
-	STUDY_COUNT_ROWS,
+	studyCountRows,
 	STUDY_WEEKDAYS,
 	calendarDayLabel,
 	monthLabel,
@@ -157,11 +157,11 @@ function Counts({ summary }: { summary: StudySummary }) {
 				</tr>
 			</thead>
 			<tbody>
-				{STUDY_COUNT_ROWS.map(({ key, label }) => (
+				{studyCountRows(summary.counts).map(({ key, label, week, total }) => (
 					<tr key={key} data-testid="study-count">
 						<th className="text-left font-normal text-muted-foreground">{label}</th>
-						<td className="text-right">{summary.counts.week[key]}</td>
-						<td className="text-right">{summary.counts.total[key]}</td>
+						<td className="text-right">{week}</td>
+						<td className="text-right">{total}</td>
 					</tr>
 				))}
 			</tbody>

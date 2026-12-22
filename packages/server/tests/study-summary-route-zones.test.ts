@@ -75,8 +75,8 @@ describe("GET /api/study/summary: practice sessions from the store", () => {
 			{ id: "u1", role: "user", content: "x", timestamp: now } as unknown as LhMessage,
 		]);
 		const s = await summary("?tz=UTC");
-		assert.deepEqual(s.counts.total, { lessonsStarted: 0, practiceSessions: 1, problemsSolved: 1 });
-		assert.deepEqual(s.counts.week, { lessonsStarted: 0, practiceSessions: 1, problemsSolved: 1 });
+		assert.deepEqual(s.counts.total, { lessonsStarted: 0, practiceSessions: 1, problemsSolved: 1, stepsComplete: 0 });
+		assert.deepEqual(s.counts.week, { lessonsStarted: 0, practiceSessions: 1, problemsSolved: 1, stepsComplete: 0 });
 		assert.equal(s.studiedToday, true);
 	});
 });

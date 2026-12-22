@@ -53,9 +53,10 @@ describe("study labels", () => {
 		]);
 	});
 
-	it("lists the counts in a fixed order, without steps complete until slice L1", () => {
+	it("lists the counts in the order of PLAN.md 4.9", () => {
 		assert.deepEqual(STUDY_COUNT_ROWS.map((r) => [r.key, r.label]), [
 			["lessonsStarted", "Lessons started"],
+			["stepsComplete", "Steps complete"],
 			["practiceSessions", "Practice sessions"],
 			["problemsSolved", "Problems solved"],
 		]);

@@ -61,23 +61,23 @@ Done when: a lesson that moves past a step shows the "New" ring on that step in 
 
 Error states (each has a test):
 
-| State | Behaviour |
-| --- | --- |
-| Ledger missing or empty | No events. The backfill writes the old lessons' events. |
-| Broken ledger line or row | Skipped and logged; the good lines give their steps. |
-| Last ledger line cut | The next append starts a new line. |
-| Ledger cannot be read | `500 "The practice data could not be read."`; the phone says "The computer could not read the practice data. Try again later." |
-| Ledger write fails at the end of a turn | Logged; the turn is saved. The next turn writes the missing events. |
-| A lesson cannot be read during the backfill | Logged and skipped; the backfill finishes. |
-| The backfill cannot be written | Logged; the route answers from the ledger as it is and tries again at the next read. |
-| Plan changed (step not in the plan) | The step keeps its lines and shows no ring. |
-| Lesson deleted | `404 "The lesson does not exist."`; the lines stay. |
-| Bad or missing lesson id | `400 "The lesson id is missing or not valid."` |
-| Another user's lesson (web) | 404, the same answer as a missing lesson. |
-| Desktop or web read fails | No rings; the popup says "Step strength could not load." |
-| Phone cannot reach the computer | The last known rings with "Last updated …" (with the date when it is not today) and the connection error. |
-| Phone gets a body that is not valid | "The computer sent step data that the phone cannot read. Update OrbiTutor on the computer." |
-| Lessons that run on the phone | No ring and no read (solo mode is out of scope). |
+| State                                       | Behaviour                                                                                                                      |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Ledger missing or empty                     | No events. The backfill writes the old lessons' events.                                                                        |
+| Broken ledger line or row                   | Skipped and logged; the good lines give their steps.                                                                           |
+| Last ledger line cut                        | The next append starts a new line.                                                                                             |
+| Ledger cannot be read                       | `500 "The practice data could not be read."`; the phone says "The computer could not read the practice data. Try again later." |
+| Ledger write fails at the end of a turn     | Logged; the turn is saved. The next turn writes the missing events.                                                            |
+| A lesson cannot be read during the backfill | Logged and skipped; the backfill finishes.                                                                                     |
+| The backfill cannot be written              | Logged; the route answers from the ledger as it is and tries again at the next read.                                           |
+| Plan changed (step not in the plan)         | The step keeps its lines and shows no ring.                                                                                    |
+| Lesson deleted                              | `404 "The lesson does not exist."`; the lines stay.                                                                            |
+| Bad or missing lesson id                    | `400 "The lesson id is missing or not valid."`                                                                                 |
+| Another user's lesson (web)                 | 404, the same answer as a missing lesson.                                                                                      |
+| Desktop or web read fails                   | No rings; the popup says "Step strength could not load."                                                                       |
+| Phone cannot reach the computer             | The last known rings with "Last updated …" (with the date when it is not today) and the connection error.                      |
+| Phone gets a body that is not valid         | "The computer sent step data that the phone cannot read. Update OrbiTutor on the computer."                                    |
+| Lessons that run on the phone               | No ring and no read (solo mode is out of scope).                                                                               |
 
 ### L2. Step card and practice from a step
 
@@ -111,7 +111,7 @@ The card at the top of a lesson after a gap of 2 or more days, with the last ste
 3. Desktop and web: on the home screen. Phone: at the top of the Practice tab.
 4. No notifications and no loss text.
 
-State: built on branch `feat/l6-streak` (PR open). "Steps complete" is left out of the counts: it needs the review ledger of slice L1. Add it when L1 is on `main` (`STUDY_COUNT_ROWS` in `packages/core/src/study-labels.ts`, and a `stepsComplete` count in `study-summary.ts`).
+State: built on branch `feat/l6-streak` (PR #37). "Steps complete" reads the review ledger of slice L1 through its store and the core replay (`replayLedger`). It counts the first completion of each step of the lessons that still exist. A completion is no study day. The summary runs the L1 one-time backfill first, so old lessons count. Solo mode on the phone has no ledger, so it shows no "Steps complete" row.
 
 Cost: the server keeps the activities of each chat in a per-user cache (`registryState`) with the chat's `updatedAt` and message count. It reads a full chat again only when the chat changed. One summary does one Intl call for each 15-minute block (`localDayMemo`), not for each activity. Measured CPU time for 200 chats with 40,000 messages: about 670 ms before, about 110 to 165 ms after (`listChats` alone: 65 to 90 ms). The desktop and the web app read again on focus at most once a minute while the panel is closed. The phone reads again on pull to refresh.
 
@@ -138,6 +138,9 @@ Error states (each has a message and a test):
 | Phone: a body that is not valid                                              | "The computer sent study days that are not valid."                                                | `study-api`, `app-study-card`                                                     |
 | Phone: a server error (5xx except 502)                                       | "The computer could not read your study days. Try again." and Try again. The card keeps its data. | `study-api`, `app-study-card`                                                     |
 | Phone: the request fails on the network                                      | The shared text "The phone lost the connection to the computer. …" and Try again.                 | `app-study-card`                                                                  |
+| The review ledger cannot be read                                             | No "Steps complete" row. The other counts show. The server logs it.                               | `study-summary-route`, `study-steps-core`, `study-summary-ui`                     |
+| The L1 backfill cannot be written                                            | The server logs it. The count uses the ledger as it is.                                           | `study-summary-route` (backfill written)                                          |
+| A body with no steps count, or a bad one (an older server, phone solo mode)  | No "Steps complete" row. The rest of the summary shows.                                           | `study-steps-core`, `study-summary-ui`, `app-study-card`                          |
 | Phone: no connection                                                         | The card does not show. The tab says to connect (as before).                                      | existing Practice tab tests                                                       |
 
 ### L7. Onboarding wizard, desktop and web

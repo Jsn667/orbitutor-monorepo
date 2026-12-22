@@ -88,6 +88,28 @@ it("shows the study days, the rest days, the calendar and the counts", async () 
 	expect(mac.studyTimeZones[0]).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
 });
 
+it("shows the steps complete row from the review ledger, and none without the count", async () => {
+	mac.studySummary = summary({
+		counts: {
+			week: { lessonsStarted: 1, stepsComplete: 7, practiceSessions: 2, problemsSolved: 3 },
+			total: { lessonsStarted: 4, stepsComplete: 8, practiceSessions: 5, problemsSolved: 6 },
+		},
+	});
+	await renderRouter(APP, { initialUrl: "/practice" });
+	const tab = await inTab("practice");
+	expect(await tab.findByTestId("study-count-stepsComplete")).toHaveTextContent(
+		/Steps complete\s*7\s*8/,
+	);
+});
+
+it("shows no steps complete row from a computer that does not send the count", async () => {
+	mac.studySummary = summary();
+	await renderRouter(APP, { initialUrl: "/practice" });
+	const tab = await inTab("practice");
+	expect(await tab.findByTestId("study-count-problemsSolved")).toBeTruthy();
+	expect(tab.queryByTestId("study-count-stepsComplete")).toBeNull();
+});
+
 it("shows no loss text when there is no run", async () => {
 	mac.studySummary = summary({ streak: 0, studiedToday: false, restDaysLeft: 2 });
 	await renderRouter(APP, { initialUrl: "/practice" });

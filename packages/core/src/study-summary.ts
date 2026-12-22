@@ -83,6 +83,9 @@ export interface StudyCounts {
 	lessonsStarted: number;
 	practiceSessions: number;
 	problemsSolved: number;
+	/** The plan steps complete (first completion in the L1 review ledger).
+	 *  Absent when the ledger could not be read, or from an older server. */
+	stepsComplete?: number;
 }
 
 export interface StudySummary {
@@ -300,6 +303,7 @@ export function studySummary(
 	options: {
 		now: number;
 		timeZone: string | null | undefined;
+		stepCompletions?: readonly number[] | null;
 		/** Called for a chat whose messages cannot be read; the summary skips that chat. */
 		onBrokenChat?: (chatId: string, error: unknown) => void;
 	},
@@ -318,7 +322,14 @@ export function studySummary(
 /** The whole summary from the activities of each chat. */
 export function studySummaryOfActivities(
 	chats: readonly ChatActivities[],
-	options: { now: number; timeZone: string | null | undefined },
+	options: {
+		now: number;
+		timeZone: string | null | undefined;
+		/** The time of the first completion of each plan step, from the L1
+		 *  ledger replay. Null or absent: the ledger could not be read, so the
+		 *  counts leave "steps complete" out. A completion is no study day. */
+		stepCompletions?: readonly number[] | null;
+	},
 ): StudySummary {
 	const { timeZone, fallback } = resolveTimeZone(options.timeZone);
 	const today = localDayOf(options.now, timeZone);
@@ -345,6 +356,16 @@ export function studySummaryOfActivities(
 		const key = kind === "practice" ? "practiceSessions" : "lessonsStarted";
 		total[key]++;
 		if (inWeek(firstDay)) week[key]++;
+	}
+	if (options.stepCompletions) {
+		week.stepsComplete = 0;
+		total.stepsComplete = 0;
+		for (const completedAt of options.stepCompletions) {
+			const d = dayOf(completedAt);
+			if (d > today) continue;
+			total.stepsComplete++;
+			if (inWeek(d)) week.stepsComplete++;
+		}
 	}
 	const run = studyRun(new Set(perDay.keys()), today);
 	return {

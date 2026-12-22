@@ -18,6 +18,7 @@ fs.writeFileSync(process.env.LH_AUTH_FILE, "{}\n");
 const { GET } = await import("#server/routes/study/summary.ts");
 const { stores } = await import("../src/server/stores.ts");
 const { PATHS } = await import("../src/config.ts");
+const { PRACTICE_LEDGER_FILE } = await import("#server/store/practice-reviews.ts");
 beforeEach(() => {
 	fs.rmSync(root, { recursive: true, force: true });
 	fs.mkdirSync(root);
@@ -113,6 +114,45 @@ describe("GET /api/study/summary", () => {
 			assert.equal(logged.length, 1);
 		} finally {
 			stores.chatStore.getChat = original;
+			console.error = error;
+		}
+	});
+
+	it("counts steps complete from the review ledger: once each step, only of lessons that exist (slice L1)", async () => {
+		const lesson = stores.chatStore.createChat("Fractions");
+		const t = new Date().toISOString();
+		const completed = (lessonChatId: string, stepId: string) => ({ type: "completed" as const, lessonChatId, stepId, at: t });
+		stores.practiceReviewStore.appendEvents([
+			{ type: "backfill", version: 1, at: t },
+			completed(lesson.id, "a"),
+			completed(lesson.id, "a"),
+			completed(lesson.id, "b"),
+			{ type: "review", lessonChatId: lesson.id, stepId: "a", practiceChatId: "p1", grade: "good", at: t },
+			completed("chat_deleted", "a"),
+		]);
+		const s = await summary("?tz=UTC");
+		assert.equal(s.counts.week.stepsComplete, 2);
+		assert.equal(s.counts.total.stepsComplete, 2);
+	});
+
+	it("writes the one-time backfill of the ledger, so old lessons count", async () => {
+		await summary("?tz=UTC");
+		assert.match(fs.readFileSync(PRACTICE_LEDGER_FILE, "utf8"), /"type":"backfill"/);
+	});
+
+	it("leaves steps complete out, logs it and keeps the summary, when the ledger cannot be read", async () => {
+		const chat = stores.chatStore.createChat("Good");
+		stores.chatStore.saveMessages(chat.id, [user("u1", Date.now())]);
+		fs.mkdirSync(PRACTICE_LEDGER_FILE, { recursive: true });
+		const logged: unknown[][] = [];
+		const error = console.error;
+		console.error = (...args: unknown[]) => { logged.push(args); };
+		try {
+			const s = await summary("?tz=UTC");
+			assert.equal(s.counts.total.lessonsStarted, 1);
+			assert.equal("stepsComplete" in s.counts.total, false);
+			assert.ok(logged.some((args) => String(args[0]).includes("steps complete")));
+		} finally {
 			console.error = error;
 		}
 	});

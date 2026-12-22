@@ -11,7 +11,7 @@
  * tab already says to connect).
  */
 import {
-	STUDY_COUNT_ROWS,
+	studyCountRows,
 	STUDY_WEEKDAYS,
 	calendarDayLabel,
 	monthLabel,
@@ -123,11 +123,11 @@ function Counts({ summary }: { summary: StudySummary }) {
 				<Text style={[styles.countValue, { color: c.muted }]}>This week</Text>
 				<Text style={[styles.countValue, { color: c.muted }]}>In total</Text>
 			</View>
-			{STUDY_COUNT_ROWS.map(({ key, label }) => (
+			{studyCountRows(summary.counts).map(({ key, label, week, total }) => (
 				<View key={key} style={styles.countRow} testID={`study-count-${key}`}>
 					<Text style={[styles.countLabel, { color: c.muted }]}>{label}</Text>
-					<Text style={[styles.countValue, { color: c.text }]}>{summary.counts.week[key]}</Text>
-					<Text style={[styles.countValue, { color: c.text }]}>{summary.counts.total[key]}</Text>
+					<Text style={[styles.countValue, { color: c.text }]}>{week}</Text>
+					<Text style={[styles.countValue, { color: c.text }]}>{total}</Text>
 				</View>
 			))}
 		</View>

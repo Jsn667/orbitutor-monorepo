@@ -31,6 +31,13 @@ export function parseStudySummary(body: unknown): StudySummary | null {
 	const week = isRecord(counts) ? countsOf(counts.week) : null;
 	const total = isRecord(counts) ? countsOf(counts.total) : null;
 	if (!week || !total) return null;
+	// "Steps complete" is optional (an older server, or a ledger that could not be read): keep it only as a pair.
+	const weekSteps = (counts as Record<string, Record<string, unknown>>).week!.stepsComplete;
+	const totalSteps = (counts as Record<string, Record<string, unknown>>).total!.stepsComplete;
+	if (isCount(weekSteps) && isCount(totalSteps)) {
+		week.stepsComplete = weekSteps;
+		total.stepsComplete = totalSteps;
+	}
 	if (!isCount(body.streak) || !isCount(body.restDaysLeft) || typeof body.today !== "string") return null;
 	if (typeof body.studiedToday !== "boolean" || typeof body.timeZoneFallback !== "boolean") return null;
 	return {
