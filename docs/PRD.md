@@ -4,15 +4,16 @@
 
 This section is the source of truth for work done and work left in the monorepo. Update it at the end of each logical step. Keep it under 7000 characters. Each app keeps its own detailed history (for example `apps/mobile/docs/PRD.md`, which still describes the time before the monorepo).
 
-Updated 2026-12-22, after PR #35 (the port) was merged and PR #36 (the learning features plan) was opened.
+Updated 2026-12-22: PR #35 (the port) and PR #36 (the learning features plan) are merged. Slice L6 is in PR #37.
 
 ### Done
 
-| Branch          | What                                                                                                                                                             |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| PR #35 (merged) | The whole port of the two old repos (merge `629a42da`). CI 21/21. Simulator: a paired lesson passes on iPhone 17 (x86_64); solo mode not run (needs a real key). |
-| PR #34 (merged) | Threat model, `security-auditor` agent, read-only Bash hook (112 tests), ADR 0001 (who can read learner keys).                                                   |
-| PR #34 (merged) | This PRD, the worktree, port and sandbox rules, the CI gate job, the quality checks and the project agents.                                                      |
+| Branch          | What                                                                                                                                                                                       |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| PR #37 (open)   | Slice L6: the calm streak and the study calendar in all three apps. Mutation: `study-summary.ts` 96.1 % (10 equivalent survivors), `study-labels.ts` 100 %. "Steps complete" waits for L1. |
+| PR #35 (merged) | The whole port of the two old repos (merge `629a42da`). CI 21/21. Simulator: a paired lesson passes on iPhone 17 (x86_64); solo mode not run (needs a real key).                           |
+| PR #34 (merged) | Threat model, `security-auditor` agent, read-only Bash hook (112 tests), ADR 0001 (who can read learner keys).                                                                             |
+| PR #34 (merged) | This PRD, the worktree, port and sandbox rules, the CI gate job, the quality checks and the project agents.                                                                                |
 
 ### Done: move from the two old repos into this monorepo
 
@@ -37,7 +38,7 @@ After the port: close the old PRs with a link to the monorepo PR, archive the tw
 
 ### Next
 
-1. Learning features (owner's main priority): issues L1 to L8 in `docs/ISSUES.md`, design `docs/practice/PLAN.md`, ADR 0003. Start with L1 (step completion and the ring) and L6 (streak), in parallel, each on its own branch from `main`.
+1. Learning features (owner's main priority): issues L1 to L8 in `docs/ISSUES.md`, design `docs/practice/PLAN.md`, ADR 0003. L1 (step completion and the ring) is in progress. L6 (streak) is in PR #37; after L1 merges, add "steps complete" to the L6 counts.
 2. Slice F (the assistants on the phone) and slice D (two-way sync) are the next phone work, in `apps/mobile/docs/ISSUES.md`. Never release the solo version without two-way sync.
 3. Close the old PRs (`cnovelles/orbitutor` #21, `cnovelles/orbitutor-mobile` #47 to #54) and archive the two old repos (owner's yes first).
 4. The one-time quality audit (`docs/ISSUES.md`, issue Q1).

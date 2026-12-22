@@ -89,6 +89,31 @@ The card at the top of a lesson after a gap of 2 or more days, with the last ste
 3. Desktop and web: on the home screen. Phone: at the top of the Practice tab.
 4. No notifications and no loss text.
 
+State: built on branch `feat/l6-streak` (PR open). "Steps complete" is left out of the counts: it needs the review ledger of slice L1. Add it when L1 is on `main` (`STUDY_COUNT_ROWS` in `packages/core/src/study-labels.ts`, and a `stepsComplete` count in `study-summary.ts`).
+
+Rules that the code uses (not in PLAN.md 4.9 before):
+
+- A dismissed practice problem is no study (it gives no review either, PLAN.md 4.4).
+- A practice session counts in "Practice sessions" when it has at least one concluded problem. A lesson counts in "Lessons started" when it has at least one learner message. Each one counts in the week of its first activity.
+- "Problems solved" counts the outcomes `solved` and `solvedWithHints`.
+- Only the missed days inside the run use rest days. A new run always starts with the full rest days of its week.
+- Calendar shades: 0 (no study), 1 (1 to 4 activities), 2 (5 to 14), 3 (15 or more). An activity is one learner message or one concluded problem.
+
+Error states (each has a message and a test):
+
+| Error state                                                                  | What the learner sees                                                                             | Tests                                                                             |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| The time zone name is missing, empty, longer than 64 characters or not valid | The days use UTC. The line "The days use UTC, because the time zone of this device is not known." | `study-summary-core`, `study-summary-route`, `study-summary-ui`, `app-study-card` |
+| No study yet                                                                 | "0 study days" and "A lesson message or a practice problem makes a study day." No loss text.      | `study-summary-core`, `study-labels-core`, `study-summary-ui`, `app-study-card`   |
+| A chat file that is not valid JSON                                           | The store skips it. The other chats count.                                                        | `study-summary-route`                                                             |
+| A chat whose messages cannot be read                                         | The server skips it and logs it. The other chats count.                                           | `study-summary-core`, `study-summary-route`                                       |
+| A message with a missing or broken time, or a time after today               | The message does not count.                                                                       | `study-summary-core`                                                              |
+| Desktop and web: the route fails or sends a bad body                         | "The study days could not be read." and Try again.                                                | `study-summary-ui`                                                                |
+| Phone: an older computer (403 or 404)                                        | "Update OrbiTutor on your computer to see your study days."                                       | `study-api`, `app-study-card`                                                     |
+| Phone: a body that is not valid                                              | "The computer sent study days that are not valid."                                                | `study-api`, `app-study-card`                                                     |
+| Phone: a server error                                                        | A clear message, no raw server text. The card keeps the last data.                                | `study-api`, `app-study-card`                                                     |
+| Phone: no connection                                                         | The card does not show. The tab says to connect (as before).                                      | existing Practice tab tests                                                       |
+
 ### L7. Onboarding wizard, desktop and web
 
 The full-screen wizard (PLAN.md 4.10) at the first start, with Skip and Back on each page, and "Run setup again" in Settings. It uses the existing settings components.
