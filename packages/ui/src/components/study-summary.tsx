@@ -38,14 +38,24 @@ function deviceTimeZone(): string {
 	}
 }
 
+const isCount = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
+
+function isCounts(v: unknown): boolean {
+	const c = v as Record<string, unknown> | null;
+	return typeof c === "object" && c !== null && STUDY_COUNT_ROWS.every(({ key }) => isCount(c[key]));
+}
+
+/** The fields that the pill and the panel read. A body without them is an error, never a crash. */
 function isSummary(body: unknown): body is StudySummary {
 	const b = body as Partial<StudySummary> | null;
+	if (typeof b !== "object" || b === null) return false;
+	const { calendar, counts } = b;
 	return (
-		typeof b === "object" && b !== null &&
-		typeof b.streak === "number" && typeof b.restDaysLeft === "number" &&
+		isCount(b.streak) && isCount(b.restDaysLeft) && typeof b.today === "string" &&
 		typeof b.studiedToday === "boolean" && typeof b.timeZoneFallback === "boolean" &&
-		typeof b.calendar === "object" && b.calendar !== null && Array.isArray(b.calendar.days) &&
-		typeof b.counts === "object" && b.counts !== null
+		typeof calendar === "object" && calendar !== null && typeof calendar.month === "string" &&
+		isCount(calendar.leadingBlanks) && Array.isArray(calendar.days) &&
+		typeof counts === "object" && counts !== null && isCounts(counts.week) && isCounts(counts.total)
 	);
 }
 

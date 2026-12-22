@@ -126,4 +126,15 @@ describe("readStudySummary", () => {
 	it("throws on a body that is not a summary", async () => {
 		await assert.rejects(readStudySummary(async () => Response.json({ streak: "x" }), "UTC"));
 	});
+	it("throws on a body with no month or no counts, so the panel shows the error and does not crash", async () => {
+		const base = { streak: 1, restDaysLeft: 2, studiedToday: true, timeZoneFallback: false, today: "2026-12-21" };
+		const counts = { week: { lessonsStarted: 0, practiceSessions: 0, problemsSolved: 0 }, total: { lessonsStarted: 0, practiceSessions: 0, problemsSolved: 0 } };
+		for (const body of [
+			{ ...base, calendar: { days: [], leadingBlanks: 0 }, counts },
+			{ ...base, calendar: { month: "2026-12", leadingBlanks: 0, days: [] }, counts: {} },
+			{ ...base, calendar: { month: "2026-12", leadingBlanks: 0, days: [] }, counts: { week: counts.week, total: { lessonsStarted: 0 } } },
+		]) {
+			await assert.rejects(readStudySummary(async () => Response.json(body), "UTC"));
+		}
+	});
 });
