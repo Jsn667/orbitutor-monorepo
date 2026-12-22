@@ -119,9 +119,10 @@ Done when: a step that is due today shows in all three apps, and it leaves the l
 Rules of this slice:
 
 - "Due" is a local calendar day, the same as the ring text "Due today". The server does not know that day. It sends the steps that are due in the next two days too, and each client keeps the steps of its own day (`dueToday` in `packages/core/src/practice-due.ts`).
-- One request reads the ledger one time, and then only the lessons that have a step in that window.
+- One request reads the ledger one time, and then only the title and the plan of the lessons that have a step in that window (`ChatStore.getLesson`, ADR 0003).
+- Events that come in 250 ms make one read. The phone also reads the list when the app comes back to the foreground.
 - The list moves to the new day at midnight (desktop, web) or at the next read (phone).
-- When the learner leaves the home screen or the Practice tab during a slow start, the practice does not open (the same rule as the step card of L2).
+- When the learner leaves the home screen or the Practice tab during a slow start, the practice does not open (the same rule as the step card of L2). The desktop and the web app delete it. The phone keeps it in the session list, because the gateway has no delete.
 - With no due steps, the home section, the sidebar count and the phone section do not show.
 - The phone keeps the last known list in memory, for one pairing (the same rule as the rings of L1).
 
@@ -131,12 +132,15 @@ Error states (each has a test):
 | --- | --- |
 | Lesson deleted | Its steps leave the list. The ledger keeps the lines. |
 | Step not in the plan | The step does not show. |
+| Lesson file not valid | Its steps do not show. The server logs it one time for each version of the file. |
 | Broken ledger line | Skipped and logged; the good lines give their steps. |
 | Ledger cannot be read | `500 "The practice data could not be read."` Desktop and web: "The due practice could not be read." with "Try again", and the last list stays. |
 | Phone cannot reach the computer | The last known list with "Last updated …" and "Practice needs your computer."; the rows are off. A read that fails on the network has the same effect, before the connection check knows it. |
 | Older computer (403 or 404) | The phone says "Update OrbiTutor on your computer to see your due practice." |
 | Body not valid | The phone asks for an update of the computer; the desktop and the web app show the read error. |
 | No model access when opened | The setup dialog (desktop, web) or the setup message (phone); no session is made. |
+
+State (2026-12-22): built on `feat/l3-due-list`, on top of L2. Tester, security audit (no findings, before the review fixes) and review done; the review findings are fixed. Open: the mutation run, the validator on the real desktop and phone, one merge of L4 and L5, and the PR.
 
 ### L4. Show in chat
 

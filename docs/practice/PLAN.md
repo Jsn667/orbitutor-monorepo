@@ -153,7 +153,7 @@ A full-screen wizard at the first start, one step on each page, with **Skip** on
 New routes:
 
 - `GET /api/practice/steps?lesson=<chatId>`: the steps of one lesson with level, due date and session count.
-- `GET /api/practice/due`: all due steps across lessons, most overdue first.
+- `GET /api/practice/due`: the steps across lessons that are due until 2 days from now, most overdue first. Each client keeps the steps of its own local day with `dueToday` (ADR 0003, amendment of slice L3).
 - `GET /api/study/summary?tz=<IANA>`: streak, rest days left this week, the month calendar and the counts.
 - Practice from a step uses the existing `POST /api/chats` with the new `practiceSource` field.
 
