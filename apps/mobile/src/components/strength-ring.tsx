@@ -22,7 +22,7 @@ export function StrengthRing({
 	c,
 	testID = `plan-step-ring-${view.stepId}`,
 }: {
-	view: PracticeStepView;
+	view: Pick<PracticeStepView, "stepId" | "level">;
 	c: Palette;
 	testID?: string;
 }) {

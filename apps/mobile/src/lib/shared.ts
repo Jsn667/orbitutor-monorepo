@@ -296,6 +296,13 @@ export {
 	sessionsText,
 	type PracticeStepView,
 } from "@orbitutor/core/practice-steps";
+// Slice L3 (practice): the due list of all lessons.
+export {
+	dueStepText,
+	dueToday,
+	parsePracticeDueResponse,
+	type DueStepView,
+} from "@orbitutor/core/practice-due";
 export type { StrengthLevel } from "@orbitutor/core/practice-ledger";
 // Slice L2 (practice): practice from plan steps.
 export {

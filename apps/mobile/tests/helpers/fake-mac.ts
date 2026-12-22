@@ -258,6 +258,9 @@ export class FakeMac {
 	/** Slice L1: the next practice steps reads fail like a lost network. */
 	practiceStepsOffline = false;
 
+	/** Slice L3: the `GET /api/practice/due` steps, or a status with an error body. */
+	practiceDue: Rec[] | { status: number; body: unknown } = [];
+
 	handle = async (url: string, init?: RequestInit): Promise<Response> => {
 		const u = new URL(url);
 		expect(u.origin).toBe(MAC);
@@ -429,6 +432,10 @@ export class FakeMac {
 		}
 		if (/^\/api\/chats\/[^/]+\/stream$/.test(p)) return this.done();
 		if (p === "/api/jobs") return this.json({ turnInFlight: false, jobs: [] });
+		if (p === "/api/practice/due" && method === "GET") {
+			const due = this.practiceDue;
+			return Array.isArray(due) ? this.json({ steps: due }) : this.json(due.body, due.status);
+		}
 		if (p === "/api/practice/steps" && method === "GET") {
 			if (this.practiceStepsOffline) throw new TypeError("Network request failed");
 			const lesson = u.searchParams.get("lesson") ?? "";

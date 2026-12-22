@@ -13,7 +13,13 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { PRACTICE_NEEDS_COMPUTER, startStepPractice } from "@/lib/practice-start";
 import type { StepStrength } from "@/lib/practice-steps";
-import { ringText, sessionsText, topicPracticeSteps, type PracticeStepView } from "@/lib/shared";
+import {
+	ringText,
+	sessionsText,
+	topicPracticeSteps,
+	type PracticeSource,
+	type PracticeStepView,
+} from "@/lib/shared";
 import { describeError, isConnectionError, type UserMessage } from "@/lib/user-error";
 import { StrengthRing } from "./strength-ring";
 import { Body, Button, ErrorText, FONT, Icon, LABEL, TYPE, usePalette } from "./ui";
@@ -26,16 +32,15 @@ export interface PracticeStart {
 	clearError: () => void;
 }
 
-/** Start a practice of `stepIds` and open it with `onOpen`. When the sheet
- *  closes during the start (`open` is false), the practice does not open: it
- *  waits in the session list with its first message. */
-export function usePracticeStart(
+/** The one practice start of the Plan sheet and the due list (slice L3):
+ *  make the practice of `source` and open it with `onOpen`. When the learner
+ *  leaves the surface during the start (`open` is false), the practice does
+ *  not open: it waits in the session list with its first message. */
+export function usePracticeStarter(
 	fetchImpl: typeof fetch | null,
-	lessonChatId: string | undefined,
-	titleOf: (stepId: string) => string,
 	onOpen: (id: string) => void,
 	open: boolean,
-): PracticeStart {
+) {
 	const openNow = useRef(open);
 	useEffect(() => {
 		openNow.current = open;
@@ -45,11 +50,11 @@ export function usePracticeStart(
 	}, [open]);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<UserMessage | null>(null);
-	const start = (stepIds: string[]) => {
-		if (!fetchImpl || !lessonChatId || stepIds.length === 0 || busy) return;
+	const start = (source: PracticeSource, stepTitles: readonly string[]) => {
+		if (!fetchImpl || source.stepIds.length === 0 || busy) return;
 		setBusy(true);
 		setError(null);
-		startStepPractice(fetchImpl, { lessonChatId, stepIds }, stepIds.map(titleOf)).then(
+		startStepPractice(fetchImpl, source, stepTitles).then(
 			(id) => {
 				setBusy(false);
 				if (openNow.current) onOpen(id);
@@ -61,6 +66,23 @@ export function usePracticeStart(
 		);
 	};
 	return { busy, error, start, clearError: () => setError(null) };
+}
+
+/** Start a practice of `stepIds` of one lesson and open it with `onOpen`. */
+export function usePracticeStart(
+	fetchImpl: typeof fetch | null,
+	lessonChatId: string | undefined,
+	titleOf: (stepId: string) => string,
+	onOpen: (id: string) => void,
+	open: boolean,
+): PracticeStart {
+	const starter = usePracticeStarter(fetchImpl, onOpen, open);
+	return {
+		...starter,
+		start: (stepIds) => {
+			if (lessonChatId) starter.start({ lessonChatId, stepIds }, stepIds.map(titleOf));
+		},
+	};
 }
 
 /** True when the phone can ask the computer for a practice now. */
