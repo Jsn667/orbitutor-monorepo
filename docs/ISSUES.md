@@ -140,7 +140,14 @@ Error states (each has a test):
 | Body not valid | The phone asks for an update of the computer; the desktop and the web app show the read error. |
 | No model access when opened | The setup dialog (desktop, web) or the setup message (phone); no session is made. |
 
-State (2026-12-22): built on `feat/l3-due-list`, on top of L2. Tester, security audit (no findings, before the review fixes) and review done; the review findings are fixed. Open: the mutation run, the validator on the real desktop and phone, one merge of L4 and L5, and the PR.
+State (2026-12-22): built on `feat/l3-due-list`, on top of L2. Tester, security audit (no findings, before the review fixes) and review done; the review findings are fixed. Open: the validator on the real desktop and phone, one merge of L4 and L5, and the PR.
+
+Mutation run (`practice-due.ts`, and the parser lines 57 to 92 of `practice-steps.ts`): 174 of 179 mutants killed (97.21 %). After the run, a new test kills one more (`lessonOf` without the kind). The last 4 cannot change a result:
+
+- `lesson.tree?.nodes ?? ["…"]`: a text has no `id`, so no step matches it.
+- `typeof value === "object"` as `true`: a value that is not an object has no valid `stepId`, so the parser still gives null.
+- `typeof level !== "string"` as `false`: `LEVELS.includes` refuses each value that is not a level.
+- `typeof sessions !== "number"` as `false`: `Number.isSafeInteger` refuses each value that is not a number.
 
 ### L4. Show in chat
 
