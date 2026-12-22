@@ -222,4 +222,36 @@ describe("WelcomeBackCard", () => {
 		assert.ok(document.querySelector('[data-testid="setup-close"]'));
 		assert.deepEqual(router.pushes, []);
 	});
+
+	it("says that the practice could not start when the connection fails, and lets the learner try again (error state)", async () => {
+		answer = () => { throw new TypeError("Failed to fetch"); };
+		const host = await mount();
+		await click(host, "welcome-back-warm-up");
+		assert.equal(find(host, "welcome-back-error")!.textContent, "The practice could not start. Check the connection, and then try again.");
+		assert.deepEqual(router.pushes, []);
+		answer = () => json({ id: "chat_w", title: "x" });
+		await click(host, "welcome-back-warm-up");
+		assert.ok(!find(host, "welcome-back-error"));
+		assert.deepEqual(router.pushes, ["/chat/chat_w"]);
+	});
+
+	it("says when the step link shows the nearest message", async () => {
+		const messages = lesson(3);
+		// The first message of step b has no text, so the transcript has no anchor for it.
+		const first = messages[1] as unknown as { content: { type: string }[] };
+		first.content = first.content.filter((part) => part.type !== "text");
+		const host = await mount({ messages });
+		await click(host, "welcome-back-step-link");
+		assert.deepEqual([...transcript.querySelectorAll(".lh-source-highlight")].map((el) => el.id), ["message-m3"]);
+		assert.equal(find(host, "welcome-back-notice")!.textContent, "The first message of this step does not show in the chat. This is the nearest message.");
+	});
+
+	it("shows the first step as the next one, with no warm-up, when no step started (error state)", async () => {
+		const [first] = lesson(3);
+		const plain = { ...first, content: [{ type: "text", text: "Hello" }] } as unknown as LhMessage;
+		const host = await mount({ messages: [plain] });
+		assert.match(find(host, "welcome-back-next")!.textContent!, /Uneven pull/);
+		assert.ok(find(host, "welcome-back-last-link"));
+		for (const id of ["welcome-back-current", "welcome-back-step-link", "welcome-back-warm-up"]) assert.ok(!find(host, id), id);
+	});
 });

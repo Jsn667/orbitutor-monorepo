@@ -7,7 +7,7 @@ import { Type } from "typebox";
 import type { PluginBackendContext } from "@orbitutor/core/plugins";
 import { createPluginHost } from "../src/server/plugin-host.ts";
 import { pluginProblemTools } from "../src/agent/plugin-problem-tools.ts";
-import { problemTool, concludeTool } from "../src/agent/tools/practice.ts";
+import { createPracticeGate, problemTool, concludeTool } from "../src/agent/tools/practice.ts";
 import { activeProblemOf, type LhMessage } from "@orbitutor/core/native-messages";
 
 async function fixture(t: TestContext) {
@@ -72,4 +72,36 @@ test("bad plugin authoring or graph targets never claim the shared problem gate"
   assert.equal((await tool.execute("bad-target", { ...input, target: ["absent"] })).isError, true); assert.equal(gate.problemActive, false);
   const prepared = tool.prepareArguments!({ ...input, target: ["Node"] });
   assert.deepEqual((prepared as { target: string[] }).target, ["n"]);
+});
+
+test("a plugin problem obeys the problem limit of a warm-up and counts toward it (slice L5)", async t => {
+  const { host, ctx } = await fixture(t); ctx.registerProblemType(definition());
+  const contributions = host.agentContributions({ chatId: "chat", agent: "practice" }, []);
+  const native = { statement: "Native", mode: "recall", modelSolution: "x" } as const;
+  const conclude = { outcome: "solved", verdict: "Good.", rung: null, missClass: null, retest: false } as const;
+  const messages: LhMessage[] = [];
+  // Each turn builds its gate from the record, as the practice agent does.
+  const newTurn = () => {
+    const gate = createPracticeGate({ chatId: "chat", chatStore: { getChat: () => ({ messages, kind: "practice", practiceSource: { stepIds: ["a"], maxProblems: 2 } }) } });
+    return { gate, plugin: pluginProblemTools(contributions.problemTypes!, "chat", gate)[0]! };
+  };
+  const save = (id: string, name: string, args: unknown, result: object) => messages.push(...[
+    { id: `a-${id}`, role: "assistant", content: [{ type: "toolCall", id, name, arguments: args }] },
+    { id: `r-${id}`, role: "toolResult", toolCallId: id, toolName: name, isError: false, ...result }] as unknown as LhMessage[]);
+
+  const first = newTurn();
+  const posed = await first.plugin.execute("p1", input);
+  assert.equal((posed as { isError?: boolean }).isError, undefined);
+  save("p1", "code_problem", input, posed);
+  save("c1", "conclude", conclude, await concludeTool(first.gate).execute("c1", conclude as never));
+
+  // The stored plugin problem counts: one more problem is left.
+  const second = newTurn();
+  assert.equal((await problemTool(second.gate).execute("p2", native as never)).isError, undefined);
+  await concludeTool(second.gate).execute("c2", conclude as never);
+  const refused = await second.plugin.execute("p3", input) as { isError?: boolean; details: { problems?: string[]; pluginProblem?: unknown } };
+  assert.equal(refused.isError, true);
+  assert.match(refused.details.problems![0]!, /limit of 2/);
+  assert.equal(refused.details.pluginProblem, undefined);
+  assert.equal(second.gate.problemActive, false);
 });
