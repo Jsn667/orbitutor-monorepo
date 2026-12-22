@@ -6,7 +6,8 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { AUTH_PROVIDER_KEYS, MODEL_SLOTS, RECOMMENDED_MODELS, firstRecommendedSlots, recommendedModels, resolveRecommendedSlots, type ModelCatalogEntry } from "@orbitutor/core";
+import { AUTH_PROVIDER_KEYS, MODEL_SLOTS, type ModelCatalogEntry } from "@orbitutor/core";
+import { RECOMMENDED_MODELS, firstRecommendedSlots, recommendedModels, resolveRecommendedSlots } from "@orbitutor/core/recommended-models";
 import { getBuiltinModels } from "../../../node_modules/@earendil-works/pi-ai/dist/providers/all.js";
 
 const builtin = (provider: string) => (getBuiltinModels as (p: string) => { id: string; input: string[] }[])(provider);
