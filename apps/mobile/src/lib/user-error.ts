@@ -109,6 +109,16 @@ const MAC_INPUT_ERRORS: Record<string, UserMessage> = {
 	"The lesson id is missing or not valid.": userMessage(
 		"The phone asked for a lesson that is not valid. Go back and open the lesson again.",
 	),
+	// Slice L2: POST /api/chats with practiceSource (packages/server practice-start.ts).
+	"A step is no longer in the lesson plan. Open the plan again.": userMessage(
+		"A step is no longer in the lesson plan. Close the plan, and then open it again.",
+	),
+	"The practice could not start. Try again.": userMessage(
+		"The computer could not start the practice. Try again.",
+	),
+	"The practice steps are not valid.": userMessage(
+		"The computer cannot use these practice steps. Update OrbiTutor on the phone.",
+	),
 };
 
 export const SYNC_FAILED = userMessage("The phone could not read this session. Try again.");
