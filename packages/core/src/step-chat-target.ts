@@ -25,8 +25,8 @@ export function messageAnchorParts(view: readonly LhViewMessage[]): Map<string, 
 	const textIds = firstSourceTextParts(view);
 	const anchors = new Map<string, LhViewPart>();
 	for (const part of view.flatMap((message) => message.parts)) {
-		// Only question parts have a content index (view.ts).
-		const id = part.sourceContentIndex === undefined ? undefined : part.sourceMessageId;
+		// Of the parts with a message id, only a question can have an answer (view.ts).
+		const id = part.sourceMessageId;
 		if (id && part.state === "output-available" && !textIds.has(id) && !anchors.has(id)) anchors.set(id, part);
 	}
 	const byPartId = new Map(view.flatMap((message) => message.parts).map((part) => [part.id, part]));

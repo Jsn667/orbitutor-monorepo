@@ -117,7 +117,7 @@ Done when: a step that is due today shows in all three apps, and it leaves the l
 
 **Show in chat** on the step card closes the plan view and scrolls the lesson to the first message of the step span (desktop, web and phone, with the phone's existing message param).
 
-State: built on branch `feat/l4-show-in-chat`, tested and reviewed. Open: the mutation run of `step-chat-target.ts`, the check in the real apps (desktop and Simulator) and the PR against `feat/learning`, after L2 is merged there.
+State: built on branch `feat/l4-show-in-chat`, tested and reviewed. Mutation run of `step-chat-target.ts`: 65 of 71 mutants killed. Five survivors empty a text of the card, and the tests compare with the shared constant. The sixth showed a condition that was not necessary, and it is removed. Open: the check in the real apps (desktop and Simulator) and the PR against `feat/learning`, after L2 is merged there.
 
 How it works:
 
