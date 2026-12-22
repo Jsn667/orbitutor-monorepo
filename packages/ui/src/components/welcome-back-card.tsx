@@ -9,7 +9,8 @@
  * The browser keeps the close, one key for each lesson. When the storage
  * fails, the close holds until the lesson opens again.
  */
-import { useEffect, useMemo, useState, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import type { StickToBottomContext } from "use-stick-to-bottom";
 import { XIcon } from "lucide-react";
 import {
 	MESSAGE_SCROLL_FAILED,
@@ -25,7 +26,7 @@ import {
 	type WelcomeBack,
 } from "@orbitutor/core";
 import { useStepPractice } from "#ui/components/plan-practice.tsx";
-import { revealMessage, type SessionScrollContext } from "#ui/components/session-navigation.tsx";
+import { revealMessage } from "#ui/components/session-navigation.tsx";
 
 const keyFor = (chatId: string) => `lh.welcomeBack.${chatId}`;
 
@@ -85,7 +86,7 @@ interface Lesson {
 	/** The messages as the transcript draws them. */
 	messages: readonly LhViewMessage[];
 	transcript: HTMLElement | null;
-	scrollRef: RefObject<SessionScrollContext | null>;
+	scrollRef: RefObject<StickToBottomContext | null>;
 }
 
 export function WelcomeBackCard(props: Lesson & { /** False in a practice session. */ lesson: boolean }) {
@@ -122,11 +123,28 @@ function ChatLinks({ card, tree, nativeMessages, messages, transcript, scrollRef
 	);
 }
 
+/** The card makes the transcript's view shorter. The transcript follows only
+ *  its own content, so its last lines would go out of view: go to the end again,
+ *  unless the reader scrolled up. */
+function useKeepEnd(scrollRef: Lesson["scrollRef"]): RefObject<HTMLElement | null> {
+	const card = useRef<HTMLElement>(null);
+	useEffect(() => {
+		const observer = new ResizeObserver(() => {
+			const scroll = scrollRef.current;
+			if (scroll?.state.isAtBottom) void scroll.scrollToBottom("instant");
+		});
+		observer.observe(card.current!);
+		return () => observer.disconnect();
+	}, [scrollRef]);
+	return card;
+}
+
 function CardBody({ card, onClose, ...lesson }: Lesson & { card: WelcomeBack; onClose: () => void }) {
 	const practice = useStepPractice(lesson.chatId, lesson.tree);
 	const { current, next } = card;
+	const box = useKeepEnd(lesson.scrollRef);
 	return (
-		<section aria-label="Welcome back" data-testid="welcome-back" className="lh-transcript-column mx-auto w-full shrink-0 px-6 pt-2">
+		<section ref={box} aria-label="Welcome back" data-testid="welcome-back" className="lh-transcript-column mx-auto w-full shrink-0 px-6 pt-2">
 			<div className="rounded-xl border bg-card p-4 text-sm shadow-sm">
 				<div className="flex items-start gap-2">
 					<h2 className="flex-1 font-medium">

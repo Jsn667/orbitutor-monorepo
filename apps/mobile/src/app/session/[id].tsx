@@ -433,6 +433,9 @@ function SessionBody({
 		follow.momentumEnd(m);
 		checkLatest(m);
 	};
+	const keepEnd = (animated: boolean) => {
+		if (follow.follows()) scroll.current?.scrollToEnd({ animated });
+	};
 	const goToLatest = () => {
 		follow.toEnd();
 		setLatest(false);
@@ -506,7 +509,12 @@ function SessionBody({
 				keyboardVerticalOffset={headerHeight}
 				style={styles.screen}
 			>
-				<WelcomeBackCard record={record} tree={tree} chat={inChat.chat} />
+				<WelcomeBackCard
+					record={record}
+					tree={tree}
+					chat={inChat.chat}
+					onLayout={() => keepEnd(false)}
+				/>
 				<View style={styles.screen}>
 					<ScrollView
 						key={jumps}
@@ -521,7 +529,7 @@ function SessionBody({
 							shape.current = { ...shape.current, content: h };
 							pageAsked.current = false;
 							// The opening jumps to the end with no motion (D-014).
-							if (follow.follows()) scroll.current?.scrollToEnd({ animated: !follow.opening() });
+							keepEnd(!follow.opening());
 							// The islands measure after the frame of the jump.
 							if (viewport.waiting()) requestAnimationFrame(viewport.start);
 							viewport.notify();

@@ -34,6 +34,7 @@ export interface WelcomeBack {
 	warmUpStepIds: string[];
 }
 
+const DAY_MS = 86_400_000;
 /** The largest time that a JavaScript date can hold. */
 const MAX_DATE_MS = 8.64e15;
 
@@ -97,6 +98,9 @@ export function welcomeBack(input: {
 	const { tree, messages, now, timeZone, closedAt } = input;
 	const lastAt = lastMessageAt(messages);
 	if (lastAt === null || (closedAt !== null && closedAt >= lastAt)) return null;
+	// Under 24 hours is never a gap. The time zone work below is slow, and this
+	// function runs on each update of a reply that streams.
+	if (now - lastAt < DAY_MS) return null;
 	const days = daysSince(lastAt, now, timeZone);
 	// A local day past the end of the date range is NaN: it gives no card.
 	if (!(days >= WELCOME_BACK_GAP_DAYS)) return null;

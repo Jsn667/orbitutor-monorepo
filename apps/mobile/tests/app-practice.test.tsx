@@ -394,6 +394,19 @@ describe("slice D: Next problem in the practice pause", () => {
 		expect(await screen.findByTestId("session-phase")).toHaveTextContent("PRACTICE");
 	});
 
+	it("no Next problem after the last problem of a warm-up; the composer stays (slice L5)", async () => {
+		const id = practiceInPause();
+		const source = { lessonChatId: "chat_9", stepIds: ["a"] };
+		mac.chats.get(id)!.practiceSource = { ...source, maxProblems: 1 };
+		await renderRouter(APP, { initialUrl: `/session/${id}` });
+		expect(await screen.findByTestId("composer")).toBeTruthy();
+		expect(screen.queryByTestId("next-problem")).toBeNull();
+		await screen.unmount();
+		mac.chats.get(id)!.practiceSource = { ...source, maxProblems: 2 };
+		await renderRouter(APP, { initialUrl: `/session/${id}` });
+		expect(await screen.findByTestId("next-problem")).toBeTruthy();
+	});
+
 	it("no Next problem in a teaching session", async () => {
 		const id = mac.add("Recurrences", [
 			{ role: "user", id: "u_1", content: "Recurrences", timestamp: 1 },

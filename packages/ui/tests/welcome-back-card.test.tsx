@@ -12,7 +12,7 @@ import type { PlanTree } from "@orbitutor/core/contracts";
 import type { LhMessage } from "@orbitutor/core/native-messages";
 import { projectView } from "@orbitutor/core/view";
 import { InteractionLayersProvider } from "../src/components/interaction-layers.tsx";
-import type { SessionScrollContext } from "../src/components/session-navigation.tsx";
+import type { StickToBottomContext } from "use-stick-to-bottom";
 import { WelcomeBackCard } from "../src/components/welcome-back-card.tsx";
 import { TestRouter, testRouter } from "./helpers/test-router.tsx";
 import { installModalDom } from "./helpers/modal-dom.ts";
@@ -42,6 +42,16 @@ after(async () => {
 	await new Promise((resolve) => setTimeout(resolve, 20));
 	restoreModalDom();
 });
+
+/** The live size observers, with the element that each one watches. */
+const resizes: { element: Element; call: () => void }[] = [];
+globalThis.ResizeObserver = class {
+	#call: () => void;
+	constructor(call: () => void) { this.#call = call; }
+	observe(element: Element) { resizes.push({ element, call: this.#call }); }
+	unobserve() {}
+	disconnect() { for (let i = resizes.length - 1; i >= 0; i--) if (resizes[i]!.call === this.#call) resizes.splice(i, 1); }
+} as unknown as typeof ResizeObserver;
 
 const DAY = 86_400_000;
 const tree: PlanTree = {
@@ -75,6 +85,9 @@ describe("WelcomeBackCard", () => {
 		local.map.clear();
 		storageFails = false;
 		scrolls = 0;
+		atEnd = true;
+		ends = [];
+		resizes.length = 0;
 		transcript.remove();
 		transcript = document.createElement("div");
 		transcript.innerHTML = '<p id="message-m2">b</p><p id="message-m3">b again</p>';
@@ -91,11 +104,13 @@ describe("WelcomeBackCard", () => {
 	/** A transcript with an anchor for m2 and m3, and its scroll calls. */
 	let transcript = document.createElement("div");
 	let scrolls = 0;
+	let atEnd = true;
+	let ends: string[] = [];
 	const element = ({ messages = lesson(3), ...props }: Props) => (
 		<TestRouter router={router.router}><InteractionLayersProvider>
 			<WelcomeBackCard
 				chatId="chat_1" lesson tree={tree} nativeMessages={messages} messages={projectView(messages)}
-				transcript={transcript} scrollRef={{ current: { scrollRef: { current: transcript }, stopScroll: () => { scrolls++; } } as unknown as SessionScrollContext }}
+				transcript={transcript} scrollRef={{ current: { scrollRef: { current: transcript }, stopScroll: () => { scrolls++; }, state: { get isAtBottom() { return atEnd; } }, scrollToBottom: (how: string) => { ends.push(how); } } as unknown as StickToBottomContext }}
 				{...props}
 			/>
 		</InteractionLayersProvider></TestRouter>
@@ -131,6 +146,19 @@ describe("WelcomeBackCard", () => {
 		assert.ok(lit().includes("message-m3"));
 		assert.equal(scrolls, 2);
 		assert.ok(!find(host, "welcome-back-notice"));
+	});
+
+	it("keeps the end of the transcript in view when the card takes space, not after the reader scrolled up", async () => {
+		const host = await mount();
+		assert.equal(resizes.length, 1);
+		assert.ok(resizes[0]!.element === find(host, "welcome-back"));
+		await act(async () => resizes[0]!.call());
+		assert.deepEqual(ends, ["instant"]);
+		atEnd = false;
+		await act(async () => resizes[0]!.call());
+		assert.equal(ends.length, 1);
+		await click(host, "welcome-back-close");
+		assert.equal(resizes.length, 0, "the closed card does not watch its size");
 	});
 
 	it("says that the chat could not go to the message (error state)", async () => {

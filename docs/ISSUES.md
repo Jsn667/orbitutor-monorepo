@@ -132,7 +132,10 @@ Rules that the code uses:
 - A close stores the time of the last message, on this device only (browser storage, or the Keychain on the phone). The card shows again only after a newer message and a new gap.
 - The warm-up takes the last 1 to 3 different steps that the lesson reached, with the current step. The current step can get a review before it is complete.
 - "Next" is a step that the lesson did not reach and whose prerequisites it did reach. A step after the current one goes first, then the plan order.
-- The limit of 3 problems is `maxProblems` on `practiceSource`. The server keeps it: the `problem` tool refuses a problem over the limit. A dismissed problem counts.
+- The limit of 3 problems is `maxProblems` on `practiceSource`. The server keeps it: the `problem` tool refuses a problem over the limit. A dismissed problem and a retest count. After the last problem, the apps do not offer **Next problem** (`nextProblemReady` in core). The composer stays, so the learner can still ask questions.
+- The card takes space from the transcript. When the reader is at the end, the transcript goes to its end again. When the reader scrolled up or used a link, it does not move.
+- The card stays after a warm-up, because its links are still useful. A practice does not change the last message of the lesson. The card goes when the learner sends a message in the lesson or closes it.
+- Each closed lesson leaves one small entry (the lesson id and a time) on the device, also after the lesson is deleted. No code removes it: the cost is a few bytes.
 
 Error states. Each has a test.
 

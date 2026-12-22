@@ -13,6 +13,8 @@ import {
 	PRACTICE_CONCLUDE_TOOL,
 	failedOutputCallIds,
 	newMessageId,
+	practiceProblemForCall,
+	problemCountOf,
 	problemInputForConclude,
 	userFacingTextOf,
 	type GraphContextPick,
@@ -66,6 +68,18 @@ export function copyPracticeSource(source: PracticeSource): PracticeSource {
 
 function problemsText(count: number): string {
 	return `at most ${count} ${count === 1 ? "problem" : "problems"}`;
+}
+
+/** True when the app can offer the next problem of a practice session that has
+ *  no active problem and no running turn: the model posed a problem before
+ *  (the first turn is the model's own start), and the session's problem limit
+ *  is not reached. */
+export function nextProblemReady(messages: readonly LhMessage[], source: PracticeSource | null | undefined): boolean {
+	const max = source?.maxProblems;
+	if (max !== undefined && problemCountOf(messages) >= max) return false;
+	return messages.some((m) =>
+		m.role === "assistant" && m.content.some((block, contentIndex) =>
+			block.type === "toolCall" && !!practiceProblemForCall(messages, { messageId: m.id, contentIndex, toolCallId: block.id, toolName: block.name })));
 }
 
 /** The step ids of a practice record; null when it has no source. */
@@ -160,10 +174,10 @@ export function newPracticeContextMessage(lessonTitle: string, steps: readonly P
 		lines.push("Propositions (id — name: statement; the problem tool's target field uses these ids):");
 		for (const p of picks.values()) lines.push(`- [${p.id}] ${p.name}: ${p.statement}`);
 	}
-	if (maxProblems !== undefined) {
-		lines.push("", `This session is a short warm-up: pose ${problemsText(maxProblems)} in total, on different steps first. After the last one, wrap the session in text and send the learner back to the lesson.`);
-	}
 	if (chains.length > 0) lines.push("", "Reasoning chains among them (premises → conclusion):", ...chains.map((c) => `- ${c}`));
+	if (maxProblems !== undefined) {
+		lines.push("", `This session is a short warm-up: pose ${problemsText(maxProblems)} in total, on different steps first. After the last one, wrap the session in text and send the learner back to the lesson. A retest counts as a problem. The limit wins over the retest rule.`);
+	}
 	const details: PracticeContextDetails = {
 		propositions: [...picks.values()],
 		chains: [...chains],

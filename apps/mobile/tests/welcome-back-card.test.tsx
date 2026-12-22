@@ -95,6 +95,7 @@ async function open(
 					record={{ id: "chat_1", kind: isLesson ? undefined : "practice" }}
 					tree={plan}
 					chat={{ messages: projectView(messages), nativeMessages: messages, show }}
+					onLayout={() => {}}
 				/>
 			</MacFetchContext.Provider>
 		</FlagsProvider>,
@@ -215,11 +216,16 @@ it("Warm me up starts a practice of the last steps with at most 3 problems", asy
 	]);
 });
 
-it.each<[string, Answer]>([
-	["the phone cannot reach the computer", "offline"],
+it.each<[string, Answer, string]>([
+	[
+		"the phone cannot reach the computer",
+		"offline",
+		"The phone lost the connection to the computer. Check that the computer is on and that OrbiTutor is open, and then try again.",
+	],
 	[
 		"the computer has no model access",
 		{ status: 503, body: { error: "x", code: "models_not_configured", missing: ["strong"] } },
+		"Your computer has no Strong model set. In OrbiTutor on the computer, open Settings, select a model, and then send your message again.",
 	],
 	[
 		"a step left the plan",
@@ -227,12 +233,12 @@ it.each<[string, Answer]>([
 			status: 409,
 			body: { error: "A step is no longer in the lesson plan. Open the plan again." },
 		},
+		"A step is no longer in the lesson plan. Close the plan, and then open it again.",
 	],
-])("shows a message and opens nothing when %s (error state)", async (_name, answer) => {
+])("shows its message and opens nothing when %s (error state)", async (_name, answer, message) => {
 	await open(lesson(3), { answer });
 	await fireEvent.press(await screen.findByTestId("welcome-back-warm-up"));
-	const error = await screen.findByTestId("welcome-back-error");
-	expect(error).not.toHaveTextContent(/TypeError|models_not_configured|request failed/i);
+	expect(await screen.findByTestId("welcome-back-error")).toHaveTextContent(message);
 	expect(mockPush).not.toHaveBeenCalled();
 });
 

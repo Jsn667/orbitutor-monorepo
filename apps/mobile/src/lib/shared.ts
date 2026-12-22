@@ -33,7 +33,6 @@ export {
 	malformedQuestionsOf,
 	parseProbeDoneInput,
 	pendingQuestionOf,
-	practiceProblemForCall,
 	phaseAt3Lh,
 	phaseTimeline,
 	teachStepIndex,
@@ -295,6 +294,8 @@ export {
 export type { StrengthLevel } from "@orbitutor/core/practice-ledger";
 // Slice L2 (practice): practice from plan steps.
 export {
+	nextProblemReady,
+	parsePracticeSource,
 	practicePrompt,
 	topicPracticeSteps,
 	type PracticeSource,

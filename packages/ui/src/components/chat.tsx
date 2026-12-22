@@ -93,7 +93,7 @@ import { useRouter } from "next/navigation";
 import { PracticeDock } from "#ui/components/practice-dock.tsx";
 import { PluginProblemDock, type PluginProblemDockProps } from "./plugin-problem-dock";
 import { PluginProblemSubmitted } from "./plugin-problem-submitted";
-import { practiceProblemForCall, readPluginProblemSubmission, pluginProblemById } from "@orbitutor/core";
+import { nextProblemReady, type PracticeSource, readPluginProblemSubmission, pluginProblemById } from "@orbitutor/core";
 import { ThinkingCard, ProblemCard, type PracticeThinkingData } from "#ui/components/practice-cards.tsx";
 import { GraphContextCard, type GraphContextData } from "#ui/components/graph-context-card.tsx";
 import { TopBar } from "#ui/components/top-bar.tsx";
@@ -274,6 +274,7 @@ export function Chat({
 	initiallyCompacting = false,
 	initialConfigured = false,
 	kind = "teach",
+	practiceSource,
 }: {
 	chatId: string;
 	title: string;
@@ -284,6 +285,8 @@ export function Chat({
 	 *  renders no phase chip (no probe→teach arc applies) and a Practice
 	 *  tag rides the header instead. */
 	kind?: "teach" | "practice";
+	/** The lesson steps and the problem limit of a practice session. */
+	practiceSource?: PracticeSource;
 	initialPrompt?: string;
 	/** A teacher turn is running server-side but attached to no client
 	 * (navigated away mid-turn, returned while in flight). */
@@ -1122,7 +1125,7 @@ export function Chat({
 	/* THE PRACTICE PAUSE (owner round 16): between problems — practice
 	 * kind, nothing active, nothing in flight, and at least one problem
 	 * has ever been posed (the fresh session's opening turn is owed, not
-	 * the move-on). Enter-on-empty and the Next chip both key on it. */
+	 * the move-on), up to the limit of a warm-up (slice L5). Enter-on-empty and the Next chip both key on it. */
 	const nextReady =
 		kind === "practice" &&
 		!pending &&
@@ -1130,11 +1133,7 @@ export function Chat({
 		!activeProblem &&
 		!compacting &&
 		!busy &&
-		nativeMessages.some(
-			(m) => m.role === "assistant" && m.content.some(
-					(b, contentIndex) => b.type === "toolCall" && !!practiceProblemForCall(nativeMessages, { messageId: m.id, contentIndex, toolCallId: b.id, toolName: b.name }),
-				),
-		);
+		nextProblemReady(nativeMessages, practiceSource);
 	const sendNext = useCallback(() => {
 		if (!nextReady || submissionRunner.occupied) return;
 		if (pendingTextInput) { void prepareText(); return; }

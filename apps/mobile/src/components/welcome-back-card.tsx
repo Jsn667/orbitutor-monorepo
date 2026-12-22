@@ -33,6 +33,8 @@ interface Props {
 	record: { id: string; kind?: ChatKind };
 	tree: PlanTree | null;
 	chat: StepChat;
+	/** The card took space from the transcript, so its end can be out of view. */
+	onLayout: () => void;
 }
 
 /** The keyboard leaves no room for the card and the transcript on a small phone. */
@@ -77,6 +79,7 @@ function CardBody({
 	chat,
 	card,
 	onClose,
+	onLayout,
 }: Props & { card: WelcomeBack; onClose: () => void }) {
 	const c = usePalette();
 	const macFetch = useOptionalMacFetch();
@@ -92,6 +95,7 @@ function CardBody({
 	return (
 		<View
 			style={[styles.card, { backgroundColor: c.panel, borderColor: c.line }]}
+			onLayout={onLayout}
 			testID="welcome-back"
 		>
 			<View style={styles.header}>

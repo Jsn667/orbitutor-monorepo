@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { LhMessage } from "@orbitutor/core/native-messages";
-import { copyPracticeSource, newPracticeContextMessage, parsePracticeSource, practicePrompt } from "@orbitutor/core/practice-source";
+import { copyPracticeSource, newPracticeContextMessage, nextProblemReady, parsePracticeSource, practicePrompt } from "@orbitutor/core/practice-source";
 import { concludeTool, createPracticeGate, problemTool } from "../src/agent/tools/practice.ts";
 
 // Slice L5 (docs/practice/PLAN.md 4.8): a warm-up is a practice from plan
@@ -70,5 +70,37 @@ describe("the problem tool with a limit", () => {
 	it("has no limit in other sessions", async () => {
 		const many = Array.from({ length: 12 }, (_, i) => done(i)).flat();
 		assert.equal((await pose(gateOf(many))).isError, undefined);
+	});
+});
+
+describe("nextProblemReady", () => {
+	const source = { lessonChatId: "chat_1", stepIds: ["a"] };
+	it("is false before the first problem", () => {
+		assert.equal(nextProblemReady([], source), false);
+		assert.equal(nextProblemReady(call("q1", "quiz", { question: "Q?" }), source), false);
+	});
+	it("is true after a problem, up to the limit", () => {
+		const warmUp = { ...source, maxProblems: 2 };
+		assert.equal(nextProblemReady(done(1), warmUp), true);
+		assert.equal(nextProblemReady([...done(1), ...done(2)], warmUp), false);
+		assert.equal(nextProblemReady([...done(1), ...done(2), ...done(3)], warmUp), false);
+	});
+	it("does not count a pose that failed", () => {
+		assert.equal(nextProblemReady([...done(1), ...call("p2", "problem", PROBLEM, true)], { ...source, maxProblems: 2 }), true);
+	});
+	it("has no limit in other practice sessions", () => {
+		assert.equal(nextProblemReady([...done(1), ...done(2)], source), true);
+		assert.equal(nextProblemReady([...done(1), ...done(2)], undefined), true);
+	});
+});
+
+describe("the warm-up text of the session context", () => {
+	const step = { id: "a", title: "A", excerpt: "", propositions: [{ id: "n1", name: "Pull", statement: "The pull is uneven." }] };
+	const text = String(newPracticeContextMessage("Tides", [step], ["n1 → n2"], 3).content);
+	it("comes after the chains, which speak about the propositions", () => {
+		assert.match(text, /- \[n1\] Pull: The pull is uneven\.\n\nReasoning chains among them[^\n]*\n- n1 → n2\n\nThis session is a short warm-up/);
+	});
+	it("says that the limit wins over the retest rule", () => {
+		assert.match(text, /A retest counts as a problem\. The limit wins over the retest rule\.$/);
 	});
 });

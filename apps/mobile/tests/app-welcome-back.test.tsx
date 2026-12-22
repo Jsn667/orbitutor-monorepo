@@ -5,6 +5,7 @@
  */
 import { act } from "@testing-library/react-native";
 import { router } from "expo-router";
+import { ScrollView } from "react-native";
 import { fireEvent, renderRouter, screen, waitFor, within } from "expo-router/testing-library";
 import path from "node:path";
 
@@ -177,4 +178,18 @@ it("Warm me up opens the new practice and sends its first message there", async 
 	]);
 	const practice = [...mac.chats.values()].find((chat) => chat.kind === "practice");
 	expect(practice?.messages.some((message) => message.content === prompt)).toBe(true);
+});
+
+it("keeps the end in view when the card takes space, not after a step link", async () => {
+	const { scrollToEnd } = ScrollView.prototype as unknown as { scrollToEnd: jest.Mock };
+	await openLesson(3);
+	const card = await screen.findByTestId("welcome-back");
+	const layout = { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 200 } } };
+	scrollToEnd.mockClear();
+	await fireEvent(card, "layout", layout);
+	expect(scrollToEnd.mock.calls).toEqual([[{ animated: false }]]);
+	await fireEvent.press(screen.getByTestId("welcome-back-step-link"));
+	scrollToEnd.mockClear();
+	await fireEvent(card, "layout", layout);
+	expect(scrollToEnd).not.toHaveBeenCalled();
 });
