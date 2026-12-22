@@ -82,7 +82,8 @@ const fakeMac = async (url: string, init?: RequestInit) => {
 		if (body.code !== CODE)
 			return new Response(
 				JSON.stringify({
-					error: "The pairing code is not valid or has expired. Show a new QR code on the Mac.",
+					error:
+						"The pairing code is not valid or has expired. Show a new QR code on the computer.",
 				}),
 				{ status: 401 },
 			);
@@ -160,7 +161,7 @@ describe("a protocol 3 Mac (Allow on the Mac)", () => {
 		await renderRouter(APP, { initialUrl: "/" });
 		await fireEvent.changeText(await screen.findByTestId("pairing-text"), PAYLOAD3);
 		await fireEvent.press(screen.getByTestId("pair"));
-		expect(await screen.findByText("Confirm on the Mac: click Allow.")).toBeTruthy();
+		expect(await screen.findByText("Confirm on the computer: click Allow.")).toBeTruthy();
 		expect(screen.getByTestId("pair-cancel")).toBeTruthy();
 		expect(screen.queryByTestId("pairing-text")).toBeNull();
 	}
@@ -194,7 +195,7 @@ describe("a protocol 3 Mac (Allow on the Mac)", () => {
 		await pasteAndPair();
 		expect(
 			await screen.findByText(
-				"The Mac did not allow this phone. Show a new QR code on the Mac to try again.",
+				"The computer did not allow this phone. Show a new QR code on the computer to try again.",
 			),
 		).toBeTruthy();
 		expect(screen.queryByText(/raw gateway text/)).toBeNull();
@@ -226,13 +227,15 @@ describe("a paired phone", () => {
 		);
 	});
 
-	it("opens connected, and settings show the Mac and the address in use", async () => {
+	it("opens connected, and Where lessons run shows the computer", async () => {
 		await renderRouter(APP, { initialUrl: "/" });
 		const teach = await inTab("teach");
 		expect(await teach.findByText("Connected · Studio Mac")).toBeTruthy();
 		await fireEvent.press(await headerButton("open-settings"));
-		expect(await screen.findByTestId("mac-name")).toHaveTextContent("Studio Mac");
-		expect(screen.getByTestId("mac-address")).toHaveTextContent("https://192.168.1.20:47821");
+		await fireEvent.press(await screen.findByTestId("where-lessons-run"));
+		expect(await screen.findByTestId("forget")).toBeTruthy();
+		expect(screen.getByText("Studio Mac")).toBeTruthy();
+		expect(screen.getByText("Connected")).toBeTruthy();
 	});
 
 	it("shows what to check when the Mac does not answer", async () => {
@@ -243,7 +246,7 @@ describe("a paired phone", () => {
 		expect(
 			await (
 				await inTab("teach")
-			).findByText(/The phone cannot reach Studio Mac\. Make sure that the Mac is on/),
+			).findByText(/The phone cannot reach Studio Mac\. Make sure that the computer is on/),
 		).toBeTruthy();
 	});
 
@@ -251,7 +254,7 @@ describe("a paired phone", () => {
 		pingStatus = 401;
 		await renderRouter(APP, { initialUrl: "/" });
 		expect(await screen.findByTestId("removed-message")).toHaveTextContent(
-			"This phone was removed on the Mac. Pair again.",
+			"This phone was removed on the computer. Pair again.",
 		);
 		expect(screen).toHavePathname("/pair");
 		expect(mockKeychain.size).toBe(0);
@@ -269,12 +272,12 @@ describe("a paired phone", () => {
 		expect(mockKeychain.size).toBe(1);
 	});
 
-	it('"Forget this Mac" asks first, then deletes the pairing', async () => {
+	it('"Forget this computer" asks first, then deletes the pairing', async () => {
 		const alert = jest.spyOn(Alert, "alert");
-		await renderRouter(APP, { initialUrl: "/settings" });
+		await renderRouter(APP, { initialUrl: "/where-lessons-run" });
 		await fireEvent.press(await screen.findByTestId("forget"));
 		expect(alert).toHaveBeenCalledWith(
-			"Forget this Mac?",
+			"Forget this computer?",
 			expect.stringContaining("Studio Mac"),
 			expect.any(Array),
 		);
@@ -293,7 +296,7 @@ describe("a paired phone", () => {
 
 		it("is hidden in a release build until Version is tapped 7 times, and stays open", async () => {
 			(globalThis as unknown as { __DEV__: boolean }).__DEV__ = false;
-			await renderRouter(APP, { initialUrl: "/settings" });
+			await renderRouter(APP, { initialUrl: "/general" });
 			const version = await screen.findByTestId("version");
 			for (let i = 0; i < 6; i++) await fireEvent.press(version);
 			expect(screen.queryByText("Developer: modes")).toBeNull();
@@ -303,7 +306,7 @@ describe("a paired phone", () => {
 		});
 
 		it("saves a mode switch on this phone and refuses to turn off the last mode", async () => {
-			await renderRouter(APP, { initialUrl: "/settings" });
+			await renderRouter(APP, { initialUrl: "/general" });
 			expect(await screen.findByText("Developer: modes")).toBeTruthy();
 			expect(screen.getByTestId("flag-onPhone").props.value).toBe(false);
 

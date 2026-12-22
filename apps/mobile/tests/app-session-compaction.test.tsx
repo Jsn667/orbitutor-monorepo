@@ -80,7 +80,7 @@ describe("compaction and the error banner (slice D)", () => {
 	it("while the Mac compacts, sends wait; compaction-changed ends the wait", async () => {
 		const id = compactingSession();
 		await renderRouter(APP, { initialUrl: `/session/${id}` });
-		expect(await screen.findByText("The Mac is making the history shorter…")).toBeTruthy();
+		expect(await screen.findByText("OrbiTutor is making the history shorter…")).toBeTruthy();
 		await fireEvent.changeText(screen.getByTestId("composer"), "Hello?");
 		expect(screen.getByTestId("send")).toBeDisabled();
 

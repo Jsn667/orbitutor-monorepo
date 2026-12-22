@@ -1,21 +1,10 @@
 /**
- * Issue 22 (palette "Grove"): every text pair of both palettes passes WCAG
+ * Issue 22 (palette "Grove") and 12 E4: every text pair of each theme passes WCAG
  * AA (4.5:1). The status inks and the hover surface pass 3:1 (large text
  * and UI parts).
  */
-import { PALETTES, type Palette } from "@/components/ui";
-
-function luminance(hex: string): number {
-	const c = [1, 3, 5]
-		.map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
-		.map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
-	return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-}
-
-function contrast(a: string, b: string): number {
-	const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-	return (hi + 0.05) / (lo + 0.05);
-}
+import { contrast, PALETTES, paletteOf, type Palette } from "@/lib/palette";
+import { BUILTIN_THEMES } from "@/lib/shared";
 
 const TEXT_PAIRS: [keyof Palette, keyof Palette][] = [
 	["text", "bg"],
@@ -23,7 +12,6 @@ const TEXT_PAIRS: [keyof Palette, keyof Palette][] = [
 	["muted", "bg"],
 	["muted", "panel"],
 	["onPrimary", "primary"],
-	["onAccent", "accent"],
 	["accent", "bg"],
 	["strong", "bg"],
 	["italic", "bg"],
@@ -36,8 +24,8 @@ const UI_PAIRS: [keyof Palette, keyof Palette][] = [
 	["primary", "bg"],
 ];
 
-describe.each(["dark", "light"] as const)("the %s palette", (mode) => {
-	const p = PALETTES[mode];
+describe.each(BUILTIN_THEMES.map((t) => [t.name, t.id]))("the theme %s", (_name, id) => {
+	const p = paletteOf(id);
 
 	it.each(TEXT_PAIRS)("%s on %s passes 4.5:1", (fg, bg) => {
 		expect(contrast(p[fg], p[bg])).toBeGreaterThanOrEqual(4.5);
@@ -46,4 +34,17 @@ describe.each(["dark", "light"] as const)("the %s palette", (mode) => {
 	it.each(UI_PAIRS)("%s on %s passes 3:1", (fg, bg) => {
 		expect(contrast(p[fg], p[bg])).toBeGreaterThanOrEqual(3);
 	});
+});
+
+it("a theme color that is readable does not change", () => {
+	const { colors } = BUILTIN_THEMES.find((t) => t.id === "catppuccin-mocha")!;
+	expect(paletteOf("catppuccin-mocha")).toMatchObject({
+		muted: colors.textMuted,
+		accent: colors.accent,
+		code: colors.code,
+		danger: colors.error,
+	});
+	// The desktop's color-mix and hover surface.
+	expect(PALETTES.dark).toMatchObject({ codeBg: "#0e0e0e", hover: "#2a2a2a", muted: "#9a9a9a" });
+	expect(PALETTES.light).toMatchObject({ codeBg: "#edece8", hover: "#e2e0d8", muted: "#67665f" });
 });

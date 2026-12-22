@@ -16,14 +16,7 @@
  */
 import { useCallback, useId, useLayoutEffect, useMemo, useState } from "react";
 import { GestureDetector, usePanGesture, usePinchGesture } from "react-native-gesture-handler";
-import {
-	Pressable,
-	StyleSheet,
-	Text,
-	View,
-	useColorScheme,
-	type LayoutChangeEvent,
-} from "react-native";
+import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import Svg, {
 	Defs,
 	FeGaussianBlur,
@@ -116,7 +109,6 @@ export function PlanGraph({
 	testID?: string;
 }) {
 	const colors = graphColors(usePalette());
-	const scheme = useColorScheme() ?? "light";
 	const id = svgId(useId());
 	const { view } = data;
 	const mono = !statusOf;
@@ -125,9 +117,9 @@ export function PlanGraph({
 	return (
 		<Svg
 			// react-native-svg keeps the old fill of a Rect and a Text in a G
-			// when only the color changes: a new mode or a new status draws a
+			// when only the color changes: a new theme or a new status draws a
 			// new SVG (error state 16).
-			key={`${scheme}:${mono ? "" : data.boxes.map((b) => status(b.id)).join(",")}`}
+			key={`${Object.values(colors).join()}:${mono ? "" : data.boxes.map((b) => status(b.id)).join(",")}`}
 			width={frame ? frame.w : view.w * scale}
 			height={frame ? frame.h : view.h * scale}
 			viewBox={

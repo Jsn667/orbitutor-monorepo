@@ -36,7 +36,7 @@ appId: com.orbitutor.app
 - tapOn:
     id: "start-session"
 - extendedWaitUntil:
-    visible: "Your Mac has no .* model set.*"
+    visible: "Your computer has no .* model set.*"
     timeout: 60000
 - assertNotVisible: ".*models_not_configured.*"
 # Set the model on the Mac, then send the same text again.

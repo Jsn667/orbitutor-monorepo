@@ -138,7 +138,7 @@ describe("parsePairingPayload", () => {
 	it("refuses another protocol, including the plain HTTP protocol 1", () => {
 		for (const lh of [1, 4, "3", null])
 			expect(() => parsePairingPayload(payloadText({ lh }))).toThrow(
-				"This pairing code is from a different OrbiTutor version. Update the app on the Mac and on the phone.",
+				"This pairing code is from a different OrbiTutor version. Update the app on the computer and on the phone.",
 			);
 	});
 
@@ -181,7 +181,7 @@ describe("parsePairingPayload", () => {
 	});
 
 	it("uses a default name", () => {
-		expect(parsePairingPayload(payloadText({ name: "" })).name).toBe("Mac");
+		expect(parsePairingPayload(payloadText({ name: "" })).name).toBe("your computer");
 	});
 });
 
@@ -269,7 +269,8 @@ describe("pair with a protocol 2 Mac (the POST answers with the token)", () => {
 		const net = fakeNetwork({
 			[TAILSCALE]: {
 				answer: json(401, {
-					error: "The pairing code is not valid or has expired. Show a new QR code on the Mac.",
+					error:
+						"The pairing code is not valid or has expired. Show a new QR code on the computer.",
 				}),
 			},
 			[LAN]: { answer: json(200, PAIRED) },
@@ -283,7 +284,7 @@ describe("pair with a protocol 2 Mac (the POST answers with the token)", () => {
 	it("shows text written for the user for any other refusal, never the Mac's raw text", async () => {
 		const net = fakeNetwork({ [TAILSCALE]: { answer: new Response("busy", { status: 503 }) } });
 		await expect(pair(payload, "iPhone", net.fetchImpl)).rejects.toThrow(
-			"The Mac refused the pairing. Show a new QR code on the Mac, and then try again.",
+			"The computer refused the pairing. Show a new QR code on the computer, and then try again.",
 		);
 		const raw = fakeNetwork({
 			[TAILSCALE]: { answer: json(400, { error: "invalid JSON" }) },
@@ -296,7 +297,7 @@ describe("pair with a protocol 2 Mac (the POST answers with the token)", () => {
 			[TAILSCALE]: { answer: json(502, { error: "The LearnHarness server is not reachable." }) },
 		});
 		await expect(pair(payload, "iPhone", net.fetchImpl)).rejects.toThrow(
-			"OrbiTutor on the Mac is not ready.",
+			"OrbiTutor on the computer is not ready.",
 		);
 	});
 
@@ -326,20 +327,29 @@ describe("pair with a protocol 2 Mac (the POST answers with the token)", () => {
 
 describe("pairingRefusal (texts written for the user, never the Mac's text)", () => {
 	it.each([
-		[401, "The pairing code is not valid or has expired. Show a new QR code on the Mac."],
-		[403, "The Mac did not allow this phone. Show a new QR code on the Mac to try again."],
-		[404, "This pairing ended on the Mac. Show a new QR code on the Mac, and then try again."],
+		[401, "The pairing code is not valid or has expired. Show a new QR code on the computer."],
+		[
+			403,
+			"The computer did not allow this phone. Show a new QR code on the computer to try again.",
+		],
+		[
+			404,
+			"This pairing ended on the computer. Show a new QR code on the computer, and then try again.",
+		],
 		[
 			408,
-			"No one allowed this phone on the Mac in time. Show a new QR code on the Mac, and then try again.",
+			"No one allowed this phone on the computer in time. Show a new QR code on the computer, and then try again.",
 		],
-		[429, "Too many wrong pairing codes came from this phone. Show a new QR code on the Mac."],
+		[429, "Too many wrong pairing codes came from this phone. Show a new QR code on the computer."],
 		[
 			500,
-			"The Mac could not ask you to allow this phone. Show a new QR code on the Mac, and then try again.",
+			"The computer could not ask you to allow this phone. Show a new QR code on the computer, and then try again.",
 		],
-		[502, "OrbiTutor on the Mac is not ready. Wait a moment, and then try again."],
-		[418, "The Mac refused the pairing. Show a new QR code on the Mac, and then try again."],
+		[502, "OrbiTutor on the computer is not ready. Wait a moment, and then try again."],
+		[
+			418,
+			"The computer refused the pairing. Show a new QR code on the computer, and then try again.",
+		],
 	])("%i", (status, text) => {
 		expect(pairingRefusal(status)).toBe(text);
 	});
@@ -436,14 +446,14 @@ describe("pair with a protocol 3 Mac (Allow on the Mac, then polls)", () => {
 	});
 
 	it.each([
-		[403, "The Mac did not allow this phone."],
-		[404, "This pairing ended on the Mac."],
-		[408, "No one allowed this phone on the Mac in time."],
-		[500, "The Mac could not ask you to allow this phone."],
-		[503, "The Mac refused the pairing."],
+		[403, "The computer did not allow this phone."],
+		[404, "This pairing ended on the computer."],
+		[408, "No one allowed this phone on the computer in time."],
+		[500, "The computer could not ask you to allow this phone."],
+		[503, "The computer refused the pairing."],
 	])("a poll answer %i stops the wait with a clear text", async (status, text) => {
 		const mac = pollingMac({
-			polls: [json(202, { status: "pending" }), json(status, { error: "raw Mac text" })],
+			polls: [json(202, { status: "pending" }), json(status, { error: "raw computer text" })],
 		});
 		const err = await pair(payload, "iPhone", mac.fetchImpl, {
 			sleep: mac.sleep,
@@ -451,7 +461,7 @@ describe("pair with a protocol 3 Mac (Allow on the Mac, then polls)", () => {
 		}).catch((e: unknown) => e);
 		expect(err).toBeInstanceOf(PairingError);
 		expect((err as Error).message).toContain(text);
-		expect((err as Error).message).not.toContain("raw Mac text");
+		expect((err as Error).message).not.toContain("raw computer text");
 		expect(mac.polled()).toHaveLength(2);
 	});
 
@@ -459,7 +469,7 @@ describe("pair with a protocol 3 Mac (Allow on the Mac, then polls)", () => {
 		[401, "The pairing code is not valid or has expired."],
 		[429, "Too many wrong pairing codes came from this phone."],
 	])("a POST answer %i is final and starts no poll", async (status, text) => {
-		const mac = pollingMac({ start: json(status, { error: "raw Mac text" }) });
+		const mac = pollingMac({ start: json(status, { error: "raw computer text" }) });
 		await expect(
 			pair(payload, "iPhone", mac.fetchImpl, { sleep: mac.sleep, now: mac.now }),
 		).rejects.toThrow(text);
@@ -485,7 +495,7 @@ describe("pair with a protocol 3 Mac (Allow on the Mac, then polls)", () => {
 			await expect(
 				pair(payload, "iPhone", mac.fetchImpl, { sleep: mac.sleep, now: mac.now }),
 			).rejects.toThrow(
-				"The Mac stopped answering. Show a new QR code on the Mac, and then try again.",
+				"The computer stopped answering. Show a new QR code on the computer, and then try again.",
 			);
 			expect(mac.now()).toBe(60_000 + PAIR_WAIT_MARGIN_MS);
 			// One poll for each 2 s, and none after the limit.
@@ -500,7 +510,7 @@ describe("pair with a protocol 3 Mac (Allow on the Mac, then polls)", () => {
 		});
 		await expect(
 			pair(payload, "iPhone", fast.fetchImpl, { sleep: fast.sleep, now: fast.now }),
-		).rejects.toThrow("The Mac stopped answering.");
+		).rejects.toThrow("The computer stopped answering.");
 		expect(Math.min(...fast.waits)).toBeGreaterThanOrEqual(500);
 		expect(fast.now()).toBe(5 * 60_000 + PAIR_WAIT_MARGIN_MS);
 
@@ -544,24 +554,24 @@ describe("pair with a protocol 3 Mac (Allow on the Mac, then polls)", () => {
 			const mac = pollingMac({ start: json(202, { ...PENDING, pairingId }) });
 			await expect(
 				pair(payload, "iPhone", mac.fetchImpl, { sleep: mac.sleep, now: mac.now }),
-			).rejects.toThrow("The Mac sent an invalid pairing answer.");
+			).rejects.toThrow("The computer sent an invalid pairing answer.");
 			expect(mac.polled()).toEqual([]);
 		}
 		const notJson = pollingMac({ start: new Response("<html>", { status: 202 }) });
 		await expect(
 			pair(payload, "iPhone", notJson.fetchImpl, { sleep: notJson.sleep, now: notJson.now }),
-		).rejects.toThrow("The Mac sent an invalid pairing answer.");
+		).rejects.toThrow("The computer sent an invalid pairing answer.");
 	});
 
 	it("refuses a final answer without a token or with another protocol", async () => {
 		const noToken = pollingMac({ polls: [json(200, { status: "paired", deviceId: "x" })] });
 		await expect(
 			pair(payload, "iPhone", noToken.fetchImpl, { sleep: noToken.sleep, now: noToken.now }),
-		).rejects.toThrow("The Mac sent an invalid pairing answer.");
+		).rejects.toThrow("The computer sent an invalid pairing answer.");
 		const other = pollingMac({ polls: [json(200, { ...PAIRED3, protocol: 2 })] });
 		await expect(
 			pair(payload, "iPhone", other.fetchImpl, { sleep: other.sleep, now: other.now }),
-		).rejects.toThrow("The Mac runs a different phone protocol version.");
+		).rejects.toThrow("The computer runs a different phone protocol version.");
 	});
 
 	it("waits in real time between polls by default", async () => {

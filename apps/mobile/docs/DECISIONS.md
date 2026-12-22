@@ -329,3 +329,72 @@ Status values: `proposed`, `accepted`, `done`, `reverted`, `replaced by D-NNN`.
 - Validation: desktop `npm test`: 5677 tests, 5671 pass before (the fork at `55eae960`) and 5673 pass after; the failures before and after are the same flaky tests (the claude-code CLI probe and the headless helper lifecycle). Desktop typecheck and lint: clean. Phone: typecheck, lint, format and Jest clean (1104 tests). Website: 58 tests against `next start`, and the OpenNext preview in workerd sends a fresh nonce on each request, with all 9 scripts of the page carrying it. `npm ls --all`: no invalid dependency and one React (19.3.0). Install from the lockfile: 21–31 s on an Apple M5 Mac. Phone integration and desktop phone-gateway integration: 10/10 each. Packaged desktop: Next traces from the monorepo root and nests the app (`standalone/apps/desktop`); `next.config.ts` resolves its tracing includes from the nearest `node_modules`, `scripts/build-server.mjs` keeps the app nested (Turbopack resolves its baked paths from the payload root) and writes a root `server.js` that starts it, and `electron` is pinned to an exact version because electron-builder cannot read it from a hoisted install. An unsigned arm64 `electron-builder --dir` build passed the release workflow's packaged checks (provider probe, demo runtime) and served `/`, `/api/settings` and the authoring ZIP. Not run yet: a signed and notarized `desktop:dist` (needs Xcode 26), the iOS build and the Maestro flows.
 - Impact and trade-offs: one PR changes the core, the desktop and the phone together, and CI runs only the jobs whose folders changed. Each upstream sync now goes through the script, and upstream changes near import lines can conflict. OpenNext marks Node.js middleware (Next 16's `proxy.ts`) as experimental on Cloudflare. The old repos' tags were not carried over; the phone's release-please tags are now `mobile-v<version>`.
 - Links: `docs/UPSTREAM-SYNC.md` (Monorepo), `apps/website/README.md`, root `README.md`.
+
+## D-024 The phone signs in to ChatGPT itself, with one limited path to OpenAI (2026-12-03) `accepted`
+
+- Area: phone
+- Problem: the solo version (mode 3) needs a model without a computer. All app code could reach only the Mac.
+- How we found it: the lint guard of `docs/TRANSPORT-SECURITY.md` blocked the first build of issue 16.
+- Options: (a) API keys only; (b) the learner signs in on a computer and moves the tokens to the phone; (c) "Continue with ChatGPT" on the phone, with a return address on `127.0.0.1` in the app.
+- Decision and why: (c). The owner asked for a version without the Mac that uses the ChatGPT plan. OpenAI allows this for open-source apps and needs a return address on `127.0.0.1`. (a) stays the fallback. OpenAI's documents do not mention phones.
+- Change: `modules/loopback-auth`, `src/lib/chatgpt-auth.ts`, `src/lib/openai-network.ts` (the only file that may go around the pinned transport).
+- Validation: the unit tests and the native test on macOS. It works on the user's iPhone (issue 16, 2026-12-04).
+- Impact and trade-offs: the app now has a second way to the network. It reaches only OpenAI's two hosts.
+- Links: issue 16, `docs/TRANSPORT-SECURITY.md`.
+
+## D-025 The phone runs the desktop's lesson engine, behind the same routes (2026-12-04) `accepted`
+
+- Area: phone
+- Problem: lessons with no computer need an engine on the phone. A second engine would drift away from the desktop's.
+- Options: (a) write a small engine for the phone; (b) bundle the desktop's engine and replace its desktop-only files.
+- Decision and why: (b). The prompts, the tools and the turn runner come from the fork at build time. The phone answers the desktop's routes itself, so the screens and the shared `SessionModel` do not change.
+- Change: `scripts/solo-engine/build.cjs`, `src/solo/`, `useMode()` in `src/lib/flags-context.tsx`. In the monorepo (2026-12-21) the engine comes from `packages/server` and `packages/core`, never from `apps/desktop`, and the shared ChatGPT stream takes the phone's bridge (ADR 0002).
+- Validation: `tests/solo/`, and a whole lesson in a Release build on the Simulator (issue 12).
+- Impact and trade-offs: the bundle is larger. The engine loads only at the first request of a lesson on the phone. The phone's turn rules are a short copy of the fork's `src/server/chat-handler.ts`: read that file again after each upstream sync. A Node module that a sync adds to the engine makes the build fail.
+- Links: issue 12, D-024.
+
+## D-026 Each provider gets only its own address, from one file (2026-12-04) `accepted`
+
+- Area: phone
+- Problem: the phone settings let the learner connect other providers (issue 12 E). D-024 allows only two OpenAI addresses.
+- How we found it: the approved mockup of 2026-12-04 has GitHub Copilot, Grok and API keys for 36 providers. The desktop's provider catalog has a fixed address for each model (35 of the 36 providers with an API key; TypeSafe has no model in the catalog).
+- Options: (a) allow each HTTPS address; (b) keep one fixed list of addresses for all providers; (c) keep a fixed list for each provider, made from the desktop's catalog at build time.
+- Decision and why: (c). With (a), a fault or a changed address could send a key to any server. With (b), it could send a key to another provider. With (c), a request names its provider, and the network file refuses an address that is not in that provider's list. A key is in the Keychain (this device only) and goes only to its own provider.
+- Change: `src/lib/openai-network.ts` becomes `src/lib/provider-network.ts`. It stays the only file that may import `expo/fetch` and `expo-web-browser`. HTTPS only, no redirects, no cookies. The sign-in addresses (`auth.openai.com`, `auth.x.ai`, `github.com`, `api.github.com`) are in the same list by hand.
+- Not on the phone: a custom address (the desktop's custom endpoint), because it can be any server.
+- Validation: `tests/provider-network.test.ts` (no address of another provider, no redirect) and `tests/solo/provider-engine.test.ts` (the list is the same as the catalog).
+- Impact and trade-offs: a new provider address needs an app update. Some providers are gateways (for example OpenRouter), so a lesson then goes through their servers.
+- Links: D-024, issue 12 slice E, `docs/TRANSPORT-SECURITY.md`.
+
+## D-027 Appearance belongs to the phone, and faint theme colors get stronger (2026-12-04) `accepted`
+
+- Area: phone
+- Problem: the phone gets the desktop's Appearance settings (issue 12 E4). They must work with a paired computer and without one, and the phone must not change the theme of the desktop.
+- How we found it: the `UserSettings` record of the phone's store is for lessons on this phone, and it will sync (slice D). A measurement of the 13 desktop themes showed that 7 have text colors under WCAG AA (for example the quiet text of NvChad Onedark, 2.4:1).
+- Options for the place: (a) the `UserSettings` record; (b) the desktop's settings, through the pairing; (c) a record of its own on this phone.
+- Decision and why: (c), in the Keychain item `lh.appearance.v1`, like the feature flags. It is the only place that works in each mode and never syncs. The phone reads it before the first screen, so no other theme shows first. It has the desktop's field names, and the desktop's code checks it.
+- Colors: each theme comes from the desktop's list (`src/core/themes.ts`). The phone mixes a color that is too faint with the text color of the theme, until it passes. A color that passes does not change. The OrbiTutor, OrbiTutor Light and Classic themes do not change.
+- "Same as iPhone" is only on the phone: OrbiTutor in dark mode, and OrbiTutor Light in light mode. Another theme also sets the light or dark mode of the iOS parts of the app.
+- Validation: `tests/palette.test.ts` (all themes) and `tests/app-appearance.test.tsx`.
+- Impact and trade-offs: some themes look a little different from the desktop. A new phone starts with the standard look.
+- Links: D-019, D-025, issue 12 slice E4.
+
+## D-028 Nobody but the learner can read the learner's keys (2026-12-08) `accepted`
+
+- Area: phone and desktop fork
+- Problem: learners give OrbiTutor their API keys and sign-ins. The user's rule (2026-12-08): the makers of OrbiTutor must have no way to get them.
+- How we found it: a check of where the keys go (2026-12-08).
+- Decision: a key stays on the device of the learner and goes only to its own provider. OrbiTutor has no server that gets keys, no analytics and no crash reports.
+- Facts checked on 2026-12-08:
+  - Phone: the keys are in the Keychain (`WHEN_UNLOCKED_THIS_DEVICE_ONLY`, so not in iCloud and not on a new phone). Only `src/lib/provider-keys.ts` reads them, and only `src/solo/phone-lessons.ts` and `src/components/providers.tsx` use it. A key goes only to the addresses of its provider (D-026).
+  - The phone gateway of the desktop has no route for the keys (`electron/phone-access.cjs`), so a paired phone cannot read the keys of the computer.
+  - Sync (issue 10) has no key in its outbox. Keys never sync.
+  - Neither app has an analytics or crash-report package.
+- Rules for new work:
+  - Sync (slice D) must never send a key, also not in a settings record or a log.
+  - A research page (slice F) and a demo never get a key, a token or a cookie.
+  - Never log a key or a provider error body that can hold one (the phone saves only a fixed text, `providerStreamError`).
+  - The desktop keeps the keys as plain text in `auth.json` (mode 600), as upstream does. Moving them to the macOS Keychain is a separate change (not planned yet).
+- Validation: `tests/provider-network.test.ts` (no address of another provider). A test for sync comes with slice D.
+- Scope (2026-12-21): the monorepo's ADR 0001 (`docs/adr/0001-who-can-read-learner-keys.md`) keeps this rule for the phone and the desktop. The web app has a different rule there: it stores keys encrypted on the server and tells users so.
+- Links: D-024, D-026, issue 12, ADR 0001.

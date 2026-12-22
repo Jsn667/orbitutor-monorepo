@@ -21,6 +21,7 @@ import { TabScreen } from "@/components/tab-screen";
 import { ContinueCard, ShelfGroup, useTeachShelf } from "@/components/teach-shelf";
 import { ErrorBanner, FONT, TYPE, usePalette } from "@/components/ui";
 import { useConnection } from "@/lib/connection-context";
+import { isReady } from "@/lib/connection-monitor";
 import type { ChatListItem } from "@/lib/shared";
 import { continueSession, teachSections } from "@/lib/teach-shelf";
 import type { UserMessage } from "@/lib/user-error";
@@ -28,7 +29,7 @@ import type { UserMessage } from "@/lib/user-error";
 export default function TeachTab() {
 	const { state } = useConnection();
 	const c = usePalette();
-	const connected = state.status === "connected";
+	const connected = isReady(state);
 	const list = useSessionList(connected);
 	const shelf = useTeachShelf(connected);
 	const chats = useMemo(
@@ -91,7 +92,7 @@ export default function TeachTab() {
 			{list.error ? <ErrorBanner testID="sessions-error" text={list.error} /> : null}
 			{bannerText ? <ErrorBanner testID="folder-error" text={bannerText} /> : null}
 			{chats === null ? (
-				note(connected ? "Loading…" : "Connect to the Mac to see your sessions.")
+				note(connected ? "Loading…" : "Connect to the computer to see your sessions.")
 			) : chats.length === 0 ? (
 				note("Start a session to begin learning.")
 			) : (

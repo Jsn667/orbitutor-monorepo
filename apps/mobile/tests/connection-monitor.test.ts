@@ -297,7 +297,7 @@ describe("pairing with a protocol 3 Mac (Allow on the Mac)", () => {
 		const monitor = createConnectionMonitor({ store, fetchImpl: m.fetchImpl });
 		await monitor.start();
 		const failed = expect(monitor.pairWith(TEXT, "Sim iPhone")).rejects.toThrow(
-			"The Mac did not allow this phone.",
+			"The computer did not allow this phone.",
 		);
 		await jest.advanceTimersByTimeAsync(2000);
 		await failed;

@@ -20,6 +20,7 @@ import { SPACE } from "@/components/spacing";
 import { TabScreen } from "@/components/tab-screen";
 import { Body, Button, ErrorText, FONT, Field, TYPE, Title, usePalette } from "@/components/ui";
 import { useConnection } from "@/lib/connection-context";
+import { isReady } from "@/lib/connection-monitor";
 import {
 	KNOWLEDGE_EMPTY,
 	KNOWLEDGE_EMPTY_TITLE,
@@ -31,6 +32,9 @@ import {
 } from "@/lib/knowledge";
 import { useGraphKnowledge } from "@/lib/knowledge-context";
 import { costNumber, costSheet } from "@/lib/pipeline-cost";
+import { usePhoneSettings } from "@/lib/use-phone-settings";
+
+import { ChainsView } from "./chains";
 
 function GraphView({ knowledge, stale }: { knowledge: Knowledge; stale: string | null }) {
 	const c = usePalette();
@@ -116,13 +120,31 @@ function GraphView({ knowledge, stale }: { knowledge: Knowledge; stale: string |
 	);
 }
 
+/** Lessons on this phone: the setting "Graph rendering" can show the chains instead. */
+function PhoneGraph(props: { knowledge: Knowledge; stale: string | null }) {
+	const { graph } = usePhoneSettings().settings;
+	if (graph?.rendering !== false)
+		return (
+			<TabScreen title="Graph" scroll={false}>
+				<GraphView {...props} />
+			</TabScreen>
+		);
+	return (
+		<TabScreen title="Graph">
+			<ChainsView {...props} />
+		</TabScreen>
+	);
+}
+
 export default function GraphTab() {
 	const { state } = useConnection();
 	const c = usePalette();
-	const connected = state.status === "connected";
+	const connected = isReady(state);
 	const data = useGraphKnowledge();
 	const view = graphTabView(data.knowledge, data.error, connected);
 
+	if (view.kind === "graph" && state.status === "onPhone")
+		return <PhoneGraph knowledge={view.knowledge} stale={view.stale} />;
 	if (view.kind === "graph")
 		return (
 			<TabScreen title="Graph" scroll={false}>

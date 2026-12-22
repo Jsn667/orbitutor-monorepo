@@ -7,13 +7,14 @@
 import { createContext, useContext, type ReactNode } from "react";
 
 import { useConnection } from "./connection-context";
+import { isReady } from "./connection-monitor";
 import { useKnowledge, type KnowledgeState } from "./use-knowledge";
 
 const KnowledgeContext = createContext<KnowledgeState | null>(null);
 
 export function KnowledgeProvider({ children }: { children: ReactNode }) {
 	const { state } = useConnection();
-	const data = useKnowledge(state.status === "connected");
+	const data = useKnowledge(isReady(state));
 	return <KnowledgeContext.Provider value={data}>{children}</KnowledgeContext.Provider>;
 }
 

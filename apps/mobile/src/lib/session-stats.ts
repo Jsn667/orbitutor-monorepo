@@ -54,8 +54,8 @@ export interface SessionStats {
 	turns: StatsTurnRow[];
 }
 
-export const NO_PRICE = userMessage("The Mac has no price for these turns.");
-export const NO_LIMIT = userMessage("The Mac does not know the context limit of this model.");
+export const NO_PRICE = userMessage("OrbiTutor has no price for these turns.");
+export const NO_LIMIT = userMessage("OrbiTutor does not know the context limit of this model.");
 export const NO_CONTEXT = userMessage(
 	"No measured context yet. It shows again after the next reply.",
 );

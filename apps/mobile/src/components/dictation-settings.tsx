@@ -9,7 +9,12 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useDictationSettings, type DictationSettings } from "@/lib/dictation-context";
 import { DICTATION_MESSAGES, type ModelStatus } from "@/lib/dictation";
 import { ENGINE_CHOICES, type EngineChoice } from "@/lib/dictation-settings";
+import { useMode } from "@/lib/flags-context";
+import { DICTATION_LANGUAGES } from "@/lib/shared";
+import { usePhoneSettings } from "@/lib/use-phone-settings";
 import type { UserMessage } from "@/lib/user-error";
+import { KeyRow, useKeys } from "./providers";
+import { MenuButton, SettingRow } from "./setting-controls";
 import { Body, Button, ErrorText, FONT, Icon, Section, TYPE, alpha, usePalette } from "./ui";
 import { SPACE } from "./spacing";
 
@@ -130,8 +135,43 @@ function ModelRow({ settings, language }: { settings: DictationSettings; languag
 	);
 }
 
+/** Lessons on this phone: the Deepgram key and the language are here, not on a computer. */
+function PhoneDictation({ language, onChange }: { language: string; onChange: () => void }) {
+	const { keys, error, read } = useKeys();
+	const { settings, save, error: notSaved } = usePhoneSettings();
+	return (
+		<>
+			{error ? <ErrorText>{error}</ErrorText> : null}
+			{keys ? (
+				<KeyRow
+					name="DEEPGRAM_API_KEY"
+					label="Deepgram"
+					masked={keys.DEEPGRAM_API_KEY}
+					empty="not set"
+					hint="Create a Deepgram API key with the Member role or higher, then add it here. Your speech is sent to Deepgram only when you choose Deepgram above."
+					onSaved={read}
+				/>
+			) : null}
+			<SettingRow label="Language">
+				<MenuButton
+					value={language}
+					options={DICTATION_LANGUAGES.map(({ code, label }) => ({ value: code, label }))}
+					onPick={(code) => {
+						save({ dictation: { ...settings.dictation, language: code } });
+						onChange();
+					}}
+					testID="dictation-language-menu"
+				/>
+			</SettingRow>
+			{notSaved ? <ErrorText>{notSaved}</ErrorText> : null}
+		</>
+	);
+}
+
 export function DictationSection() {
 	const c = usePalette();
+	const onPhone = useMode() === "onPhone";
+	const [round, setRound] = useState(0);
 	const settings = useDictationSettings();
 	const snapshot = useSyncExternalStore(
 		settings ? settings.choice.subscribe : () => () => {},
@@ -147,7 +187,7 @@ export function DictationSection() {
 		return () => {
 			live = false;
 		};
-	}, [settings]);
+	}, [settings, round]);
 	if (!settings || !snapshot) return null;
 	const choice = snapshot.choice;
 	const language =
@@ -166,6 +206,11 @@ export function DictationSection() {
 				<ChoiceRow
 					key={option.id}
 					{...option}
+					detail={
+						onPhone && option.id === "deepgram"
+							? "Speech goes to Deepgram through the internet. Needs your Deepgram key."
+							: option.detail
+					}
 					selected={choice === option.id}
 					onPress={() => void settings.choice.set(option.id)}
 				/>
@@ -173,19 +218,23 @@ export function DictationSection() {
 			{snapshot.error ? (
 				<ErrorText testID="dictation-settings-error">{snapshot.error}</ErrorText>
 			) : null}
-			<View style={styles.row}>
-				<Text style={[styles.rowLabel, { color: c.text }]}>Language</Text>
-				<Text style={[styles.rowValue, { color: c.muted }]} testID="dictation-language">
-					{language === null ? "Checking…" : `${language} (set on the Mac)`}
-				</Text>
-			</View>
+			{onPhone ? (
+				<PhoneDictation language={macLanguage ?? ""} onChange={() => setRound((r) => r + 1)} />
+			) : (
+				<View style={styles.row}>
+					<Text style={[styles.rowLabel, { color: c.text }]}>Language</Text>
+					<Text style={[styles.rowValue, { color: c.muted }]} testID="dictation-language">
+						{language === null ? "Checking…" : `${language} (set on the computer)`}
+					</Text>
+				</View>
+			)}
 			{choice === "on-device" && language !== null ? (
 				<ModelRow settings={settings} language={language} />
 			) : null}
-			{choice === "deepgram" ? (
+			{choice === "deepgram" && !onPhone ? (
 				<Text style={[styles.hint, { color: c.muted }]}>
-					The Mac must be reachable and have a Deepgram key (on the Mac: Settings, Keys). The Mac
-					gives the phone a short-lived token; the key stays on the Mac.
+					The computer must be reachable and have a Deepgram key (on the computer: Settings, Keys).
+					The computer gives the phone a short-lived token; the key stays on the computer.
 				</Text>
 			) : null}
 		</Section>

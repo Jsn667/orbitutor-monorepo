@@ -12,7 +12,7 @@
       "bundleIdentifier": "com.orbitutor.app",
       "appleTeamId": "52B7323R6Q",
       "infoPlist": {
-        "NSLocalNetworkUsageDescription": "OrbiTutor connects to the OrbiTutor desktop app on your Mac over your local network.",
+        "NSLocalNetworkUsageDescription": "OrbiTutor connects to the OrbiTutor desktop app on your computer over your local network.",
         "NSMicrophoneUsageDescription": "OrbiTutor uses the microphone when you tap the dictation button. Speech becomes text on this iPhone."
       },
       "privacyManifests": {
@@ -76,16 +76,16 @@
         "expo-font",
         {
           "fonts": [
-            "node_modules/@expo-google-fonts/jetbrains-mono/400Regular/JetBrainsMono_400Regular.ttf",
-            "node_modules/@expo-google-fonts/jetbrains-mono/400Regular_Italic/JetBrainsMono_400Regular_Italic.ttf",
-            "node_modules/@expo-google-fonts/jetbrains-mono/500Medium/JetBrainsMono_500Medium.ttf",
-            "node_modules/@expo-google-fonts/jetbrains-mono/700Bold/JetBrainsMono_700Bold.ttf",
-            "node_modules/@expo-google-fonts/source-sans-3/400Regular/SourceSans3_400Regular.ttf",
-            "node_modules/@expo-google-fonts/source-sans-3/400Regular_Italic/SourceSans3_400Regular_Italic.ttf",
-            "node_modules/@expo-google-fonts/source-sans-3/600SemiBold/SourceSans3_600SemiBold.ttf",
-            "node_modules/@expo-google-fonts/source-sans-3/700Bold/SourceSans3_700Bold.ttf",
-            "node_modules/@expo-google-fonts/source-sans-3/700Bold_Italic/SourceSans3_700Bold_Italic.ttf",
-            "node_modules/@expo-google-fonts/source-sans-3/900Black/SourceSans3_900Black.ttf",
+            "../../node_modules/@expo-google-fonts/jetbrains-mono/400Regular/JetBrainsMono_400Regular.ttf",
+            "../../node_modules/@expo-google-fonts/jetbrains-mono/400Regular_Italic/JetBrainsMono_400Regular_Italic.ttf",
+            "../../node_modules/@expo-google-fonts/jetbrains-mono/500Medium/JetBrainsMono_500Medium.ttf",
+            "../../node_modules/@expo-google-fonts/jetbrains-mono/700Bold/JetBrainsMono_700Bold.ttf",
+            "../../node_modules/@expo-google-fonts/source-sans-3/400Regular/SourceSans3_400Regular.ttf",
+            "../../node_modules/@expo-google-fonts/source-sans-3/400Regular_Italic/SourceSans3_400Regular_Italic.ttf",
+            "../../node_modules/@expo-google-fonts/source-sans-3/600SemiBold/SourceSans3_600SemiBold.ttf",
+            "../../node_modules/@expo-google-fonts/source-sans-3/700Bold/SourceSans3_700Bold.ttf",
+            "../../node_modules/@expo-google-fonts/source-sans-3/700Bold_Italic/SourceSans3_700Bold_Italic.ttf",
+            "../../node_modules/@expo-google-fonts/source-sans-3/900Black/SourceSans3_900Black.ttf",
             "./assets/fonts/cmunbx.ttf"
           ]
         }
@@ -111,7 +111,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "OrbiTutor uses the camera to scan the pairing QR code on your Mac.",
+          "cameraPermission": "OrbiTutor uses the camera to scan the pairing QR code on your computer.",
           "recordAudioAndroid": false
         }
       ],

@@ -218,7 +218,7 @@ it("a lost network keeps the list and shows the banner (error state 7)", async (
 	await dismissClosedModals();
 	await fireEvent.press(await screen.findByTestId("move-to-none"));
 	expect(await screen.findByTestId("folder-error")).toHaveTextContent(
-		"Not saved. Check the connection to your Mac.",
+		"Not saved. Check the connection to your computer.",
 	);
 	expect(teach.getByTestId("folder-pg")).toHaveTextContent(/MVCC/);
 });
@@ -235,7 +235,7 @@ it("an older Mac refuses the route (error state 5); a Mac refusal shows its case
 	await fireEvent.press(await screen.findByTestId("folder-menu-rename"));
 	await dismissClosedModals();
 	expect(await screen.findByTestId("folder-error")).toHaveTextContent(
-		"Update OrbiTutor on your Mac to change folders.",
+		"Update OrbiTutor on your computer to change folders.",
 	);
 	expect(teach.getByText("Databases")).toBeTruthy();
 	mac.folderAnswer = { status: 400, body: { error: "Source no longer exists." } };
@@ -245,7 +245,7 @@ it("an older Mac refuses the route (error state 5); a Mac refusal shows its case
 	await fireEvent.press(await screen.findByTestId("move-to-read"));
 	await waitFor(() =>
 		expect(screen.getByTestId("folder-error")).toHaveTextContent(
-			"This folder or session is not on the Mac anymore. Refresh the list.",
+			"This folder or session is not on the computer anymore. Refresh the list.",
 		),
 	);
 	expect(screen.getByTestId("folder-error")).not.toHaveTextContent(/Source no longer/);

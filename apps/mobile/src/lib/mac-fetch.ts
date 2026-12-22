@@ -14,9 +14,9 @@ import { userMessage } from "./user-error";
 
 /** No paired Mac. A TypeError, as fetch rejects with one, with text for the screen. */
 export class NotPairedError extends TypeError {
-	readonly userMessage = userMessage("This phone is not paired with a Mac. Pair it first.");
+	readonly userMessage = userMessage("This phone is not paired with a computer. Pair it first.");
 	constructor() {
-		super("This phone is not paired with a Mac.");
+		super("This phone is not paired with a computer.");
 		this.name = "NotPairedError";
 	}
 }

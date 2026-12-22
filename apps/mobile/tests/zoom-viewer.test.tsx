@@ -177,7 +177,7 @@ describe("code in the viewer", () => {
 	});
 
 	it("wraps a comment line at the fit width; code and end comments stay on one line", async () => {
-		const comment = `// ${"Load the lesson from the Mac before the phone shows it. ".repeat(3).trim()}`;
+		const comment = `// ${"Load the lesson from the computer before the phone shows it. ".repeat(3).trim()}`;
 		const code = "const a = 1; // end";
 		await show(`\`\`\`ts\n${comment}\n${code}\n\`\`\``);
 		await press("md-expand-code");

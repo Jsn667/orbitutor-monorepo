@@ -262,7 +262,7 @@ export class FakeMac {
 						clusters: [],
 						positions: {},
 					})
-				: this.json({ error: "fake Mac: graph failed" }, 500);
+				: this.json({ error: "fake computer: graph failed" }, 500);
 		if (p === "/phone/v1/ping") return this.json({ ok: true });
 		// Dictation (issue 07): the Mac's language, and the Deepgram token (503: no key).
 		if (p === "/api/settings" && method === "GET")
@@ -275,7 +275,7 @@ export class FakeMac {
 		if (p === "/api/models" && method === "GET")
 			return this.catalog
 				? this.json({ models: this.catalog })
-				: this.json({ error: "fake Mac: catalog failed" }, 500);
+				: this.json({ error: "fake computer: catalog failed" }, 500);
 		if (p === "/api/stt/token" && method === "GET")
 			return this.sttToken
 				? this.json({ token: this.sttToken })
@@ -462,6 +462,6 @@ export class FakeMac {
 			}
 			return this.done();
 		}
-		return this.json({ error: `fake Mac: no route ${method} ${p}` }, 500);
+		return this.json({ error: `fake computer: no route ${method} ${p}` }, 500);
 	};
 }

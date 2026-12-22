@@ -18,7 +18,10 @@ export async function deepgramToken(fetchMac: typeof globalThis.fetch | null): P
 	} catch {
 		throw new Error("mac-unreachable");
 	}
-	if (res.status === 503) throw new Error("deepgram-no-key");
+	if (res.status === 503) {
+		const body = (await res.json().catch(() => null)) as { noPhoneKey?: boolean } | null;
+		throw new Error(body?.noPhoneKey ? "deepgram-no-phone-key" : "deepgram-no-key");
+	}
 	if (!res.ok) throw new Error("deepgram-grant");
 	let body: unknown;
 	try {

@@ -10,7 +10,7 @@ import { Pressable, type RefreshControlProps, StyleSheet, Text, View } from "rea
 import { SPACE } from "./spacing";
 import { Button, ErrorBanner, Icon, LABEL, Screen, usePalette } from "./ui";
 import { useConnection } from "@/lib/connection-context";
-import type { ConnectionState } from "@/lib/connection-monitor";
+import { isReady, type ConnectionState } from "@/lib/connection-monitor";
 import type { SessionKind } from "@/lib/sessions";
 import { userMessage, type UserMessage } from "@/lib/user-error";
 
@@ -26,6 +26,12 @@ export function statusText(state: ConnectionState): {
 				detail: userMessage(`Connected to ${state.connection.name}.`),
 				tone: "ok",
 			};
+		case "onPhone":
+			return {
+				label: "On this phone",
+				detail: userMessage("Lessons run on this phone."),
+				tone: "ok",
+			};
 		case "checking":
 			return {
 				label: "Connecting",
@@ -37,21 +43,21 @@ export function statusText(state: ConnectionState): {
 				return {
 					label: "Not connected",
 					detail: userMessage(
-						`A device answered at the address of ${state.connection.name}, but it is not ${state.connection.name}. The phone sent nothing to it. If you made a new certificate on the Mac, pair again. If not, check the network.`,
+						`A device answered at the address of ${state.connection.name}, but it is not ${state.connection.name}. The phone sent nothing to it. If you made a new certificate on the computer, pair again. If not, check the network.`,
 					),
 					tone: "danger",
 				};
 			return {
 				label: "Not connected",
 				detail: userMessage(
-					`The phone cannot reach ${state.connection.name}. Make sure that the Mac is on, OrbiTutor is open, and Phone Access is on. The phone and the Mac must be on the same Wi-Fi or both on Tailscale.`,
+					`The phone cannot reach ${state.connection.name}. Make sure that the computer is on, OrbiTutor is open, and Phone Access is on. The phone and the computer must be on the same Wi-Fi or both on Tailscale.`,
 				),
 				tone: "danger",
 			};
 		default:
 			return {
 				label: "Not paired",
-				detail: userMessage("Pair this phone with your Mac."),
+				detail: userMessage("Pair this phone with your computer."),
 				tone: "muted",
 			};
 	}
@@ -147,7 +153,7 @@ export function TabScreen({
 	children: ReactNode;
 }) {
 	const { state } = useConnection();
-	const connected = state.status === "connected";
+	const connected = isReady(state);
 	const add = kind ? NEW[kind] : null;
 	return (
 		<Screen refreshControl={refreshControl} scroll={scroll}>

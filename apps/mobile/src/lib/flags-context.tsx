@@ -15,10 +15,12 @@ import {
 } from "react";
 import {
 	createFlagStore,
+	currentMode,
 	parseBuildFlags,
 	type FlagState,
 	type FlagStorage,
 	type FlagStore,
+	type ModeId,
 } from "./feature-flags";
 
 const KEY = "lh.flags.v1";
@@ -60,6 +62,14 @@ export function FlagsProvider({
 	}, [store]);
 	return <FlagContext value={store}>{children}</FlagContext>;
 }
+
+/** How lessons run now (the learner's choice, issue 12 C). */
+export function useMode(): ModeId {
+	const store = use(FlagContext);
+	const read = () => (store ? currentMode(store.state()) : "macRemote");
+	return useSyncExternalStore(store?.subscribe ?? noStore, read, read);
+}
+const noStore = () => () => {};
 
 export function useFlags(): { state: FlagState; store: FlagStore } {
 	const store = use(FlagContext);

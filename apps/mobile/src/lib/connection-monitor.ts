@@ -22,10 +22,12 @@ import { userMessage, type UserMessage } from "./user-error";
 
 export const PING_INTERVAL_MS = 30_000;
 
-export const REMOVED_MESSAGE = userMessage("This phone was removed on the Mac. Pair again.");
+export const REMOVED_MESSAGE = userMessage("This phone was removed on the computer. Pair again.");
 
 export type ConnectionState =
 	| { status: "loading" }
+	/** Lessons run on this phone (issue 12): no Mac is needed. */
+	| { status: "onPhone" }
 	| { status: "unpaired"; message?: UserMessage }
 	| { status: "checking"; connection: Connection; url?: string }
 	| { status: "connected"; connection: Connection; url: string; checkedAt: string }
@@ -35,6 +37,11 @@ export type ConnectionState =
 			checkedAt: string;
 			wrongCertificate?: boolean;
 	  };
+
+/** The screens can read and send. */
+export function isReady(state: ConnectionState): boolean {
+	return state.status === "connected" || state.status === "onPhone";
+}
 
 export interface ConnectionMonitor {
 	state(): ConnectionState;

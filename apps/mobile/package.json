@@ -4,6 +4,7 @@
   "main": "expo-router/entry",
   "dependencies": {
     "@orbitutor/core": "*",
+    "@orbitutor/server": "*",
     "@expo-google-fonts/jetbrains-mono": "^0.4.1",
     "@expo-google-fonts/source-sans-3": "^0.4.2",
     "@expo/ui": "~58.0.28",
@@ -100,6 +101,7 @@
       "<rootDir>/tests/**/*.test.ts?(x)"
     ],
     "moduleNameMapper": {
+      "^lh-solo-engine$": "<rootDir>/.cache/solo-engine/engine.js",
       "^lh-island-pages$": "<rootDir>/.cache/island-pages/islands.js",
       "^katex$": "<rootDir>/../../node_modules/katex/dist/katex.js",
       "^micromark-extension-math$": "<rootDir>/tests/.cache/esm-cjs/micromark-extension-math.cjs",

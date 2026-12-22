@@ -75,8 +75,10 @@ jobs:
               - *app-layer
               - "apps/web/**"
               - ".github/workflows/hosted.yml"
+            # The phone's lesson engine bundles packages/server (ADR 0002).
             mobile:
               - *shared
+              - "packages/server/**"
               - "apps/mobile/**"
             # The tests that tie the phone to the desktop: golden tests that
             # run the desktop's code, the desktop's fixtures, its server.

@@ -7,6 +7,7 @@ import {
 	BASE_DEFAULTS,
 	MODES,
 	createFlagStore,
+	currentMode,
 	effectiveFlags,
 	enabledModes,
 	parseBuildFlags,
@@ -158,5 +159,33 @@ describe("flag store", () => {
 		await store.load();
 		await expect(store.set("onPhone", true)).rejects.toThrow("disk full");
 		expect(store.state().flags.onPhone).toBe(false);
+	});
+});
+
+describe("the learner's choice", () => {
+	it("waits for the saved record, and a failed read starts with the defaults", async () => {
+		const storage = memoryStorage();
+		storage.read = async () => {
+			throw new Error("locked");
+		};
+		const store = createFlagStore({ defaults: BASE_DEFAULTS, storage });
+		expect(store.state().ready).toBe(false);
+		await expect(store.load()).rejects.toThrow("locked");
+		expect(store.state()).toMatchObject({ ready: true, chosen: null });
+	});
+
+	it("a mode that the build turned off falls back to the computer", () => {
+		expect(currentMode({ chosen: "onPhone", flags: BASE_DEFAULTS })).toBe("macRemote");
+	});
+
+	it("brings a computer back after a developer turned it off", async () => {
+		const storage = memoryStorage(
+			JSON.stringify({ v: 1, overrides: { macRemote: false, onPhone: true } }),
+		);
+		const store = createFlagStore({ defaults: BASE_DEFAULTS, storage });
+		await store.load();
+		expect(currentMode(store.state())).toBe("onPhone");
+		await store.choose("macRemote");
+		expect(currentMode(store.state())).toBe("macRemote");
 	});
 });
