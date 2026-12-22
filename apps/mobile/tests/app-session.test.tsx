@@ -499,6 +499,31 @@ describe("phase, lesson plan and answered cards (slice B)", () => {
 		await waitFor(() => expect(screen.queryByTestId("plan-sheet")).toBeNull());
 	});
 
+	// Slice L1: the strength ring of each complete step (docs/practice/PLAN.md 4.5).
+	it("the Plan sheet shows the ring of each complete step, and the last known data when the computer is gone", async () => {
+		const id = plannedSession({ withCheck: false });
+		const due = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+		mac.practiceSteps.set(id, [
+			{ stepId: "pull", level: "new", completedAt: null, dueAt: due, sessions: 0 },
+		]);
+		await renderRouter(APP, { initialUrl: `/session/${id}` });
+		await fireEvent.press(await screen.findByTestId("open-plan"));
+		expect(await screen.findByTestId("plan-step-ring-pull")).toBeTruthy();
+		expect(screen.getByTestId("plan-step-strength-pull")).toHaveTextContent("New · Due tomorrow");
+		expect(screen.queryByTestId("plan-step-ring-bulges")).toBeNull();
+		expect(screen.queryByTestId("plan-strength-error")).toBeNull();
+		await fireEvent.press(screen.getByTestId("plan-close"));
+		await waitFor(() => expect(screen.queryByTestId("plan-sheet")).toBeNull());
+
+		mac.practiceStepsOffline = true;
+		await fireEvent.press(screen.getByTestId("open-plan"));
+		expect(await screen.findByTestId("plan-strength-error")).toHaveTextContent(
+			"The phone lost the connection to the computer. Check that the computer is on and that OrbiTutor is open, and then try again.",
+		);
+		expect(screen.getByTestId("plan-strength-updated")).toHaveTextContent(/^Last updated .+\.$/);
+		expect(screen.getByTestId("plan-step-ring-pull")).toBeTruthy();
+	});
+
 	it("the plan row in the transcript opens the same sheet", async () => {
 		const id = plannedSession({ withCheck: false });
 		await renderRouter(APP, { initialUrl: `/session/${id}` });

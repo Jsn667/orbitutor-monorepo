@@ -235,6 +235,11 @@ export class FakeMac {
 	/** The Deepgram token; null answers 503 (no key on the Mac). */
 	sttToken: string | null = null;
 
+	/** Slice L1: the `GET /api/practice/steps` steps of each lesson. */
+	practiceSteps = new Map<string, Rec[]>();
+	/** Slice L1: the next practice steps reads fail like a lost network. */
+	practiceStepsOffline = false;
+
 	handle = async (url: string, init?: RequestInit): Promise<Response> => {
 		const u = new URL(url);
 		expect(u.origin).toBe(MAC);
@@ -396,6 +401,11 @@ export class FakeMac {
 		}
 		if (/^\/api\/chats\/[^/]+\/stream$/.test(p)) return this.done();
 		if (p === "/api/jobs") return this.json({ turnInFlight: false, jobs: [] });
+		if (p === "/api/practice/steps" && method === "GET") {
+			if (this.practiceStepsOffline) throw new TypeError("Network request failed");
+			const lesson = u.searchParams.get("lesson") ?? "";
+			return this.json({ lessonChatId: lesson, steps: this.practiceSteps.get(lesson) ?? [] });
+		}
 		if (p === "/api/chat" && method === "POST") {
 			if (this.networkFailNextChat) {
 				this.networkFailNextChat = false;

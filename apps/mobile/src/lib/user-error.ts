@@ -101,6 +101,14 @@ const MAC_INPUT_ERRORS: Record<string, UserMessage> = {
 	"dismiss-problem input targets no active problem": PROBLEM_NOT_ACTIVE,
 	"next input requires no active problem": PROBLEM_STILL_ACTIVE,
 	"This problem requires its registered submission editor": PLUGIN_PROBLEM,
+	// Slice L1: GET /api/practice/steps (packages/server routes/practice/steps.ts).
+	"The practice data could not be read.": userMessage(
+		"The computer could not read the practice data. Try again later.",
+	),
+	"The lesson does not exist.": userMessage("This lesson is not on the computer anymore."),
+	"The lesson id is missing or not valid.": userMessage(
+		"The phone asked for a lesson that is not valid. Go back and open the lesson again.",
+	),
 };
 
 export const SYNC_FAILED = userMessage("The phone could not read this session. Try again.");

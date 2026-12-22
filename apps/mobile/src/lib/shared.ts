@@ -280,3 +280,10 @@ export {
 	themeVars,
 	type Theme,
 } from "@orbitutor/core/themes";
+// Slice L1 (practice): the strength ring of each complete plan step.
+export {
+	parsePracticeStepsResponse,
+	ringText,
+	type PracticeStepView,
+} from "@orbitutor/core/practice-steps";
+export type { StrengthLevel } from "@orbitutor/core/practice-ledger";
