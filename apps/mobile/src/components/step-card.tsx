@@ -8,7 +8,7 @@
  * Practice runs on the computer only. When the last read of the steps
  * found no computer, the buttons are off and the card says so (PLAN.md 6).
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { PRACTICE_NEEDS_COMPUTER, startStepPractice } from "@/lib/practice-start";
@@ -110,6 +110,7 @@ export function StepCard({
 	strength,
 	practice,
 	onClose,
+	showInChat,
 }: {
 	step: { id: string; title: string; summary?: string };
 	view: PracticeStepView | undefined;
@@ -117,6 +118,8 @@ export function StepCard({
 	strength: StepStrength | null;
 	practice: PracticeStart;
 	onClose: () => void;
+	/** The "Show in chat" part (slice L4). */
+	showInChat?: ReactNode;
 }) {
 	const c = usePalette();
 	return (
@@ -175,7 +178,7 @@ export function StepCard({
 					) : null}
 					{practice.error ? <ErrorText testID="step-card-error">{practice.error}</ErrorText> : null}
 				</>
-			) : strength?.error && strength.updatedAt === null ? (
+			) : strength?.deleted ? null : strength?.error && strength.updatedAt === null ? (
 				// Nothing is known about the step: do not say that it is not complete.
 				canPractice(strength) ? (
 					<ErrorText testID="step-card-load-error">{strength.error}</ErrorText>
@@ -187,7 +190,7 @@ export function StepCard({
 					Practice opens when the lesson moves past this step.
 				</Body>
 			) : null}
-			{/* Slice L4 puts "Show in chat" here. */}
+			{showInChat}
 		</View>
 	);
 }

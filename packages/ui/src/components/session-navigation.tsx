@@ -9,7 +9,7 @@ export type SessionScrollContext = Pick<StickToBottomContext, "scrollRef" | "sto
 /** Scroll only the session's own containers (including tall question/code
  * areas), never sidebar/chrome. Inner containers move first, then the main
  * transcript. stopScroll releases the sticky-bottom animation BEFORE jumping. */
-export function scrollSessionTarget(target: Range | HTMLElement, scope: HTMLElement, context: SessionScrollContext | null): void {
+export function scrollSessionTarget(target: Range | HTMLElement, scope: HTMLElement, context: SessionScrollContext | null, space = 16): void {
 	const node = "startContainer" in target ? target.startContainer : target;
 	const main = context?.scrollRef.current;
 	if (main?.contains(node)) context!.stopScroll();
@@ -19,8 +19,28 @@ export function scrollSessionTarget(target: Range | HTMLElement, scope: HTMLElem
 		if (element !== main && (!style || !/(auto|scroll)/.test(style.overflowY) || element.scrollHeight <= element.clientHeight)) continue;
 		const rect = target.getBoundingClientRect();
 		const container = element.getBoundingClientRect();
-		element.scrollTo({ top: element.scrollTop + rect.top - container.top - 16, behavior: "instant" });
+		element.scrollTo({ top: element.scrollTop + rect.top - container.top - space, behavior: "instant" });
 	}
+}
+
+/** The end of each highlight: a second jump to a message starts its time again. */
+const highlightTimers = new WeakMap<HTMLElement, number>();
+
+/** Scroll the open transcript to an element of it, and highlight it for 2 seconds. */
+export function revealMessageElement(message: HTMLElement, transcript: HTMLElement, scroll: SessionScrollContext | null, space?: number): void {
+	scrollSessionTarget(message, transcript, scroll, space);
+	window.clearTimeout(highlightTimers.get(message));
+	message.classList.add("lh-source-highlight");
+	highlightTimers.set(message, window.setTimeout(() => message.classList.remove("lh-source-highlight"), 2_000));
+}
+
+/** Scroll the open transcript to a message and highlight it. False when the
+ *  transcript does not draw the message. `space`: the pixels over it. */
+export function revealMessage(messageId: string, transcript: HTMLElement | null, scroll: SessionScrollContext | null, space?: number): boolean {
+	const message = transcript?.ownerDocument.getElementById(messageAnchorId(messageId));
+	if (!transcript || !message || !transcript.contains(message)) return false;
+	revealMessageElement(message, transcript, scroll, space);
+	return true;
 }
 
 /** React owns message markup; this controller adds no messages or content.

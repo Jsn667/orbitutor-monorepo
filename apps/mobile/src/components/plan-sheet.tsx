@@ -26,9 +26,10 @@ import { useMode } from "@/lib/flags-context";
 import { lastUpdatedText, useStepStrength, type StepStrength } from "@/lib/practice-steps";
 
 import type { PlanStep, StepStatus } from "@/lib/plan";
-import { ringText, type PlanTree, type PracticeStepView } from "@/lib/shared";
+import { ringText, type PlanTree, type PracticeStepView, type StepChatTarget } from "@/lib/shared";
 import { PlanSheetGraph } from "./plan-graph";
 import { PracticeTopic, StepCard, usePracticeStart } from "./step-card";
+import { ShowInChat, type StepChat } from "./show-in-chat";
 import { StrengthRing } from "./strength-ring";
 import { alpha, Body, ErrorText, FONT, Icon, LABEL, TYPE, usePalette, type Palette } from "./ui";
 import { SPACE } from "./spacing";
@@ -141,6 +142,7 @@ export function PlanSheet({
 	id,
 	onClose,
 	onOpenSession,
+	chat,
 }: {
 	visible: boolean;
 	steps: PlanStep[] | null;
@@ -151,6 +153,8 @@ export function PlanSheet({
 	/** Opens a practice session that a step card made (slice L2), after the
 	 *  sheet closes. Default: the session screen. */
 	onOpenSession?: (id: string) => void;
+	/** The open lesson's chat, for "Show in chat" (slice L4). */
+	chat?: StepChat;
 }) {
 	const c = usePalette();
 	const onPhone = useMode() === "onPhone";
@@ -180,6 +184,10 @@ export function PlanSheet({
 	const showCard = (stepId: string | null) => {
 		practice.clearError();
 		setOpenStep(stepId);
+	};
+	const showInChat = (target: StepChatTarget) => {
+		onClose();
+		chat?.show(target);
 	};
 	const statuses = useMemo(
 		() => new Map((steps ?? []).map((s) => [s.id, s.status] as const)),
@@ -248,6 +256,16 @@ export function PlanSheet({
 							strength={strength}
 							practice={practice}
 							onClose={() => showCard(null)}
+							showInChat={
+								chat && tree ? (
+									<ShowInChat
+										chat={{ ...chat, show: showInChat }}
+										tree={tree}
+										stepId={card.id}
+										deleted={strength?.deleted === true}
+									/>
+								) : null
+							}
 						/>
 					) : null}
 				</SafeAreaView>
