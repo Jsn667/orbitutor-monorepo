@@ -4,7 +4,8 @@
 // DANGER: without the guard, a failing `assert.equal(element, null)` makes
 // node:assert print the whole linkedom and React tree, and the process grows
 // without an end (87 GB seen). Thus each child gets a small heap limit and a
-// kill after 5 seconds, so a red run fails fast and cannot grow.
+// kill after KILL_MS, and the test keeps only the end of its output, so a red
+// run fails fast and cannot grow.
 import { spawn } from "node:child_process";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
@@ -14,7 +15,11 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const GUARD = path.join(here, "dom-assert-guard.mjs");
 const ROOT = path.resolve(here, "../..");
-const KILL_MS = 5000;
+// Long enough for a loaded machine to load React; the heap limit stops a red run first.
+const KILL_MS = 15_000;
+/** The output of a child that the test keeps (the end of it). */
+const MAX_OUTPUT = 64 * 1024;
+const tail = (text, chunk) => (text + chunk).slice(-MAX_OUTPUT);
 
 /** A React tree in linkedom, then `body`. Prints one JSON line with the result. */
 const program = (body) => `
@@ -31,7 +36,7 @@ await React.act(async () => createRoot(host).render(React.createElement("div", n
 	...Array.from({ length: 30 }, (_, i) => React.createElement("button", { key: i, "data-testid": "b" + i, onClick() {} }, "x" + i)))));
 const el = host.querySelector('[data-testid="b3"]');
 const other = host.querySelector('[data-testid="b4"]');
-const out = (result) => console.log(JSON.stringify(result));
+const out = (result) => console.log("RESULT " + JSON.stringify(result));
 ${body}
 `;
 
@@ -51,8 +56,8 @@ function run(body) {
 		);
 		let stdout = "";
 		let stderr = "";
-		child.stdout.on("data", (d) => (stdout += d));
-		child.stderr.on("data", (d) => (stderr += d));
+		child.stdout.on("data", (d) => (stdout = tail(stdout, d)));
+		child.stderr.on("data", (d) => (stderr = tail(stderr, d)));
 		const killGroup = () => {
 			try {
 				process.kill(-child.pid, "SIGKILL");
@@ -64,8 +69,13 @@ function run(body) {
 		child.on("close", (code, signal) => {
 			clearTimeout(timer);
 			killGroup();
-			const line = stdout.trim().split("\n").pop() ?? "";
-			resolve({ code, signal, stderr, result: /^[[{]/.test(line) ? JSON.parse(line) : null });
+			const line = stdout.split("\n").findLast((l) => l.startsWith("RESULT ")) ?? "";
+			resolve({
+				code,
+				signal,
+				stderr,
+				result: line ? JSON.parse(line.slice("RESULT ".length)) : null,
+			});
 		});
 	});
 }
@@ -77,7 +87,11 @@ catch (error) { out({ threw: true, name: error.name, code: error.code, length: e
 `;
 
 const ok = (r) => {
-	assert.equal(r.signal, null, `the child was killed (it ran over ${KILL_MS} ms)`);
+	assert.equal(
+		r.signal,
+		null,
+		`the child was killed (it ran over ${KILL_MS} ms, or out of memory)`,
+	);
 	assert.equal(r.code, 0, r.stderr.slice(0, 500));
 	assert.ok(r.result, "the child printed no result");
 	return r.result;
@@ -113,6 +127,65 @@ ${check("a.equal(document.activeElement, other)")}`),
 		assert.equal(r.threw, true);
 		assert.equal(r.name, "AssertionError");
 		assert.ok(r.length < 1000, `message has ${r.length} characters`);
+	});
+
+	for (const [label, call] of [
+		["deepEqual of an array of elements", "a.deepEqual([...host.querySelectorAll('button')], [])"],
+		["deepStrictEqual of a NodeList", "a.deepStrictEqual(host.querySelectorAll('button'), [])"],
+		["deepEqual of an object that holds an element", "a.deepEqual({ el }, { el: null })"],
+		["notDeepEqual of the same element", "a.notDeepEqual(el, el)"],
+		["notDeepStrictEqual of the same array of elements", "a.notDeepStrictEqual([el], [el])"],
+		["partialDeepStrictEqual of an element", "a.partialDeepStrictEqual(el, { id: 'x' })"],
+		["equal of an array that holds an element", "a.equal([el], [el])"],
+	]) {
+		it(`${label} fails fast with a short message`, async () => {
+			const r = ok(
+				await run(`const a = (await import("node:assert/strict")).default;\n${check(call)}`),
+			);
+			assert.equal(r.threw, true);
+			assert.equal(r.name, "AssertionError");
+			assert.ok(r.length < 1000, `message has ${r.length} characters`);
+		});
+	}
+
+	it("compares containers of elements item by item", async () => {
+		const r = ok(
+			await run(`
+const a = (await import("node:assert/strict")).default;
+const loose = (await import("node:assert")).default;
+const passes = (f) => { try { f(); return true; } catch { return false; } };
+out([
+	passes(() => a.deepEqual([el, other], [el, other])), passes(() => a.deepStrictEqual({ el, n: 1 }, { el, n: 1 })),
+	passes(() => a.deepEqual([el, other], [other, el])), passes(() => a.notDeepEqual([el], [other])),
+	passes(() => loose.deepEqual({ el, n: 1 }, { el, n: "1" })), passes(() => a.deepEqual({ el, n: 1 }, { el, n: "1" })),
+]);`),
+		);
+		assert.deepEqual(r, [true, true, false, true, true, false]);
+	});
+
+	it("works through a named import from node:assert/strict and through t.assert", async () => {
+		const r = ok(
+			await run(`
+const { equal } = await import("node:assert/strict");
+const { test } = await import("node:test");
+const results = [];
+try { equal(el, null); results.push("passed"); } catch (e) { results.push(e.message.length < 1000 ? "short" : "long"); }
+await test("t.assert", (t) => {
+	try { t.assert.equal(el, null); results.push("passed"); } catch (e) { results.push(e.message.length < 1000 ? "short" : "long"); }
+});
+out(results);`),
+		);
+		assert.deepEqual(r, ["short", "short"]);
+	});
+
+	it("starts the stack of a plain failure at the caller, not in the guard", async () => {
+		const r = ok(
+			await run(`
+const a = (await import("node:assert/strict")).default;
+try { a.equal(1, 2); } catch (e) { out({ first: e.stack.split("\\n").find((l) => l.trim().startsWith("at ")) ?? "", head: e.stack.split("\\n")[0] }); }`),
+		);
+		assert.doesNotMatch(r.first, /dom-assert-guard/);
+		assert.match(r.head, /AssertionError/);
 	});
 
 	it("keeps a custom message", async () => {

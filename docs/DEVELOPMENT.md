@@ -139,7 +139,7 @@ NODE_ENV=test npx tsx --test --import ../../scripts/test/dom-assert-guard.mjs te
 
 - `apps/web`: add `--import ./tests/helpers/app-basics.ts` after the guard.
 - `apps/desktop`: add `--import ./tests/helpers/desktop-basics.ts` after the guard.
-- On a loaded Mac, also set `NODE_OPTIONS=--max-old-space-size=2048`.
+- `NODE_OPTIONS=--max-old-space-size=2048` does not stop this growth. Only the guard and a check of a boolean, a text or a count stop it.
 
 ## Problems and fixes
 
