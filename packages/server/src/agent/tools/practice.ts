@@ -16,7 +16,7 @@
 
 import { Type, type Static } from "typebox";
 import { practiceProblemInputSchema } from "@orbitutor/core/practice-problems";
-import { practiceStepIdsOf } from "@orbitutor/core/practice-source";
+import { practiceStepIdsOf, type PracticeSource } from "@orbitutor/core/practice-source";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { resolveTargetId } from "@orbitutor/core/chains";
 import { readTool } from "./read.ts";
@@ -34,7 +34,7 @@ import { healEncodedArguments, healToolRecord } from "./heal.ts";
 /** The record-reading context the gates need (the plan-tools idiom). */
 export interface PracticeToolContext {
 	chatId: string;
-	chatStore: { getChat(id: string): { messages: LhMessage[]; kind?: string; practiceSource?: { stepIds: string[] } } | null };
+	chatStore: { getChat(id: string): { messages: LhMessage[]; kind?: string; practiceSource?: PracticeSource } | null };
 	/** The WHOLE-graph node list, read fresh per pose (owner round 9 — the
 	 *  mastery-trace contract): targets validate against every proposition,
 	 *  not just the session's picks, so pickless sessions and future

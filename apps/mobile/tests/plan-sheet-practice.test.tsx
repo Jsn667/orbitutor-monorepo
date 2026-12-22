@@ -248,7 +248,9 @@ describe("the step card", () => {
 		await showSheet(computer("offline", "offline").fetchImpl);
 		await screen.findByTestId("plan-strength-error");
 		await fireEvent.press(screen.getByTestId("plan-step-a"));
-		expect(screen.getByTestId("step-card-offline")).toHaveTextContent(/Practice needs your computer/);
+		expect(screen.getByTestId("step-card-offline")).toHaveTextContent(
+			/Practice needs your computer/,
+		);
 		expect(screen.queryByTestId("step-card-not-complete")).toBeNull();
 	});
 
@@ -290,7 +292,9 @@ describe("the step card", () => {
 		await screen.findByTestId("plan-step-ring-a");
 		await fireEvent.press(screen.getByTestId("plan-practice-topic"));
 		await sheet.hide();
-		await act(async () => answer(new Response(JSON.stringify({ id: "chat_late" }), { status: 201 })));
+		await act(async () =>
+			answer(new Response(JSON.stringify({ id: "chat_late" }), { status: 201 })),
+		);
 		expect(sheet.onOpenSession).not.toHaveBeenCalled();
 	});
 

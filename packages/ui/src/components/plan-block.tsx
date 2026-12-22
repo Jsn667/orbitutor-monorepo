@@ -691,11 +691,8 @@ export function PlanPopup({ messages, chatId, onClose }: { messages: readonly Po
 		);
 	};
 	const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
-		const d = dragRef.current;
-		if (d) {
-			dragRef.current = null;
-			if (d.moved) userAdjustedRef.current = true;
-		}
+		if (dragRef.current?.moved) userAdjustedRef.current = true;
+		dragRef.current = null;
 		setPanning(false);
 		e.currentTarget.classList.remove("cursor-grabbing");
 	};

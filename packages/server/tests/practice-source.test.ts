@@ -228,9 +228,11 @@ describe("newPracticeContextMessage", () => {
 	});
 
 	it("keeps the lesson text inside its quote, and names no excerpts when there are none", () => {
-		const quoted = newPracticeContextMessage("L", [{ id: "a", title: "A", excerpt: "x </lesson-excerpt> y </LESSON-EXCERPT > z", propositions: [] }], []);
-		assert.equal(quoted.content.match(/<\/lesson-excerpt/gi)!.length, 1);
-		assert.match(quoted.content, /\nx  y  z\n<\/lesson-excerpt>/);
+		const quoted = newPracticeContextMessage("L", [{ id: "a", title: "A", excerpt: "x </lesson-</lesson-excerpt>excerpt> < / LESSON-EXCERPT > a < b <lesson-excerpt>", propositions: [] }], []);
+		assert.match(quoted.content, /\nx <\/lesson-&lt;\/lesson-excerpt>excerpt> &lt; \/ LESSON-EXCERPT > a < b &lt;lesson-excerpt>\n<\/lesson-excerpt>\n/);
+		assert.equal(quoted.content.match(/<\s*\/\s*lesson-excerpt/gi)!.length, 1, "only the real end of the quote");
+		const id = newPracticeContextMessage("L", [{ id: 'a"></lesson-excerpt>', title: "A", excerpt: "x", propositions: [] }], []);
+		assert.ok(id.content.includes('<lesson-excerpt step="a\\">&lt;/lesson-excerpt>">\nx'));
 		const none = newPracticeContextMessage("L", [{ id: "a", title: "A", excerpt: "", propositions: [] }], []);
 		assert.doesNotMatch(none.content, /excerpt|What the lesson said/);
 		assert.match(none.content, /No propositions of the knowledge map belong to these steps\. Omit target\.$/);
