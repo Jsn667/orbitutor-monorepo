@@ -154,6 +154,12 @@ Error states. Each has a test.
 | The model poses a fourth problem | The tool refuses it and tells the model to end the session. |
 | `maxProblems` is not a whole number from 1 to 10 | `400 "The practice steps are not valid."` No session. |
 
+Mutation run (2026-12-22, `welcome-back.ts` and `practice-source.ts`): 402 of 417 mutants are killed (96.4%). The first run killed 395. Seven of its survivors were test gaps, and a second run on those lines killed them. The 15 that stay:
+
+- `welcome-back.ts` (5): the text `MESSAGE_SCROLL_FAILED`, which the UI test checks and this run did not include. The null check of `closedAt`: a null is never larger than a real time. Three on the 24-hour check, which only saves work.
+- `practice-source.ts`, slice L5 (2): the check for no limit (a number is never `>= undefined`), and the `toolCall` check, which `practiceProblemForCall` does again.
+- `practice-source.ts`, slice L2 (8): type checks that a later check repeats, a proposition that is set two times with the same data, an equal grade, and the order of steps with the same due time (the sort keeps it).
+
 ### L6. Streak and study calendar
 
 1. `packages/core`: study days in a time zone, the run with 2 rest days each week, the month calendar and the counts. Mutation tested.
