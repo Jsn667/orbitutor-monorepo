@@ -78,9 +78,7 @@ const ROUTES = [
 	{ methods: ["GET"], pattern: /^\/api\/models$/ },
 	{ methods: ["GET"], pattern: /^\/api\/settings$/ },
 	{ methods: ["GET"], pattern: /^\/api\/graph(\/(status|sources|costs))?$/ },
-	{ methods: ["GET"], pattern: /^\/api\/stt\/token$/ },
-	// Slice L6: the streak, the month calendar and the counts (read-only).
-	{ methods: ["GET"], pattern: /^\/api\/study\/summary$/ },
+	{ methods: ["GET"], pattern: /^\/api\/(stt\/token|study\/summary)$/ },
 ];
 
 /** Folder ids and names: at most this many characters. */
