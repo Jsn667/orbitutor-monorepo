@@ -179,3 +179,14 @@ describe("studyActivitiesOf: quiz answers in a lesson", () => {
 		assert.equal(s.counts.week.lessonsStarted, 1);
 	});
 });
+
+describe("studyActivitiesOf: only tool calls conclude a problem", () => {
+	it("does not count a block that has the conclude name but is not a tool call", () => {
+		const fake = {
+			id: "a1", role: "assistant", content: [{ type: "text", text: "x", id: "c1", name: "conclude", arguments: { outcome: "solved" } }],
+			api: "x", provider: "x", model: "x", usage: {}, stopReason: "stop", timestamp: 100,
+		} as unknown as LhMessage;
+		const done = { id: "r1", role: "toolResult", toolCallId: "c1", toolName: "conclude", content: [], isError: false, timestamp: 101 } as unknown as LhMessage;
+		assert.deepEqual(studyActivitiesOf({ id: "p", kind: "practice", messages: [fake, done] }), []);
+	});
+});

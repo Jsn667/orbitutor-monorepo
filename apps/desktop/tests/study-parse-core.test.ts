@@ -36,6 +36,9 @@ describe("parseStudySummary", () => {
 			{ date: "2026-12-04", count: 1, shade: 1, future: "no" },
 			{ date: "12/05/2026", count: 1, shade: 1, future: false },
 			{ date: "2026-12-06", count: 1.5, shade: 1, future: false },
+			{ date: "x2026-12-07", count: 1, shade: 1, future: false },
+			{ date: "2026-12-08x", count: 1, shade: 1, future: false },
+			{ date: ["2026-12-09"], count: 1, shade: 1, future: false },
 		];
 		const got = parseStudySummary(body({ calendar: { month: "2026-12", leadingBlanks: 1, days } }));
 		assert.deepEqual(got?.calendar.days, [{ date: "2026-12-01", count: 2, shade: 1, future: false }]);
@@ -79,5 +82,14 @@ describe("localDayMemo", () => {
 				if (memo(at) !== localDayOf(at, zone)) assert.fail(`${zone} at ${new Date(at).toISOString()}`);
 			}
 		}
+	});
+	it("makes one Intl call for each 15-minute block", async (t) => {
+		const { localDayMemo } = await import("@orbitutor/core/study-summary");
+		const calls = t.mock.method(Intl.DateTimeFormat.prototype, "formatToParts");
+		const memo = localDayMemo("Europe/Berlin");
+		const start = Date.UTC(2026, 0, 1);
+		// 2 instants in each of 4 blocks, each asked twice.
+		for (let i = 0; i < 2; i++) for (let b = 0; b < 4; b++) for (const ms of [1_000, 14 * 60_000]) memo(start + b * 15 * 60_000 + ms);
+		assert.equal(calls.mock.callCount(), 4);
 	});
 });
