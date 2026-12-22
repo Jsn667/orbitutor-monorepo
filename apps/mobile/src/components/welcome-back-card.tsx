@@ -78,18 +78,18 @@ export function WelcomeBackCard(props: Props) {
 		(id) => router.push({ pathname: "/session/[id]", params: { id } }),
 		card !== null,
 	);
+	// A start error belongs to the card that started it.
+	const { clearError } = practice;
+	const cardId = card?.lastAt;
+	useEffect(clearError, [clearError, cardId]);
 	const typing = useKeyboardShown();
 	if (!card || typing) return null;
-	const onClose = () => {
-		practice.clearError();
-		close(card.lastAt);
-	};
 	return (
 		<CardBody
 			{...props}
 			card={card}
 			practice={onPhone || card.warmUpStepIds.length === 0 ? null : practice}
-			onClose={onClose}
+			onClose={() => close(card.lastAt)}
 		/>
 	);
 }

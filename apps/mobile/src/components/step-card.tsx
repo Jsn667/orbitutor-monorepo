@@ -8,7 +8,7 @@
  * Practice runs on the computer only. When the last read of the steps
  * found no computer, the buttons are off and the card says so (PLAN.md 6).
  */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { PRACTICE_NEEDS_COMPUTER, startStepPractice } from "@/lib/practice-start";
@@ -66,7 +66,8 @@ export function usePracticeStarter(
 			},
 		);
 	};
-	return { busy, error, start, clearError: () => setError(null) };
+	const clearError = useCallback(() => setError(null), []);
+	return { busy, error, start, clearError };
 }
 
 /** Start a practice of `stepIds` of one lesson and open it with `onOpen`. */

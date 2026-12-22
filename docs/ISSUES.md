@@ -140,7 +140,7 @@ Error states (each has a test):
 | Body not valid | The phone asks for an update of the computer; the desktop and the web app show the read error. |
 | No model access when opened | The setup dialog (desktop, web) or the setup message (phone); no session is made. |
 
-State (2026-12-22): built on `feat/l3-due-list`, on top of L2. Tester, security audit (no findings at `265b6408`) and review done; the review findings are fixed. Open: the validator on the real desktop and phone, the merge of L5, and the PR. L4 is merged into this branch.
+State (2026-12-22): built on `feat/l3-due-list`, on top of L2. Tester, security audit (no findings at `265b6408`) and review done; the review findings are fixed. L4 and L5 are merged into this branch. Open: the checks on the real desktop and phone, and CI.
 
 Mutation run (`practice-due.ts`, and the parser lines 57 to 92 of `practice-steps.ts`): 174 of 179 mutants killed (97.21 %). After the run, a new test kills one more (`lessonOf` without the kind). The last 4 cannot change a result:
 
@@ -184,7 +184,7 @@ Follow-up (older than L4): while the phone's plan sheet closes, it shows "The te
 
 The card at the top of a lesson after a gap of 2 or more days, with the last step, the next step, links and **Warm me up** (at most 3 problems on the last 1 to 3 steps). No model call for the card.
 
-State: built on `feat/l5-welcome-back` (2026-12-22). It uses the practice start and the step span of L2, and the chat targets and jumps of L4. The rules are in `packages/core/src/welcome-back.ts`.
+State: PR #46 against `feat/learning` (2026-12-22). Built, tested, reviewed, and checked in the real desktop server (Chrome) and on the iPhone 17 Simulator. Not checked: the Electron window and the web app. It uses the practice start and the step span of L2, and the chat targets and jumps of L4. The rules are in `packages/core/src/welcome-back.ts`.
 
 Rules that the code uses:
 

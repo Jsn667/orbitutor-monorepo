@@ -184,6 +184,16 @@ describe("WelcomeBackCard", () => {
 		size(218, 382, 500);
 		act(() => resizes[0]!.call());
 		assert.equal(ends.length, 2, "the reader is 94 px over the end");
+		size(218, 382, 618);
+		act(() => resizes[0]!.call());
+		ends = [];
+		size(194, 406, 594);
+		act(() => resizes[0]!.call());
+		await act(async () => { await new Promise((resolve) => setTimeout(resolve, 80)); });
+		assert.deepEqual(ends, ["instant", "instant"], "the error line went away: at once, and after the library read the scroll event");
+		// The timer of the unmount must not reach the next test.
+		await unmount();
+		await new Promise((resolve) => setTimeout(resolve, 80));
 	});
 
 	it("follows the lesson again after the card closed at the end, and not when the reader is over the end", async () => {
