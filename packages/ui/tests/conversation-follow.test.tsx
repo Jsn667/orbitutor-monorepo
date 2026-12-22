@@ -224,6 +224,15 @@ describe("input that does not scroll the transcript", () => {
 		}
 	});
 
+	it("does not stop the follow when the reader is still at the end: Tab to the card, then a fast close", async () => {
+		press("keydown", { key: "Tab" });
+		press("keydown", { key: "Enter" }, add("button"));
+		layout.view += 100;
+		layout.top = layout.content - layout.view;
+		await scrolled();
+		assert.equal(follows(), true);
+	});
+
 	it("does not stop the follow later than a moment after the key", async () => {
 		press("keydown", { key: "PageUp" });
 		await wait(1_100);

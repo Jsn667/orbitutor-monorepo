@@ -69,7 +69,10 @@ export function useFollowEnd(): void {
 			({ scrollHeight, clientHeight } = view);
 			const { scrollTop } = view;
 			const known = Math.max(state.lastScrollTop ?? 0, state.ignoreScrollToTop ?? 0);
-			if (!resized || scrollTop >= known || readerScrolls()) return;
+			if (!resized || scrollTop >= known) return;
+			// Still at the end (the end of the library is 1 px off): no scroll up, whatever the reader pressed.
+			const atEnd = scrollHeight - clientHeight - scrollTop <= 1;
+			if (!atEnd && readerScrolls()) return;
 			state.lastScrollTop = scrollTop;
 			state.ignoreScrollToTop = undefined;
 		};
