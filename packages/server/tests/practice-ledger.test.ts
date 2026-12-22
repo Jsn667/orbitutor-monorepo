@@ -96,6 +96,17 @@ describe("parseLedgerText (error state: broken lines)", () => {
 		assert.equal(brokenLines, 2);
 	});
 
+	it("counts a line that holds two events as one broken line", () => {
+		const two = `${serializePracticeEvent(completed("a", T0))},${serializePracticeEvent(completed("b", T0))}`;
+		const text = [serializePracticeEvent(completed("c", T0)), two].join("\n");
+		assert.deepEqual(parseLedgerText(text), { events: [completed("c", T0)], brokenLines: 1 });
+	});
+
+	it("counts a valid JSON line that is not an event as broken", () => {
+		const text = [serializePracticeEvent(completed("c", T0)), "42", "null", "[]"].join("\n");
+		assert.deepEqual(parseLedgerText(text), { events: [completed("c", T0)], brokenLines: 3 });
+	});
+
 	it("reads a last line with no line end (a cut write)", () => {
 		const text = `${serializePracticeEvent(completed("a", T0))}\n{"type":"compl`;
 		assert.deepEqual(parseLedgerText(text), { events: [completed("a", T0)], brokenLines: 1 });
