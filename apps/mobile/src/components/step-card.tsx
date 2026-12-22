@@ -9,7 +9,7 @@
  * failed (the phone cannot reach the computer), the buttons are off and
  * the card says so (PLAN.md 6).
  */
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { PRACTICE_NEEDS_COMPUTER, startStepPractice } from "@/lib/practice-start";
@@ -106,6 +106,7 @@ export function StepCard({
 	strength,
 	practice,
 	onClose,
+	showInChat,
 }: {
 	step: { id: string; title: string; summary?: string };
 	view: PracticeStepView | undefined;
@@ -113,6 +114,8 @@ export function StepCard({
 	strength: StepStrength | null;
 	practice: PracticeStart;
 	onClose: () => void;
+	/** The "Show in chat" part (slice L4). */
+	showInChat?: ReactNode;
 }) {
 	const c = usePalette();
 	return (
@@ -173,7 +176,7 @@ export function StepCard({
 					Practice opens when the lesson moves past this step.
 				</Body>
 			) : null}
-			{/* Slice L4 puts "Show in chat" here. */}
+			{showInChat}
 		</View>
 	);
 }

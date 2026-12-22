@@ -6,7 +6,7 @@
  *
  * A click on a step opens its card: the title and summary, the strength
  * ring, the due text, the number of practice sessions and "Practice this
- * step". "Practice whole topic" sits in the popup header: the most due
+ * step", and "Show in chat" (slice L4, show-in-chat.tsx). "Practice whole topic" sits in the popup header: the most due
  * complete steps, at most 5. A start makes the practice session on the
  * server (POST /api/chats with practiceSource) and opens it; the model runs
  * when the session's first message is sent there.
@@ -14,7 +14,7 @@
  * plan-block.tsx mounts three parts: usePlanPractice, PlanPracticeBar (the
  * header) and PlanStepLayer (the rings and the click targets).
  */
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { XIcon } from "lucide-react";
 import {
@@ -31,6 +31,9 @@ import { StrengthNotice, StrengthRings, usePlanStrength, RingIcon, type PlanStre
 import { OPENING_PROMPT_FAILURE, stashOpeningPrompt } from "#ui/components/opening-prompt.ts";
 import { SetupDialog } from "#ui/components/setup-dialog.tsx";
 import { useModelSetup } from "#ui/components/setup-cta.tsx";
+import { ShowInChat, type StepChat } from "#ui/components/show-in-chat.tsx";
+
+export type { StepChat };
 
 export const PRACTICE_START_ERROR = "The practice could not start. Try again.";
 export const PRACTICE_CONNECTION_ERROR = "The practice could not start. Check the connection, and then try again.";
@@ -99,6 +102,7 @@ export function StepCard({
 	error,
 	onPractice,
 	onClose,
+	showInChat,
 	now = Date.now(),
 }: {
 	node: { id: string; title: string; summary?: string };
@@ -107,6 +111,8 @@ export function StepCard({
 	error: string | null;
 	onPractice: () => void;
 	onClose: () => void;
+	/** The "Show in chat" part (slice L4). */
+	showInChat?: ReactNode;
 	now?: number;
 }) {
 	return (
@@ -146,7 +152,7 @@ export function StepCard({
 					Practice opens when the lesson moves past this step.
 				</p>
 			)}
-			{/* Slice L4 puts "Show in chat" here. */}
+			{showInChat}
 		</div>
 	);
 }
@@ -154,7 +160,7 @@ export function StepCard({
 /** The popup header's practice part: the error line of the strength read,
  *  "Practice whole topic", the start error, the open card and the setup
  *  dialog. */
-export function PlanPracticeBar({ practice }: { practice: PlanPractice }) {
+export function PlanPracticeBar({ practice, chat }: { practice: PlanPractice; chat?: StepChat }) {
 	const router = useRouter();
 	const { catalog, configured, zeroKeys } = useModelSetup(true);
 	const [busy, setBusy] = useState(false);
@@ -200,7 +206,15 @@ export function PlanPracticeBar({ practice }: { practice: PlanPractice }) {
 				<span role="alert" className="text-xs text-destructive" data-testid="plan-practice-error">{error}</span>
 			) : null}
 			{node ? (
-				<StepCard node={node} view={strength.views.get(node.id)} busy={busy} error={error} onPractice={() => start([node.id])} onClose={() => practice.select(null)} />
+				<StepCard
+					node={node}
+					view={strength.views.get(node.id)}
+					busy={busy}
+					error={error}
+					onPractice={() => start([node.id])}
+					onClose={() => practice.select(null)}
+					showInChat={chat && tree ? <ShowInChat chat={chat} tree={tree} stepId={node.id} deleted={strength.deleted === true} /> : null}
+				/>
 			) : null}
 			<SetupDialog open={setupOpen} onClose={() => setSetupOpen(false)} onDone={() => setSetupOpen(false)} />
 		</>
