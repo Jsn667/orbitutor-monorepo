@@ -25,7 +25,7 @@ import { findTool } from "./find.ts";
 import { grepTool } from "./grep.ts";
 import { jobTools, type JobToolContext } from "./jobs.ts";
 import { proberGraphTools, type GraphToolContext } from "./graph.ts";
-import { activeProblemOf } from "@orbitutor/core/native-messages";
+import { activeProblemOf, problemCountOf } from "@orbitutor/core/native-messages";
 import type { LhMessage } from "@orbitutor/core/native-messages";
 import { concludeResult, invalidInputResult, problemResult } from "../tool-execute.ts";
 import { healEncodedArguments, healToolRecord } from "./heal.ts";
@@ -63,15 +63,20 @@ export interface PracticeGate {
 	/** The plan steps of a practice from steps (slice L2): the only values
 	 *  of the problem's `step` field. Null: the session has no steps. */
 	stepIds?: readonly string[] | null;
+	/** The problem limit of the session (a warm-up, slice L5) and the
+	 *  problems posed so far. Null: no limit. */
+	limit?: { max: number; posed: number } | null;
 }
 
 /** Seed the turn's gate from the record (result-aware activeProblemOf —
  *  only a cleanly-posed problem counts). */
 export function createPracticeGate(ctx: PracticeToolContext): PracticeGate {
 	const record = ctx.chatStore.getChat(ctx.chatId);
+	const max = record?.practiceSource?.maxProblems;
 	return {
 		problemActive: record ? activeProblemOf(record.messages) !== null : false,
 		stepIds: practiceStepIdsOf(record),
+		limit: record && max !== undefined ? { max, posed: problemCountOf(record.messages) } : null,
 	};
 }
 
@@ -129,6 +134,9 @@ export function problemTool(
 /** One synchronous admission for native AND plugin poses; no await can split the gate. */
 export function admitPracticeProblem(gate: PracticeGate, input: { target?: string[]; step?: string }, graphNodes?: PracticeToolContext["graphNodes"], toolName = "problem") {
 	if (gate.problemActive) return invalidInputResult(toolName, ["a problem is already active — call conclude on it before posing the next one"]);
+	if (gate.limit && gate.limit.posed >= gate.limit.max) {
+		return invalidInputResult(toolName, [`this session has a limit of ${gate.limit.max} and all of them are posed — do not pose another; wrap the session in text and send the learner back to the lesson`]);
+	}
 	if (input.step !== undefined) {
 		const steps = gate.stepIds ?? [];
 		if (steps.length === 0) return invalidInputResult(toolName, ["this session has no plan steps — omit step"]);
@@ -140,6 +148,7 @@ export function admitPracticeProblem(gate: PracticeGate, input: { target?: strin
 		if (unknown.length) return invalidInputResult(toolName, [`target ${JSON.stringify(unknown)} is not a known proposition — targets must be proposition ids from the session context; if the material is not in the map, omit target entirely`]);
 	}
 	gate.problemActive = true;
+	if (gate.limit) gate.limit.posed++;
 	return undefined;
 }
 

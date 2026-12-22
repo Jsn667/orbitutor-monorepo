@@ -1,0 +1,298 @@
+/**
+ * Slice L5 on the phone: the welcome back card (src/components/
+ * welcome-back-card.tsx, docs/practice/PLAN.md 4.8) and its error states.
+ */
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { AppState, Keyboard, type AppStateStatus } from "react-native";
+
+import { WelcomeBackCard } from "@/components/welcome-back-card";
+import { MacFetchContext } from "@/lib/connection-context";
+import { createFlagStore, type ModeId } from "@/lib/feature-flags";
+import { FlagsProvider } from "@/lib/flags-context";
+import { projectView, type LhMessage, type PlanTree } from "@/lib/shared";
+
+const mockKeychain = new Map<string, string>();
+let mockKeychainFails = false;
+jest.mock("expo-secure-store", () => ({
+	AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY: 0,
+	getItemAsync: async (key: string) => {
+		if (mockKeychainFails) throw new Error("keychain");
+		return mockKeychain.get(key) ?? null;
+	},
+	setItemAsync: async (key: string, value: string) => {
+		if (mockKeychainFails) throw new Error("keychain");
+		mockKeychain.set(key, value);
+	},
+}));
+const mockPush = jest.fn();
+jest.mock("expo-router", () => ({ router: { push: (to: unknown) => mockPush(to) } }));
+
+const DAY = 86_400_000;
+const tree = {
+	version: 1,
+	nodes: [
+		{ id: "a", title: "Alpha" },
+		{ id: "b", title: "Beta", summary: "The second idea." },
+		{ id: "c", title: "Gamma" },
+	],
+	edges: [
+		{ from: "a", to: "b" },
+		{ from: "b", to: "c" },
+	],
+} as PlanTree;
+const teach = (id: string, at: number, step: string) =>
+	({
+		id,
+		role: "assistant",
+		stopReason: "toolUse",
+		timestamp: at,
+		content: [
+			{ type: "text", text: `About ${step}` },
+			{ type: "toolCall", id: `c-${id}`, name: "quiz", arguments: { nodeId: step } },
+		],
+	}) as unknown as LhMessage;
+const lesson = (daysAgo: number) => {
+	const at = Date.now() - daysAgo * DAY;
+	return [teach("m1", at - 3000, "a"), teach("m2", at - 2000, "b"), teach("m3", at, "b")];
+};
+
+type Answer = { status: number; body: unknown } | "offline";
+const posts: unknown[] = [];
+const show = jest.fn();
+/** The computer answers when this ends. */
+let slow: Promise<void> = Promise.resolve();
+const slowStart = () => {
+	let end!: () => void;
+	slow = new Promise((resolve) => (end = resolve));
+	return () => act(async () => end());
+};
+
+async function open(
+	messages: LhMessage[],
+	{
+		plan = tree,
+		answer = { status: 200, body: { id: "chat_w" } },
+		mode = "macRemote",
+		isLesson = true,
+	}: { plan?: PlanTree | null; answer?: Answer; mode?: ModeId; isLesson?: boolean } = {},
+) {
+	const fetchImpl = (async (_url: string, init?: RequestInit) => {
+		posts.push(JSON.parse(String(init?.body)));
+		await slow;
+		if (answer === "offline") throw new TypeError("Network request failed");
+		return new Response(JSON.stringify(answer.body), {
+			status: answer.status,
+			headers: { "content-type": "application/json" },
+		});
+	}) as unknown as typeof fetch;
+	let saved: string | null = null;
+	const store = createFlagStore({
+		defaults: { macRemote: true, onPhone: true, cloudHost: false },
+		storage: {
+			read: async () => saved,
+			write: async (value) => void (saved = value),
+			clear: async () => void (saved = null),
+		},
+	});
+	await store.load();
+	await store.choose(mode);
+	return render(
+		<FlagsProvider store={store}>
+			<MacFetchContext.Provider value={fetchImpl}>
+				<WelcomeBackCard
+					record={{ id: "chat_1", kind: isLesson ? undefined : "practice" }}
+					tree={plan}
+					chat={{ messages: projectView(messages), nativeMessages: messages, show }}
+					onLayout={() => {}}
+				/>
+			</MacFetchContext.Provider>
+		</FlagsProvider>,
+	);
+}
+
+beforeEach(() => {
+	mockKeychain.clear();
+	mockKeychainFails = false;
+	posts.length = 0;
+	slow = Promise.resolve();
+	show.mockClear();
+	mockPush.mockClear();
+});
+
+it("shows the last step, its summary, the next step and the links after 3 days", async () => {
+	await open(lesson(3));
+	expect(await screen.findByText("You were last here 3 days ago.")).toBeTruthy();
+	expect(screen.getByText("Your last step: Beta")).toBeTruthy();
+	expect(screen.getByText("The second idea.")).toBeTruthy();
+	expect(screen.getByText("Next: Gamma")).toBeTruthy();
+	await fireEvent.press(screen.getByTestId("welcome-back-step-link"));
+	expect(show).toHaveBeenLastCalledWith({ kind: "first", messageId: "m2" });
+	await fireEvent.press(screen.getByTestId("welcome-back-last-link"));
+	expect(show).toHaveBeenLastCalledWith({ kind: "first", messageId: "m3" });
+	expect(posts).toEqual([]);
+});
+
+it("does not show after 1 day or in a practice session", async () => {
+	await open(lesson(1));
+	await waitFor(() => expect(screen.queryByTestId("welcome-back")).toBeNull());
+	await screen.unmount();
+	await open(lesson(3), { isLesson: false });
+	await waitFor(() => expect(screen.queryByTestId("welcome-back")).toBeNull());
+});
+
+it("stays closed when the lesson opens again, and shows after a newer gap", async () => {
+	const old = lesson(9);
+	await open(old);
+	await fireEvent.press(await screen.findByTestId("welcome-back-close"));
+	expect(screen.queryByTestId("welcome-back")).toBeNull();
+	expect(mockKeychain.get("lh.welcomeBack.chat_1")).toBe(String(old[2]!.timestamp));
+	await screen.unmount();
+	await open([...old, ...lesson(3)]);
+	expect(await screen.findByTestId("welcome-back")).toBeTruthy();
+	await screen.unmount();
+	await open(old);
+	await waitFor(() => expect(screen.queryByTestId("welcome-back")).toBeNull());
+});
+
+it("shows and closes when the Keychain fails (error state)", async () => {
+	mockKeychainFails = true;
+	await open(lesson(3));
+	await fireEvent.press(await screen.findByTestId("welcome-back-close"));
+	expect(screen.queryByTestId("welcome-back")).toBeNull();
+});
+
+it("shows when the learner comes back to an app that stayed open", async () => {
+	const listeners: ((s: AppStateStatus) => void)[] = [];
+	// Not a spy: its restore would also drop React Native's own mock.
+	const original = AppState.addEventListener;
+	AppState.addEventListener = ((_type: string, fn: (s: AppStateStatus) => void) => {
+		listeners.push(fn);
+		return { remove: () => {} };
+	}) as unknown as typeof original;
+	const realNow = Date.now;
+	try {
+		await open(lesson(0));
+		expect(screen.queryByTestId("welcome-back")).toBeNull();
+		Date.now = () => realNow() + 3 * DAY;
+		await act(async () => listeners.forEach((fn) => fn("active")));
+		expect(await screen.findByTestId("welcome-back")).toBeTruthy();
+	} finally {
+		Date.now = realNow;
+		await screen.unmount();
+		AppState.addEventListener = original;
+	}
+});
+
+type KeyboardEventName = "keyboardDidShow" | "keyboardDidHide";
+async function withKeyboard(
+	run: (send: (event: KeyboardEventName) => Promise<void>) => Promise<void>,
+) {
+	const heard = new Map<string, () => void>();
+	const original = Keyboard.addListener;
+	Keyboard.addListener = ((type: string, fn: () => void) => {
+		heard.set(type, fn);
+		return { remove: () => {} };
+	}) as unknown as typeof original;
+	try {
+		await run((event) => act(async () => heard.get(event)!()));
+	} finally {
+		await screen.unmount();
+		Keyboard.addListener = original;
+	}
+}
+
+it("makes room for the keyboard and comes back after it", () =>
+	withKeyboard(async (send) => {
+		await open(lesson(3));
+		await screen.findByTestId("welcome-back");
+		await send("keyboardDidShow");
+		expect(screen.queryByTestId("welcome-back")).toBeNull();
+		await send("keyboardDidHide");
+		expect(screen.getByTestId("welcome-back")).toBeTruthy();
+	}));
+
+it("opens the warm-up when the keyboard shows during a slow start", () =>
+	withKeyboard(async (send) => {
+		const answer = slowStart();
+		await open(lesson(3));
+		await fireEvent.press(await screen.findByTestId("welcome-back-warm-up"));
+		await send("keyboardDidShow");
+		await answer();
+		await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1));
+		expect(posts).toHaveLength(1);
+	}));
+
+it("keeps the start error for the time after the keyboard (error state)", () =>
+	withKeyboard(async (send) => {
+		const answer = slowStart();
+		await open(lesson(3), { answer: "offline" });
+		await fireEvent.press(await screen.findByTestId("welcome-back-warm-up"));
+		await send("keyboardDidShow");
+		await answer();
+		await send("keyboardDidHide");
+		expect(await screen.findByTestId("welcome-back-error")).toBeTruthy();
+	}));
+
+it("does not open the warm-up when the learner closed the card during a slow start", async () => {
+	const answer = slowStart();
+	await open(lesson(3));
+	await fireEvent.press(await screen.findByTestId("welcome-back-warm-up"));
+	await fireEvent.press(screen.getByTestId("welcome-back-close"));
+	await answer();
+	expect(posts).toHaveLength(1);
+	expect(mockPush).not.toHaveBeenCalled();
+});
+
+it("shows only the last message link in a lesson with no plan (error state)", async () => {
+	await open(lesson(3), { plan: null });
+	expect(await screen.findByTestId("welcome-back-last-link")).toBeTruthy();
+	for (const id of ["current", "next", "step-link", "warm-up"])
+		expect(screen.queryByTestId(`welcome-back-${id}`)).toBeNull();
+});
+
+it("Warm me up starts a practice of the last steps with at most 3 problems", async () => {
+	await open(lesson(3));
+	await fireEvent.press(await screen.findByTestId("welcome-back-warm-up"));
+	await waitFor(() =>
+		expect(mockPush).toHaveBeenCalledWith({ pathname: "/session/[id]", params: { id: "chat_w" } }),
+	);
+	expect(posts).toEqual([
+		{
+			title: "Practice these steps of the lesson with me: Alpha, Beta. Give me at most 3 problems.",
+			kind: "practice",
+			practiceSource: { lessonChatId: "chat_1", stepIds: ["a", "b"], maxProblems: 3 },
+		},
+	]);
+});
+
+it.each<[string, Answer, string]>([
+	[
+		"the phone cannot reach the computer",
+		"offline",
+		"The phone lost the connection to the computer. Check that the computer is on and that OrbiTutor is open, and then try again.",
+	],
+	[
+		"the computer has no model access",
+		{ status: 503, body: { error: "x", code: "models_not_configured", missing: ["strong"] } },
+		"Your computer has no Strong model set. In OrbiTutor on the computer, open Settings, select a model, and then send your message again.",
+	],
+	[
+		"a step left the plan",
+		{
+			status: 409,
+			body: { error: "A step is no longer in the lesson plan. Open the plan again." },
+		},
+		"A step is no longer in the lesson plan. Close the plan, and then open it again.",
+	],
+])("shows its message and opens nothing when %s (error state)", async (_name, answer, message) => {
+	await open(lesson(3), { answer });
+	await fireEvent.press(await screen.findByTestId("welcome-back-warm-up"));
+	expect(await screen.findByTestId("welcome-back-error")).toHaveTextContent(message);
+	expect(mockPush).not.toHaveBeenCalled();
+});
+
+it("shows no Warm me up for a lesson that runs on this phone", async () => {
+	await open(lesson(3), { mode: "onPhone" });
+	expect(await screen.findByTestId("welcome-back")).toBeTruthy();
+	expect(screen.queryByTestId("welcome-back-warm-up")).toBeNull();
+});

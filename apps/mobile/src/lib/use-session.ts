@@ -68,7 +68,7 @@ import {
 	SessionModel,
 	activeProblemOf,
 	endsInFailedTurn,
-	practiceProblemForCall,
+	nextProblemReady,
 	malformedQuestionsOf,
 	pendingQuestionOf,
 	visibleQueuedSteers,
@@ -444,28 +444,15 @@ export function useSessionModel(
 		[state],
 	);
 	// The desktop's nextReady (fork components/chat.tsx). The record's kind
-	// does not change, so the first read is enough.
+	// and source do not change, so the first read is enough.
 	const nextReady = useMemo(
 		() =>
 			record.kind === "practice" &&
 			(state.status === "ready" || state.status === "error") &&
 			!pending &&
 			!problem &&
-			state.nativeMessages.some(
-				(m) =>
-					m.role === "assistant" &&
-					m.content.some(
-						(b, contentIndex) =>
-							b.type === "toolCall" &&
-							!!practiceProblemForCall(state.nativeMessages, {
-								messageId: m.id,
-								contentIndex,
-								toolCallId: b.id,
-								toolName: b.name,
-							}),
-					),
-			),
-		[record.kind, state, pending, problem],
+			nextProblemReady(state.nativeMessages, record.practiceSource),
+		[record.kind, record.practiceSource, state, pending, problem],
 	);
 	const queuedSteers = useMemo(
 		() => visibleQueuedSteers(state.steerQueue, state.nativeMessages),

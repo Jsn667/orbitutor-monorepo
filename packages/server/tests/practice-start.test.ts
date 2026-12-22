@@ -110,6 +110,28 @@ describe("POST /api/chats with practiceSource", () => {
 		assert.equal(practiceCount(), before);
 	});
 
+	it("keeps the problem limit of a warm-up on the record and in the context (slice L5)", async () => {
+		configured();
+		const lessonId = lesson();
+		const res = await post({ practiceSource: { lessonChatId: lessonId, stepIds: ["pull"], maxProblems: 3 } });
+		assert.equal(res.status, 200);
+		const record = chatStore.getChat(((await res.json()) as { id: string }).id)!;
+		assert.deepEqual(record.practiceSource, { lessonChatId: lessonId, stepIds: ["pull"], maxProblems: 3 });
+		assert.match(String((record.messages[0] as { content?: unknown }).content), /at most 3 problems/);
+	});
+
+	it("answers 400 for a problem limit that is not a whole number from 1 to 10, and makes no session (slice L5, error state)", async () => {
+		configured();
+		const lessonId = lesson();
+		const before = practiceCount();
+		for (const maxProblems of [0, 11, 2.5, "3", null]) {
+			const res = await post({ practiceSource: { lessonChatId: lessonId, stepIds: ["pull"], maxProblems } });
+			assert.equal(res.status, 400, JSON.stringify(maxProblems));
+			assert.deepEqual(await res.json(), { error: "The practice steps are not valid." });
+		}
+		assert.equal(practiceCount(), before);
+	});
+
 	it("makes no session for a missing lesson, and answers 409 for a lesson with no plan (error state)", async () => {
 		configured();
 		const noPlan = chatStore.createChat("No plan yet");

@@ -8,7 +8,15 @@
  * here, open the session screen, and the screen sends it as the first input.
  */
 import { chatSettingsOf, pricingOf, turnsOf } from "./session-stats";
-import type { ChatListItem, ChatSettings, LhMessage, SessionPricing, TurnUsage } from "./shared";
+import {
+	parsePracticeSource,
+	type ChatListItem,
+	type ChatSettings,
+	type LhMessage,
+	type PracticeSource,
+	type SessionPricing,
+	type TurnUsage,
+} from "./shared";
 import { UserFacingError, userMessage } from "./user-error";
 
 /**
@@ -112,6 +120,8 @@ export interface SessionRecord {
 	title: string;
 	/** A record without a kind is a teaching session (as on the Mac). */
 	kind: SessionKind;
+	/** The lesson steps and the problem limit of a practice from a lesson. */
+	practiceSource?: PracticeSource;
 	messages: LhMessage[];
 	turnInFlight: boolean;
 	turnError?: string;
@@ -165,13 +175,16 @@ export async function readSession(
 	const body = (await res.json()) as {
 		title?: unknown;
 		kind?: unknown;
+		practiceSource?: unknown;
 		messages?: unknown;
 		turnInFlight?: unknown;
 		turnError?: unknown;
 		compacting?: unknown;
 	};
+	const source = parsePracticeSource(body.practiceSource);
 	return {
 		id,
+		...(source ? { practiceSource: source } : {}),
 		title: typeof body.title === "string" ? body.title : "",
 		kind: body.kind === "practice" ? "practice" : "teach",
 		messages: Array.isArray(body.messages) ? (body.messages as LhMessage[]) : [],

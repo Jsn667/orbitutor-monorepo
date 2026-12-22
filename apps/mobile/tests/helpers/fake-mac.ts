@@ -46,6 +46,8 @@ export class FakeMac {
 			title: string;
 			messages: Rec[];
 			kind?: "practice";
+			/** The lesson steps and the problem limit (slices L2 and L5). */
+			practiceSource?: Rec;
 			turnError?: string;
 			compacting?: boolean;
 			/** The session stats parts of the record (issue 08 slice E). */
@@ -421,6 +423,7 @@ export class FakeMac {
 				id: record[1],
 				title: chat.title,
 				...(chat.kind ? { kind: chat.kind } : {}),
+				...(chat.practiceSource ? { practiceSource: chat.practiceSource } : {}),
 				messages: chat.messages,
 				turnInFlight: false,
 				compacting: chat.compacting === true,

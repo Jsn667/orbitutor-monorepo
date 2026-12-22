@@ -28,7 +28,8 @@ import { SPACE } from "./spacing";
 export interface PracticeStart {
 	busy: boolean;
 	error: UserMessage | null;
-	start: (stepIds: string[]) => void;
+	/** `maxProblems`: the limit of a warm-up (slice L5). */
+	start: (stepIds: string[], maxProblems?: number) => void;
 	clearError: () => void;
 }
 
@@ -79,8 +80,10 @@ export function usePracticeStart(
 	const starter = usePracticeStarter(fetchImpl, onOpen, open);
 	return {
 		...starter,
-		start: (stepIds) => {
-			if (lessonChatId) starter.start({ lessonChatId, stepIds }, stepIds.map(titleOf));
+		start: (stepIds, maxProblems) => {
+			if (!lessonChatId) return;
+			const limit = maxProblems === undefined ? {} : { maxProblems };
+			starter.start({ lessonChatId, stepIds, ...limit }, stepIds.map(titleOf));
 		},
 	};
 }

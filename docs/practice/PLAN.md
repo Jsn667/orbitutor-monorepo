@@ -110,6 +110,8 @@ When the learner opens a lesson and its last message is 2 or more days old, a ca
 
 The card uses no model call. The data is the plan, the step statuses and the timestamps.
 
+Rules of slice L5: "2 or more days" means local calendar days. The limit of 3 problems is `practiceSource.maxProblems`, and the `problem` tool enforces it. The other rules are in issue L5 (`docs/ISSUES.md`).
+
 ### 4.9 Streak
 
 Calm design (owner decision). Research summary: Duolingo uses daily streaks, freezes and strong reminders, which the owner thinks is too much. Khan Academy counts weeks. Anki shows a calendar of reviews (the Review Heatmap add-on and the stats screen). GitHub shows a contribution calendar. Design studies (Mobbin's study of 859 streak designs, Smashing Magazine 2026) say that the fear of a lost streak drives most streak designs, and that one missed day does little harm to a habit.

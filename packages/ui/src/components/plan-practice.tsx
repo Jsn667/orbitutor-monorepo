@@ -213,7 +213,7 @@ export function useStepPracticeStart(): StepPracticeStart {
 		}
 		setBusy(true);
 		setError(null);
-		void requestStepPractice(fetch, source, practicePrompt(stepTitles)).then((outcome) => {
+		void requestStepPractice(fetch, source, practicePrompt(stepTitles, source.maxProblems)).then((outcome) => {
 			// The learner left the surface during the start: do not move them.
 			if (!mounted.current) return outcome.kind === "open" ? discardPractice(fetch, outcome.id) : undefined;
 			setBusy(false);
@@ -225,19 +225,25 @@ export function useStepPracticeStart(): StepPracticeStart {
 	return { busy, error, clearError, start, setup: <SetupDialog open={setupOpen} onClose={() => setSetupOpen(false)} onDone={() => setSetupOpen(false)} /> };
 }
 
+/** Start a practice from steps of one lesson and open it (the plan popup and
+ *  the welcome back card of slice L5). */
+export function useStepPractice(lessonChatId: string | undefined, tree: PlanTree | null) {
+	const { start: startPractice, ...rest } = useStepPracticeStart();
+	const titleOf = (id: string) => tree?.nodes.find((n) => n.id === id)?.title ?? id;
+	const start = (stepIds: string[], maxProblems?: number) => {
+		if (lessonChatId) startPractice({ lessonChatId, stepIds, ...(maxProblems === undefined ? {} : { maxProblems }) }, stepIds.map(titleOf));
+	};
+	return { ...rest, start };
+}
+
 /** The popup header's practice part: the error line of the strength read,
  *  "Practice whole topic", the start error, the open card and the setup
  *  dialog. */
 export function PlanPracticeBar({ practice, chat }: { practice: PlanPractice; chat?: StepChat }) {
-	const { busy, error, clearError, start: startPractice, setup } = useStepPracticeStart();
 	const { chatId, tree, strength, selected } = practice;
+	const { busy, error, clearError, start, setup } = useStepPractice(chatId, tree);
 	useEffect(clearError, [clearError, chatId, selected]);
 	const topic = topicPracticeSteps([...strength.views.values()]);
-	const titleOf = (id: string) => tree?.nodes.find((n) => n.id === id)?.title ?? id;
-
-	const start = (stepIds: string[]) => {
-		if (chatId) startPractice({ lessonChatId: chatId, stepIds }, stepIds.map(titleOf));
-	};
 
 	const node = selected ? tree?.nodes.find((n) => n.id === selected) : undefined;
 	return (
