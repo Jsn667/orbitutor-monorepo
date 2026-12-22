@@ -44,7 +44,8 @@ const lastKnown = new Map<
 	{ views: ReadonlyMap<string, PracticeStepView>; updatedAt: number }
 >();
 
-/** Forget the last known data (tests, and a new pairing). */
+/** Forget the last known data (tests). A new pairing does not need it:
+ *  lesson ids are random, so another computer's data matches no lesson. */
 export function clearLastKnownSteps(): void {
 	lastKnown.clear();
 }
@@ -84,16 +85,17 @@ export function useStepStrength(
 	lessonChatId: string | undefined,
 	open: boolean,
 ): StepStrength | null {
-	const [strength, setStrength] = useState<StepStrength | null>(null);
+	// Kept with its lesson id: another lesson's data never shows.
+	const [read, setRead] = useState<{ id: string; strength: StepStrength } | null>(null);
 	useEffect(() => {
 		if (!open || !fetchImpl || !lessonChatId) return;
 		let live = true;
-		void loadStepStrength(fetchImpl, lessonChatId).then((next) => {
-			if (live) setStrength(next);
+		void loadStepStrength(fetchImpl, lessonChatId).then((strength) => {
+			if (live) setRead({ id: lessonChatId, strength });
 		});
 		return () => {
 			live = false;
 		};
 	}, [fetchImpl, lessonChatId, open]);
-	return strength;
+	return read && read.id === lessonChatId ? read.strength : null;
 }

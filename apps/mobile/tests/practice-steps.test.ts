@@ -3,6 +3,8 @@
  * (GET /api/practice/steps through the gateway), the last known data when
  * the computer cannot be reached, and the error texts.
  */
+import { act, renderHook } from "@testing-library/react-native";
+
 import { SessionApiError } from "@/lib/sessions";
 import { describeError } from "@/lib/user-error";
 import {
@@ -10,6 +12,7 @@ import {
 	lastUpdatedText,
 	loadStepStrength,
 	readPracticeSteps,
+	useStepStrength,
 } from "@/lib/practice-steps";
 
 const due = new Date(2026, 11, 2, 9).toISOString();
@@ -174,5 +177,23 @@ describe("lastUpdatedText", () => {
 		// The minutes of the read show, so the learner can see how old the data is.
 		expect(text).toContain("05");
 		expect(lastUpdatedText(new Date(2026, 11, 1, 9, 47).getTime())).toContain("47");
+	});
+});
+
+describe("useStepStrength", () => {
+	it("shows no data of the previous lesson while the new lesson's read is open", async () => {
+		const fetchImpl = (async (url: string) => {
+			if (url.endsWith("chat_2")) return new Promise<Response>(() => {});
+			return new Response(JSON.stringify({ lessonChatId: "chat_1", steps: [step("a")] }));
+		}) as unknown as typeof fetch;
+		const { result, rerender } = await renderHook(
+			({ id }: { id: string }) => useStepStrength(fetchImpl, id, true),
+			{ initialProps: { id: "chat_1" } },
+		);
+		await act(async () => {});
+		expect([...(result.current?.views.keys() ?? [])]).toEqual(["a"]);
+		await rerender({ id: "chat_2" });
+		await act(async () => {});
+		expect(result.current).toBeNull();
 	});
 });

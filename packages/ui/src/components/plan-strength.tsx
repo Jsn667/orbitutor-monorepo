@@ -42,7 +42,8 @@ export async function loadPlanStrength(fetchImpl: typeof fetch, chatId: string):
  *  again when a turn of this lesson settles (the server writes `completed`
  *  events when it saves the turn). No id: no read, no rings. */
 export function usePlanStrength(chatId: string | undefined): PlanStrength {
-	const [strength, setStrength] = useState<PlanStrength>(NONE);
+	// Kept with its lesson id: another lesson's rings never show.
+	const [read, setRead] = useState<{ chatId: string; strength: PlanStrength } | null>(null);
 	const [settled, setSettled] = useState(0);
 	const hub = useNotifyHub();
 	useEffect(() => {
@@ -57,14 +58,14 @@ export function usePlanStrength(chatId: string | undefined): PlanStrength {
 	useEffect(() => {
 		if (!chatId) return;
 		let live = true;
-		void loadPlanStrength(fetch, chatId).then((next) => {
-			if (live) setStrength(next);
+		void loadPlanStrength(fetch, chatId).then((strength) => {
+			if (live) setRead({ chatId, strength });
 		});
 		return () => {
 			live = false;
 		};
 	}, [chatId, settled]);
-	return strength;
+	return read && read.chatId === chatId ? read.strength : NONE;
 }
 
 /** The filled part of the ring for each level (0 to 1). */

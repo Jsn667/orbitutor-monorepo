@@ -108,6 +108,14 @@ it("ignores a late answer for the previous lesson after the lesson changes", asy
 	assert.deepEqual(seenSteps, ["b"], "the old lesson's rings must not replace the new lesson's rings");
 });
 
+it("shows no rings of the previous lesson while the new lesson's read is open", async () => {
+	await mount("chat_1");
+	assert.deepEqual(seenSteps, ["a"]);
+	fetchOverride = () => new Promise(() => {});
+	await act(async () => root!.render(<ServerEventsProvider connect={() => source}><Harness chatId="chat_2" /></ServerEventsProvider>));
+	assert.deepEqual(seenSteps, [], "the old lesson's rings must not show on the new lesson");
+});
+
 it("does not read without a lesson id", async () => {
 	await mount(undefined);
 	assert.deepEqual(calls, []);
