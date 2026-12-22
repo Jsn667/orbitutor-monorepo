@@ -12,6 +12,8 @@ import { startAppearance } from "@/lib/appearance";
 import { ConnectionProvider, useConnection } from "@/lib/connection-context";
 import { DictationProvider } from "@/lib/dictation-context";
 import { FlagsProvider, useFlags } from "@/lib/flags-context";
+import { phoneOnboardingDue } from "@/lib/onboarding";
+import { OnboardingProvider, useOnboarding } from "@/lib/onboarding-context";
 import { ServerEventsProvider } from "@/lib/server-events-context";
 import { phoneLessons } from "@/solo";
 
@@ -27,6 +29,7 @@ function RootStack() {
 	const { state } = useConnection();
 	const options = useStackOptions();
 	const flags = useFlags().state;
+	const onboarding = useOnboarding().snapshot;
 	// Lessons moved to this phone, and it has no model yet: set one up now.
 	// The pairing can be read before the learner's choice: wait for both.
 	const status = flags.ready ? state.status : "loading";
@@ -42,14 +45,18 @@ function RootStack() {
 				(e: unknown) => console.warn("the connections were not read", e),
 			);
 	}, [status]);
-	if (status === "loading") return <Loading />;
+	if (status === "loading" || !onboarding.loaded) return <Loading />;
 	const paired = status !== "unpaired";
 	// Lessons without a computer are not for learners before sync works (issue 12 D):
 	// with the flag off, an unpaired phone opens on the pairing, as before.
 	const choice = flags.flags.onPhone;
+	// The onboarding wizard (slice L8) at the first start, and until each page
+	// has a status. Paired, or a choice of where lessons run: not a first start.
+	const due = phoneOnboardingDue(onboarding, { setUp: paired || flags.chosen !== null });
+	const firstScreen = due ? "/onboarding" : choice ? "/welcome" : "/pair";
 	return (
 		<Stack screenOptions={options}>
-			<Stack.Protected guard={paired} redirectTo={choice ? "/welcome" : "/pair"}>
+			<Stack.Protected guard={paired && !due} redirectTo={firstScreen}>
 				{/* The tab bar; each tab has its own Stack and header. */}
 				<Stack.Screen name="(tabs)" options={{ headerShown: false, title: "OrbiTutor" }} />
 				<Stack.Screen name="settings" options={{ title: "Settings" }} />
@@ -63,13 +70,16 @@ function RootStack() {
 				<Stack.Screen name="new-session" options={{ title: "New session" }} />
 				<Stack.Screen name="session/[id]" options={{ title: "Session" }} />
 			</Stack.Protected>
-			<Stack.Protected guard={!paired && choice}>
+			<Stack.Protected guard={!paired && choice && !due}>
 				<Stack.Screen name="welcome" options={{ title: "", headerShadowVisible: false }} />
 			</Stack.Protected>
 			{/* Settings opens the pairing too, while lessons run on this phone. */}
-			<Stack.Protected guard={!paired || status === "onPhone"}>
+			<Stack.Protected guard={(!paired && !due) || status === "onPhone"}>
 				<Stack.Screen name="pair" options={{ title: "Pair with your computer" }} />
 			</Stack.Protected>
+			{/* Last, so it is not the fallback screen of a guard. Not protected:
+			    the first run ends on it, and Settings opens it again. */}
+			<Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
 		</Stack>
 	);
 }
@@ -82,8 +92,10 @@ export default function RootLayout() {
 			<ConnectionProvider>
 				<ServerEventsProvider>
 					<DictationProvider>
-						<StatusBar style="auto" />
-						<RootStack />
+						<OnboardingProvider>
+							<StatusBar style="auto" />
+							<RootStack />
+						</OnboardingProvider>
 					</DictationProvider>
 				</ServerEventsProvider>
 			</ConnectionProvider>

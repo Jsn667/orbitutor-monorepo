@@ -280,3 +280,12 @@ export {
 	themeVars,
 	type Theme,
 } from "@orbitutor/core/themes";
+export {
+	firstOpenPage,
+	onboardingDue,
+	sanitizeOnboarding,
+	withPageStatus,
+	type OnboardingPageId,
+	type OnboardingPageStatus,
+	type OnboardingSettings,
+} from "@orbitutor/core/onboarding";

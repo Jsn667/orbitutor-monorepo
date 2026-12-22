@@ -9,6 +9,7 @@ import path from "node:path";
 import { Alert } from "react-native";
 
 import { headerButton, inTab } from "./helpers/tabs";
+import { ONBOARDING_FINISHED, ONBOARDING_KEY } from "./helpers/onboarding";
 
 const mockKeychain = new Map<string, string>();
 jest.mock("expo-secure-store", () => ({
@@ -106,6 +107,8 @@ const fetchMock = jest.fn(fakeMac);
 
 beforeEach(() => {
 	mockKeychain.clear();
+	// The wizard is over: these tests start after it (slice L8).
+	mockKeychain.set(ONBOARDING_KEY, ONBOARDING_FINISHED);
 	pingStatus = 200;
 	mockMacPin = PIN;
 	pairedDevices = [];
@@ -142,7 +145,7 @@ it("a refused code shows the Mac's message and stays on the pair screen", async 
 	await fireEvent.press(screen.getByTestId("pair"));
 	expect(await screen.findByText(/The pairing code is not valid or has expired/)).toBeTruthy();
 	expect(screen).toHavePathname("/pair");
-	expect(mockKeychain.size).toBe(0);
+	expect(mockKeychain.has("lh.connection.v1")).toBe(false);
 });
 
 describe("a protocol 3 Mac (Allow on the Mac)", () => {
@@ -187,7 +190,7 @@ describe("a protocol 3 Mac (Allow on the Mac)", () => {
 		// renderRouter uses fake timers: move the clock past more poll intervals.
 		await act(() => jest.advanceTimersByTimeAsync(3000));
 		expect(polls).toBe(pollsAtCancel);
-		expect(mockKeychain.size).toBe(0);
+		expect(mockKeychain.has("lh.connection.v1")).toBe(false);
 	});
 
 	it("Don't Allow on the Mac shows a clear text, never the Mac's raw text", async () => {
@@ -200,7 +203,7 @@ describe("a protocol 3 Mac (Allow on the Mac)", () => {
 		).toBeTruthy();
 		expect(screen.queryByText(/raw gateway text/)).toBeNull();
 		expect(screen).toHavePathname("/pair");
-		expect(mockKeychain.size).toBe(0);
+		expect(mockKeychain.has("lh.connection.v1")).toBe(false);
 	});
 });
 
@@ -257,7 +260,7 @@ describe("a paired phone", () => {
 			"This phone was removed on the computer. Pair again.",
 		);
 		expect(screen).toHavePathname("/pair");
-		expect(mockKeychain.size).toBe(0);
+		expect(mockKeychain.has("lh.connection.v1")).toBe(false);
 	});
 
 	it("another certificate at the Mac's address gets no token, and the pairing stays", async () => {
@@ -269,7 +272,7 @@ describe("a paired phone", () => {
 			).findByText(/A device answered at the address of Studio Mac, but it is not Studio Mac/),
 		).toBeTruthy();
 		expect(fetchMock).not.toHaveBeenCalled();
-		expect(mockKeychain.size).toBe(1);
+		expect(mockKeychain.has("lh.connection.v1")).toBe(true);
 	});
 
 	it('"Forget this computer" asks first, then deletes the pairing', async () => {
@@ -281,11 +284,11 @@ describe("a paired phone", () => {
 			expect.stringContaining("Studio Mac"),
 			expect.any(Array),
 		);
-		expect(mockKeychain.size).toBe(1);
+		expect(mockKeychain.has("lh.connection.v1")).toBe(true);
 		const buttons = alert.mock.calls[0]![2] as { text: string; onPress?: () => void }[];
 		await act(async () => buttons.find((b) => b.text === "Forget")!.onPress!());
 		await waitFor(() => expect(screen).toHavePathname("/pair"));
-		expect(mockKeychain.size).toBe(0);
+		expect(mockKeychain.has("lh.connection.v1")).toBe(false);
 	});
 
 	describe("developer section (feature flags)", () => {
