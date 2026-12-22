@@ -14,7 +14,7 @@ import {
 	dueStepText,
 	dueStepViews,
 	dueToday,
-	parsePracticeDueResponse,
+	lessonOf, parsePracticeDueResponse,
 	type DueLesson,
 	type DueStepView,
 } from "@orbitutor/core/practice-due";
@@ -182,5 +182,14 @@ describe("parsePracticeDueResponse", () => {
 			{ ...view(), sessions: -1 },
 		];
 		for (const step of bad) assert.deepEqual(parsePracticeDueResponse({ steps: [step, view()] }), { steps: [view()] }, JSON.stringify(step));
+	});
+});
+
+describe("lessonOf", () => {
+	it("keeps the id, the title, the kind and the plan, and nothing else", () => {
+		const tree = { nodes: [{ id: "a", title: "A" }], edges: [], version: 1 };
+		const record = { id: "p", title: "Drill", kind: "practice" as const, tree, messages: [], imageSnapshots: {} };
+		assert.deepEqual(lessonOf(record), { id: "p", title: "Drill", kind: "practice", tree });
+		assert.deepEqual(lessonOf({ id: "l", title: "Tides" }), { id: "l", title: "Tides" });
 	});
 });
