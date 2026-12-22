@@ -1,0 +1,249 @@
+/**
+ * Slice L2: the step card and practice from plan steps in the plan popup
+ * (src/components/plan-practice.tsx, docs/practice/PLAN.md 4.6 and 4.7).
+ */
+import React, { act } from "react";
+import assert from "node:assert/strict";
+import { after, afterEach, beforeEach, describe, it } from "node:test";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createRoot, type Root } from "react-dom/client";
+import { parseHTML } from "linkedom";
+import type { PlanTree } from "@orbitutor/core/contracts";
+import type { PracticeStepView } from "@orbitutor/core/practice-steps";
+import { InteractionLayersProvider } from "../src/components/interaction-layers.tsx";
+import { blockLayout, chartMeasure } from "../src/components/plan-layout.ts";
+import {
+	PRACTICE_CONNECTION_ERROR,
+	PRACTICE_START_ERROR,
+	PlanPracticeBar,
+	PlanStepLayer,
+	StepCard,
+	requestStepPractice,
+	usePlanPractice,
+	type PlanPractice,
+} from "../src/components/plan-practice.tsx";
+import { readOpeningPrompt } from "../src/components/opening-prompt.ts";
+import { TestRouter, testRouter } from "./helpers/test-router.tsx";
+import { installModalDom } from "./helpers/modal-dom.ts";
+
+const dom = parseHTML("<html><body></body></html>");
+const storage = new Map<string, string>();
+Object.assign(globalThis, {
+	window: dom.window,
+	document: dom.document,
+	Element: dom.window.Element,
+	HTMLElement: dom.window.HTMLElement,
+	IS_REACT_ACT_ENVIRONMENT: true,
+	sessionStorage: { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => void storage.set(k, v), removeItem: (k: string) => void storage.delete(k) },
+});
+
+const restoreModalDom = installModalDom(dom);
+after(() => restoreModalDom());
+
+const NOW = new Date(2026, 11, 1, 10).getTime();
+const at = (days: number) => new Date(NOW + days * 86_400_000).toISOString();
+const view = (stepId: string, dueDays: number, sessions = 0, level: PracticeStepView["level"] = "new"): PracticeStepView => ({ stepId, level, completedAt: null, dueAt: at(dueDays), sessions });
+/** A view due relative to the real clock (the mounted card reads Date.now()). */
+const liveView = (stepId: string, dueDays: number, sessions = 0, level: PracticeStepView["level"] = "new"): PracticeStepView => ({ ...view(stepId, 0, sessions, level), dueAt: new Date(Date.now() + dueDays * 86_400_000).toISOString() });
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+describe("requestStepPractice", () => {
+	const source = { lessonChatId: "chat_1", stepIds: ["a"] };
+
+	it("makes the session with the source and keeps the first message for the chat page", async () => {
+		const sent: { url: string; init?: RequestInit }[] = [];
+		const outcome = await requestStepPractice(async (url, init) => {
+			sent.push({ url: String(url), init });
+			return json({ id: "chat_p1", title: "Practice: A" });
+		}, source, "Practice the step \"A\" with me.");
+		assert.deepEqual(outcome, { kind: "open", path: "/chat/chat_p1" });
+		assert.equal(sent[0]!.url, "/api/chats");
+		assert.equal(sent[0]!.init!.method, "POST");
+		assert.deepEqual(JSON.parse(String(sent[0]!.init!.body)), { title: "Practice the step \"A\" with me.", kind: "practice", practiceSource: source });
+		assert.equal(readOpeningPrompt("chat_p1"), "Practice the step \"A\" with me.");
+	});
+
+	it("asks for the model setup on the server's setup envelope (error state: no model access)", async () => {
+		const outcome = await requestStepPractice(async () => json({ error: "No model configured", code: "models_not_configured", missing: ["strong"] }, 503), source, "p");
+		assert.deepEqual(outcome, { kind: "setup" });
+	});
+
+	it("shows the server's known texts, and a clear text for anything else (error states)", async () => {
+		for (const text of ["A step is no longer in the lesson plan. Open the plan again.", "The lesson does not exist.", "The practice could not start. Try again.", "The practice steps are not valid."]) {
+			assert.deepEqual(await requestStepPractice(async () => json({ error: text }, 409), source, "p"), { kind: "error", message: text });
+		}
+		assert.deepEqual(await requestStepPractice(async () => json({ error: "stack trace at line 3" }, 500), source, "p"), { kind: "error", message: PRACTICE_START_ERROR });
+		assert.deepEqual(await requestStepPractice(async () => new Response("<html>", { status: 502 }), source, "p"), { kind: "error", message: PRACTICE_START_ERROR });
+		assert.deepEqual(await requestStepPractice(async () => json({ error: "x" }, 503), source, "p"), { kind: "error", message: PRACTICE_START_ERROR });
+		assert.deepEqual(await requestStepPractice(async () => json({ id: "../x" }), source, "p"), { kind: "error", message: PRACTICE_START_ERROR });
+		assert.deepEqual(await requestStepPractice(async () => { throw new TypeError("fetch failed"); }, source, "p"), { kind: "error", message: PRACTICE_CONNECTION_ERROR });
+	});
+});
+
+describe("StepCard", () => {
+	const node = { id: "a", title: "Uneven pull", summary: "The near side is pulled more." };
+	const render = (v: PracticeStepView | undefined, error: string | null = null) =>
+		renderToStaticMarkup(<StepCard node={node} view={v} busy={false} error={error} onPractice={() => {}} onClose={() => {}} now={NOW} />);
+
+	it("shows the title, the summary, the ring, the due text, the sessions and the practice button", () => {
+		const html = render(view("a", 1, 0));
+		assert.match(html, /data-testid="step-card-title">Uneven pull</);
+		assert.match(html, /data-testid="step-card-summary">The near side is pulled more\.</);
+		assert.match(html, /data-testid="ring-icon" data-level="new"/);
+		assert.match(html, /New · Due tomorrow/);
+		assert.match(html, /data-testid="step-card-sessions">No practice sessions yet</);
+		assert.match(html, /data-testid="step-card-practice"[^>]*>Practice this step</);
+		assert.doesNotMatch(html, /step-card-error/);
+	});
+
+	it("counts the sessions", () => {
+		assert.match(render(view("a", 3, 1, "okay")), />1 practice session</);
+		assert.match(render(view("a", 3, 4, "strong")), />4 practice sessions</);
+	});
+
+	it("shows no practice button for a step that is not complete", () => {
+		const html = render(undefined);
+		assert.doesNotMatch(html, /step-card-practice/);
+		assert.match(html, /Practice opens when the lesson moves past this step\./);
+	});
+
+	it("shows a start error", () => {
+		assert.match(render(view("a", 1), "The lesson does not exist."), /role="alert"[^>]*data-testid="step-card-error">The lesson does not exist\.</);
+	});
+});
+
+describe("PlanStepLayer", () => {
+	const nodes = [{ id: "a", title: "Alpha" }, { id: "b", title: "Beta" }];
+	const layout = blockLayout(nodes, [{ from: "a", to: "b" }], chartMeasure);
+
+	it("puts a click target on each step at its box", () => {
+		const practice: PlanPractice = { chatId: "c", tree: null, strength: { views: new Map(), error: null }, selected: null, select: () => {} };
+		const html = renderToStaticMarkup(<PlanStepLayer practice={practice} layout={layout} nodes={nodes} pad={4} />);
+		const x = layout.x.get("a")! - (layout.originX - 4);
+		const y = layout.y.get("a")! - (layout.originY - 4);
+		assert.match(html, new RegExp(`aria-label="Open the card of the step Alpha"[^>]*data-testid="plan-step-target-a"[^>]*style="left:${x}px;top:${y}px;width:${layout.nodeW.get("a")}px;height:${layout.nodeH.get("a")}px"`));
+		assert.match(html, /data-testid="plan-step-target-b"/);
+		assert.doesNotMatch(html, /plan-ring-/, "no complete step: no ring");
+	});
+});
+
+describe("PlanPracticeBar in a mounted popup", () => {
+	const tree: PlanTree = {
+		version: 1,
+		nodes: [{ id: "a", title: "Uneven pull", summary: "Near side." }, { id: "b", title: "Two bulges" }, { id: "c", title: "Spring tides" }],
+		edges: [],
+	};
+	let calls: { url: string; body?: unknown }[] = [];
+	let chatsAnswer: () => Response = () => json({ id: "chat_p9", title: "x" });
+	const originalFetch = globalThis.fetch;
+	globalThis.fetch = (async (url: string, init?: RequestInit) => {
+		calls.push({ url: String(url), body: init?.body ? JSON.parse(String(init.body)) : undefined });
+		if (String(url).startsWith("/api/practice/steps")) return json({ lessonChatId: "chat_1", steps: [liveView("a", 2), liveView("b", -1, 2, "weak")] });
+		if (String(url) === "/api/chats") return chatsAnswer();
+		return json({ error: "no" }, 404);
+	}) as typeof fetch;
+	after(() => {
+		globalThis.fetch = originalFetch;
+	});
+
+	let root: Root | undefined;
+	let router = testRouter();
+	beforeEach(() => {
+		calls = [];
+		router = testRouter();
+		chatsAnswer = () => json({ id: "chat_p9", title: "x" });
+	});
+	afterEach(async () => {
+		await act(async () => root?.unmount());
+		root = undefined;
+	});
+
+	function Popup({ chatId }: { chatId: string }) {
+		const practice = usePlanPractice(chatId, tree);
+		const layout = blockLayout(tree.nodes, tree.edges, chartMeasure);
+		return (
+			<div>
+				<PlanPracticeBar practice={practice} />
+				<PlanStepLayer practice={practice} layout={layout} nodes={tree.nodes} pad={4} />
+			</div>
+		);
+	}
+
+	async function mount(chatId = "chat_1") {
+		const host = document.createElement("div");
+		document.body.appendChild(host);
+		root = createRoot(host);
+		await act(async () => root!.render(<TestRouter router={router.router}><InteractionLayersProvider><Popup chatId={chatId} /></InteractionLayersProvider></TestRouter>));
+		return host;
+	}
+	const click = async (host: Element, testId: string) => {
+		const el = host.querySelector(`[data-testid="${testId}"]`) as HTMLElement | null;
+		assert.ok(el, `${testId} is there`);
+		await act(async () => el.click());
+	};
+
+	it("opens the card of a clicked step, and closes it", async () => {
+		const host = await mount();
+		assert.equal(host.querySelector('[data-testid="step-card"]'), null);
+		await click(host, "plan-step-target-b");
+		assert.equal(host.querySelector('[data-testid="step-card-title"]')!.textContent, "Two bulges");
+		assert.match(host.querySelector('[data-testid="step-card-strength"]')!.textContent!, /Weak · Overdue by 1 day/);
+		assert.equal(host.querySelector('[data-testid="step-card-sessions"]')!.textContent, "2 practice sessions");
+		await click(host, "step-card-close");
+		assert.equal(host.querySelector('[data-testid="step-card"]'), null);
+	});
+
+	it("starts a practice of one step and opens it", async () => {
+		const host = await mount();
+		await click(host, "plan-step-target-a");
+		await click(host, "step-card-practice");
+		const post = calls.find((c) => c.url === "/api/chats")!;
+		assert.deepEqual(post.body, { title: 'Practice the step "Uneven pull" with me.', kind: "practice", practiceSource: { lessonChatId: "chat_1", stepIds: ["a"] } });
+		assert.deepEqual(router.pushes, ["/chat/chat_p9"]);
+	});
+
+	it("practices the whole topic: the complete steps, most due first", async () => {
+		const host = await mount();
+		await click(host, "plan-practice-topic");
+		const post = calls.find((c) => c.url === "/api/chats")!;
+		assert.deepEqual((post.body as { practiceSource: unknown }).practiceSource, { lessonChatId: "chat_1", stepIds: ["b", "a"] });
+		assert.equal((post.body as { title: string }).title, "Practice these steps of the lesson with me: Two bulges, Uneven pull.");
+		assert.deepEqual(router.pushes, ["/chat/chat_p9"]);
+	});
+
+	it("shows the server's message in the card and stays when a step left the plan (error state)", async () => {
+		chatsAnswer = () => json({ error: "A step is no longer in the lesson plan. Open the plan again." }, 409);
+		const host = await mount();
+		await click(host, "plan-step-target-a");
+		await click(host, "step-card-practice");
+		assert.equal(host.querySelector('[data-testid="step-card-error"]')!.textContent, "A step is no longer in the lesson plan. Open the plan again.");
+		assert.deepEqual(router.pushes, []);
+	});
+
+	it("shows a whole-topic start error in the header", async () => {
+		chatsAnswer = () => json({ error: "The practice could not start. Try again." }, 500);
+		const host = await mount();
+		await click(host, "plan-practice-topic");
+		assert.equal(host.querySelector('[data-testid="plan-practice-error"]')!.textContent, "The practice could not start. Try again.");
+	});
+
+	it("opens the setup, not the session, without model access (error state)", async () => {
+		chatsAnswer = () => json({ error: "No model configured", code: "models_not_configured", missing: ["strong"] }, 503);
+		const host = await mount();
+		await click(host, "plan-step-target-a");
+		await click(host, "step-card-practice");
+		assert.deepEqual(router.pushes, []);
+		assert.equal(host.querySelector('[data-testid="step-card-error"]'), null);
+		assert.ok(document.querySelector('[data-testid="setup-close"]'), "the setup dialog is open");
+	});
+
+	it("shows no whole-topic button with no complete step", async () => {
+		globalThis.fetch = (async (url: string) => (String(url).startsWith("/api/practice/steps") ? json({ lessonChatId: "chat_2", steps: [] }) : json({}, 404))) as typeof fetch;
+		try {
+			const host = await mount("chat_2");
+			assert.equal(host.querySelector('[data-testid="plan-practice-topic"]'), null);
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
+	});
+});

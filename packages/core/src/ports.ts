@@ -11,6 +11,7 @@
 
 import type { LhMessage } from "./native-messages.ts";
 import type { PracticeEvent } from "./practice-ledger.ts";
+import type { PracticeSource } from "./practice-source.ts";
 import type { PluginAgentRecord } from "./plugin-agents.ts";
 import type { PluginTaskRecord } from "./plugin-workers.ts";
 import type {
@@ -56,8 +57,9 @@ export interface PluginTaskRecordStore {
 export interface ChatStore {
 	/** Create a session record (persisted immediately). */
 	/** Create a session record; kind "practice" marks a practice session
-	 *  (absent = teach, the default). */
-	createChat(title: string, kind?: "practice"): ChatRecord;
+	 *  (absent = teach, the default). A practice from plan steps also
+	 *  stores its source (slice L2). */
+	createChat(title: string, kind?: "practice", practiceSource?: PracticeSource): ChatRecord;
 	/** The full record, or null if unknown id / corrupt file. */
 	getChat(id: string): ChatRecord | null;
 	/** All sessions, newest activity first (the sidebar's list view). */

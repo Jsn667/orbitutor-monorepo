@@ -10,20 +10,26 @@
  * strength ring and text ("New · Due tomorrow") from the computer. When the
  * computer cannot be reached, the last known data shows with "Last
  * updated …" and the error. Lessons that run on this phone show no ring.
+ *
+ * Slice L2 (PLAN.md 4.6 and 4.7): a tap on a step opens its card
+ * (step-card.tsx), and "Practice whole topic" starts a practice of the most
+ * due steps. Both close the sheet and open the new practice session.
  */
 import { useMemo, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { router } from "expo-router";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Svg, { Circle } from "react-native-svg";
 
 import { useOptionalMacFetch } from "@/lib/connection-context";
 import { useMode } from "@/lib/flags-context";
 import { lastUpdatedText, useStepStrength, type StepStrength } from "@/lib/practice-steps";
 
 import type { PlanStep, StepStatus } from "@/lib/plan";
-import { ringText, type PlanTree, type PracticeStepView, type StrengthLevel } from "@/lib/shared";
+import { ringText, type PlanTree, type PracticeStepView } from "@/lib/shared";
 import { PlanSheetGraph } from "./plan-graph";
+import { PracticeTopic, StepCard, usePracticeStart } from "./step-card";
+import { StrengthRing } from "./strength-ring";
 import { alpha, Body, ErrorText, FONT, Icon, LABEL, TYPE, usePalette, type Palette } from "./ui";
 import { SPACE } from "./spacing";
 
@@ -46,54 +52,33 @@ function StepMark({ status, c }: { status: StepStatus; c: Palette }) {
 	);
 }
 
-/** The filled part of the ring for each level (as the desktop ring). */
-const RING_ARC: Record<StrengthLevel, number> = { new: 0, weak: 1 / 3, okay: 2 / 3, strong: 1 };
-const RING_R = 7;
-const RING_W = 2.5;
-const RING_C = 2 * Math.PI * RING_R;
-
-function ringColor(level: StrengthLevel, c: Palette): string {
-	return { new: c.muted, weak: c.warning, okay: c.primary, strong: c.ok }[level];
-}
-
-function StrengthRing({ view, c }: { view: PracticeStepView; c: Palette }) {
-	const arc = RING_ARC[view.level];
-	const size = 2 * (RING_R + RING_W);
-	return (
-		<Svg
-			width={size}
-			height={size}
-			viewBox={`${-size / 2} ${-size / 2} ${size} ${size}`}
-			testID={`plan-step-ring-${view.stepId}`}
-		>
-			<Circle
-				r={RING_R}
-				fill="none"
-				stroke={view.level === "new" ? c.muted : c.line}
-				strokeWidth={RING_W}
-				strokeDasharray={view.level === "new" ? "3 2.5" : undefined}
-			/>
-			{arc > 0 ? (
-				<Circle
-					r={RING_R}
-					fill="none"
-					stroke={ringColor(view.level, c)}
-					strokeWidth={RING_W}
-					strokeDasharray={`${arc * RING_C} ${RING_C}`}
-					rotation={-90}
-				/>
-			) : null}
-		</Svg>
-	);
-}
-
-function StepRow({ step, view, now }: { step: PlanStep; view?: PracticeStepView; now: number }) {
+function StepRow({
+	step,
+	view,
+	now,
+	onOpen,
+}: {
+	step: PlanStep;
+	view?: PracticeStepView;
+	now: number;
+	onOpen: () => void;
+}) {
 	const c = usePalette();
 	const strength = view ? ringText(view, now) : null;
 	const upcoming = step.status === "upcoming";
 	return (
-		<View
-			style={[styles.step, { marginLeft: Math.min(step.depth, 6) * SPACE.lg, borderColor: c.line }]}
+		<Pressable
+			onPress={onOpen}
+			style={({ pressed }) => [
+				styles.step,
+				{
+					marginLeft: Math.min(step.depth, 6) * SPACE.lg,
+					borderColor: c.line,
+					backgroundColor: pressed ? c.hover : "transparent",
+				},
+			]}
+			accessibilityRole="button"
+			accessibilityHint="Opens the card of this step."
 			accessibilityLabel={`${step.title}. ${STATUS_TEXT[step.status]}.${strength ? ` ${strength}.` : ""}`}
 			testID={`plan-step-${step.id}`}
 		>
@@ -130,7 +115,7 @@ function StepRow({ step, view, now }: { step: PlanStep; view?: PracticeStepView;
 			>
 				{STATUS_TEXT[step.status]}
 			</Text>
-		</View>
+		</Pressable>
 	);
 }
 
@@ -155,6 +140,7 @@ export function PlanSheet({
 	tree,
 	id,
 	onClose,
+	onOpenSession,
 }: {
 	visible: boolean;
 	steps: PlanStep[] | null;
@@ -162,10 +148,33 @@ export function PlanSheet({
 	/** The lesson's chat id: its step strengths show (slice L1). None: no rings. */
 	id?: string;
 	onClose: () => void;
+	/** Opens a practice session that a step card made (slice L2), after the
+	 *  sheet closes. Default: the session screen. */
+	onOpenSession?: (id: string) => void;
 }) {
 	const c = usePalette();
 	const onPhone = useMode() === "onPhone";
-	const strength = useStepStrength(useOptionalMacFetch(), id, visible && !onPhone);
+	const macFetch = useOptionalMacFetch();
+	const strength = useStepStrength(macFetch, id, visible && !onPhone);
+	const [openStep, setOpenStep] = useState<string | null>(null);
+	// A closed sheet forgets its card (state that follows a prop, set while rendering).
+	const [shown, setShown] = useState(visible);
+	if (shown !== visible) {
+		setShown(visible);
+		if (!visible) setOpenStep(null);
+	}
+	const card = steps?.find((s) => s.id === openStep) ?? null;
+	const titleOf = (stepId: string) => steps?.find((s) => s.id === stepId)?.title ?? stepId;
+	const practice = usePracticeStart(onPhone ? null : macFetch, id, titleOf, (sessionId) => {
+		setOpenStep(null);
+		onClose();
+		if (onOpenSession) onOpenSession(sessionId);
+		else router.push({ pathname: "/session/[id]", params: { id: sessionId } });
+	});
+	const showCard = (stepId: string | null) => {
+		practice.clearError();
+		setOpenStep(stepId);
+	};
 	const statuses = useMemo(
 		() => new Map((steps ?? []).map((s) => [s.id, s.status] as const)),
 		[steps],
@@ -209,12 +218,14 @@ export function PlanSheet({
 									</View>
 								) : null}
 								<StrengthNotice strength={strength} />
+								<PracticeTopic strength={strength} practice={practice} cardOpen={card !== null} />
 								{steps.map((s) => (
 									<StepRow
 										key={s.id}
 										step={s}
 										view={strength?.views.get(s.id)}
 										now={strength?.checkedAt ?? 0}
+										onOpen={() => showCard(s.id)}
 									/>
 								))}
 							</>
@@ -224,6 +235,15 @@ export function PlanSheet({
 							</Body>
 						)}
 					</ScrollView>
+					{card ? (
+						<StepCard
+							step={card}
+							view={strength?.views.get(card.id)}
+							strength={strength}
+							practice={practice}
+							onClose={() => showCard(null)}
+						/>
+					) : null}
 				</SafeAreaView>
 			</GestureHandlerRootView>
 		</Modal>

@@ -1,0 +1,200 @@
+/**
+ * Slice L2 (docs/practice/PLAN.md 4.6 and 4.7): the step card and practice
+ * from plan steps on the phone. A tap on a step row of the Plan sheet opens
+ * the card at the bottom of the sheet: the title, the summary, the ring,
+ * the due text, the number of practice sessions and "Practice this step".
+ * "Practice whole topic" sits above the step list.
+ *
+ * Practice runs on the computer only. When the last read of the steps
+ * failed (the phone cannot reach the computer), the buttons are off and
+ * the card says so (PLAN.md 6).
+ */
+import { useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+
+import { PRACTICE_NEEDS_COMPUTER, startStepPractice } from "@/lib/practice-start";
+import type { StepStrength } from "@/lib/practice-steps";
+import { ringText, topicPracticeSteps, type PracticeStepView } from "@/lib/shared";
+import { describeError, type UserMessage } from "@/lib/user-error";
+import { StrengthRing } from "./strength-ring";
+import { Body, Button, ErrorText, FONT, Icon, LABEL, TYPE, usePalette } from "./ui";
+import { SPACE } from "./spacing";
+
+export interface PracticeStart {
+	busy: boolean;
+	error: UserMessage | null;
+	start: (stepIds: string[]) => void;
+	clearError: () => void;
+}
+
+/** Start a practice of `stepIds` and open it with `onOpen`. */
+export function usePracticeStart(
+	fetchImpl: typeof fetch | null,
+	lessonChatId: string | undefined,
+	titleOf: (stepId: string) => string,
+	onOpen: (id: string) => void,
+): PracticeStart {
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState<UserMessage | null>(null);
+	const start = (stepIds: string[]) => {
+		if (!fetchImpl || !lessonChatId || stepIds.length === 0 || busy) return;
+		setBusy(true);
+		setError(null);
+		startStepPractice(fetchImpl, { lessonChatId, stepIds }, stepIds.map(titleOf)).then(
+			(id) => {
+				setBusy(false);
+				onOpen(id);
+			},
+			(e: unknown) => {
+				setBusy(false);
+				setError(describeError(e));
+			},
+		);
+	};
+	return { busy, error, start, clearError: () => setError(null) };
+}
+
+/** True when the phone can ask the computer for a practice now. */
+function canPractice(strength: StepStrength | null): boolean {
+	return strength !== null && strength.error === null;
+}
+
+function sessionsText(count: number): string {
+	if (count === 0) return "No practice sessions yet";
+	return count === 1 ? "1 practice session" : `${count} practice sessions`;
+}
+
+/** "Practice whole topic": the most due complete steps, at most 5. No
+ *  complete step: nothing. */
+export function PracticeTopic({
+	strength,
+	practice,
+	cardOpen,
+}: {
+	strength: StepStrength | null;
+	practice: PracticeStart;
+	/** The card shows the start error itself while it is open. */
+	cardOpen: boolean;
+}) {
+	if (!strength || strength.views.size === 0) return null;
+	const topic = topicPracticeSteps([...strength.views.values()]);
+	return (
+		<View style={styles.topic}>
+			<Button
+				title="Practice whole topic"
+				kind="plain"
+				size="sm"
+				onPress={() => practice.start(topic)}
+				disabled={!canPractice(strength)}
+				busy={practice.busy && !cardOpen}
+				testID="plan-practice-topic"
+			/>
+			{!canPractice(strength) ? (
+				<ErrorText testID="plan-practice-offline">{PRACTICE_NEEDS_COMPUTER}</ErrorText>
+			) : null}
+			{practice.error && !cardOpen ? (
+				<ErrorText testID="plan-practice-error">{practice.error}</ErrorText>
+			) : null}
+		</View>
+	);
+}
+
+/** The card of one step, at the bottom of the Plan sheet. */
+export function StepCard({
+	step,
+	view,
+	strength,
+	practice,
+	onClose,
+}: {
+	step: { id: string; title: string; summary?: string };
+	view: PracticeStepView | undefined;
+	/** The step strengths; null when the lesson runs on this phone. */
+	strength: StepStrength | null;
+	practice: PracticeStart;
+	onClose: () => void;
+}) {
+	const c = usePalette();
+	return (
+		<View
+			style={[styles.card, { backgroundColor: c.bg, borderColor: c.line }]}
+			accessibilityViewIsModal
+			testID="step-card"
+		>
+			<View style={styles.cardHeader}>
+				<Text
+					style={[styles.title, { color: c.text }]}
+					accessibilityRole="header"
+					testID="step-card-title"
+				>
+					{step.title}
+				</Text>
+				<Pressable
+					onPress={onClose}
+					accessibilityRole="button"
+					accessibilityLabel="Close the step card"
+					hitSlop={SPACE.md}
+					testID="step-card-close"
+					style={({ pressed }) => [styles.close, { backgroundColor: pressed ? c.hover : "transparent" }]}
+				>
+					<Icon name="xmark" size={14} color={c.muted} />
+				</Pressable>
+			</View>
+			{step.summary ? (
+				<Text style={[styles.summary, { color: c.muted }]} testID="step-card-summary">
+					{step.summary}
+				</Text>
+			) : null}
+			{view && strength ? (
+				<>
+					<View style={styles.strength}>
+						<StrengthRing view={view} c={c} testID="step-card-ring" />
+						<Text style={[LABEL, { color: c.muted }]} testID="step-card-strength">
+							{ringText(view, strength.checkedAt)}
+						</Text>
+					</View>
+					<Text style={[LABEL, { color: c.muted }]} testID="step-card-sessions">
+						{sessionsText(view.sessions)}
+					</Text>
+					<Button
+						title="Practice this step"
+						onPress={() => practice.start([step.id])}
+						disabled={!canPractice(strength)}
+						busy={practice.busy}
+						testID="step-card-practice"
+					/>
+					{!canPractice(strength) ? (
+						<ErrorText testID="step-card-offline">{PRACTICE_NEEDS_COMPUTER}</ErrorText>
+					) : null}
+					{practice.error ? <ErrorText testID="step-card-error">{practice.error}</ErrorText> : null}
+				</>
+			) : strength ? (
+				<Body muted testID="step-card-not-complete">
+					Practice opens when the lesson moves past this step.
+				</Body>
+			) : null}
+			{/* Slice L4 puts "Show in chat" here. */}
+		</View>
+	);
+}
+
+const styles = StyleSheet.create({
+	topic: { gap: SPACE.xs, paddingVertical: SPACE.sm, alignItems: "flex-start" },
+	card: {
+		position: "absolute",
+		left: 0,
+		right: 0,
+		bottom: 0,
+		gap: SPACE.sm,
+		padding: SPACE.lg,
+		paddingBottom: SPACE.xxl,
+		borderTopWidth: 1,
+		borderTopLeftRadius: 16,
+		borderTopRightRadius: 16,
+	},
+	cardHeader: { flexDirection: "row", alignItems: "flex-start", gap: SPACE.sm },
+	title: { ...TYPE.prose, flex: 1, fontFamily: FONT.prose, fontWeight: "600" },
+	summary: { ...TYPE.base, fontFamily: FONT.prose },
+	strength: { flexDirection: "row", alignItems: "center", gap: SPACE.sm },
+	close: { padding: SPACE.xs, borderRadius: 10 },
+});

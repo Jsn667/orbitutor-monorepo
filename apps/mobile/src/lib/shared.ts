@@ -303,3 +303,9 @@ export {
 	type DueStepView,
 } from "@orbitutor/core/practice-due";
 export type { StrengthLevel } from "@orbitutor/core/practice-ledger";
+// Slice L2 (practice): practice from plan steps.
+export {
+	practicePrompt,
+	topicPracticeSteps,
+	type PracticeSource,
+} from "@orbitutor/core/practice-source";

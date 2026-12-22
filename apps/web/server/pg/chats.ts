@@ -168,7 +168,7 @@ export function createPgChatStore(snapshot: ChatSnapshot, ctx: AdapterContext, u
 	}
 
 	return {
-		createChat(title, kind) {
+		createChat(title, kind, practiceSource) {
 			const now = new Date().toISOString();
 			const record: ChatRecord = {
 				id: `chat_${Date.now().toString(36)}_${crypto.randomUUID().slice(0, 8)}`,
@@ -177,6 +177,7 @@ export function createPgChatStore(snapshot: ChatSnapshot, ctx: AdapterContext, u
 				updatedAt: now,
 				messages: [],
 				...(kind === "practice" ? { kind: "practice" as const } : {}),
+				...(kind === "practice" && practiceSource ? { practiceSource: { lessonChatId: practiceSource.lessonChatId, stepIds: [...practiceSource.stepIds] } } : {}),
 			};
 			writeChat(record);
 			emit("chats-changed", {});
