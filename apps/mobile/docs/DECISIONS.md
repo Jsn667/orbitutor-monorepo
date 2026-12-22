@@ -348,7 +348,7 @@ Status values: `proposed`, `accepted`, `done`, `reverted`, `replaced by D-NNN`.
 - Problem: lessons with no computer need an engine on the phone. A second engine would drift away from the desktop's.
 - Options: (a) write a small engine for the phone; (b) bundle the desktop's engine and replace its desktop-only files.
 - Decision and why: (b). The prompts, the tools and the turn runner come from the fork at build time. The phone answers the desktop's routes itself, so the screens and the shared `SessionModel` do not change.
-- Change: `scripts/solo-engine/build.cjs`, `src/solo/`, `useMode()` in `src/lib/flags-context.tsx`.
+- Change: `scripts/solo-engine/build.cjs`, `src/solo/`, `useMode()` in `src/lib/flags-context.tsx`. In the monorepo (2026-12-21) the engine comes from `packages/server` and `packages/core`, never from `apps/desktop`, and the shared ChatGPT stream takes the phone's bridge (ADR 0002).
 - Validation: `tests/solo/`, and a whole lesson in a Release build on the Simulator (issue 12).
 - Impact and trade-offs: the bundle is larger. The engine loads only at the first request of a lesson on the phone. The phone's turn rules are a short copy of the fork's `src/server/chat-handler.ts`: read that file again after each upstream sync. A Node module that a sync adds to the engine makes the build fail.
 - Links: issue 12, D-024.
@@ -396,4 +396,5 @@ Status values: `proposed`, `accepted`, `done`, `reverted`, `replaced by D-NNN`.
   - Never log a key or a provider error body that can hold one (the phone saves only a fixed text, `providerStreamError`).
   - The desktop keeps the keys as plain text in `auth.json` (mode 600), as upstream does. Moving them to the macOS Keychain is a separate change (not planned yet).
 - Validation: `tests/provider-network.test.ts` (no address of another provider). A test for sync comes with slice D.
-- Links: D-024, D-026, issue 12.
+- Scope (2026-12-21): the monorepo's ADR 0001 (`docs/adr/0001-who-can-read-learner-keys.md`) keeps this rule for the phone and the desktop. The web app has a different rule there: it stores keys encrypted on the server and tells users so.
+- Links: D-024, D-026, issue 12, ADR 0001.
