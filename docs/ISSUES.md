@@ -88,7 +88,7 @@ Error states (each has a test):
 
 Done when: a practice from a step asks about that step, and its result changes the ring and the due date in all three apps.
 
-State: in progress on branch `feat/l2-step-card` (2026-12-22).
+State: built on branch `feat/l2-step-card` (2026-12-22): core, server, desktop and web step card, phone step card. Checks by the tester, validator, reviewer and security-auditor come next.
 
 Error states (PLAN.md section 6). Each has a test.
 
