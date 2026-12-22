@@ -10,6 +10,7 @@
  */
 
 import type { LhMessage } from "./native-messages.ts";
+import type { PracticeEvent } from "./practice-ledger.ts";
 import type { PluginAgentRecord } from "./plugin-agents.ts";
 import type { PluginTaskRecord } from "./plugin-workers.ts";
 import type {
@@ -283,3 +284,18 @@ export interface AuthStore {
 	deleteAuthVar(name: string): void;
 }
 
+
+// ─── PracticeReviewStore — the review ledger of spaced practice ──────────────
+// ADR 0003, docs/practice/PLAN.md 4.4. Append-only. The desktop writes
+// <dataDir>/practice/reviews.jsonl; the web app writes the Postgres table
+// practice_reviews. The step state is never stored: readers replay the
+// events (practice-ledger.ts replayLedger).
+
+export interface PracticeReviewStore {
+	/** Every valid event in write order. A broken line or row is skipped
+	 *  and logged. Missing storage reads as no events. Throws only when the
+	 *  storage cannot be read at all. */
+	readEvents(): PracticeEvent[];
+	/** Append the events in order. */
+	appendEvents(events: readonly PracticeEvent[]): void;
+}

@@ -38,6 +38,7 @@
 		"/api/plugins/[id]/assets/[...file]",
 		"/api/plugins/[id]/call",
 		"/api/plugins/[id]/documents/markdown",
+		"/api/practice/steps",
 		"/api/runtime-check",
 		"/api/search",
 		"/api/settings",

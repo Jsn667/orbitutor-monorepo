@@ -25,11 +25,13 @@ import { readRenderSettings, writeRenderSettings } from "../store/render-setting
 import { assertGraphFormat, readGraphFormat } from "../store/graph-format.ts";
 import { createPluginAgentRecordStore } from "../store/plugin-agent-records.ts";
 import { createPluginTaskRecordStore, readPluginTaskRecord, recoverPluginTaskRecords } from "../store/plugin-task-records.ts";
+import { practiceReviewStore } from "../store/practice-reviews.ts";
 import type {
 	AuthStore,
 	ChatStore,
 	GraphStore,
 	JobStore,
+	PracticeReviewStore,
 	PromptOverrideStore,
 	SettingsStore,
 	SourceOrganizationStore,
@@ -54,6 +56,8 @@ export interface Stores {
 	themeStore: ThemeStore;
 	authStore: AuthStore;
 	promptOverrideStore: PromptOverrideStore;
+	/** The review ledger of spaced practice (ADR 0003). */
+	practiceReviewStore: PracticeReviewStore;
 	/** The custom endpoint's binding + key, one atomic record (src/store/auth.ts). */
 	customAuthStore: { readCustomAuth: typeof readCustomAuth; writeCustomAuth: typeof writeCustomAuth };
 	/** The file-access policy as read from the settings record (src/store/settings.ts). */
@@ -81,6 +85,7 @@ export const desktopStores: Stores = {
 	themeStore,
 	authStore,
 	promptOverrideStore: promptOverrides,
+	practiceReviewStore,
 	customAuthStore: { readCustomAuth, writeCustomAuth },
 	fileAccessSettingsStore: { readFileAccessSettings },
 	renderSettingsStore: { readRenderSettings, writeRenderSettings },
@@ -138,6 +143,7 @@ export const stores: Stores = {
 	themeStore: delegate("themeStore"),
 	authStore: delegate("authStore"),
 	promptOverrideStore: delegate("promptOverrideStore"),
+	practiceReviewStore: delegate("practiceReviewStore"),
 	customAuthStore: delegate("customAuthStore"),
 	fileAccessSettingsStore: delegate("fileAccessSettingsStore"),
 	renderSettingsStore: delegate("renderSettingsStore"),

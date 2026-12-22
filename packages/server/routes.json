@@ -37,6 +37,7 @@
 		"/api/plugins/[id]/assets/[...file]": { "module": "plugins/[id]/assets/[...file]", "methods": ["GET"], "dynamic": "force-dynamic", "runtime": "nodejs" },
 		"/api/plugins/[id]/call": { "module": "plugins/[id]/call", "methods": ["POST"], "dynamic": "force-dynamic", "runtime": "nodejs" },
 		"/api/plugins/[id]/documents/markdown": { "module": "plugins/[id]/documents/markdown", "methods": ["POST", "OPTIONS", "GET", "HEAD", "PUT", "PATCH", "DELETE"], "dynamic": "force-dynamic", "runtime": "nodejs" },
+		"/api/practice/steps": { "module": "practice/steps", "methods": ["GET"], "dynamic": "force-dynamic" },
 		"/api/runtime-check": { "module": "native", "methods": ["GET"], "dynamic": "force-dynamic", "runtime": "nodejs" },
 		"/api/search": { "module": "search", "methods": ["GET"], "dynamic": "force-dynamic" },
 		"/api/settings": { "module": "settings", "methods": ["GET"], "dynamic": "force-dynamic" },
