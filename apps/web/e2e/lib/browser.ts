@@ -49,6 +49,8 @@ export async function withTrail<T>(page: Page, label: string, body: () => Promis
 	try {
 		return await body();
 	} catch (err) {
+		const seen = await page.evaluate(() => JSON.stringify({ url: location.pathname, ids: [...document.querySelectorAll("[data-testid]")].filter((e) => (e as HTMLElement).offsetParent !== null).map((e) => (e as HTMLElement).dataset.testid).slice(0, 60), text: document.body.innerText.slice(0, 1500) })).catch(String);
+		console.log(`[seen] ${(err as Error).message.slice(0, 400)}\n[seen] ${seen}`);
 		throw new Error(`${label}: ${(err as Error).message.split("\n")[0]}\n${trail.slice(-40).join("\n")}`);
 	} finally {
 		page.off("response", onResponse);
