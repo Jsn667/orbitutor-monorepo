@@ -26,6 +26,7 @@ import {
 } from "@/lib/practice-shelf";
 import type { ChatListItem } from "@/lib/shared";
 import { continueSession } from "@/lib/teach-shelf";
+import { usePull } from "@/lib/use-pull";
 
 const PRACTICE_CARD_IDS = {
 	card: "practice-continue-card",
@@ -47,6 +48,11 @@ export default function PracticeTab() {
 	const list = useSessionList(connected);
 	const due = useDuePractice();
 	const study = useStudySummary(connected);
+	const pull = usePull(list.busy, () => {
+		list.refresh();
+		due.refresh();
+		study.refresh();
+	});
 	const chats = useMemo(
 		() => (list.chats === null ? null : list.chats.filter((chat) => kindOf(chat) === "practice")),
 		[list.chats],
@@ -63,17 +69,7 @@ export default function PracticeTab() {
 		<TabScreen
 			title="Practice"
 			kind="practice"
-			refreshControl={
-				<RefreshControl
-					refreshing={list.busy && list.chats !== null}
-					onRefresh={() => {
-						list.refresh();
-						due.refresh();
-						study.refresh();
-					}}
-					tintColor={c.muted}
-				/>
-			}
+			refreshControl={<RefreshControl {...pull} tintColor={c.muted} />}
 		>
 			{list.error ? <ErrorBanner testID="sessions-error" text={list.error} /> : null}
 			<DueCard due={due} />

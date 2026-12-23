@@ -35,6 +35,7 @@ import { costNumber, costSheet } from "@/lib/pipeline-cost";
 import { usePhoneSettings } from "@/lib/use-phone-settings";
 
 import { ChainsView } from "./chains";
+import { usePull } from "@/lib/use-pull";
 
 function GraphView({ knowledge, stale }: { knowledge: Knowledge; stale: string | null }) {
 	const c = usePalette();
@@ -141,6 +142,7 @@ export default function GraphTab() {
 	const c = usePalette();
 	const connected = isReady(state);
 	const data = useGraphKnowledge();
+	const pull = usePull(data.busy, data.refresh);
 	const view = graphTabView(data.knowledge, data.error, connected);
 
 	if (view.kind === "graph" && state.status === "onPhone")
@@ -153,16 +155,7 @@ export default function GraphTab() {
 		);
 
 	return (
-		<TabScreen
-			title="Graph"
-			refreshControl={
-				<RefreshControl
-					refreshing={data.busy && view.kind !== "note"}
-					onRefresh={data.refresh}
-					tintColor={c.muted}
-				/>
-			}
-		>
+		<TabScreen title="Graph" refreshControl={<RefreshControl {...pull} tintColor={c.muted} />}>
 			{view.kind === "note" ? (
 				<Text style={[styles.note, styles.pad, { color: c.muted }]} testID="graph-note">
 					{view.text}

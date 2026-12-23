@@ -162,10 +162,8 @@ export function DueCard({ due }: { due: DuePractice }) {
 						disabled={!due.canPractice || practice.busy}
 						busy={practice.busy && started === keyOf(step)}
 						onPress={() => {
-							setStarted(keyOf(step));
-							practice.start({ lessonChatId: step.lessonChatId, stepIds: [step.stepId] }, [
-								step.stepTitle,
-							]);
+							const source = { lessonChatId: step.lessonChatId, stepIds: [step.stepId] };
+							if (practice.start(source, [step.stepTitle])) setStarted(keyOf(step));
 						}}
 					/>
 				))}

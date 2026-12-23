@@ -3,9 +3,10 @@
  * plan steps (src/components/step-card.tsx, src/lib/practice-start.ts,
  * docs/ISSUES.md L2 error states).
  */
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react-native";
 
 import { PlanSheet } from "@/components/plan-sheet";
+import { OPEN_WAIT_MS, usePracticeStarter } from "@/components/step-card";
 import { MacFetchContext } from "@/lib/connection-context";
 import { createFlagStore, type ModeId } from "@/lib/feature-flags";
 import { FlagsProvider } from "@/lib/flags-context";
@@ -14,6 +15,9 @@ import { startStepPractice } from "@/lib/practice-start";
 import { clearLastKnownSteps } from "@/lib/practice-steps";
 import { OpeningPrompts } from "@/lib/sessions";
 import type { PlanTree } from "@/lib/shared";
+
+// The sheet is not in a navigator here: no focus event comes.
+jest.mock("expo-router", () => ({ router: { push: () => {} }, useFocusEffect: () => {} }));
 
 const tree: PlanTree = {
 	version: 1,
@@ -96,7 +100,8 @@ async function showSheet(fetchImpl: typeof fetch, mode: ModeId = "macRemote") {
 	);
 	await render(sheet(true));
 	const hide = async () => void (await screen.rerender(sheet(false)));
-	return { onClose, onOpenSession, hide };
+	const show = async () => void (await screen.rerender(sheet(true)));
+	return { onClose, onOpenSession, hide, show };
 }
 
 beforeEach(() => clearLastKnownSteps());
@@ -127,6 +132,56 @@ describe("startStepPractice", () => {
 		await expect(
 			startStepPractice(mac.fetchImpl, { lessonChatId: "chat_1", stepIds: ["a"] }, ["Alpha"]),
 		).rejects.toThrow("The computer sent an invalid session.");
+	});
+});
+
+describe("the lock of a practice start", () => {
+	const source = { lessonChatId: "chat_1", stepIds: ["a"] };
+	const starter = async (chats: Answer, onOpen: () => void = () => {}) => {
+		const mac = computer(chats);
+		const hook = await renderHook(() => usePracticeStarter(mac.fetchImpl, onOpen, true));
+		const start = () => hook.result.current.start(source, ["Alpha"]);
+		return { posts: mac.posts, hook, start };
+	};
+
+	it("makes one practice for two taps before the next render", async () => {
+		const { posts, start } = await starter({ status: 201, body: { id: "chat_p1" } });
+		await act(async () => {
+			start();
+			start();
+		});
+		expect(posts).toHaveLength(1);
+	});
+
+	it("stays after the open, and ends when the push did nothing", async () => {
+		jest.useFakeTimers();
+		try {
+			const onOpen = jest.fn();
+			const { posts, hook, start } = await starter(
+				{ status: 201, body: { id: "chat_p1" } },
+				onOpen,
+			);
+			await act(async () => start());
+			expect(onOpen).toHaveBeenCalledTimes(1);
+			expect(hook.result.current.busy).toBe(true);
+			await act(async () => jest.advanceTimersByTimeAsync(OPEN_WAIT_MS - 1));
+			await act(async () => start());
+			expect(posts).toHaveLength(1);
+			await act(async () => jest.advanceTimersByTimeAsync(1));
+			expect(hook.result.current.busy).toBe(false);
+			await act(async () => start());
+			expect(posts).toHaveLength(2);
+		} finally {
+			jest.useRealTimers();
+		}
+	});
+
+	it("ends when the start fails", async () => {
+		const { posts, hook, start } = await starter("offline");
+		await act(async () => start());
+		expect(hook.result.current.busy).toBe(false);
+		await act(async () => start());
+		expect(posts).toHaveLength(2);
 	});
 });
 
@@ -207,7 +262,7 @@ describe("the step card", () => {
 		await screen.findByTestId("plan-step-ring-a");
 		await fireEvent.press(screen.getByTestId("plan-practice-topic"));
 		expect(await screen.findByTestId("plan-practice-error")).toHaveTextContent(
-			/Your computer has no Strong model set/,
+			"Your computer has no Strong model set. In OrbiTutor on the computer, open Settings, select a model, and then try again.",
 		);
 	});
 
@@ -296,6 +351,9 @@ describe("the step card", () => {
 			answer(new Response(JSON.stringify({ id: "chat_late" }), { status: 201 })),
 		);
 		expect(sheet.onOpenSession).not.toHaveBeenCalled();
+		// The start did not open, so the opened sheet can start again.
+		await sheet.show();
+		expect(screen.getByTestId("plan-practice-topic")).toBeEnabled();
 	});
 
 	it("offers no practice for a lesson that runs on this phone", async () => {

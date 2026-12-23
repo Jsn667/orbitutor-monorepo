@@ -24,6 +24,7 @@ import { useConnection } from "@/lib/connection-context";
 import { isReady } from "@/lib/connection-monitor";
 import type { ChatListItem } from "@/lib/shared";
 import { continueSession, teachSections } from "@/lib/teach-shelf";
+import { usePull } from "@/lib/use-pull";
 import type { UserMessage } from "@/lib/user-error";
 
 export default function TeachTab() {
@@ -57,6 +58,7 @@ export default function TeachTab() {
 		list.refresh();
 		shelf.refresh();
 	};
+	const pull = usePull(list.busy, refresh);
 	const moveTo = (session: ChatListItem, folderId: string | null) => {
 		setMoveFor(null);
 		void folders.run({ action: "move", kind: "source", id: session.id, parentId: folderId });
@@ -81,13 +83,7 @@ export default function TeachTab() {
 		<TabScreen
 			title="Teach"
 			kind="teach"
-			refreshControl={
-				<RefreshControl
-					refreshing={list.busy && list.chats !== null}
-					onRefresh={refresh}
-					tintColor={c.muted}
-				/>
-			}
+			refreshControl={<RefreshControl {...pull} tintColor={c.muted} />}
 		>
 			{list.error ? <ErrorBanner testID="sessions-error" text={list.error} /> : null}
 			{bannerText ? <ErrorBanner testID="folder-error" text={bannerText} /> : null}

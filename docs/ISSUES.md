@@ -94,7 +94,7 @@ Error states (PLAN.md section 6). Each has a test.
 
 | State | Behaviour and message |
 | --- | --- |
-| No model access when the learner starts a practice | Desktop and web: the setup dialog opens, and no session is made. The server refuses too: `503` with the `models_not_configured` envelope, and it makes no session. The phone shows its message for that envelope. |
+| No model access when the learner starts a practice | Desktop and web: the setup dialog opens, and no session is made. The server refuses too: `503` with the `models_not_configured` envelope, and it makes no session. The phone shows its message for that envelope, with "and then try again" at the end: the learner sent no message. |
 | The practice start fails on the server | `500 "The practice could not start. Try again."` The server deletes the session that it made, so no empty practice stays in the list. |
 | The lesson does not exist | `404 "The lesson does not exist."` No session. |
 | A step is no longer in the plan | `409 "A step is no longer in the lesson plan. Open the plan again."` No session. |
@@ -105,6 +105,8 @@ Error states (PLAN.md section 6). Each has a test.
 | The step strengths did not load | The card shows the read error, not "not complete". While they load, it shows "Loading…" (desktop and web). |
 | The learner closes the plan during a slow start | The practice does not open. Desktop and web: the app deletes it. Phone: it stays in the session list (the gateway has no delete). |
 | The browser cannot keep the first message | "The practice could not start. Try again." The app deletes the session. |
+| The learner taps or clicks again after the practice is made, while its screen still comes | Nothing: one start makes one practice. This holds for each start (step card, whole topic, **Warm me up**, due list). Desktop and web: the start stays locked until the navigation ends. Phone: it stays locked until the learner comes back to the screen. |
+| The practice screen does not open after the start | The start works again. Desktop and web: when the navigation ends. Phone: after 2 seconds, if the screen still has the focus. |
 | The ledger cannot be written at the end of a practice turn | Logged. The turn is saved. The next turn writes the missing reviews (idempotent). |
 | A problem is dismissed | No review (PLAN.md 4.4). |
 
@@ -200,6 +202,8 @@ Rules that the code uses:
 - After the card closes at the end of the lesson, the transcript follows the next reply. On the desktop and the web app, the transcript itself does this for each size change, not the card (`useFollowEnd` in `packages/ui/src/components/ai-elements/use-follow-end.ts`).
 - In a window of at most 700 px high, the card hides the summary and cuts each step title to one row. The smallest desktop window is 600 px high, and an open question needs the room. The full title is in the tooltip.
 - The card stays after a warm-up, because its links are still useful. A practice does not change the last message of the lesson. The card goes when the learner sends a message in the lesson or closes it.
+- **Open (final check, 2026-12-22):** with a large text size on the phone (accessibility-large), the card and the composer fill the screen. No lesson text shows until the learner closes the card. The title of the lesson also runs into the status bar. The card needs a limit on its height, or a short form for large text.
+- **Open (final check, 2026-12-22), older than L5:** the chat on the desktop and the web app shows raw error text when the server or the database is down: "Something went wrong: Failed to fetch" and `Something went wrong: {"error":"Service unavailable."}`. `main` has the same text (`packages/ui/src/components/chat.tsx`). It needs plain words and the next action.
 - Each closed lesson leaves one small entry (the lesson id and a time) on the device, also after the lesson is deleted. No code removes it: the cost is a few bytes.
 
 Error states. Each has a test.

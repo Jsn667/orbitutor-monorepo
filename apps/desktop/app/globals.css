@@ -83,7 +83,7 @@
 }
 .lh-electron .lh-wco-floating {
 	right: calc(0.5rem + var(--lh-wco-right, 0px));
-	max-width: max(0px, calc(100% - 5.5rem - var(--lh-wco-right, 0px)));
+	max-width: max(0px, calc(100% - var(--home-left, 5rem) - 0.5rem - var(--lh-wco-right, 0px)));
 }
 
 /* A closed graph rail starts below the floating toggle/native lights band.

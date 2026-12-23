@@ -8,6 +8,7 @@
  * Practice runs on the computer only. When the last read of the steps
  * found no computer, the buttons are off and the card says so (PLAN.md 6).
  */
+import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -20,12 +21,18 @@ import {
 	type PracticeSource,
 	type PracticeStepView,
 } from "@/lib/shared";
-import { describeError, isConnectionError, type UserMessage } from "@/lib/user-error";
+import { describePracticeError, isConnectionError, type UserMessage } from "@/lib/user-error";
 import { StrengthRing } from "./strength-ring";
 import { Body, Button, ErrorText, FONT, Icon, LABEL, TYPE, usePalette } from "./ui";
 import { SPACE } from "./spacing";
 
+/** A push takes the focus from the screen at once. A screen that still has
+ *  the focus after this time stayed: the push did nothing. */
+export const OPEN_WAIT_MS = 2_000;
+
 export interface PracticeStart {
+	/** From the tap until the learner comes back to the surface, or until the
+	 *  start did not open. */
 	busy: boolean;
 	error: UserMessage | null;
 	/** `maxProblems`: the limit of a warm-up (slice L5). */
@@ -36,7 +43,10 @@ export interface PracticeStart {
 /** The one practice start of the Plan sheet and the due list (slice L3):
  *  make the practice of `source` and open it with `onOpen`. When the learner
  *  leaves the surface during the start (`open` is false), the practice does
- *  not open: it waits in the session list with its first message. */
+ *  not open: it waits in the session list with its first message.
+ *
+ *  One practice for each start: the start stays locked after the open. The
+ *  surface still takes taps while the new screen slides in. */
 export function usePracticeStarter(
 	fetchImpl: typeof fetch | null,
 	onOpen: (id: string) => void,
@@ -50,21 +60,47 @@ export function usePracticeStarter(
 		};
 	}, [open]);
 	const [busy, setBusy] = useState(false);
+	// A ref too: two taps can come before the next render.
+	const lock = useRef<"free" | "starting" | "opened">("free");
+	const focused = useRef(true);
+	const wait = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+	const release = useCallback(() => {
+		clearTimeout(wait.current);
+		lock.current = "free";
+		setBusy(false);
+	}, []);
+	useFocusEffect(
+		useCallback(() => {
+			focused.current = true;
+			if (lock.current === "opened") release();
+			return () => {
+				focused.current = false;
+			};
+		}, [release]),
+	);
+	useEffect(() => () => clearTimeout(wait.current), []);
 	const [error, setError] = useState<UserMessage | null>(null);
-	const start = (source: PracticeSource, stepTitles: readonly string[]) => {
-		if (!fetchImpl || source.stepIds.length === 0 || busy) return;
+	/** False: another start still runs, so this one does nothing. */
+	const start = (source: PracticeSource, stepTitles: readonly string[]): boolean => {
+		if (!fetchImpl || source.stepIds.length === 0 || lock.current !== "free") return false;
+		lock.current = "starting";
 		setBusy(true);
 		setError(null);
 		startStepPractice(fetchImpl, source, stepTitles).then(
 			(id) => {
-				setBusy(false);
-				if (openNow.current) onOpen(id);
+				if (!openNow.current) return release();
+				lock.current = "opened";
+				wait.current = setTimeout(() => {
+					if (focused.current) release();
+				}, OPEN_WAIT_MS);
+				onOpen(id);
 			},
 			(e: unknown) => {
-				setBusy(false);
-				setError(describeError(e));
+				release();
+				setError(describePracticeError(e));
 			},
 		);
+		return true;
 	};
 	const clearError = useCallback(() => setError(null), []);
 	return { busy, error, start, clearError };
