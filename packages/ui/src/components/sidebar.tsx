@@ -932,7 +932,7 @@ function SessionsSidebar() {
 						<span className="sr-only">create a new practice session</span>
 					</button>
 				</PluginSidebarActions>
-				<DuePracticeSidebarEntry />
+				<DuePracticeSidebarEntry closeDrawer={drawer ? toggle : undefined} />
 
 				<div className="mx-3 mb-2 flex items-center gap-2">
 					<span className="text-xs uppercase tracking-widest text-muted-foreground/70">Sessions</span>

@@ -1,7 +1,7 @@
 /**
  * The due steps in the browser (slice L3, docs/practice/PLAN.md 4.6): one
- * shared copy of GET /api/practice/due for the home section and the sidebar
- * count, so both always show the same list with one read.
+ * shared copy of GET /api/practice/due for the home section (web app: on
+ * /chat/new) and the sidebar count, so both always show the same list with one read.
  *
  * It reads again when a turn settles (the server writes the review before
  * that event), when the session list changes (a deleted lesson), when the
