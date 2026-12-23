@@ -25,7 +25,7 @@ jobs:
         working-directory: apps/web
       - uses: ./.github/actions/setup-postgres
       - run: npm run build:e2e -w @orbitutor/web
-      - run: npx playwright test --config e2e/playwright.config.ts --project=hosted performance.spec.ts -g "first-time user"
+      - run: npx playwright test --config e2e/playwright.config.ts --project=hosted performance.spec.ts
         working-directory: apps/web
       - if: failure()
         run: find e2e/.results -name 'error-context.md' -exec cat {} +
