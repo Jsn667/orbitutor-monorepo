@@ -105,7 +105,8 @@ test.describe("performance budgets", () => {
 					await page.locator(`${WIZARD("setup-save")}:not([disabled])`).click();
 					await page.locator(WIZARD("onboarding-page-dictation")).waitFor({ timeout: 30_000 });
 					await page.locator(WIZARD("onboarding-skip")).click();
-					await page.locator(WIZARD("onboarding-page-lesson")).waitFor({ timeout: 30_000 });
+					// With the models set, this page has no content of its own: an empty box is never "visible".
+					await page.locator(WIZARD("onboarding-page-lesson")).waitFor({ state: "attached", timeout: 30_000 });
 					await page.locator(WIZARD("onboarding-next")).click();
 					await page.locator(COMPOSER).waitFor({ timeout: 30_000 });
 					const t2 = performance.now();
