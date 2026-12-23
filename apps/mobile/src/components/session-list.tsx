@@ -5,7 +5,7 @@
  * src/components/shelf.tsx.
  */
 import { useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { useMacFetch } from "@/lib/connection-context";
 import { useServerEvent } from "@/lib/server-events-context";
@@ -26,8 +26,11 @@ export function useSessionList(enabled: boolean): SessionListState {
 	const [error, setError] = useState<UserMessage | null>(null);
 	const [busy, setBusy] = useState(false);
 
+	const latest = useRef(0);
+
 	const refresh = useCallback(() => {
 		if (!enabled) return;
+		const read = ++latest.current;
 		setBusy(true);
 		listSessions(macFetch)
 			.then((list) => {
@@ -35,7 +38,10 @@ export function useSessionList(enabled: boolean): SessionListState {
 				setError(null);
 			})
 			.catch((e: unknown) => setError(describeError(e)))
-			.finally(() => setBusy(false));
+			.finally(() => {
+				// An older read can end during a pull: the pull's own read still runs.
+				if (read === latest.current) setBusy(false);
+			});
 	}, [enabled, macFetch]);
 
 	useFocusEffect(refresh);

@@ -404,3 +404,21 @@ it("keeps the rows off after a practice opened, until the learner comes back", a
 	await fireEvent.press(screen.getByTestId("due-step-a"));
 	await waitFor(() => expect(starts()).toBe(2));
 });
+
+it("shows the start on the first row when two rows get a tap before the next render", async () => {
+	mac.practiceDue = [step("a", -2), step("b", -1)];
+	const reach = globalThis.fetch;
+	globalThis.fetch = (async (url: string, init?: RequestInit) =>
+		init?.method === "POST" && url.endsWith("/api/chats")
+			? new Promise<Response>(() => {})
+			: reach(url, init)) as typeof fetch;
+	const tab = await openTab();
+	const a = await tab.findByTestId("due-step-a");
+	const b = tab.getByTestId("due-step-b");
+	await act(async () => {
+		void fireEvent.press(a);
+		void fireEvent.press(b);
+	});
+	const busy = (id: string) => tab.getByTestId(id).props.accessibilityState.busy;
+	expect([busy("due-step-a"), busy("due-step-b")]).toEqual([true, false]);
+});

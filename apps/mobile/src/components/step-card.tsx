@@ -80,8 +80,9 @@ export function usePracticeStarter(
 	);
 	useEffect(() => () => clearTimeout(wait.current), []);
 	const [error, setError] = useState<UserMessage | null>(null);
-	const start = (source: PracticeSource, stepTitles: readonly string[]) => {
-		if (!fetchImpl || source.stepIds.length === 0 || lock.current !== "free") return;
+	/** False: another start still runs, so this one does nothing. */
+	const start = (source: PracticeSource, stepTitles: readonly string[]): boolean => {
+		if (!fetchImpl || source.stepIds.length === 0 || lock.current !== "free") return false;
 		lock.current = "starting";
 		setBusy(true);
 		setError(null);
@@ -99,6 +100,7 @@ export function usePracticeStarter(
 				setError(describePracticeError(e));
 			},
 		);
+		return true;
 	};
 	const clearError = useCallback(() => setError(null), []);
 	return { busy, error, start, clearError };

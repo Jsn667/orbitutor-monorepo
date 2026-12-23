@@ -94,3 +94,21 @@ it.each([
 		await release();
 	},
 );
+
+it("keeps the spinner until the pull's own read ends, when a background read ends first", async () => {
+	await renderRouter(APP, { initialUrl: "/practice" });
+	const scope = within(await screen.findByTestId("tab-practice"));
+	await waitFor(() => expect(scope.getByTestId("sessions-note")).toHaveTextContent(/Start a/));
+	await waitFor(() => expect(mac.eventListeners).toBeGreaterThan(0));
+	held = "/api/chats";
+	await act(async () => mac.emit("chats-changed", {}));
+	await waitFor(() => expect(waiting.length).toBeGreaterThan(0));
+	const background = waiting.splice(0);
+	await act(async () => pull("tab-practice").onRefresh());
+	await waitFor(() => expect(waiting.length).toBeGreaterThan(0));
+	await act(async () => background.forEach((go) => go()));
+	await act(async () => jest.advanceTimersByTimeAsync(50));
+	expect(pull("tab-practice").refreshing).toBe(true);
+	await release();
+	await waitFor(() => expect(pull("tab-practice").refreshing).toBe(false));
+});

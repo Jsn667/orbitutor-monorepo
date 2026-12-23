@@ -49,12 +49,12 @@ describe("study summary pill", () => {
 		const d = doc(<StudySummaryPill state={{ status: "ready", summary: summary() }} open={false} onToggle={() => {}} />);
 		assert.equal(d.querySelector('[data-testid="study-summary-pill"]')?.textContent, "3 study days");
 	});
-	it("shows only the number in a narrow header, and keeps the full name for a screen reader", () => {
+	it("shows only the number on a narrow home screen, and keeps the full name for a screen reader", () => {
 		const d = doc(<StudySummaryPill state={{ status: "ready", summary: summary() }} open={false} onToggle={() => {}} />);
 		const number = d.querySelector('[data-testid="study-summary-number"]');
 		assert.equal(number?.textContent, "3");
-		assert.match(number?.getAttribute("class") ?? "", /@lg\/home-header:hidden/);
-		assert.match(d.querySelector('[data-testid="study-summary-pill"]')?.getAttribute("class") ?? "", /\bhidden\b.*@lg\/home-header:inline/);
+		assert.match(number?.getAttribute("class") ?? "", /\bhidden\b.*group-data-short\/home:inline/);
+		assert.match(d.querySelector('[data-testid="study-summary-pill"]')?.getAttribute("class") ?? "", /group-data-short\/home:hidden/);
 		assert.equal(d.querySelector("button")?.getAttribute("aria-label"), "3 study days");
 	});
 	it("shows a neutral name while it loads and after an error", () => {

@@ -108,9 +108,9 @@ export function StudySummaryPill({ state, open, onToggle }: { state: StudySummar
 			}`}
 		>
 			<CalendarDaysIcon aria-hidden="true" className="size-3.5" />
-			{/* A narrow header (home.tsx) has no room for the words: the graph's buttons are next to it. */}
-			<span data-testid="study-summary-pill" className="hidden whitespace-nowrap @lg/home-header:inline">{label}</span>
-			{state.status === "ready" && <span data-testid="study-summary-number" className="@lg/home-header:hidden">{state.summary.streak}</span>}
+			{/* A narrow home screen (home-chrome.ts) has no room for the words: the graph's buttons are next to it. */}
+			<span data-testid="study-summary-pill" className="whitespace-nowrap group-data-short/home:hidden">{label}</span>
+			{state.status === "ready" && <span data-testid="study-summary-number" className="hidden group-data-short/home:inline">{state.summary.streak}</span>}
 		</button>
 	);
 }

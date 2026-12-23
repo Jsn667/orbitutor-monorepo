@@ -21,6 +21,7 @@ import { AttachFilesButton } from "#ui/components/attach-files-button.tsx";
 import { SessionStarter } from "#ui/components/start-session.ts";
 import { DuePracticeControl } from "#ui/components/due-practice.tsx";
 import { StudySummaryControl } from "#ui/components/study-summary.tsx";
+import { useHomeChrome } from "#ui/components/home-chrome.ts";
 import type { TurnUsage } from "@orbitutor/core";
 
 /**
@@ -45,6 +46,9 @@ export function Home({
 	const bodyRef = useRef<HTMLDivElement>(null);
 	const surfaceTarget = usePageSurfaceBoundary({ active: pathname === "/", viewKey: "/", bodyRef });
 	const chromeStyle = useSurfaceChromeStyle(surfaceTarget);
+	const homeRef = useRef<HTMLDivElement>(null);
+	const leftControlsRef = useRef<HTMLDivElement>(null);
+	useHomeChrome(homeRef, leftControlsRef);
 	const [folderFilterSlot, setFolderFilterSlot] = useState<HTMLElement | null>(null);
 	const [topic, setTopic] = useState("");
 	/* The topic MIRROR ("nothing gets lost" round, 2026-10-01 — same
@@ -169,7 +173,7 @@ export function Home({
 	};
 
 	return (
-		<div className="relative h-dvh">
+		<div ref={homeRef} className="group/home relative h-dvh">
 			{/* Window-drag strip (merged chrome, owner 2026-09-17): a dedicated
 			    mask element, deliberately FIRST in the DOM. Electron's app-region
 			    mask resolves by DOM order — a no-drag element subtracts only drag
@@ -334,7 +338,8 @@ export function Home({
 			{/* Floating host chrome stays outside page-content coverage, after
 			    the region at the same owned-surface rank. The drag mask remains
 			    first so later controls retain their Electron no-drag carve-outs. */}
-			<header style={chromeStyle} className="@container/home-header pointer-events-none absolute inset-x-0 top-0 flex items-center gap-2 px-3 py-2">
+			<header style={chromeStyle} className="pointer-events-none absolute inset-x-0 top-0 flex items-center gap-2 px-3 py-2">
+				<div ref={leftControlsRef} className="flex items-center gap-2">
 				{/* `contents`: the toggle's own collapse margin (w-0 -mr-3 while
 				    the sidebar is open) must act in THIS row, so the next control
 				    sits the header's top gap from the left edge. */}
@@ -346,6 +351,7 @@ export function Home({
 				<div ref={setFolderFilterSlot} data-testid="graph-folder-filter-slot" className="pointer-events-auto empty:hidden" />
 				{/* Slice L6: the study days, the month calendar and the counts. */}
 				<StudySummaryControl />
+				</div>
 			</header>
 
 			{/* First-run setup (unconfigured): the CTA's target and the send
