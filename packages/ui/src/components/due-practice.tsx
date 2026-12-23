@@ -3,16 +3,17 @@
 /**
  * The due list of spaced practice on the desktop and in the web app (slice
  * L3, docs/practice/PLAN.md 4.6): the "Due practice" section on the home
- * screen and the count in the sidebar. A click on a step makes its practice
+ * screen (the web app has none: on /chat/new) and the count in the sidebar. A click on a step makes its practice
  * and opens it; nothing is made before the click. With no due steps, neither
  * part shows.
  */
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { ChevronDownIcon, ChevronRightIcon, RepeatIcon } from "lucide-react";
 import { dueCountText, dueStepText, type DueStepView } from "@orbitutor/core";
 import { useStepPracticeStart } from "#ui/components/plan-practice.tsx";
 import { RingIcon } from "#ui/components/plan-strength.tsx";
+import { useAppFacts } from "#ui/providers.tsx";
 import { refreshDuePractice, setDuePracticeOpen, useDuePractice, type DuePracticeToday } from "#ui/components/due-practice-store.ts";
 
 export const DUE_READ_ERROR = "The due practice could not be read.";
@@ -126,10 +127,15 @@ export function DuePracticeControl() {
 	);
 }
 
-/** The sidebar's "Due practice" row with the count. It opens the home
- *  screen, which has the section. */
-export function DuePracticeSidebarEntry() {
+/** The sidebar's "Due practice" row with the count. It opens the page that has
+ *  the section: the home screen, or /chat/new in an app with no home screen. */
+export function DuePracticeSidebarEntry({ closeDrawer }: {
+	/** The sidebar covers the page (phone widths): close it. */
+	closeDrawer?: () => void;
+}) {
 	const router = useRouter();
+	const pathname = usePathname();
+	const { newSessionIsHome } = useAppFacts();
 	const { steps } = useDuePractice();
 	if (steps.length === 0) return null;
 	return (
@@ -139,7 +145,10 @@ export function DuePracticeSidebarEntry() {
 			title={dueCountText(steps.length)}
 			onClick={() => {
 				setDuePracticeOpen(true);
-				router.push("/");
+				closeDrawer?.();
+				if (!newSessionIsHome) router.push("/");
+				// Already on the page: stay, so that the draft (text, mode, picks) is safe.
+				else if (pathname !== "/chat/new") router.push("/chat/new");
 			}}
 			className="mx-3 mb-2 flex min-w-0 items-center gap-1.5 rounded-md px-2 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 		>

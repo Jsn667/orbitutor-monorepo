@@ -83,7 +83,7 @@ The thresholds are named constants in `packages/core`. The step card also shows 
 
 ### 4.6 Practice is made when the learner opens it
 
-A due step shows at once (home screen, sidebar, plan view, phone Practice tab). The model writes the problems only when the learner opens the practice. Thus practice that the learner never opens costs no API money.
+A due step shows at once (home screen, in the web app `/chat/new`, sidebar, plan view, phone Practice tab). The model writes the problems only when the learner opens the practice. Thus practice that the learner never opens costs no API money.
 
 A practice session from a step stores its source: `practiceSource: {lessonChatId, stepIds}` on the `ChatRecord`. The session's first message holds the step titles, summaries, the step span text (trimmed to a token limit) and the step's propositions (the existing graph context marker). The `problem` tool gets an optional `step` field (a step id from the session's list), so each result maps to a step.
 
@@ -118,6 +118,7 @@ Calm design (owner decision). Research summary: Duolingo uses daily streaks, fre
 
 - A **study day** is a local calendar day with at least one learner message in a lesson or at least one concluded practice problem.
 - The **streak** is the number of study days in the current run. Each calendar week (Monday to Sunday) has **2 rest days**. A day with no study uses a rest day automatically. The run ends only when a week has a third day with no study. Today does not end the run before it is over.
+- Place: the home screen on the desktop, `/chat/new` in the web app (it has no home screen), the Practice tab on the phone.
 - A **month calendar** (like the GitHub graph) shows each day's amount of study in 4 shades.
 - **Counts**: lessons started, steps complete, practice sessions, problems solved (this week and in total).
 - No notifications, no badges, no "you lost your streak" text. When a run ends, the streak shows the new run from 0 and the calendar keeps the old days.

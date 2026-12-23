@@ -102,7 +102,7 @@ Legend: **[CP]** critical path · **[D1]** can start day one · each stream list
 
 ### WS10 — Web UX & onboarding (day one on stubs; wires to WS1/WS4/WS7/WS8/WS11)
 
-- Owns: sign-in page visuals; hosted `/` → `/chat/new` (ChatGPT-like: composer focused on arrival); new `components/hosted/onboarding.tsx` replacing the `components/home.tsx:53-59` gate when hosted: provider picker → paste key (validate with `validateKeyShape`, then a cheap live probe) → auto-fill the 3 slots from a per-provider recommended-models table (new `packages/core/src/recommended-models.ts`, pure), or "Connect ChatGPT" (WS8); account menu in `components/sidebar*.tsx` (avatar, sign out, export, delete with typed confirmation); responsive layout down to phone width.
+- Owns: sign-in page visuals; hosted `/` → `/chat/new` (ChatGPT-like: composer focused on arrival, and since 2026-12-23 with the due list and the study days of the desktop's home screen); new `components/hosted/onboarding.tsx` replacing the `components/home.tsx:53-59` gate when hosted: provider picker → paste key (validate with `validateKeyShape`, then a cheap live probe) → auto-fill the 3 slots from a per-provider recommended-models table (new `packages/core/src/recommended-models.ts`, pure), or "Connect ChatGPT" (WS8); account menu in `components/sidebar*.tsx` (avatar, sign out, export, delete with typed confirmation); responsive layout down to phone width.
 - Accept: first-time user from Google consent to typing in a chat in ≤3 screens; returning user lands in `/chat/new` with sidebar history.
 
 ### WS11 — Account lifecycle (after WS1, WS2, WS6)
@@ -182,6 +182,7 @@ Legend: **[CP]** critical path · **[D1]** can start day one · each stream list
 ## Decisions log (after Wave 1) — coordinator defaults, user may override
 
 - **Auth:** sign-in rate limit 20 per 10 s per IP; Better Auth's default sessions (7 days, refreshed daily); after sign-in users always land on `/chat/new`; Better Auth 1.7 social routes (`/api/auth/sign-in/social`, `/api/auth/callback/<id>`).
+- **Start page (owner, 2026-12-23):** the web app keeps no home screen. `/chat/new` shows the due list and the study days in both modes (the fact `newSessionIsHome`), and the sidebar's "Due practice" row opens it.
 - **Storage:** record columns use `json` (not `jsonb`) with lz4 compression, because jsonb reorders keys and rejects `\u0000`. Missing image blob at load → that chat is unreadable but deletable. Blob garbage collection is deferred (blobs are purged with the account).
 - **Uploads:** PDF, PNG, JPEG, GIF, WebP plus the notes-import text types; 25 MB per file; referenced as `~/uploads/<id>/<name>`; no folder upload in hosted mode.
 - **Leases:** loaded-user cap 100 per machine (revisit after measuring memory per user). `ORBITUTOR_KILL_TIMEOUT_S` = 300, to match fly.toml. Without `FLY_MACHINE_ID`: `local-<hostname>` in dev, refused in production.

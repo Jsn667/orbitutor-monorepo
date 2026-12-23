@@ -113,7 +113,7 @@ Error states (PLAN.md section 6). Each has a test.
 ### L3. Due list
 
 1. Route `GET /api/practice/due` (gateway allow list, `security-auditor`).
-2. Desktop and web: a "Due practice" section on the home screen and a count in the sidebar. Phone: a "Due" section at the top of the Practice tab.
+2. Desktop and web: a "Due practice" section on the home screen (web: on `/chat/new`, because the web app has no home screen) and a count in the sidebar. Phone: a "Due" section at the top of the Practice tab.
 3. A click opens the practice for that step (made when opened, no model call before).
 
 Done when: a step that is due today shows in all three apps, and it leaves the list after the practice.
@@ -125,6 +125,7 @@ Rules of this slice:
 - Events that come in 250 ms make one read. The phone also reads the list when the app comes back to the foreground.
 - The list moves to the new day at midnight (desktop, web) or at the next read (phone).
 - When the learner leaves the home screen or the Practice tab during a slow start, the practice does not open (the same rule as the step card of L2). The desktop and the web app delete it. The phone keeps it in the session list, because the gateway has no delete.
+- The web app (fact `newSessionIsHome`): the section is above the message box of `/chat/new`, in the teaching draft and in the practice draft. The sidebar row opens that page. When the learner is there already, the row unfolds the section and keeps the draft. On phone widths it also closes the sidebar.
 - With no due steps, the home section, the sidebar count and the phone section do not show.
 - The phone keeps the last known list in memory, for one pairing (the same rule as the rings of L1).
 
@@ -235,7 +236,7 @@ Mutation run (2026-12-22, `welcome-back.ts` and `practice-source.ts`): 402 of 41
 
 1. `packages/core`: study days in a time zone, the run with 2 rest days each week, the month calendar and the counts. Mutation tested.
 2. Route `GET /api/study/summary?tz=` (gateway allow list, `security-auditor`).
-3. Desktop and web: on the home screen. Phone: at the top of the Practice tab.
+3. Desktop: on the home screen. Web: in the header of `/chat/new` (the web app has no home screen). Phone: at the top of the Practice tab.
 4. No notifications and no loss text.
 
 State: done. PR #37 is merged into `feat/learning`. "Steps complete" reads the review ledger of slice L1 through its store and the core replay (`replayLedger`). It counts the first completion of each step of the lessons that still exist. A completion is no study day. The summary runs the L1 one-time backfill first, so old lessons count. Solo mode on the phone has no ledger, so it shows no "Steps complete" row.

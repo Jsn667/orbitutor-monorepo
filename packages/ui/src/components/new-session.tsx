@@ -10,6 +10,9 @@ import { useFieldCycle } from "#ui/components/field-cycle.ts";
 import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
 import { SidebarToggle } from "#ui/components/sidebar.tsx";
+import { DuePracticeControl } from "#ui/components/due-practice.tsx";
+import { StudySummaryControl } from "#ui/components/study-summary.tsx";
+import { useAppFacts } from "#ui/providers.tsx";
 import { SetupDialog } from "#ui/components/setup-dialog.tsx";
 import { useModelSetup, selectedModelUnavailable, openModelPicker, ZeroKeysPill } from "#ui/components/setup-cta.tsx";
 import { StatsBar } from "#ui/components/stats-bar.tsx";
@@ -113,6 +116,9 @@ export function DraftShell({
 }) {
 	const controller = useOptionalInteractionLayers();
 	const pathname = usePathname();
+	// The web app has no home screen: its start page has home's two controls,
+	// in both modes (as on home).
+	const { newSessionIsHome } = useAppFacts();
 	const bodyRef = useRef<HTMLDivElement>(null);
 	const surfaceTarget = usePageSurfaceBoundary({ active: pathname === "/chat/new", viewKey: "/chat/new", bodyRef });
 	const chromeStyle = useSurfaceChromeStyle(surfaceTarget);
@@ -190,6 +196,8 @@ export function DraftShell({
 						<div className="h-24 bg-gradient-to-t from-background via-background/85 to-transparent" />
 						<div className="bg-background pb-4">
 							<div className={DOCK}>
+								{/* Slice L3. The dock wrapper takes no clicks: the list turns them on. */}
+								{newSessionIsHome && <div className="pointer-events-auto"><DuePracticeControl /></div>}
 								<ComposerActions
 									picker={(picks.length > 0 || mode === "practice") && (
 										<NodePickerControl count={picks.length} onOpen={onOpenPicker} onClear={onClearPicks} />
@@ -231,9 +239,13 @@ export function DraftShell({
 			    toggle itself (home's pattern), painted AFTER the overlay's
 			    column so nothing of it blocks the canvas area. */}
 			<header style={chromeStyle} className="pointer-events-none absolute inset-x-0 top-0 flex items-center gap-2 px-3 py-2">
-				<div className="pointer-events-auto">
+				{/* `contents` as on home: with the sidebar open, the toggle's own
+				    margin takes its gap away, so the next control is at the edge. */}
+				<div className="pointer-events-auto contents">
 					<SidebarToggle />
 				</div>
+				{/* Slice L6. No other control is in this row, so it needs no short form. */}
+				{newSessionIsHome && <StudySummaryControl />}
 			</header>
 		</div>
 	);
