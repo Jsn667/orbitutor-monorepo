@@ -1,12 +1,16 @@
 #!/usr/bin/env node
 /**
- * Throwaway Postgres for web app development, without Docker
+ * Throwaway Postgres for web app development, without Docker when possible
  * (`npm run db -w @orbitutor/web` / `npm run db:stop -w @orbitutor/web`).
  *
  * Runs Homebrew Postgres 18's own binaries on a private cluster in
  * .hosted-dev/pgdata (port 54329, 127.0.0.1 only, socket inside .hosted-dev).
  * It never starts or touches a system service (no `brew services`). Delete
  * .hosted-dev/ to start over.
+ *
+ * Without these binaries and without PG_BIN, it uses the Docker Postgres of
+ * docker-compose.hosted.yml. To start over there:
+ * `docker compose -p orbitutor-dev down -v`.
  *
  * Creates, idempotently:
  *  - orbitutor_owner: owns the database; migrations run as this role.
@@ -83,9 +87,28 @@ function stop() {
 	console.log("Stopped the hosted dev Postgres.");
 }
 
+/** No Postgres binaries (Homebrew's need Apple silicon): the postgres service
+ *  of docker-compose.hosted.yml, which has the same port, roles and database.
+ *  `stop` keeps the container, so the data stays between runs. */
+const COMPOSE = ["compose", "-p", "orbitutor-dev", "-f", path.join(ROOT, "docker-compose.hosted.yml")];
+function docker(...args) {
+	try {
+		execFileSync("docker", [...COMPOSE, ...args], { stdio: ["ignore", "ignore", "inherit"] });
+	} catch {
+		throw new Error(`No Postgres in ${PG_BIN}, and Docker did not run its Postgres. Start Docker, or set PG_BIN to a Postgres bin directory.`);
+	}
+}
+function startDocker() {
+	docker("up", "-d", "--wait", "postgres");
+	console.log(`Postgres is running in Docker on 127.0.0.1:${PORT}.`);
+	console.log(`DATABASE_URL=${url(APP)}`);
+	console.log(`DATABASE_MIGRATION_URL=${url(OWNER)}`);
+}
+
 const command = process.argv[2] ?? "start";
-if (command === "start") start();
-else if (command === "stop") stop();
+const local = process.env.PG_BIN !== undefined || fs.existsSync(path.join(PG_BIN, "initdb"));
+if (command === "start") local ? start() : startDocker();
+else if (command === "stop") local ? stop() : docker("stop", "postgres");
 else {
 	console.error(`Unknown command "${command}". Use start or stop.`);
 	process.exit(1);
