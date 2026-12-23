@@ -57,7 +57,7 @@ it("keeps the values on the home screen current, and keeps them while it is hidd
 	size.home = 0;
 	run();
 	assert.deepEqual(state(), ["120px", true, true]);
-	Object.assign(size, { home: 640, left: 230 });
+	Object.assign(size, { home: 700, left: 230 });
 	run();
 	assert.deepEqual(state(), ["250px", true, false]);
 	await act(async () => root.unmount());
