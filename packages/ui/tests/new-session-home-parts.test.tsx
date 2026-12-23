@@ -28,11 +28,14 @@ const summary = {
 };
 
 let steps: unknown[];
+/** Answers that replace the defaults, by the start of the URL. */
+let answers: Record<string, () => Response>;
 let urls: string[];
 let closers: (() => Promise<void>)[];
 beforeEach(() => {
 	console.error = () => {}; // the other reads of the frame have no answer here
 	steps = [row];
+	answers = {};
 	urls = [];
 	closers = [];
 	resetDuePractice();
@@ -61,6 +64,8 @@ async function mount({ facts = {}, pathname = "/chat/new", mode, page = true, wi
 		pathname,
 		fetch: (async (url: string) => {
 			urls.push(String(url));
+			const other = Object.keys(answers).find((start) => String(url).startsWith(start));
+			if (other) return answers[other]!();
 			if (String(url) === "/api/practice/due") return Response.json({ steps });
 			if (String(url).startsWith("/api/study/summary")) return Response.json(summary);
 			throw new Error("no answer");
@@ -110,6 +115,66 @@ describe("/chat/new in an app with no home screen", () => {
 	});
 });
 
+describe("/chat/new in an app with no home screen: the cursor and the error states", () => {
+	for (const mode of [undefined, "practice"] as const) {
+		it(`keeps the cursor in the message box when the list shows (${mode ?? "teach"} draft)`, async () => {
+			const { find, document } = await mount({ facts: WEB, mode });
+			assert.ok(find("due-practice"), "the list is on the page");
+			const box = find("composer")!.querySelector("textarea, [data-file-path-input]");
+			assert.ok(box);
+			assert.ok(document.activeElement === (box as unknown));
+		});
+	}
+
+	it("says why the due list is missing, and Try again reads it", async () => {
+		answers["/api/practice/due"] = () => Response.json({}, { status: 500 });
+		const { find, click } = await mount({ facts: WEB });
+		assert.equal(find("due-practice-read-error")?.textContent, "The due practice could not be read.");
+		assert.equal(find("due-practice-retry")?.textContent, "Try again");
+		delete answers["/api/practice/due"];
+		await click(find("due-practice-retry")!);
+		assert.ok(!find("due-practice-read-error"));
+		assert.equal(find("due-step-title")?.textContent, "Uneven pull");
+	});
+
+	it("says why the study days are missing, and Try again reads them", async () => {
+		answers["/api/study/summary"] = () => Response.json({}, { status: 500 });
+		const { find, click } = await mount({ facts: WEB });
+		await click(find("study-summary-pill")!.closest("button") as HTMLElement);
+		assert.ok(find("study-summary-panel")?.textContent?.includes("The study days could not be read."));
+		assert.equal(find("study-retry")?.textContent, "Try again");
+		delete answers["/api/study/summary"];
+		await click(find("study-retry")!);
+		assert.equal(find("study-streak")?.textContent, "3 study days");
+	});
+
+	it("opens the setup dialog, and no practice, without model access", async () => {
+		answers["/api/chats"] = () => Response.json({ code: "models_not_configured" }, { status: 503 });
+		const { find, pushes, click } = await mount({ facts: WEB });
+		assert.ok(!find("setup-close"));
+		await click(find("due-step")!);
+		assert.ok(find("setup-close"), "the setup dialog is open");
+		assert.ok(!find("due-practice-error"));
+		assert.deepEqual(pushes, []);
+	});
+
+	it("opens the practice of a step that the learner clicks", async () => {
+		answers["/api/chats"] = () => Response.json({ id: "chat_p1" });
+		const saved = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+		// The start gives the first message to the chat page through this.
+		const kept = new Map<string, string>();
+		Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v), removeItem: (k: string) => kept.delete(k) } });
+		try {
+			const { find, pushes, click } = await mount({ facts: WEB });
+			await click(find("due-step")!);
+			assert.deepEqual(pushes, ["/chat/chat_p1"]);
+		} finally {
+			if (saved) Object.defineProperty(globalThis, "sessionStorage", saved);
+			else Reflect.deleteProperty(globalThis, "sessionStorage");
+		}
+	});
+});
+
 describe("/chat/new on the desktop (no fact)", () => {
 	for (const mode of [undefined, "practice"] as const) {
 		it(`shows neither part and does not read the study days (${mode ?? "teach"} draft)`, async () => {
@@ -142,6 +207,14 @@ describe("the sidebar's Due practice row", () => {
 		await click(find("sidebar-due-practice")!);
 		assert.ok(find("due-step"));
 		assert.deepEqual(pushes, []);
+	});
+
+	it("leaves the sidebar open at a wide width, where it covers nothing", async () => {
+		const { find, document, click } = await mount({ facts: WEB, pathname: "/chat/chat_1", page: false });
+		const hidden = () => document.querySelector("aside")?.getAttribute("aria-hidden");
+		assert.equal(hidden(), "false");
+		await click(find("sidebar-due-practice")!);
+		assert.equal(hidden(), "false");
 	});
 
 	it("closes the drawer of a phone width, which covers the list", async () => {
