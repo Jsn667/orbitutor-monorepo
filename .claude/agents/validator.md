@@ -15,7 +15,9 @@ The caller gives you the task, the worktree path and how to run the app, for exa
 
 - Do not change app code or tests. Write only scripts and screenshots in a scratch folder or in the notes folder that the caller names.
 - Obey the project's limits on load, ports and parallel runs.
-- Stop every server, browser and simulator app that you start.
+- Stop every server, browser and simulator app that you start. Leave the Simulator itself on when the caller has more phone checks.
+- Reuse a build that fits the commit. `docs/DEVELOPMENT.md`, "Fast checks", says when the phone needs a new Xcode build.
+- Do not wait with a `sleep` loop for a command that you can start in the background.
 - Do not use the user's real data or real accounts. Use test data.
 
 ## OrbiTutor rules
