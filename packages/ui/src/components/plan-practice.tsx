@@ -14,7 +14,7 @@
  * plan-block.tsx mounts three parts: usePlanPractice, PlanPracticeBar (the
  * header) and PlanStepLayer (the rings and the click targets).
  */
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { XIcon } from "lucide-react";
 import {
@@ -179,6 +179,7 @@ export function StepCard({
 
 /** The start of a practice from plan steps, with its state for a surface. */
 export interface StepPracticeStart {
+	/** From the click until the practice page shows, or until the start fails. */
 	busy: boolean;
 	/** Why the last start failed. */
 	error: string | null;
@@ -194,7 +195,16 @@ export interface StepPracticeStart {
 export function useStepPracticeStart(): StepPracticeStart {
 	const router = useRouter();
 	const { catalog, configured, zeroKeys } = useModelSetup(true);
-	const [busy, setBusy] = useState(false);
+	const [starting, setStarting] = useState(false);
+	// The old page stays on the screen while the router gets the new one. The
+	// transition ends with the navigation, also when the page does not change.
+	const [opening, openPage] = useTransition();
+	const busy = starting || opening;
+	// Two clicks can come before the next render.
+	const locked = useRef(false);
+	useEffect(() => {
+		locked.current = busy;
+	}, [busy]);
 	const [error, setError] = useState<string | null>(null);
 	const [setupOpen, setSetupOpen] = useState(false);
 	const mounted = useRef(false);
@@ -206,19 +216,21 @@ export function useStepPracticeStart(): StepPracticeStart {
 	}, []);
 	const clearError = useCallback(() => setError(null), []);
 	const start = (source: PracticeSource, stepTitles: readonly string[]) => {
-		if (source.stepIds.length === 0 || busy) return;
+		if (source.stepIds.length === 0 || locked.current) return;
 		if (catalog && (!configured || zeroKeys)) {
 			setSetupOpen(true);
 			return;
 		}
-		setBusy(true);
+		locked.current = true;
+		setStarting(true);
 		setError(null);
 		void requestStepPractice(fetch, source, practicePrompt(stepTitles, source.maxProblems)).then((outcome) => {
 			// The learner left the surface during the start: do not move them.
 			if (!mounted.current) return outcome.kind === "open" ? discardPractice(fetch, outcome.id) : undefined;
-			setBusy(false);
-			if (outcome.kind === "open") router.push(outcome.path);
-			else if (outcome.kind === "setup") setSetupOpen(true);
+			setStarting(false);
+			if (outcome.kind === "open") return openPage(() => router.push(outcome.path));
+			locked.current = false;
+			if (outcome.kind === "setup") setSetupOpen(true);
 			else setError(outcome.message);
 		});
 	};

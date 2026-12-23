@@ -727,7 +727,7 @@ export function PlanPopup({ messages, chatId, chat, onClose }: { messages: reado
 		>
 			<div className="relative mb-2 flex items-center gap-2">
 				<span className="shrink-0 text-sm font-medium">The plan</span>
-				<span className="text-xs text-muted-foreground">live — statuses derive from your check outcomes</span>
+				<span className="min-w-0 shrink-[99] truncate text-xs text-muted-foreground" data-testid="plan-popup-note">live — statuses derive from your check outcomes</span>
 				<PlanPracticeBar practice={practice} chat={chat} />
 				<Hint label="Close" binding="escape" side="left">
 <button

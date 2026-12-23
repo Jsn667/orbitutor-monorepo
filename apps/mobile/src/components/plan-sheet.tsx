@@ -137,7 +137,7 @@ function StrengthNotice({ strength }: { strength: StepStrength | null }) {
 
 export function PlanSheet({
 	visible,
-	steps,
+	steps: given,
 	tree,
 	id,
 	onClose,
@@ -167,6 +167,11 @@ export function PlanSheet({
 		setShown(visible);
 		if (!visible) setOpenStep(null);
 	}
+	// The session screen has no steps for a closed sheet. Keep the last ones: the
+	// sheet still shows while it slides away.
+	const [last, setLast] = useState(given);
+	if (visible && last !== given) setLast(given);
+	const steps = visible ? given : last;
 	const card = steps?.find((s) => s.id === openStep) ?? null;
 	const titleOf = (stepId: string) => steps?.find((s) => s.id === stepId)?.title ?? stepId;
 	const practice = usePracticeStart(

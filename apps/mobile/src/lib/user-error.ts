@@ -223,20 +223,29 @@ function slotList(slots: string[]): string {
 		: `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
+/** The refusal of a computer with no model access. `next` is what the
+ *  learner does after the setup. Null for another body. */
+function noModelText(body: unknown, next: string): UserMessage | null {
+	if (typeof body !== "object" || body === null) return null;
+	const { code, missing } = body as { code?: unknown; missing?: unknown };
+	if (
+		code !== MODELS_NOT_CONFIGURED_CODE ||
+		!Array.isArray(missing) ||
+		missing.length === 0 ||
+		!missing.every((s) => typeof s === "string")
+	)
+		return null;
+	return userMessage(
+		`Your computer has no ${slotList(missing)} model set. In OrbiTutor on the computer, open Settings, select a model, and then ${next}.`,
+	);
+}
+
 /** The Mac's machine-readable refusal envelopes (fork src/core/settings.ts). */
 function fromEnvelope(body: unknown): UserMessage | null {
 	if (typeof body !== "object" || body === null) return null;
-	const b = body as { code?: unknown; missing?: unknown; provider?: unknown; error?: unknown };
-	if (
-		b.code === MODELS_NOT_CONFIGURED_CODE &&
-		Array.isArray(b.missing) &&
-		b.missing.length > 0 &&
-		b.missing.every((s) => typeof s === "string")
-	) {
-		return userMessage(
-			`Your computer has no ${slotList(b.missing)} model set. In OrbiTutor on the computer, open Settings, select a model, and then send your message again.`,
-		);
-	}
+	const b = body as { code?: unknown; provider?: unknown; error?: unknown };
+	const noModel = noModelText(body, "send your message again");
+	if (noModel) return noModel;
 	if (b.code === PROVIDER_KEY_MISSING_CODE && typeof b.provider === "string") {
 		if (b.provider === CLAUDE_CODE_PROVIDER)
 			return userMessage(
@@ -305,4 +314,12 @@ export function describeError(
 	}
 	log(error);
 	return FALLBACK;
+}
+
+/** describeError() for the start of a practice: the learner tapped a button
+ *  and sent no message. */
+export function describePracticeError(error: unknown): UserMessage {
+	const body =
+		typeof error === "object" && error !== null ? (error as { body?: unknown }).body : null;
+	return noModelText(body, "try again") ?? describeError(error);
 }

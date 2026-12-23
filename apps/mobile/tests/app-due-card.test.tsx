@@ -384,3 +384,23 @@ it("makes one read for many events in a short time (a deleted folder)", async ()
 	await act(async () => jest.advanceTimersByTimeAsync(1_000));
 	expect(reads()).toBe(before + 1);
 });
+
+it("keeps the rows off after a practice opened, until the learner comes back", async () => {
+	mac.practiceDue = [step("a", -2), step("b", -1)];
+	const tab = await openTab();
+	await fireEvent.press(await tab.findByTestId("due-step-b"));
+	await waitFor(() => expect(screen).toHavePathname("/session/chat_1"));
+	const starts = () => requests.filter((r) => r === "POST /api/chats").length;
+	// The session slides in over the tab: the second tap hits another row.
+	const under = screen.getByTestId("due-step-a", { includeHiddenElements: true });
+	expect(under).toBeDisabled();
+	await fireEvent.press(under);
+	await act(async () => jest.advanceTimersByTimeAsync(5_000));
+	expect(starts()).toBe(1);
+	expect(screen.getByTestId("due-step-a", { includeHiddenElements: true })).toBeDisabled();
+	await act(async () => router.back());
+	expect(screen).toHavePathname("/practice");
+	await waitFor(() => expect(screen.getByTestId("due-step-a")).toBeEnabled());
+	await fireEvent.press(screen.getByTestId("due-step-a"));
+	await waitFor(() => expect(starts()).toBe(2));
+});

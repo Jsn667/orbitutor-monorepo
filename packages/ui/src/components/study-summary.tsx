@@ -95,17 +95,22 @@ function useStudySummary(panelOpen: boolean): [StudySummaryState, () => void] {
 }
 
 export function StudySummaryPill({ state, open, onToggle }: { state: StudySummaryState; open: boolean; onToggle: () => void }) {
+	const label = state.status === "ready" ? studyDaysLabel(state.summary.streak) : "Study days";
 	return (
 		<button
 			type="button"
 			aria-expanded={open}
+			aria-label={label}
+			title={label}
 			onClick={onToggle}
 			className={`flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-xs tabular-nums transition-colors hover:bg-accent ${
 				open ? "text-foreground" : "text-muted-foreground hover:text-foreground"
 			}`}
 		>
 			<CalendarDaysIcon aria-hidden="true" className="size-3.5" />
-			<span data-testid="study-summary-pill">{state.status === "ready" ? studyDaysLabel(state.summary.streak) : "Study days"}</span>
+			{/* A narrow header (home.tsx) has no room for the words: the graph's buttons are next to it. */}
+			<span data-testid="study-summary-pill" className="hidden whitespace-nowrap @lg/home-header:inline">{label}</span>
+			{state.status === "ready" && <span data-testid="study-summary-number" className="@lg/home-header:hidden">{state.summary.streak}</span>}
 		</button>
 	);
 }

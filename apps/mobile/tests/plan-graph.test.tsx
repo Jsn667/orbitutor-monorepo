@@ -33,6 +33,9 @@ import {
 } from "@/lib/plan-graph";
 import { GLOW_REACH, GRAPH_PAD, LINE_H, type PlanTree } from "@/lib/shared";
 
+// The sheet is not in a navigator here: no focus event comes.
+jest.mock("expo-router", () => ({ router: { push: () => {} }, useFocusEffect: () => {} }));
+
 // The gesture tests read the config of the latest render.
 jest.mock("react-native-gesture-handler", () => {
 	const actual = jest.requireActual("react-native-gesture-handler");

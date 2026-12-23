@@ -26,7 +26,10 @@ jest.mock("expo-secure-store", () => ({
 	},
 }));
 const mockPush = jest.fn();
-jest.mock("expo-router", () => ({ router: { push: (to: unknown) => mockPush(to) } }));
+jest.mock("expo-router", () => ({
+	router: { push: (to: unknown) => mockPush(to) },
+	useFocusEffect: () => {},
+}));
 
 const DAY = 86_400_000;
 const tree = {
@@ -296,7 +299,7 @@ it.each<[string, Answer, string]>([
 	[
 		"the computer has no model access",
 		{ status: 503, body: { error: "x", code: "models_not_configured", missing: ["strong"] } },
-		"Your computer has no Strong model set. In OrbiTutor on the computer, open Settings, select a model, and then send your message again.",
+		"Your computer has no Strong model set. In OrbiTutor on the computer, open Settings, select a model, and then try again.",
 	],
 	[
 		"a step left the plan",
@@ -317,4 +320,13 @@ it("shows no Warm me up for a lesson that runs on this phone", async () => {
 	await open(lesson(3), { mode: "onPhone" });
 	expect(await screen.findByTestId("welcome-back")).toBeTruthy();
 	expect(screen.queryByTestId("welcome-back-warm-up")).toBeNull();
+});
+
+it("makes one practice for a second tap while the practice screen slides in", async () => {
+	await open(lesson(3));
+	await fireEvent.press(await screen.findByTestId("welcome-back-warm-up"));
+	await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1));
+	await fireEvent.press(screen.getByTestId("welcome-back-warm-up"));
+	await settled();
+	expect(posts).toHaveLength(1);
 });

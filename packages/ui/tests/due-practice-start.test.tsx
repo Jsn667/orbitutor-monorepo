@@ -13,7 +13,7 @@ import { DuePracticeControl } from "../src/components/due-practice.tsx";
 import { resetDuePractice } from "../src/components/due-practice-store.ts";
 import { InteractionLayersProvider } from "../src/components/interaction-layers.tsx";
 import { ServerEventsProvider } from "../src/components/server-events.tsx";
-import { TestRouter, testRouter } from "./helpers/test-router.tsx";
+import { SlowRouter, TestRouter, testRouter } from "./helpers/test-router.tsx";
 import { installModalDom } from "./helpers/modal-dom.ts";
 
 const dom = parseHTML("<html><body></body></html>");
@@ -72,6 +72,18 @@ async function mount() {
 	root = createRoot(host);
 	await act(async () => root!.render(<TestRouter router={router.router}><ServerEventsProvider connect={() => ({ close() {}, onOpen() {}, onEvent() {} })}><InteractionLayersProvider><DuePracticeControl /></InteractionLayersProvider></ServerEventsProvider></TestRouter>));
 	await settle();
+}
+/** The section in a router that shows the new page only after `end`. */
+async function mountSlow() {
+	let end!: () => void;
+	const page = new Promise<void>((resolve) => (end = resolve));
+	const pushes: string[] = [];
+	const host = document.createElement("div");
+	document.body.appendChild(host);
+	root = createRoot(host);
+	await act(async () => root!.render(<SlowRouter pushes={pushes} page={page}><ServerEventsProvider connect={() => ({ close() {}, onOpen() {}, onEvent() {} })}><InteractionLayersProvider><DuePracticeControl /></InteractionLayersProvider></ServerEventsProvider></SlowRouter>));
+	await settle();
+	return { pushes, end: async () => { await act(async () => end()); await settle(); } };
 }
 async function openStep() {
 	await act(async () => find("due-step")!.click());
@@ -153,4 +165,34 @@ it("does not open the practice after the learner left the home screen during a s
 	await settle();
 	assert.deepEqual(router.pushes, []);
 	assert.deepEqual(calls.filter((c) => c.method === "DELETE").map((c) => c.url), ["/api/chats/chat_late?mode=preserve-graph"]);
+});
+
+it("keeps the rows off until the practice page shows: a second click makes no second practice", async () => {
+	steps = [row, { ...row, lessonChatId: "chat_2", stepTitle: "Second" }];
+	const nav = await mountSlow();
+	const rows = () => [...document.querySelectorAll<HTMLElement>('[data-testid="due-step"]')];
+	await act(async () => rows()[0]!.click());
+	await settle();
+	assert.deepEqual(nav.pushes, ["/chat/chat_p1"]);
+	assert.deepEqual(rows().map((r) => r.hasAttribute("disabled")), [true, true]);
+	await act(async () => rows()[1]!.click());
+	await settle();
+	assert.equal(starts().length, 1);
+	// The navigation ended and the section is still here: the rows work again.
+	await nav.end();
+	assert.deepEqual(rows().map((r) => r.hasAttribute("disabled")), [false, false]);
+	await act(async () => rows()[1]!.click());
+	await settle();
+	assert.equal(starts().length, 2);
+});
+
+it("makes one practice for two clicks before the next render", async () => {
+	await mount();
+	await act(async () => {
+		find("due-step")!.click();
+		find("due-step")!.click();
+	});
+	await settle();
+	assert.equal(starts().length, 1);
+	assert.deepEqual(router.pushes, ["/chat/chat_p1"]);
 });

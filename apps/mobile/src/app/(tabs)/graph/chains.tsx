@@ -52,6 +52,7 @@ import { useGraphKnowledge } from "@/lib/knowledge-context";
 import { DEFAULT_CHAIN_SORT, type ChainSort } from "@/lib/shared";
 import { useConnection } from "@/lib/connection-context";
 import { isReady } from "@/lib/connection-monitor";
+import { usePull } from "@/lib/use-pull";
 
 /** The indent of one level in a card (an opened folder or source). */
 const INDENT = SPACE.lg;
@@ -337,18 +338,11 @@ export default function ChainsScreen() {
 	const { state } = useConnection();
 	const c = usePalette();
 	const data = useGraphKnowledge();
+	const pull = usePull(data.busy, data.refresh);
 	const view = graphTabView(data.knowledge, data.error, isReady(state));
 
 	return (
-		<Screen
-			refreshControl={
-				<RefreshControl
-					refreshing={data.busy && view.kind !== "note"}
-					onRefresh={data.refresh}
-					tintColor={c.muted}
-				/>
-			}
-		>
+		<Screen refreshControl={<RefreshControl {...pull} tintColor={c.muted} />}>
 			<Stack.Screen options={{ title: "Chains" }} />
 			<View style={styles.body} testID="chains-screen">
 				<ConnectionStatus />

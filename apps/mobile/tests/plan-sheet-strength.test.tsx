@@ -14,6 +14,9 @@ import type { PlanStep } from "@/lib/plan";
 import { clearLastKnownSteps } from "@/lib/practice-steps";
 import type { PlanTree } from "@/lib/shared";
 
+// The sheet is not in a navigator here: no focus event comes.
+jest.mock("expo-router", () => ({ router: { push: () => {} }, useFocusEffect: () => {} }));
+
 const tree: PlanTree = {
 	version: 1,
 	nodes: [
