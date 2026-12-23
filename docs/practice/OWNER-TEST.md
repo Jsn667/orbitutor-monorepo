@@ -10,13 +10,21 @@ Do all steps in this folder, with one app at a time (the desktop and the web app
 cd ~/Development/orbitutor-monorepo/.claude/worktrees/learning-owner-test
 ```
 
-| App                    | Command                                                               | Stop   |
-| ---------------------- | --------------------------------------------------------------------- | ------ |
-| Desktop                | `npm run dev -- desktop`                                              | Ctrl-C |
-| Web                    | Start Docker, then `npm run dev:web`                                  | Ctrl-C |
-| Phone in the Simulator | `npm run dev -- desktop mobile`, then open OrbiTutor in the Simulator | Ctrl-C |
+| App                    | Command                                                     | Stop   |
+| ---------------------- | ----------------------------------------------------------- | ------ |
+| Desktop                | `npm run dev -- desktop`                                    | Ctrl-C |
+| Web                    | Start Docker, then `npm run dev:web`                        | Ctrl-C |
+| Phone in the Simulator | `npm run dev -- desktop mobile`, then the phone steps below | Ctrl-C |
 
-These apps start empty and keep their data in this folder. They do not read or change your real courses. Real model calls cost money.
+The phone steps:
+
+1. Open the Simulator "iPhone 17" with iOS 26.5. It has the app. (Any other Simulator: run `npm run ios -w apps/mobile` once.)
+2. Open OrbiTutor in the Simulator. If it shows a list of servers, select the one on port 8081.
+3. This Simulator is paired with a test computer from our checks. In the phone settings, open "Where lessons run", and select "Forget this computer".
+4. In the desktop window, open Settings, and select "Phone Access…". Select "Turn on", then "Show QR code", then "Copy pairing text".
+5. Paste the text into the phone app, and select "Pair". Allow the phone on the desktop.
+
+The lessons, the settings and the keys of these apps are in this folder. The desktop window keeps its own data in `~/Library/Application Support/OrbiTutor-dev`. Your real courses in `OrbiTutor` do not change. Real model calls cost money.
 
 ## All three apps
 
