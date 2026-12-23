@@ -203,6 +203,8 @@ Rules that the code uses:
 - In a window of at most 700 px high, the card hides the summary and cuts each step title to one row. The smallest desktop window is 600 px high, and an open question needs the room. The full title is in the tooltip.
 - The card stays after a warm-up, because its links are still useful. A practice does not change the last message of the lesson. The card goes when the learner sends a message in the lesson or closes it.
 - **Open (final check, 2026-12-22):** with a large text size on the phone (accessibility-large), the card and the composer fill the screen. No lesson text shows until the learner closes the card. The title of the lesson also runs into the status bar. The card needs a limit on its height, or a short form for large text.
+- **Open (final check, 2026-12-22), older than L5:** the chat on the desktop and the web app shows raw error text when the server or the database is down: "Something went wrong: Failed to fetch" and `Something went wrong: {"error":"Service unavailable."}`. `main` has the same text (`packages/ui/src/components/chat.tsx`). It needs plain words and the next action.
+- **Open, small:** in the Windows app at 700 px or less with the sidebar open, the window buttons leave almost no room for the search box of the graph (10 px, measured in Chrome with the width of the window buttons). Nothing overlaps. The search works again when the sidebar is closed.
 - Each closed lesson leaves one small entry (the lesson id and a time) on the device, also after the lesson is deleted. No code removes it: the cost is a few bytes.
 
 Error states. Each has a test.

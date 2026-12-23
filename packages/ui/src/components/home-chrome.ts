@@ -18,7 +18,7 @@ import { useLayoutEffect, type RefObject } from "react";
 // Both limits include the worst case: a filter with a long folder name, and
 // the window buttons of the desktop app (left on macOS, right on Windows).
 /** Below this width, the words "study days" have no room. */
-export const SHORT_BELOW_PX = 840;
+export const SHORT_BELOW_PX = 900;
 /** Below this width, the right buttons have no room for their words. */
 export const ICONS_BELOW_PX = 660;
 /** The gap between the left and the right controls. */
