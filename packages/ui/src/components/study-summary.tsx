@@ -176,7 +176,7 @@ function Counts({ summary }: { summary: StudySummary }) {
 
 export function StudySummaryPanel({ state, onRetry }: { state: StudySummaryState; onRetry: () => void }) {
 	return (
-		<div data-testid="study-summary-panel" className="w-72 max-w-[calc(100vw-1.5rem)] rounded-xl border bg-card/95 p-3 text-xs shadow-lg backdrop-blur">
+		<div data-testid="study-summary-panel" className="max-h-[calc(100dvh-4rem)] w-72 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-xl border bg-card/95 p-3 text-xs shadow-lg backdrop-blur">
 			{state.status === "loading" && <p data-testid="study-loading" className="text-muted-foreground">Loading…</p>}
 			{state.status === "error" && (
 				<div className="flex items-center justify-between gap-2">
