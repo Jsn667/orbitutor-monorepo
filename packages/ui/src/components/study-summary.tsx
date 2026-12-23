@@ -16,8 +16,8 @@ import { usePopoverDismiss } from "#ui/components/popover-dismiss.ts";
 import { INTERACTION_LAYER_Z_BASE } from "#ui/components/host-dialog.tsx";
 
 /**
- * The study summary on the home screen (slice L6, docs/practice/PLAN.md
- * 4.9): a quiet pill in the header with the study days of the current run.
+ * The study summary on the home screen, in the web app on /chat/new (slice
+ * L6, docs/practice/PLAN.md 4.9): a quiet pill in the header with the study days of the current run.
  * Its panel shows the rest days, the month calendar in 4 shades and the
  * counts. Calm by design: no loss text, no badge, no notification.
  */

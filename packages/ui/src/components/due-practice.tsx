@@ -3,7 +3,8 @@
 /**
  * The due list of spaced practice on the desktop and in the web app (slice
  * L3, docs/practice/PLAN.md 4.6): the "Due practice" section on the home
- * screen (the web app has none: on /chat/new) and the count in the sidebar. A click on a step makes its practice
+ * screen and the count in the sidebar. The web app has no home screen: its
+ * section is on /chat/new. A click on a step makes its practice
  * and opens it; nothing is made before the click. With no due steps, neither
  * part shows.
  */
@@ -103,7 +104,7 @@ export function DuePracticeSection({
 	);
 }
 
-/** The home screen's section with its data and the practice start. */
+/** The section of the home screen (web app: /chat/new) with its data and the practice start. */
 export function DuePracticeControl() {
 	const due = useDuePractice();
 	const { busy, error, clearError, start, setup } = useStepPracticeStart();

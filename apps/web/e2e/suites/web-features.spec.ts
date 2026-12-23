@@ -2,10 +2,10 @@
  * Web-only features that need a real browser on the built app.
  */
 import type { ModelCatalogRefreshResponse } from "@orbitutor/core/contracts/models";
-import { BYOK_KEY_ID } from "../contracts.ts";
+import { BYOK_KEY_ID, COMPOSER } from "../contracts.ts";
 import { expect, test, USER_A } from "../fixtures.ts";
 import { browserSignIn } from "../lib/browser.ts";
-import { fakeByokKey } from "../lib/hosted-user.ts";
+import { connectFakeModel, fakeByokKey } from "../lib/hosted-user.ts";
 import { FAKE_CATALOG_ROWS } from "../stack/fake-model-catalog.ts";
 
 test.describe("uploads", () => {
@@ -17,6 +17,27 @@ test.describe("uploads", () => {
 		const policy = (await res.json()) as { maxBytes?: number; types?: unknown[] };
 		expect(policy.maxBytes).toBeGreaterThan(0);
 		expect(Array.isArray(policy.types) && policy.types.length > 0).toBe(true);
+	});
+});
+
+test.describe("the start page", () => {
+	// The web app has no home screen: /chat/new has its due list and study days.
+	test("a long due list and a long draft leave the message box on a low screen", async ({ stack, login, page }) => {
+		const client = await login(USER_A);
+		await connectFakeModel(client, stack.model.baseUrl, fakeByokKey("start-page"));
+		const steps = Array.from({ length: 12 }, (_, i) => ({ lessonChatId: "chat_e2e", lessonTitle: "Tides", stepId: `s${i}`, stepTitle: `Step ${i}`, level: "new", dueAt: new Date(Date.now() - 86_400_000).toISOString(), sessions: 0 }));
+		await page.route((url) => url.pathname === "/api/practice/due", (route) => route.fulfill({ json: { steps } }));
+		await page.setViewportSize({ width: 844, height: 390 });
+		await browserSignIn(page, stack.oidc, USER_A);
+		await page.goto("/chat/new?mode=practice");
+		await expect(page.getByTestId("study-summary")).toBeVisible();
+		await expect(page.getByTestId("due-step").first()).toBeVisible();
+		await page.locator(COMPOSER).fill("A long draft.\n".repeat(20));
+		await expect(page.getByTestId("composer")).toBeInViewport({ ratio: 1 });
+		await expect(page.getByTestId("stats-model")).toBeInViewport({ ratio: 1 });
+		// The list keeps clear of the header: a click on its title folds it.
+		await page.getByTestId("due-practice-toggle").click();
+		await expect(page.getByTestId("due-step")).toHaveCount(0);
 	});
 });
 

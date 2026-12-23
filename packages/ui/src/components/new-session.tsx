@@ -181,10 +181,11 @@ export function DraftShell({
 					{/* The pointer-events pattern (953b22b): the sticky wrapper is
 					    pointer-events-none so nothing here blocks the empty-state
 					    area; the blob and the stats row re-enable it themselves. */}
-					{/* With the due list, a low window has no room for all: the empty
-					    state gives way, so that the message box stays on the screen. */}
-					<div className={cn("pointer-events-none sticky bottom-0 mt-auto w-full", newSessionIsHome && "flex max-h-full flex-col")}>
-						<Conversation className="h-full min-w-0 flex-1" initial="instant">
+					{/* With the due list, a low window has no room for all: first the
+					    empty state gives way, then the list (it scrolls), so that the
+					    message box stays on the screen. 3rem: the floating header. */}
+					<div className={cn("pointer-events-none sticky bottom-0 mt-auto w-full", newSessionIsHome && "flex max-h-[calc(100%-3rem)] flex-col")}>
+						<Conversation className="h-full min-w-0 flex-1 shrink-[9999]" initial="instant">
 							<ConversationContent className="min-h-full gap-0 p-0">
 								<ConversationEmptyState
 									title={mode === "practice" ? "New practice session" : "New session"}
@@ -196,11 +197,11 @@ export function DraftShell({
 								/>
 							</ConversationContent>
 						</Conversation>
-						<div className="h-24 bg-gradient-to-t from-background via-background/85 to-transparent" />
-						<div className="shrink-0 bg-background pb-4">
-							<div className={DOCK}>
-								{/* Slice L3. The dock wrapper takes no clicks: the list turns them on. */}
-								{newSessionIsHome && <div className="pointer-events-auto"><DuePracticeControl /></div>}
+						<div className="h-24 shrink-[9999] bg-gradient-to-t from-background via-background/85 to-transparent" />
+						<div className={cn("bg-background pb-4", newSessionIsHome && "flex min-h-0 flex-col")}>
+							{/* Slice L3. The dock wrapper takes no clicks: the list turns them on. */}
+							{newSessionIsHome && <div className={cn(DOCK, "pointer-events-auto min-h-0 overflow-y-auto")}><DuePracticeControl /></div>}
+							<div className={cn(DOCK, "shrink-0")}>
 								<ComposerActions
 									picker={(picks.length > 0 || mode === "practice") && (
 										<NodePickerControl count={picks.length} onOpen={onOpenPicker} onClear={onClearPicks} />

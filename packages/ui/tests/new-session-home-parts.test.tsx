@@ -2,7 +2,7 @@
  * An app with no home screen (the fact `newSessionIsHome`, the web app) shows
  * the due list (slice L3) and the study days (slice L6) on /chat/new, and the
  * sidebar's "Due practice" row leads there. Without the fact (the desktop)
- * /chat/new shows and reads neither part.
+ * /chat/new shows neither part and does not read the study days.
  */
 import React, { act } from "react";
 (globalThis as Record<string, unknown>).React = React;
