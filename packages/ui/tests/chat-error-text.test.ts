@@ -25,3 +25,40 @@ describe("chatErrorText: the browser cannot reach the server", () => {
 		assert.equal(chatErrorText(undefined), "Something went wrong. Try again.");
 	});
 });
+
+describe("chatErrorText: the server refuses", () => {
+	const GENERAL = "Something went wrong. Try again.";
+
+	it("says that the server is not available", () => {
+		assert.equal(chatErrorText('{"error":"Service unavailable."}'), "The server is not available now. Wait a moment, and then try again.");
+	});
+
+	it("shows another text of the error field", () => {
+		assert.equal(chatErrorText('{"error":"A turn is already running"}'), "Something went wrong: A turn is already running");
+	});
+
+	it("hides any other JSON object or array", () => {
+		for (const body of ["{}", '{"message":"boom"}', '{"error":{"code":1}}', '{"error":""}', "[]", '[{"error":"x"}]']) {
+			assert.equal(chatErrorText(body), GENERAL, body);
+		}
+	});
+
+	it("hides an HTML page", () => {
+		for (const page of [
+			"<!DOCTYPE html><html><body>502 Bad Gateway</body></html>",
+			"\n  <!doctype html>\n<title>Error</title>",
+			'<html lang="en"><body>Error</body></html>',
+			"<!-- proxy --><html></html>",
+			"<head><title>504</title></head>",
+			"<body>504</body>",
+		]) {
+			assert.equal(chatErrorText(page), GENERAL, page);
+		}
+	});
+
+	it("keeps a plain text that only looks like markup or JSON", () => {
+		for (const text of ["<tool> is not known", "{not json", "503", "null"]) {
+			assert.equal(chatErrorText(text), `Something went wrong: ${text}`);
+		}
+	});
+});

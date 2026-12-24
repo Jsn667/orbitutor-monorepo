@@ -53,3 +53,8 @@ test("the banner tells the learner that the server is out of reach", async () =>
 	const text = await bannerAfterFailedSend(() => { throw new TypeError("Failed to fetch"); });
 	assert.equal(text, "The app could not reach the server. Check your connection, and then try again.");
 });
+
+test("the banner does not show the body of the server's refusal", async () => {
+	const text = await bannerAfterFailedSend(() => Response.json({ error: "Service unavailable." }, { status: 503 }));
+	assert.equal(text, "The server is not available now. Wait a moment, and then try again.");
+});
