@@ -107,6 +107,55 @@ describe("chatErrorText: the provider refuses", () => {
 		assert.equal(chatErrorText("400 status code (no body)"), "Something went wrong: 400 status code (no body)");
 	});
 
+	it("names the key or the model only when the provider does", () => {
+		const flagged = "Your chosen model requires moderation and your input was flagged";
+		const tools = "No endpoints found that support tool use";
+		const region = "Country, region, or territory not supported";
+		assert.equal(chatErrorText(`403: ${JSON.stringify({ code: 403, message: flagged })}`), `Something went wrong: ${flagged}`);
+		assert.equal(chatErrorText(`404: ${JSON.stringify({ code: 404, message: tools })}`), `Something went wrong: ${tools}`);
+		assert.equal(chatErrorText(`403 ${JSON.stringify({ error: { message: region } })}`), `Something went wrong: ${region}`);
+		assert.equal(chatErrorText('403 {"error":{"message":"Your API key does not have permission."}}'), KEY);
+		assert.equal(chatErrorText("404 status code (no body)"), MODEL);
+		assert.equal(chatErrorText("401 status code (no body)"), KEY);
+	});
+
+	it("shows no part of a key", () => {
+		assert.equal(chatErrorText("Incorrect API key provided: sk-abcd1234"), KEY);
+		assert.equal(chatErrorText('400 {"error":{"message":"Invalid token: sk-abcd1234."}}'), "Something went wrong: Invalid token: (key hidden).");
+		for (const key of ["sk-proj-a_b-c1234", "sk-ab**********yz", "gsk_abcd1234", "xai-abcd1234", "AIzaSyAbcd-1234"]) {
+			for (const message of [`Bad value ${key} here`, JSON.stringify({ error: `Bad value ${key} here` })]) {
+				assert.equal(chatErrorText(message), "Something went wrong: Bad value (key hidden) here");
+			}
+		}
+		assert.equal(chatErrorText("The task-list-items failed"), "Something went wrong: The task-list-items failed");
+	});
+
+	it("hides a web page after a status or inside a message", () => {
+		const page = "<html><body>413 Request Entity Too Large</body></html>";
+		for (const message of [`413 ${page}`, `413: ${page}`, `OpenAI API error (413): 413 ${page}`, google(413, page, "Request Entity Too Large")]) {
+			assert.equal(chatErrorText(message), "Something went wrong. Try again.", message);
+		}
+	});
+
+	it("reads an error inside a Google reply", () => {
+		assert.equal(chatErrorText(`got status: UNAVAILABLE. ${google(503, "The model is busy.", "UNAVAILABLE")}`), DOWN);
+	});
+
+	it("reads a text in `error` or `detail` after a status", () => {
+		assert.equal(chatErrorText('400 {"error":"The image is too large."}'), "Something went wrong: The image is too large.");
+		assert.equal(chatErrorText('422: {"detail":"The image is too large."}'), "Something went wrong: The image is too large.");
+	});
+
+	it("keeps a message that starts with a name in brackets", () => {
+		assert.equal(chatErrorText(google(400, "[Safety] The input was blocked.", "INVALID_ARGUMENT")), "Something went wrong: [Safety] The input was blocked.");
+	});
+
+	it("does not take other words and numbers for a cause", () => {
+		for (const text of ["Cannot generate limited output", "512 tokens is the maximum", "200 {}"]) {
+			assert.equal(chatErrorText(text), `Something went wrong: ${text}`);
+		}
+	});
+
 	it("is fast on a long text", () => {
 		const start = performance.now();
 		for (const part of ["a ", "<!---->", " error (", "[", '{"error":']) chatErrorText(part.repeat(200_000));
