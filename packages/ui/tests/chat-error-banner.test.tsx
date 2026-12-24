@@ -42,7 +42,9 @@ async function bannerAfterFailedSend(answer: () => Response): Promise<string> {
 		assert.ok(!!retry, "the failed turn must offer Retry");
 		await fixture.click(retry!);
 		await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
-		return fixture.document.querySelector('[data-testid="chat-error-text"]')?.textContent ?? "";
+		const banner = fixture.document.querySelector('[data-testid="chat-error-text"]');
+		assert.equal(banner?.getAttribute("role"), "alert", "a screen reader must announce the text");
+		return banner?.textContent ?? "";
 	} finally {
 		await fixture?.close();
 		if (savedObserver) Object.defineProperty(globalThis, "ResizeObserver", savedObserver); else Reflect.deleteProperty(globalThis, "ResizeObserver");

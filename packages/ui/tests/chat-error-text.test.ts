@@ -62,3 +62,54 @@ describe("chatErrorText: the server refuses", () => {
 		}
 	});
 });
+
+describe("chatErrorText: the provider refuses", () => {
+	const KEY = "The provider refused your API key. Check it in Settings, Providers.";
+	const LIMIT = "You reached the usage limit of your provider. Check your account there, or try again later.";
+	const MODEL = "This model is not available anymore. Open Settings and choose another model.";
+	const DOWN = "The provider is not available now. Try again later.";
+	const google = (code: number, message: string, status: string) => JSON.stringify({ error: { code, message, status } });
+
+	// The formats of pi-ai: the body alone (Google), "<status> <body>" (Anthropic),
+	// "<status>: <body>" (OpenAI-compatible) and "<name> API error (<status>): <text>".
+	for (const [name, message, expected] of [
+		["Google, a key that is not valid", google(400, "API key not valid. Please pass a valid API key.", "INVALID_ARGUMENT"), KEY],
+		["Google, a body inside the message", google(400, google(400, "API key not valid.", "INVALID_ARGUMENT"), "Bad Request"), KEY],
+		["Google, the quota", google(429, "Resource has been exhausted.", "RESOURCE_EXHAUSTED"), LIMIT],
+		["Google, overloaded", google(503, "The model is overloaded.", "UNAVAILABLE"), DOWN],
+		["Anthropic, the key", '401 {"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"},"request_id":"req_1"}', KEY],
+		["Anthropic, no credit", '400 {"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low."}}', LIMIT],
+		["Anthropic, the model", '404 {"type":"error","error":{"type":"not_found_error","message":"model: claude-0"}}', MODEL],
+		["Anthropic, overloaded", '529 {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}', DOWN],
+		["OpenAI-compatible, the key", '401: {"code":"invalid_api_key","message":"Incorrect API key provided: sk-abcd"}', KEY],
+		["OpenAI, plain text", "OpenAI API error (401): 401 Incorrect API key provided: sk-abcd", KEY],
+		["OpenAI, the limit", "OpenAI API error (429): 429 Too many requests", LIMIT],
+		["Mistral, down", "Mistral API error (502): Bad gateway", DOWN],
+	]) {
+		it(name, () => assert.equal(chatErrorText(message), expected));
+	}
+
+	it("shows only the provider's message for any other error", () => {
+		const text = "This model's maximum context length is 512 tokens.";
+		const expected = `Something went wrong: ${text}`;
+		assert.equal(chatErrorText(google(400, text, "INVALID_ARGUMENT")), expected);
+		assert.equal(chatErrorText(`400: ${JSON.stringify({ code: 400, message: text })}`), expected);
+		assert.equal(chatErrorText(`400 ${JSON.stringify({ error: { message: text }, request_id: "req_1" })}`), expected);
+	});
+
+	it("hides a body that has no message or that is cut", () => {
+		for (const message of ['400 {"type":"error"}', '400: {"message":"', "Mistral API error (422): []"]) {
+			assert.equal(chatErrorText(message), "Something went wrong. Try again.", message);
+		}
+	});
+
+	it("keeps a plain text that names no known cause", () => {
+		assert.equal(chatErrorText("400 status code (no body)"), "Something went wrong: 400 status code (no body)");
+	});
+
+	it("is fast on a long text", () => {
+		const start = performance.now();
+		for (const part of ["a ", "<!---->", " error (", "[", '{"error":']) chatErrorText(part.repeat(200_000));
+		assert.ok(performance.now() - start < 2000);
+	});
+});
