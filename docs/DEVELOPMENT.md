@@ -151,6 +151,7 @@ sh scripts/heavy.sh npx turbo run test --filter=@orbitutor/ui
 ```
 
 - **The wait for the lock can be long.** Start the command in the background, and continue with other work.
+- **No servers.** A server that the command leaves on keeps the lock. For an Xcode build of the phone, use `npx expo run:ios --no-bundler`, and start Metro without `heavy.sh`.
 - **The phone in the Simulator.** Use one test Simulator for all checks of a task, and leave it on between them. Turn it off at the end of the task. A change of JavaScript or TypeScript needs no new Xcode build: start Metro in your worktree and open the installed development build. Build again only when native code changes: a native package, `app.json`, `app.config.ts`, a config plugin or `apps/mobile/modules/`. Start Metro again after a change in `packages/server` or `apps/mobile/src/solo`, because Metro builds the lesson engine when it starts. A build that you reuse can show an old commit in its performance panel, so make a new build before you measure performance.
 
 ## Problems and fixes

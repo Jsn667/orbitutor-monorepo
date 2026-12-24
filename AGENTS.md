@@ -32,7 +32,7 @@ Read the `AGENTS.md` of the workspace you change; its rules apply there (the des
 - **Agents.** Use the project agents in `.claude/agents/`: `reviewer` and `security-auditor` read only (their Bash goes through the read-only hook); `validator` runs the real apps. The read-only hook is a second guard, not the main one. For a branch that you do not trust, run Claude Code with the sandbox on (`/sandbox`) or in a container.
 - **Speed of the checks.** Commands and reasons: `docs/DEVELOPMENT.md`, "Fast checks".
   - While you build, run only the test files of your change.
-  - Before each push, run these checks once for each changed workspace: typecheck, lint and the full suite. Run `npm run quality:limits` too. `packages/core` has no suite of its own: run the suite of the workspace that holds its tests (most are in `packages/server`).
+  - Before each push, run these checks once for each changed workspace: typecheck, lint and the full suite. Run `npm run quality:limits` too. `packages/core` has no suite of its own: find the tests that import the changed file with `git grep`, and run the suite of each workspace that holds them.
   - CI on the pull request runs the workspaces that depend on the change. A push without a pull request gets no CI. Do not merge before the `CI passed` job is green.
   - Start a full suite, a mutation run or a build through `sh scripts/heavy.sh <command>`, in the background. Continue with other work, and use the result when the command reports.
   - Commit before you start one of these commands. During a mutation run, do not edit, commit or test in that worktree, because Stryker changes the source files in place. During a full suite or a build, do not edit the files that it uses.
