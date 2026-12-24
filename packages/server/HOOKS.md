@@ -115,6 +115,7 @@ The shared React layer reads no mode. The app passes **facts** (data) and
 |---|---|---|---|
 | `facts.sidebarDrawer` | `boolean` | off | `SidebarProvider`: below `DRAWER_BELOW` (768 px) the sidebar is an overlay drawer |
 | `facts.barePaths` | `readonly string[]` | none | `AppShell`: these pathnames render without sidebar, plugin widgets and shortcuts |
+| `facts.newSessionIsHome` | `boolean` | off | the app has no home screen: `/chat/new` (`DraftShell`) shows the due list and the study days, and the sidebar's "Due practice" row opens it |
 | `slots.AccountMenu` | `ComponentType` | none | the sidebar footer, below Settings |
 | `slots.SubscriptionProviders` | `ComponentType<{ children }>` | none | `SettingsDialogProvider` wraps its tree in it when a subscription sign-in can run (`subscriptionsAvailable`) |
 | `slots.ChatGPTConnection` | `ComponentType<{ setup?; labelClassName? }>` | none | the Subscriptions group (Providers, setup) when `chatgptSubscription` is on |

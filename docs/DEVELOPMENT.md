@@ -63,9 +63,9 @@ Stop only the process you started: send it SIGINT (as Ctrl+C does), or kill its 
 
 ## 6. The web app
 
-The web app is its own workspace, `apps/web` (package `@orbitutor/web`): a multi-user Next.js server with sign-in through OAuth, each user's data in Postgres, files in object storage and keys encrypted per user. It shares the app layer with the desktop (`packages/server`, `packages/ui`) and never imports `apps/desktop`. The design is in `docs/web-app/PLAN.md` (layout: `docs/web-app/RESTRUCTURE.md`); deploying is `docs/web-app/DEPLOY.md`; its rules are in `apps/web/AGENTS.md`. Locally it needs **no Docker**: Postgres comes from Homebrew and runs as a throwaway cluster, and a mock sign-in provider stands in for Google.
+The web app is its own workspace, `apps/web` (package `@orbitutor/web`): a multi-user Next.js server with sign-in through OAuth, each user's data in Postgres, files in object storage and keys encrypted per user. It shares the app layer with the desktop (`packages/server`, `packages/ui`) and never imports `apps/desktop`. The design is in `docs/web-app/PLAN.md` (layout: `docs/web-app/RESTRUCTURE.md`); deploying is `docs/web-app/DEPLOY.md`; its rules are in `apps/web/AGENTS.md`. Locally it needs no Docker: Postgres comes from Homebrew and runs as a throwaway cluster. On a Mac with no Homebrew Postgres (Homebrew has none for Intel), start Docker, and `npm run dev:web` uses its Postgres. A mock sign-in provider stands in for Google.
 
-Needs Node 26 and Postgres 18 binaries (`brew install postgresql@18`; Nix users get Node from the dev shell). Check: `node -v` is v26 or later and `ls /opt/homebrew/opt/postgresql@18/bin/initdb` exists.
+Needs Node 26 and Postgres 18 binaries or Docker (`brew install postgresql@18`; Nix users get Node from the dev shell). Check: `node -v` is v26 or later and `ls /opt/homebrew/opt/postgresql@18/bin/initdb` exists.
 
 ### Quickest check: the smoke run
 

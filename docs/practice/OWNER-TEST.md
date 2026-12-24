@@ -1,0 +1,62 @@
+# Test list for the owner: `feat/learning`
+
+Do these checks before you merge `feat/learning` into `main`. The automatic checks and the checks in the real apps are done. This list is for what only you can judge: does it feel right with real lessons?
+
+## Start
+
+Do all steps in this folder, with one app at a time (the desktop and the web app use the same port):
+
+```bash
+cd ~/Development/orbitutor-monorepo/.claude/worktrees/learning-owner-test
+```
+
+| App                    | Command                                                     | Stop   |
+| ---------------------- | ----------------------------------------------------------- | ------ |
+| Desktop                | `npm run dev -- desktop`                                    | Ctrl-C |
+| Web                    | Start Docker, then `npm run dev:web`                        | Ctrl-C |
+| Phone in the Simulator | `npm run dev -- desktop mobile`, then the phone steps below | Ctrl-C |
+
+The phone steps:
+
+1. Open the Simulator "iPhone 17" with iOS 26.5. It has the app. (Any other Simulator: run `npm run ios -w apps/mobile` once.)
+2. Open OrbiTutor in the Simulator. If it shows a list of servers, select the one on port 8081.
+3. This Simulator is paired with a test computer from our checks. In the phone settings, open "Where lessons run", and select "Forget this computer".
+4. In the desktop window, open Settings, and select "Phone Access…". Select "Turn on", then "Show QR code", then "Copy pairing text".
+5. Paste the text into the phone app, and select "Pair". Allow the phone on the desktop.
+
+The lessons, the settings and the keys of these apps are in this folder. The desktop window keeps its own data in `~/Library/Application Support/OrbiTutor-dev`. Your real courses in `OrbiTutor` do not change. Real model calls cost money.
+
+## All three apps
+
+1. **Lesson and rings.** Start a lesson and answer until one plan step is complete. Open the plan. The step has a ring and the text "New".
+2. **Step card.** Click the step. The card shows the summary and "Practice this step".
+3. **Show in chat.** Click it on the card. The chat goes to the place where the step was taught.
+4. **Practice.** Start the practice and solve the problem. Open the plan again. The ring and the due date changed.
+5. **Double click.** Click a practice button two times, fast. Only one practice starts.
+6. **Study days.** Look at the number, and open the calendar. Do the colors and the texts feel calm?
+
+## After one day or more
+
+7. **Due list.** The desktop shows it on the home screen, the web app on the new chat screen, and the phone in the Practice tab. Click a step. After the practice, it leaves the list.
+8. **Welcome back.** Open a lesson that you left 3 days ago or more. The card says where you were, and "Warm me up" starts a short practice.
+
+## One app only
+
+- **Desktop:** make the window narrow. The buttons at the top stay apart.
+- **Desktop and web:** Settings, "Run setup again".
+- **Web:** click "Due practice" in the sidebar while a lesson is open.
+- **Phone:** open a large plan. Is the text large enough when the plan fits the screen? Zoom with a double tap and with two fingers.
+- **Phone:** pull a list down. The spinner shows only then.
+
+## Not checked by the automatic checks
+
+- The packaged desktop app (`OrbiTutor.app`) and a real iPhone. All checks used the development versions and the Simulator.
+- The change of the day at midnight, and other time zones.
+- "Practice whole topic" to its end with a real model.
+- Dictation, and lessons from before this version with real data.
+
+## Known, for later
+
+- With very large text on the phone, the welcome card fills the screen (issue L5).
+- The Tab key does not reach the due list or the study days (issue L3).
+- When the server is down, the chat shows raw text such as "Failed to fetch".

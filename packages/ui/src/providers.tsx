@@ -15,6 +15,10 @@ export interface AppFacts {
 	/** Pathnames the app shell renders bare: no sidebar, plugin widgets or
 	 *  shortcuts, which all read signed-in data (for example a sign-in page). */
 	barePaths?: readonly string[];
+	/** The app has no home screen: it opens in /chat/new. That page then shows
+	 *  the home screen's due practice and study days, and the sidebar's "Due
+	 *  practice" row leads there. */
+	newSessionIsHome?: boolean;
 }
 
 /** App-supplied components the shared UI renders in fixed places. */

@@ -10,6 +10,10 @@ import { useFieldCycle } from "#ui/components/field-cycle.ts";
 import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
 import { SidebarToggle } from "#ui/components/sidebar.tsx";
+import { DuePracticeControl } from "#ui/components/due-practice.tsx";
+import { StudySummaryControl } from "#ui/components/study-summary.tsx";
+import { useAppFacts } from "#ui/providers.tsx";
+import { cn } from "#ui/lib/utils.ts";
 import { SetupDialog } from "#ui/components/setup-dialog.tsx";
 import { useModelSetup, selectedModelUnavailable, openModelPicker, ZeroKeysPill } from "#ui/components/setup-cta.tsx";
 import { StatsBar } from "#ui/components/stats-bar.tsx";
@@ -113,6 +117,9 @@ export function DraftShell({
 }) {
 	const controller = useOptionalInteractionLayers();
 	const pathname = usePathname();
+	// The web app has no home screen: its start page has home's two controls,
+	// in both modes (as on home).
+	const { newSessionIsHome } = useAppFacts();
 	const bodyRef = useRef<HTMLDivElement>(null);
 	const surfaceTarget = usePageSurfaceBoundary({ active: pathname === "/chat/new", viewKey: "/chat/new", bodyRef });
 	const chromeStyle = useSurfaceChromeStyle(surfaceTarget);
@@ -174,8 +181,11 @@ export function DraftShell({
 					{/* The pointer-events pattern (953b22b): the sticky wrapper is
 					    pointer-events-none so nothing here blocks the empty-state
 					    area; the blob and the stats row re-enable it themselves. */}
-					<div className="pointer-events-none sticky bottom-0 mt-auto w-full">
-						<Conversation className="h-full min-w-0 flex-1" initial="instant">
+					{/* With the due list, a low window has no room for all: first the
+					    empty state gives way, then the list (it scrolls), so that the
+					    message box stays on the screen. 3rem: the floating header. */}
+					<div className={cn("pointer-events-none sticky bottom-0 mt-auto w-full", newSessionIsHome && "flex max-h-[calc(100%-3rem)] flex-col")}>
+						<Conversation className="h-full min-w-0 flex-1 shrink-[9999]" initial="instant">
 							<ConversationContent className="min-h-full gap-0 p-0">
 								<ConversationEmptyState
 									title={mode === "practice" ? "New practice session" : "New session"}
@@ -187,9 +197,11 @@ export function DraftShell({
 								/>
 							</ConversationContent>
 						</Conversation>
-						<div className="h-24 bg-gradient-to-t from-background via-background/85 to-transparent" />
-						<div className="bg-background pb-4">
-							<div className={DOCK}>
+						<div className="h-24 shrink-[9999] bg-gradient-to-t from-background via-background/85 to-transparent" />
+						<div className={cn("bg-background pb-4", newSessionIsHome && "flex min-h-0 flex-col")}>
+							{/* Slice L3. The dock wrapper takes no clicks: the list turns them on. */}
+							{newSessionIsHome && <div className={cn(DOCK, "pointer-events-auto min-h-0 overflow-y-auto")}><DuePracticeControl /></div>}
+							<div className={cn(DOCK, "shrink-0")}>
 								<ComposerActions
 									picker={(picks.length > 0 || mode === "practice") && (
 										<NodePickerControl count={picks.length} onOpen={onOpenPicker} onClear={onClearPicks} />
@@ -231,9 +243,13 @@ export function DraftShell({
 			    toggle itself (home's pattern), painted AFTER the overlay's
 			    column so nothing of it blocks the canvas area. */}
 			<header style={chromeStyle} className="pointer-events-none absolute inset-x-0 top-0 flex items-center gap-2 px-3 py-2">
-				<div className="pointer-events-auto">
+				{/* `contents` as on home: with the sidebar open, the toggle's own
+				    margin takes its gap away, so the next control is at the edge. */}
+				<div className="pointer-events-auto contents">
 					<SidebarToggle />
 				</div>
+				{/* Slice L6. No other control is in this row, so it needs no short form. */}
+				{newSessionIsHome && <StudySummaryControl />}
 			</header>
 		</div>
 	);

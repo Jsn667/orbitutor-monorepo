@@ -113,7 +113,7 @@ Error states (PLAN.md section 6). Each has a test.
 ### L3. Due list
 
 1. Route `GET /api/practice/due` (gateway allow list, `security-auditor`).
-2. Desktop and web: a "Due practice" section on the home screen and a count in the sidebar. Phone: a "Due" section at the top of the Practice tab.
+2. Desktop and web: a "Due practice" section on the home screen (web: on `/chat/new`, because the web app has no home screen) and a count in the sidebar. Phone: a "Due" section at the top of the Practice tab.
 3. A click opens the practice for that step (made when opened, no model call before).
 
 Done when: a step that is due today shows in all three apps, and it leaves the list after the practice.
@@ -125,6 +125,7 @@ Rules of this slice:
 - Events that come in 250 ms make one read. The phone also reads the list when the app comes back to the foreground.
 - The list moves to the new day at midnight (desktop, web) or at the next read (phone).
 - When the learner leaves the home screen or the Practice tab during a slow start, the practice does not open (the same rule as the step card of L2). The desktop and the web app delete it. The phone keeps it in the session list, because the gateway has no delete.
+- The web app (fact `newSessionIsHome`): the section is above the message box of `/chat/new`, in the teaching draft and in the practice draft. The sidebar row opens that page. When the learner is there already, the row unfolds the section and keeps the draft. On phone widths it also closes the sidebar.
 - With no due steps, the home section, the sidebar count and the phone section do not show.
 - The phone keeps the last known list in memory, for one pairing (the same rule as the rings of L1).
 
@@ -142,7 +143,10 @@ Error states (each has a test):
 | Body not valid | The phone asks for an update of the computer; the desktop and the web app show the read error. |
 | No model access when opened | The setup dialog (desktop, web) or the setup message (phone); no session is made. |
 
-State (2026-12-22): built on `feat/l3-due-list`, on top of L2. Tester, security audit (no findings at `265b6408`, and none for the later changes up to `10788195`) and review done; the review findings are fixed. L4, L5 and PR #48 are merged into this branch. The real desktop server (Chrome) is checked. The check found that the sidebar count stopped after the learner left the home screen: fixed, with a test and a second check. The iPhone 17 Simulator is checked: the list and its order, a practice from a row, the step that leaves the list, the practice of 5 steps, the warm-up, the return from the background, the state with no connection, and a phone that forgot its computer. Not checked: the Electron window and the web app.
+State (2026-12-22): built on `feat/l3-due-list`, on top of L2. Tester, security audit (no findings at `265b6408`, and none for the later changes up to `10788195`) and review done; the review findings are fixed. L4, L5 and PR #48 are merged into this branch. The real desktop server (Chrome) is checked. The check found that the sidebar count stopped after the learner left the home screen: fixed, with a test and a second check. The iPhone 17 Simulator is checked: the list and its order, a practice from a row, the step that leaves the list, the practice of 5 steps, the warm-up, the return from the background, the state with no connection, and a phone that forgot its computer. Not checked: the Electron window.
+
+Web app (2026-12-22, branch `feat/web-due-and-streak`): the final check found that no page of the web app showed the list, because the web app has no home screen. The list is now on `/chat/new`. Checked in the real web app (production build, Postgres, two users): two quick clicks on a row, the sidebar row from a lesson, from `/settings` and from `/chat/new`, the sidebar of phone widths, user B sees nothing of user A, no model access, the database stopped, and the first message. In a low window the empty state gives way first, then the list, so that the message box stays on the screen.
+- **Open:** the Tab key does not reach the rows of the list or the study days. The app's own Tab rule keeps the focus in the message box, also on the desktop's home screen. A learner who uses only the keyboard cannot start a due practice.
 
 Mutation run (`practice-due.ts`, and the parser lines 57 to 92 of `practice-steps.ts`): 174 of 179 mutants killed (97.21 %). After the run, a new test kills one more (`lessonOf` without the kind). The last 4 cannot change a result:
 
@@ -235,10 +239,10 @@ Mutation run (2026-12-22, `welcome-back.ts` and `practice-source.ts`): 402 of 41
 
 1. `packages/core`: study days in a time zone, the run with 2 rest days each week, the month calendar and the counts. Mutation tested.
 2. Route `GET /api/study/summary?tz=` (gateway allow list, `security-auditor`).
-3. Desktop and web: on the home screen. Phone: at the top of the Practice tab.
+3. Desktop: on the home screen. Web: in the header of `/chat/new` (the web app has no home screen). Phone: at the top of the Practice tab.
 4. No notifications and no loss text.
 
-State: done. PR #37 is merged into `feat/learning`. "Steps complete" reads the review ledger of slice L1 through its store and the core replay (`replayLedger`). It counts the first completion of each step of the lessons that still exist. A completion is no study day. The summary runs the L1 one-time backfill first, so old lessons count. Solo mode on the phone has no ledger, so it shows no "Steps complete" row.
+State: done. PR #37 is merged into `feat/learning`. "Steps complete" reads the review ledger of slice L1 through its store and the core replay (`replayLedger`). It counts the first completion of each step of the lessons that still exist. A completion is no study day. The summary runs the L1 one-time backfill first, so old lessons count. Solo mode on the phone has no ledger, so it shows no "Steps complete" row. The web app has no home screen, so it showed no study days until 2026-12-22 (branch `feat/web-due-and-streak`). They are now in the header of `/chat/new`, and checked in the real web app.
 
 Cost: the server keeps the activities of each chat in a per-user cache (`registryState`) with the chat's `updatedAt` and message count. It reads a full chat again only when the chat changed. One summary does one Intl call for each 15-minute block (`localDayMemo`), not for each activity. Measured CPU time for 200 chats with 40,000 messages: about 670 ms before, about 110 to 165 ms after (`listChats` alone: 65 to 90 ms). The desktop and the web app read again on focus at most once a minute while the panel is closed. The phone reads again on pull to refresh. "Steps complete" adds the cost of the L1 steps route to each summary: two full ledger reads (the backfill check and the replay), one parse, one sort and one FSRS replay. This is some milliseconds for a few thousand ledger lines.
 

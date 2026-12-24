@@ -16,8 +16,8 @@ import { usePopoverDismiss } from "#ui/components/popover-dismiss.ts";
 import { INTERACTION_LAYER_Z_BASE } from "#ui/components/host-dialog.tsx";
 
 /**
- * The study summary on the home screen (slice L6, docs/practice/PLAN.md
- * 4.9): a quiet pill in the header with the study days of the current run.
+ * The study summary on the home screen, in the web app on /chat/new (slice
+ * L6, docs/practice/PLAN.md 4.9): a quiet pill in the header with the study days of the current run.
  * Its panel shows the rest days, the month calendar in 4 shades and the
  * counts. Calm by design: no loss text, no badge, no notification.
  */
@@ -176,7 +176,7 @@ function Counts({ summary }: { summary: StudySummary }) {
 
 export function StudySummaryPanel({ state, onRetry }: { state: StudySummaryState; onRetry: () => void }) {
 	return (
-		<div data-testid="study-summary-panel" className="w-72 max-w-[calc(100vw-1.5rem)] rounded-xl border bg-card/95 p-3 text-xs shadow-lg backdrop-blur">
+		<div data-testid="study-summary-panel" className="max-h-[calc(100dvh-4rem)] w-72 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-xl border bg-card/95 p-3 text-xs shadow-lg backdrop-blur">
 			{state.status === "loading" && <p data-testid="study-loading" className="text-muted-foreground">Loading…</p>}
 			{state.status === "error" && (
 				<div className="flex items-center justify-between gap-2">
