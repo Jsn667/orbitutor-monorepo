@@ -10,12 +10,12 @@ import { SubmittedImages } from "./submitted-images";
 import { usePageSurfaceBoundary, SurfaceRegion } from "./plugin-surfaces";
 import { findSurfaceBoundary } from "./plugin-surface-targets";
 import { scheduleOpeningSubmission } from "./plugin-submission-opening";
-import { activeProblemOccurrenceOf, buildAnswer, toClientQuestion, type PluginSubmission, type PluginSubmissionTarget, type QuestionData } from "@orbitutor/core";
-import { validatePluginBuiltinSubmissionAnswer } from "@orbitutor/core";
+import { activeProblemOccurrenceOf, buildAnswer, toClientQuestion, type PluginSubmission, type PluginSubmissionTarget, type QuestionData, validatePluginBuiltinSubmissionAnswer } from "@orbitutor/core";
 import { visibleQueuedSteers } from "@orbitutor/core/session-core";
 import { SetupDialog } from "#ui/components/setup-dialog.tsx";
 import { Hint } from "#ui/components/ui/hint.tsx";
 import { cn } from "#ui/lib/utils.ts";
+import { chatErrorText } from "#ui/lib/chat-error-text.ts";
 import { useModelSetup, selectedModelUnavailable, openModelPicker, ZeroKeysPill } from "#ui/components/setup-cta.tsx";
 import { useStickToBottomContext, type StickToBottomContext } from "use-stick-to-bottom";
 import {
@@ -2024,7 +2024,7 @@ export function Chat({
 							{openingError && <p role="alert" className="text-sm text-destructive">{OPENING_PROMPT_FAILURE}</p>}
 							{error && (
 								<div className="flex items-center justify-between gap-3 rounded-lg border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm">
-									<span>Something went wrong: {error.message}</span>
+									<span data-testid="chat-error-text">{chatErrorText(error.message)}</span>
 									{retryable && (
 										<Button variant="outline" size="xs" data-testid="retry-failed-turn" onClick={retryFailedTurn}>
 											Retry
