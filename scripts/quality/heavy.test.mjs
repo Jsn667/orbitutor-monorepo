@@ -47,7 +47,8 @@ test("the exit code and the arguments of the command pass through", async () => 
 });
 
 test("a heavy command inside a heavy command does not wait for itself", { timeout: 10_000 }, async () => {
-	assert.equal(await heavy("c", "sh", SCRIPT, "true"), 0);
+	// The shell in the middle keeps the lock, as npm and turbo do.
+	assert.equal(await heavy("c", "sh", "-c", 'sh "$1" true; exit $?', "x", SCRIPT), 0);
 });
 
 test("no command gives the usage and exit code 2", async () => {

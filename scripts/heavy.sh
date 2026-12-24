@@ -4,7 +4,8 @@
 # worktree shares one lock, so a second heavy command waits for the first.
 #
 # The command replaces this script and holds the lock itself. Thus a signal to
-# the script's process id reaches the command, and the lock opens when it ends.
+# the script's process id reaches the command. The lock opens when the command
+# ends, with each child that inherited the lock. Do not start a server with it.
 #
 # Usage: sh scripts/heavy.sh <command> [arguments]
 # ORBITUTOR_HEAVY_LOCK=<file> uses another lock file.
@@ -14,7 +15,8 @@ set -eu
 [ -z "${ORBITUTOR_HEAVY:-}" ] || exec "$@"
 export ORBITUTOR_HEAVY=1
 lock="${ORBITUTOR_HEAVY_LOCK:-$HOME/.cache/orbitutor-heavy.lock}"
-if ! { mkdir -p "$(dirname "$lock")" && : >>"$lock"; } 2>/dev/null; then
+# The subshell is necessary: in dash, a failed redirect of `:` ends the script.
+if ! { mkdir -p "$(dirname "$lock")" && (: >>"$lock"); } 2>/dev/null; then
 	echo "[heavy] cannot open the lock file $lock. Set ORBITUTOR_HEAVY_LOCK to a file that you can write." >&2
 	exit 73
 fi
