@@ -9,8 +9,9 @@ const UNREACHABLE = new Set([
 
 const GENERAL = "Something went wrong. Try again.";
 
-/** A provider can put a part of the learner's key in its text. */
-const KEY_PART = /\b(?:sk-|gsk_|xai-|AIza)[\w*-]{4,}/g;
+/** A provider can put a part of the learner's key in its text. This list has the
+ *  known key formats and "****1234". It cannot have each format. */
+const KEY_PART = /(?:\b(?:c?sk-|gsk_|xai-|AIza|fw_|hf_|nvapi-|tgp_|vck_)|\*{3,})[\w*.-]*[\w*-]/g;
 
 /** The text of the chat's error banner. The message is a browser's own text, the
  *  body of the server's answer, or the error of the model's provider. */

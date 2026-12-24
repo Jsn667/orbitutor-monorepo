@@ -122,7 +122,7 @@ describe("chatErrorText: the provider refuses", () => {
 	it("shows no part of a key", () => {
 		assert.equal(chatErrorText("Incorrect API key provided: sk-abcd1234"), KEY);
 		assert.equal(chatErrorText('400 {"error":{"message":"Invalid token: sk-abcd1234."}}'), "Something went wrong: Invalid token: (key hidden).");
-		for (const key of ["sk-proj-a_b-c1234", "sk-ab**********yz", "gsk_abcd1234", "xai-abcd1234", "AIzaSyAbcd-1234"]) {
+		for (const key of ["sk-proj-a_b-c1234", "sk-ab**********yz", "gsk_abcd1234", "xai-abcd1234", "AIzaSyAbcd-1234", "csk-abcd1234", "fw_abcd1234", "hf_abcd1234", "nvapi-abcd1234", "tgp_v1_abcd1234", "vck_abcd1234", "****1234", "sk-...wxyz"]) {
 			for (const message of [`Bad value ${key} here`, JSON.stringify({ error: `Bad value ${key} here` })]) {
 				assert.equal(chatErrorText(message), "Something went wrong: Bad value (key hidden) here");
 			}
