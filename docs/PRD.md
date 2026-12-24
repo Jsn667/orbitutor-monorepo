@@ -27,7 +27,7 @@ The port of the two old repos is done (PR #35). Its inventory is in "Port histor
 4. The one-time quality audit (`docs/ISSUES.md`, issue Q1).
 5. Evals for the agent setup (issue Q2): waits for the owner's cost limit.
 6. The required check and branch protection (issue Q3): needs a repo owner.
-7. Open setup questions for the owner: when the full suite runs, and the performance budgets (load time, frame time, memory).
+7. Open setup questions for the owner: the performance budgets (load time, frame time, memory).
 8. Web app follow-ups from ADR 0001: the KEK in a key management service, a log of each key use, the privacy text.
 9. Web app accounts with a paid subscription to OrbiTutor's own model access (owner plan, 2026-12-21). Add its threats to the threat model first.
 

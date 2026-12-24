@@ -31,7 +31,7 @@ The caller gives you the task, the worktree path and how to run the app, for exa
 
 ## Steps
 
-1. Build and start the app as the project's `CLAUDE.md` says.
+1. Build the app if no build fits the commit. Then start it as the project's `CLAUDE.md` says.
 2. For each acceptance criterion and each error state:
    - do the action as a user does it;
    - take a screenshot with a numbered name, for example `03-settings-saved.png`;
