@@ -141,6 +141,19 @@ NODE_ENV=test npx tsx --test --import ../../scripts/test/dom-assert-guard.mjs te
 - `apps/desktop`: add `--import ./tests/helpers/desktop-basics.ts` after the guard.
 - `NODE_OPTIONS=--max-old-space-size=2048` does not stop this growth. Only the guard and a check of a boolean, a text or a count stop it.
 
+### Fast checks
+
+- **Which tests.** While you build, run the test files that you know: the new ones, and those that `git grep` finds for the changed module. Do not trust `jest --findRelatedTests` alone on the phone. It does not find the tests that open the app through the router (`tests/app-*.test.tsx`). Thus the full suite must still run once before each push.
+- **One heavy command at a time.** The full suites, the mutation run, the production builds and Xcode use all cores and much memory. Two at once are slower, and the phone suite then fails at random. `scripts/heavy.sh` gives all sessions and worktrees one lock:
+
+```bash
+sh scripts/heavy.sh npx turbo run test --filter=@orbitutor/ui
+```
+
+- **The wait for the lock can be long.** Start the command in the background, and continue with other work.
+- **No servers.** A server that the command leaves on keeps the lock. For an Xcode build of the phone, use `npx expo run:ios --no-bundler`, and start Metro without `heavy.sh`.
+- **The phone in the Simulator.** Use one test Simulator for all checks of a task, and leave it on between them. Turn it off at the end of the task. A change of JavaScript or TypeScript needs no new Xcode build: start Metro in your worktree and open the installed development build. Build again only when native code changes: a native package, `app.json`, `app.config.ts`, a config plugin or `apps/mobile/modules/`. Start Metro again after a change in `packages/server` or `apps/mobile/src/solo`, because Metro builds the lesson engine when it starts. A build that you reuse can show an old commit in its performance panel, so make a new build before you measure performance.
+
 ## Problems and fixes
 
 | Symptom                                                     | Cause                                                                                            | Fix                                                        |

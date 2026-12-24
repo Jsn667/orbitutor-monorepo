@@ -7,4 +7,4 @@ The shared React app layer of the OrbiTutor apps (`apps/desktop`, `apps/web`), s
 - **Facts and slots:** app differences come in as `AppFacts` and slots through the providers, never as a mode check. They are documented in `packages/server/HOOKS.md` ("UI facts and slots").
 - **Static files:** `public/` is the source of truth. Each app copies it into its own `public/` before dev and build (`scripts/sync-public.mjs`, `npm run public:check -w <app>` checks the copies).
 - **Imports:** inside the package, `#ui/<path>`; from outside, `@orbitutor/ui/<path>`.
-- **Checks:** `npx turbo run typecheck lint test --filter=@orbitutor/ui`, plus the desktop's and the web app's (`--filter=orbitutor --filter=@orbitutor/web`).
+- **Checks:** `npx turbo run typecheck lint test --filter=@orbitutor/ui`. The desktop and the web app build on this package: CI on the pull request runs their checks. To run them here, add `--filter=orbitutor --filter=@orbitutor/web`.
