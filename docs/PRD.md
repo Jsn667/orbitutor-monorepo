@@ -4,7 +4,7 @@
 
 This section is the source of truth for work done and work left in the monorepo. Update it at the end of each logical step. Keep it under 7000 characters. Each app keeps its own detailed history (for example `apps/mobile/docs/PRD.md`, which still describes the time before the monorepo).
 
-Updated 2026-12-22. Owner rule: the learning slices merge into the integration branch `feat/learning`, which the owner tests and then merges into `main`.
+Updated 2026-12-24. Owner rule: the learning slices merge into the integration branch `feat/learning`, which the owner tests and then merges into `main`.
 
 ### Done
 
@@ -40,6 +40,7 @@ The port of the two old repos is done (PR #35). Its inventory is in "Port histor
 - 2026-12-21: ADR 0002. The ChatGPT stream is shared in `packages/server`; each app gives it a bridge.
 - 2026-12-21: this monorepo replaces the two old repos. Work goes on feature branches with a PR.
 - 2026-12-21: ADR 0003. Spaced practice per plan step with FSRS and a review ledger, in all three apps.
+- 2026-12-24: speed rules for agents (`AGENTS.md`, "Speed of the checks"; `scripts/heavy.sh`). A test with 12 agent runs (two rounds with the old rules, two with the new ones) gave the same hidden check results, 59% less agent time and 38% fewer tokens. Open: one full test run still overloads the owner's Mac.
 
 ### Known risks
 
