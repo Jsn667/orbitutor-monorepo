@@ -44,7 +44,7 @@ The lessons, the settings and the keys of these apps are in this folder. The des
 
 - **Desktop:** make the window narrow. The buttons at the top stay apart.
 - **Desktop and web:** Settings, "Run setup again".
-- **Desktop and web:** stop the app in the terminal (Ctrl-C) while a lesson is open, and send a message. The chat says that it could not reach the server.
+- **Web:** stop the app in the terminal (Ctrl-C) while a lesson is open, and send a message. The chat says that it could not reach the server.
 - **Web:** click "Due practice" in the sidebar while a lesson is open.
 - **Phone:** open a large plan. Is the text large enough when the plan fits the screen? Zoom with a double tap and with two fingers.
 - **Phone:** pull a list down. The spinner shows only then.
