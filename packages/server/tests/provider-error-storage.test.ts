@@ -46,12 +46,12 @@ test("savedProviderError hides keys and changes nothing else", () => {
 		'{"error":{"code":400,"message":"API key not valid. Key: qqqq1111","status":"INVALID_ARGUMENT"}}',
 		"Incorrect API key provided: abcd1234",
 	]) assert.equal(savedProviderError(text), "401 status code (no body)", text);
-	for (const secret of [KEY, "gsk_abcd1234", "****5678", "sk-...wxyz", "a1B2c3D4e5F6a1B2c3D4e5F6a1B2c3D4", "Bearer abc.def-1234"]) {
+	for (const secret of [KEY, "gsk_abcd1234", "****5678", "sk-...wxyz", "a1B2c3D4e5F6a1B2c3D4e5F6a1B2c3D4", "Bearer abc.def-1234", `hf_${"abCdEfGhIj".repeat(4)}`, `sk-${"abCdEfGhIj".repeat(4)}`, `Bearer ${"abCdEfGhIj".repeat(2)}`]) {
 		const saved = savedProviderError(`400: {"message":"Bad value ${secret} here"}`);
 		assert.equal(saved, '400: {"message":"Bad value (key hidden) here"}', secret);
 		assert.equal(savedProviderError(saved), saved, "a second pass changes nothing");
 	}
-	for (const text of ["An error occurred.", "claude-sonnet-4-5-20250929 is not available", "403: {\"message\":\"Your input was flagged\"}", "401 status code (no body)"]) {
+	for (const text of ["An error occurred.", "claude-sonnet-4-5-20250929 is not available", "Bearer authentication is necessary", "a-long-name-without-a-digit-is-not-a-key", "403: {\"message\":\"Your input was flagged\"}", "401 status code (no body)"]) {
 		assert.equal(savedProviderError(text), text);
 	}
 });

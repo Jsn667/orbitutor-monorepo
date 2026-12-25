@@ -82,8 +82,12 @@ export function jsonContainer(text: string): object | null {
  *  The list cannot have each format, so a long word with a digit counts too. */
 const KEY_PART = /(?:\b(?:c?sk-|gsk_|xai-|AIza|fw_|hf_|nvapi-|tgp_|vck_)|\*{3,})[\w*.-]*[\w*-]|\bBearer\s+[^\s"',]+|[\w-]{32,}/g;
 
+const KNOWN_KEY = /^(?:c?sk-|gsk_|xai-|AIza|fw_|hf_|nvapi-|tgp_|vck_|\*)/;
+/** A long name with no digit, or a short word after "Bearer". */
+const ORDINARY_WORDS = /^(?:[A-Za-z_-]{32,}|Bearer\s+[a-z]{1,16}[.,;:]?)$/;
+
 export function hideKeys(text: string): string {
-	return text.replace(KEY_PART, (part) => (/^[\w-]{32,}$|^Bearer/.test(part) && !/\d/.test(part) ? part : "(key hidden)"));
+	return text.replace(KEY_PART, (part) => (ORDINARY_WORDS.test(part) && !KNOWN_KEY.test(part) ? part : "(key hidden)"));
 }
 
 /** The provider error that the app can save and send to a page. The text of a
