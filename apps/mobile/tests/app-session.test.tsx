@@ -569,3 +569,15 @@ describe("phase, lesson plan and answered cards (slice B)", () => {
 		expect(screen.queryByText(/secret_raw_value/)).toBeNull();
 	});
 });
+
+// The navigation bar has one height (44 points). A title that grows with the
+// text size of the phone runs into the status bar.
+it("limits the text size of the title, so that it stays in the navigation bar", async () => {
+	const id = mac.add("How the tides work");
+	await renderRouter(APP, { initialUrl: `/session/${id}` });
+	const phase = await screen.findByTestId("session-phase");
+	const title = screen.getByTestId("session-title");
+	// The two line heights of the header are 22 and 15 points.
+	for (const text of [title, phase])
+		expect(text.props.maxFontSizeMultiplier * (22 + 15)).toBeLessThanOrEqual(44);
+});

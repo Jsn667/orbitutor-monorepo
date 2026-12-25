@@ -101,18 +101,35 @@ function levelFor(model: Model, chosen?: string) {
 	);
 }
 
+/** The status at the start of a provider's error ("401 …", "OpenAI API error
+ *  (401): …", after "Error: " or not), or the code in Google's JSON body. A
+ *  number elsewhere in the text is not a status. */
+const ERROR_STATUS =
+	/^(?:\w*Error: )?(?:[\w .-]{1,60} error \(([45]\d\d)\)|([45]\d\d)\b)|"code":\s*([45]\d\d)\b/;
+
 /**
  * The saved text of a provider's error. The provider's own text can have a part
  * of the key, so it is not saved. src/lib/user-error.ts has the message of each.
+ * The rules are the desktop's (packages/ui lib/provider-error-text.ts): a 403
+ * or a 404 can have another cause, so only the provider's words name the key or
+ * the model.
  */
 export function providerStreamError(message: string): string {
-	if (/\b(402|429)\b|quota|rate.?limit|credit|billing|balance/i.test(message))
+	const found = ERROR_STATUS.exec(message);
+	const status = Number(found?.[1] ?? found?.[2] ?? found?.[3]);
+	if (
+		status === 402 ||
+		status === 429 ||
+		/quota|\brate.?limit|billing|credit balance|insufficient (?:balance|credit|funds)/i.test(message)
+	)
 		return "The provider's usage limit is reached.";
-	if (/\b40[13]\b|api.?key|unauthori[sz]ed|authentication|permission/i.test(message))
+	if (status === 401 || /api.?key|unauthori[sz]ed|authentication/i.test(message))
 		return "The provider refused the API key.";
-	if (/\b404\b|model.{0,80}(not found|not exist|unavailable|not supported)/i.test(message))
+	// "404 status code (no body)" and "404 model: x" name a model, "404 Not Found" does not.
+	if (status === 404 && /model|status code/i.test(message))
 		return "The provider does not offer this model.";
-	if (/\b5\d\d\b|overloaded|unavailable/i.test(message)) return "The provider is not available.";
+	if (status >= 500 || /overloaded/i.test(message)) return "The provider is not available.";
+	if (status === 403) return "The provider refused the request.";
 	return "The reply stopped before it was complete.";
 }
 

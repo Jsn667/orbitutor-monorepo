@@ -6,10 +6,22 @@
  *
  * Practice runs on the computer only: a lesson that runs on this phone
  * shows the card with no "Warm me up".
+ *
+ * With large text, the card has a height limit, so that the lesson text
+ * shows below it. Its title and the close button stay, the rest scrolls, and
+ * the actions come first.
  */
 import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+	Keyboard,
+	Pressable,
+	ScrollView,
+	StyleSheet,
+	Text,
+	useWindowDimensions,
+	View,
+} from "react-native";
 
 import { useOptionalMacFetch } from "@/lib/connection-context";
 import { useMode } from "@/lib/flags-context";
@@ -27,6 +39,11 @@ import type { StepChat } from "./show-in-chat";
 import { usePracticeStart, type PracticeStart } from "./step-card";
 import { Button, ErrorText, FONT, Icon, TYPE, usePalette } from "./ui";
 import { SPACE } from "./spacing";
+
+/** The text sizes of the accessibility settings start at 1.786. */
+const LARGE_TEXT = 1.6;
+/** The most of the screen height that the card takes with large text. */
+const LARGE_TEXT_HEIGHT = 0.3;
 
 interface Props {
 	/** A practice session shows no card. */
@@ -108,35 +125,19 @@ function CardBody({
 	onClose: () => void;
 }) {
 	const c = usePalette();
+	const { height, fontScale } = useWindowDimensions();
+	const large = fontScale >= LARGE_TEXT;
 	const { current, next } = card;
 	const step =
 		tree && current ? stepChatTarget(tree, chat.nativeMessages, chat.messages, current.id) : null;
 	const last = lastChatTarget(chat.nativeMessages, chat.messages);
-	return (
-		<View
-			style={[styles.card, { backgroundColor: c.panel, borderColor: c.line }]}
-			onLayout={onLayout}
-			testID="welcome-back"
-		>
-			<View style={styles.header}>
-				<View style={styles.heading}>
-					<Text style={[styles.title, { color: c.text }]} accessibilityRole="header">
-						Welcome back
-					</Text>
-					<Text style={[styles.text, { color: c.muted }]} testID="welcome-back-days">
-						You were last here {card.days} days ago.
-					</Text>
-				</View>
-				<Pressable
-					onPress={onClose}
-					accessibilityRole="button"
-					accessibilityLabel="Close the welcome back card"
-					hitSlop={SPACE.md}
-					testID="welcome-back-close"
-				>
-					<Icon name="xmark" size={14} color={c.muted} />
-				</Pressable>
-			</View>
+	const days = (
+		<Text style={[styles.text, { color: c.muted }]} testID="welcome-back-days">
+			You were last here {card.days} days ago.
+		</Text>
+	);
+	const steps = (
+		<>
 			{current ? (
 				<View testID="welcome-back-current">
 					<Text style={[styles.text, { color: c.text }]}>Your last step: {current.title}</Text>
@@ -152,6 +153,10 @@ function CardBody({
 					Next: {next.title}
 				</Text>
 			) : null}
+		</>
+	);
+	const actions = (
+		<>
 			<View style={styles.actions}>
 				{practice ? (
 					<Button
@@ -182,6 +187,51 @@ function CardBody({
 				) : null}
 			</View>
 			{practice?.error ? <ErrorText testID="welcome-back-error">{practice.error}</ErrorText> : null}
+		</>
+	);
+	return (
+		<View
+			style={[
+				styles.card,
+				{ backgroundColor: c.panel, borderColor: c.line },
+				large && { maxHeight: Math.round(height * LARGE_TEXT_HEIGHT) },
+			]}
+			onLayout={onLayout}
+			testID="welcome-back"
+		>
+			<View style={styles.header}>
+				<View style={styles.heading}>
+					<Text style={[styles.title, { color: c.text }]} accessibilityRole="header">
+						Welcome back
+					</Text>
+					{large ? null : days}
+				</View>
+				<Pressable
+					onPress={onClose}
+					accessibilityRole="button"
+					accessibilityLabel="Close the welcome back card"
+					hitSlop={SPACE.md}
+					testID="welcome-back-close"
+				>
+					<Icon name="xmark" size={14} color={c.muted} />
+				</Pressable>
+			</View>
+			{large ? (
+				<ScrollView
+					style={styles.scroll}
+					contentContainerStyle={styles.scrollContent}
+					testID="welcome-back-scroll"
+				>
+					{actions}
+					{days}
+					{steps}
+				</ScrollView>
+			) : (
+				<>
+					{steps}
+					{actions}
+				</>
+			)}
 		</View>
 	);
 }
@@ -197,6 +247,8 @@ const styles = StyleSheet.create({
 	},
 	header: { flexDirection: "row", alignItems: "flex-start", gap: SPACE.sm },
 	heading: { flex: 1 },
+	scroll: { flexGrow: 0, flexShrink: 1 },
+	scrollContent: { gap: SPACE.sm },
 	title: { ...TYPE.prose, fontFamily: FONT.prose, fontWeight: "600" },
 	text: { ...TYPE.base, fontFamily: FONT.prose },
 	actions: { flexDirection: "row", flexWrap: "wrap", gap: SPACE.sm },

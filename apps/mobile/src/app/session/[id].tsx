@@ -244,6 +244,12 @@ function NextProblemButton({
 }
 
 /**
+ * The navigation bar is 44 points high. The two lines of the title are 37
+ * points at the standard text size, so larger text runs into the status bar.
+ */
+const HEADER_TEXT_LIMIT = 1.15;
+
+/**
  * The header title: the session title and the phase under it (the desktop
  * PhaseChip). A practice session has no phases: the desktop shows a quiet
  * "Practice" tag with a dumbbell instead.
@@ -261,18 +267,31 @@ function HeaderTitle({
 	const nameFont = useSessionNameFont();
 	return (
 		<View style={styles.headerTitle}>
-			<Text style={[styles.headerName, nameFont, { color: c.text }]} numberOfLines={1}>
+			<Text
+				style={[styles.headerName, nameFont, { color: c.text }]}
+				numberOfLines={1}
+				maxFontSizeMultiplier={HEADER_TEXT_LIMIT}
+				testID="session-title"
+			>
 				{title}
 			</Text>
 			{practice ? (
 				<View style={styles.practiceTag}>
 					<Icon name="dumbbell" size={11} color={c.muted} />
-					<Text style={[LABEL, { color: c.muted }]} testID="session-phase">
+					<Text
+						style={[LABEL, { color: c.muted }]}
+						maxFontSizeMultiplier={HEADER_TEXT_LIMIT}
+						testID="session-phase"
+					>
 						PRACTICE
 					</Text>
 				</View>
 			) : (
-				<Text style={[LABEL, { color: c.muted }]} testID="session-phase">
+				<Text
+					style={[LABEL, { color: c.muted }]}
+					maxFontSizeMultiplier={HEADER_TEXT_LIMIT}
+					testID="session-phase"
+				>
 					{PHASE_LABEL[phase].toUpperCase()}
 				</Text>
 			)}
@@ -296,7 +315,9 @@ function PlanChip({ onPress }: { onPress: () => void }) {
 			]}
 		>
 			<Icon name="point.topleft.down.to.point.bottomright.curvepath" size={13} color={c.text} />
-			<Text style={[LABEL, { color: c.muted }]}>Plan</Text>
+			<Text style={[LABEL, { color: c.muted }]} maxFontSizeMultiplier={HEADER_TEXT_LIMIT}>
+				Plan
+			</Text>
 		</Pressable>
 	);
 }
