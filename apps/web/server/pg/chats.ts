@@ -21,6 +21,7 @@
 import type pg from "pg";
 import { emit } from "@orbitutor/core/events";
 import { copyPracticeSource } from "@orbitutor/core/practice-source";
+import { hideKeysInErrors } from "@orbitutor/core/provider-error-text";
 import type { ChatStore } from "@orbitutor/core/ports";
 import { lessonOf, type DueLesson } from "@orbitutor/core/practice-due";
 import type { ChatRecord, ChatSummary, SideChatThread } from "@orbitutor/core/contracts";
@@ -154,6 +155,7 @@ export function createPgChatStore(snapshot: ChatSnapshot, ctx: AdapterContext, u
 			console.error(`[chat ${id}] record stamped with schema version ${v} > ${CURRENT_CHAT_VERSION} — this app build is older; refusing to read it`);
 			return null;
 		}
+		hideKeysInErrors(parsed.messages);
 		return parsed;
 	}
 

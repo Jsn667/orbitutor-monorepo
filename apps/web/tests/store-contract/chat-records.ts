@@ -57,6 +57,21 @@ export function chatRecordCases(open: () => Promise<ContractSession>): void {
 			assert.deepEqual(s.chatStore.getChat(practice.id)!.practiceSource, source);
 		});
 
+		it("getChat hides a key in the provider error of an older record, and the next write keeps it hidden", async () => {
+			const s = await open();
+			const chat = s.chatStore.createChat("Refused key");
+			const failed = (id: string, errorMessage: string) => ({ id, role: "assistant", content: [], stopReason: "error", errorMessage, timestamp: 2 }) as never;
+			s.chatStore.saveMessages(chat.id, [user("m1", "sk-test-abcd1234"), failed("m2", "401: {\"message\":\"Incorrect API key provided: sk-test-abcd1234\"}"), failed("m3", "400: {\"message\":\"Bad value sk-test-abcd1234\"}")]);
+			await s.reopen();
+			const read = () => s.chatStore.getChat(chat.id)!.messages.map((m) => (m as { errorMessage?: string }).errorMessage);
+			const hidden = [undefined, "401 status code (no body)", "400: {\"message\":\"Bad value (key hidden)\"}"];
+			assert.deepEqual(read(), hidden);
+			assert.equal((s.chatStore.getChat(chat.id)!.messages[0] as { content?: unknown }).content, "sk-test-abcd1234", "the learner's own words do not change");
+			s.chatStore.renameChat(chat.id, "Renamed");
+			await s.reopen();
+			assert.deepEqual(read(), hidden);
+		});
+
 		it("getChat returns a fresh copy every time", async () => {
 			const s = await open();
 			const { id } = s.chatStore.createChat("Copies");

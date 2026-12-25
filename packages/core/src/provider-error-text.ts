@@ -9,6 +9,8 @@ const LIMIT = /quota|\brate.?limit|billing|credit balance|insufficient (?:balanc
 const KEY = /api.?key|unauthori[sz]ed|authentication/i;
 const REFUSED_KEY = /\b(?:incorrect|invalid) (?:x-)?api.?key|api.?key (?:is )?(?:not valid|invalid)/i;
 
+const REFUSED = "The provider refused your API key. Check it in Settings, Providers.";
+
 interface ProviderError {
 	/** The words for a known cause. They are the phone's (apps/mobile/src/lib/user-error.ts). */
 	known?: string;
@@ -35,7 +37,7 @@ export function providerErrorText(text: string): ProviderError | null {
 function knownCause(status: number, message: string, words: string): string | undefined {
 	if (status === 402 || status === 429 || LIMIT.test(words))
 		return "You reached the usage limit of your provider. Check your account there, or try again later.";
-	if (status === 401 || KEY.test(words)) return "The provider refused your API key. Check it in Settings, Providers.";
+	if (status === 401 || KEY.test(words)) return REFUSED;
 	if (status === 404 && (/model/i.test(message) || !message || message.startsWith("status code")))
 		return "This model is not available anymore. Open Settings and choose another model.";
 	if (status >= 500 || /overloaded/i.test(words)) return "The provider is not available now. Try again later.";
@@ -73,5 +75,28 @@ export function jsonContainer(text: string): object | null {
 		return typeof value === "object" ? value : null;
 	} catch {
 		return null;
+	}
+}
+
+/** The known key formats, and a key that a provider covers in part ("****1234").
+ *  The list cannot have each format, so a long word with a digit counts too. */
+const KEY_PART = /(?:\b(?:c?sk-|gsk_|xai-|AIza|fw_|hf_|nvapi-|tgp_|vck_)|\*{3,})[\w*.-]*[\w*-]|\bBearer\s+[^\s"',]+|[\w-]{32,}/g;
+
+export function hideKeys(text: string): string {
+	return text.replace(KEY_PART, (part) => (/^[\w-]{32,}$|^Bearer/.test(part) && !/\d/.test(part) ? part : "(key hidden)"));
+}
+
+/** The provider error that the app can save and send to a page. The text of a
+ *  refused key can have the key in any format, so nothing of it stays. */
+export function savedProviderError(text: string): string {
+	return providerErrorText(text)?.known === REFUSED ? "401 status code (no body)" : hideKeys(text);
+}
+
+/** The same rule for the messages of a lesson that an older app version saved.
+ *  It changes the given messages. */
+export function hideKeysInErrors(messages: readonly unknown[] | undefined): void {
+	for (const message of messages ?? []) {
+		const failed = message as { errorMessage?: unknown } | null;
+		if (typeof failed?.errorMessage === "string") failed.errorMessage = savedProviderError(failed.errorMessage);
 	}
 }
