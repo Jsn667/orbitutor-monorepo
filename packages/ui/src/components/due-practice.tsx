@@ -12,12 +12,16 @@ import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ChevronDownIcon, ChevronRightIcon, RepeatIcon } from "lucide-react";
 import { dueCountText, dueStepText, type DueStepView } from "@orbitutor/core";
+import { blurAfterPointerClick } from "#ui/components/focus-hygiene.ts";
 import { useStepPracticeStart } from "#ui/components/plan-practice.tsx";
 import { RingIcon } from "#ui/components/plan-strength.tsx";
 import { useAppFacts } from "#ui/providers.tsx";
 import { refreshDuePractice, setDuePracticeOpen, useDuePractice, type DuePracticeToday } from "#ui/components/due-practice-store.ts";
 
 export const DUE_READ_ERROR = "The due practice could not be read.";
+
+/** The app has no default outline: a control that the Tab key reaches draws its own ring. */
+const FOCUS_RING = "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 
 /** The section's body: the rows, or the error line. */
 export function DuePracticeSection({
@@ -50,8 +54,11 @@ export function DuePracticeSection({
 				type="button"
 				aria-expanded={open}
 				data-testid="due-practice-toggle"
-				onClick={() => setDuePracticeOpen(!open)}
-				className="flex w-full items-center gap-1.5 rounded-xl px-3 py-2 text-left font-medium transition-colors hover:bg-accent"
+				onClick={(e) => {
+					blurAfterPointerClick(e);
+					setDuePracticeOpen(!open);
+				}}
+				className={`flex w-full items-center gap-1.5 rounded-xl px-3 py-2 text-left font-medium transition-colors hover:bg-accent ${FOCUS_RING}`}
 			>
 				<Chevron aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
 				<span className="flex-1">Due practice</span>
@@ -66,7 +73,7 @@ export function DuePracticeSection({
 					{failed && (
 						<div className="flex items-center justify-between gap-2 px-1.5 pb-1">
 							<p role="alert" data-testid="due-practice-read-error" className="text-muted-foreground">{DUE_READ_ERROR}</p>
-							<button type="button" data-testid="due-practice-retry" onClick={onRetry} className="shrink-0 rounded-md px-2 py-1 hover:bg-accent">
+							<button type="button" data-testid="due-practice-retry" onClick={onRetry} className={`shrink-0 rounded-md px-2 py-1 hover:bg-accent ${FOCUS_RING}`}>
 								Try again
 							</button>
 						</div>
@@ -74,7 +81,7 @@ export function DuePracticeSection({
 					{error && (
 						<div className="flex items-center justify-between gap-2 px-1.5 pb-1">
 							<p role="alert" data-testid="due-practice-error" className="text-destructive">{error}</p>
-							<button type="button" data-testid="due-practice-error-close" onClick={onCloseError} className="shrink-0 rounded-md px-2 py-1 hover:bg-accent">
+							<button type="button" data-testid="due-practice-error-close" onClick={onCloseError} className={`shrink-0 rounded-md px-2 py-1 hover:bg-accent ${FOCUS_RING}`}>
 								Close
 							</button>
 						</div>
@@ -88,7 +95,7 @@ export function DuePracticeSection({
 									disabled={busy}
 									title={`Practice this step: ${step.stepTitle} (${step.lessonTitle})`}
 									onClick={() => onPractice(step)}
-									className="flex w-full items-center gap-2 rounded-lg px-1.5 py-1.5 text-left transition-colors hover:bg-accent disabled:opacity-50"
+									className={`flex w-full items-center gap-2 rounded-lg px-1.5 py-1.5 text-left transition-colors hover:bg-accent disabled:opacity-50 ${FOCUS_RING}`}
 								>
 									<RingIcon level={step.level} />
 									<span data-testid="due-step-title" className="min-w-0 truncate text-foreground">{step.stepTitle}</span>

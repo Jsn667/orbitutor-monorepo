@@ -6,7 +6,7 @@ import { SurfaceRegion, usePageSurfaceBoundary, useSurfaceChromeStyle } from "./
 import { Conversation, ConversationContent, ConversationEmptyState } from "#ui/components/ai-elements/conversation.tsx";
 import { Composer } from "#ui/components/composer.tsx";
 import { DictationBar, joinDictation, useDictation } from "#ui/components/dictation.tsx";
-import { useFieldCycle } from "#ui/components/field-cycle.ts";
+import { startScreenControls, useFieldCycle } from "#ui/components/field-cycle.ts";
 import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
 import { SidebarToggle } from "#ui/components/sidebar.tsx";
@@ -126,11 +126,13 @@ export function DraftShell({
 	// Voice dictation (STT wave, 2026-09-17): finals append at the end of the
 	// draft text (via the parent's onChange — the truth lives there); the
 	// strip lives in the stats bar's middle slot.
-	// Tab navigates INTO the composer (owner, keyboard round 2026-10-06):
-	// the only text field on this surface — the cycle's whole chain.
-	const cycleComposer = useCallback((): readonly HTMLElement[] =>
-		Array.from(document.querySelectorAll<HTMLElement>('[data-testid="composer"] [data-file-path-input]')),
-		[]);
+	// Tab navigates INTO the composer (owner, keyboard round 2026-10-06), the
+	// only text field on this surface. In the web app it then walks the due list
+	// and the study days, and comes back.
+	const cycleComposer = useCallback((): readonly HTMLElement[] => [
+		...document.querySelectorAll<HTMLElement>('[data-testid="composer"] [data-file-path-input]'),
+		...startScreenControls(),
+	], []);
 	useFieldCycle(cycleComposer);
 	const dictation = useDictation({
 		append: (t) => onChange(joinDictation(text, t)),

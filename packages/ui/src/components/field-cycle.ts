@@ -37,3 +37,13 @@ export function useFieldCycle(fields: () => readonly HTMLElement[]) {
 		return () => window.removeEventListener("lh:kbd-cycle-fields", onCycle);
 	}, [fields, controller]);
 }
+
+/**
+ * The controls of the due list and the study days on the start screen (the
+ * desktop's home, the web app's /chat/new). The Tab chain has them after the
+ * message box: the browser's own Tab walk is off, so this chain is the only
+ * keyboard way to them.
+ */
+export function startScreenControls(): HTMLElement[] {
+	return Array.from(document.querySelectorAll<HTMLElement>('[data-testid="due-practice"] button, [data-testid="study-summary"] button'));
+}
