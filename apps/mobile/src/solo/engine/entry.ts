@@ -120,7 +120,9 @@ export function providerStreamError(message: string): string {
 	if (
 		status === 402 ||
 		status === 429 ||
-		/quota|\brate.?limit|billing|credit balance|insufficient (?:balance|credit|funds)/i.test(message)
+		/quota|\brate.?limit|billing|credit balance|insufficient (?:balance|credit|funds)/i.test(
+			message,
+		)
 	)
 		return "The provider's usage limit is reached.";
 	if (status === 401 || /api.?key|unauthori[sz]ed|authentication/i.test(message))

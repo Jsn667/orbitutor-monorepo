@@ -172,9 +172,7 @@ it("has a height limit with large text, and each action scrolls into view", asyn
 	expect(scroll).toBeGreaterThan(ids.indexOf("welcome-back-close"));
 	expect(ids.indexOf("welcome-back-warm-up")).toBeGreaterThan(scroll);
 	for (const action of ["warm-up", "step-link", "last-link"])
-		expect(ids.indexOf(`welcome-back-${action}`)).toBeLessThan(
-			ids.indexOf("welcome-back-current"),
-		);
+		expect(ids.indexOf(`welcome-back-${action}`)).toBeLessThan(ids.indexOf("welcome-back-current"));
 	expect(screen.getByText("The second idea.")).toBeTruthy();
 	await fireEvent.press(screen.getByTestId("welcome-back-last-link"));
 	expect(show).toHaveBeenLastCalledWith({ kind: "first", messageId: "m3" });
