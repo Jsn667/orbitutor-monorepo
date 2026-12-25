@@ -4,21 +4,24 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { act } from "react";
 import { Chat } from "../src/components/chat.tsx";
+import { AppFactsProvider, type AppFacts } from "../src/providers.tsx";
 import type { LhMessage } from "@orbitutor/core/native-messages";
 import { mountPluginChrome } from "./helpers/plugin-chrome.tsx";
 
-// A failed turn gives the chat a Retry button. The click sends a request, so
-// the fixture decides how that send fails and the test reads the real banner.
-async function bannerAfterFailedSend(answer: () => Response): Promise<string> {
+type Fixture = Awaited<ReturnType<typeof mountPluginChrome>>;
+
+/** A real chat with a failed turn. The fixture decides how each send is answered. */
+async function withChat(answer: () => Response, facts: AppFacts, run: (fixture: Fixture, posts: () => number) => Promise<void>) {
 	const messages = [
 		{ id: "u", role: "user", content: [{ type: "text", text: "Explain limits." }], timestamp: 1 },
 		{ id: "a", role: "assistant", api: "openai-completions", provider: "fixture", model: "fixture", timestamp: 2, stopReason: "error", errorMessage: "fixture", content: [] },
 	] as unknown as LhMessage[];
 	const savedObserver = Object.getOwnPropertyDescriptor(globalThis, "ResizeObserver");
 	Object.assign(globalThis, { ResizeObserver: class { observe() {} unobserve() {} disconnect() {} } });
-	let fixture: Awaited<ReturnType<typeof mountPluginChrome>> | undefined;
+	let fixture: Fixture | undefined;
+	let posts = 0, signedOutNow = false;
 	try {
-		fixture = await mountPluginChrome({ activate() {} }, <Chat chatId="one" title="Synthetic lesson" initialMessages={messages} />, {
+		fixture = await mountPluginChrome({ activate() {} }, <AppFactsProvider facts={facts}><Chat chatId="one" title="Synthetic lesson" initialMessages={messages} /></AppFactsProvider>, {
 			pathname: "/chat/one",
 			prepareDom(dom) {
 				const saved = [[dom.window, "location"], [dom.window, "localStorage"], [dom.window.HTMLElement.prototype, "getAnimations"]]
@@ -30,26 +33,51 @@ async function bannerAfterFailedSend(answer: () => Response): Promise<string> {
 			},
 			fetch: async (input, init) => {
 				const url = String(input);
-				if (init?.method === "POST" && url === "/api/chat") return answer();
-				if (url === "/api/models") return Response.json({ providers: [], models: [], slots: {} });
-				if (url === "/api/chats/one") return Response.json({ id: "one", messages });
+				if (init?.method === "POST" && url === "/api/chat") {
+					posts++;
+					const response = answer();
+					signedOutNow = response.status === 401;
+					return response;
+				}
+				// A provider with a key: without one, a send opens the setup dialog and posts nothing.
+				if (url === "/api/models") return Response.json({ providers: [{ id: "fixture", name: "Fixture", keyPresent: true }], models: [], slots: {} });
+				// A signed-out learner cannot read the session either.
+				if (url === "/api/chats/one") return signedOutNow ? Response.json({ error: "Sign-in required." }, { status: 401 }) : Response.json({ id: "one", messages });
 				if (url === "/api/chats/one/side-chats") return Response.json({ threads: [] });
 				if (url.startsWith("/api/jobs")) return Response.json({ jobs: [], turnInFlight: false });
 				return Response.json({});
 			},
 		});
-		const retry = fixture.document.querySelector<HTMLElement>('[data-testid="retry-failed-turn"]');
-		assert.ok(!!retry, "the failed turn must offer Retry");
-		await fixture.click(retry!);
-		await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
-		const banner = fixture.document.querySelector('[data-testid="chat-error-text"]');
-		assert.equal(banner?.getAttribute("role"), "alert", "a screen reader must announce the text");
-		return banner?.textContent ?? "";
+		await run(fixture, () => posts);
 	} finally {
 		await fixture?.close();
 		if (savedObserver) Object.defineProperty(globalThis, "ResizeObserver", savedObserver); else Reflect.deleteProperty(globalThis, "ResizeObserver");
 	}
 }
+
+const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
+
+function banner(fixture: Fixture): string {
+	const found = fixture.document.querySelector('[data-testid="chat-error-text"]');
+	assert.equal(found?.getAttribute("role"), "alert", "a screen reader must announce the text");
+	return found?.textContent ?? "";
+}
+
+async function retry(fixture: Fixture) {
+	const button = fixture.document.querySelector<HTMLElement>('[data-testid="retry-failed-turn"]');
+	assert.ok(!!button, "the failed turn must offer Retry");
+	await fixture.click(button!);
+	await settle();
+}
+
+async function bannerAfterFailedSend(answer: () => Response, facts: AppFacts = {}): Promise<string> {
+	let text = "";
+	await withChat(answer, facts, async (fixture) => { await retry(fixture); text = banner(fixture); });
+	return text;
+}
+
+const signedOut = () => Response.json({ error: "Sign-in required." }, { status: 401 });
+const signInLink = (fixture: Fixture) => fixture.document.querySelector('[data-testid="chat-sign-in"]');
 
 test("the banner tells the learner that the server is out of reach", async () => {
 	const text = await bannerAfterFailedSend(() => { throw new TypeError("Failed to fetch"); });
@@ -59,4 +87,48 @@ test("the banner tells the learner that the server is out of reach", async () =>
 test("the banner does not show the body of the server's refusal", async () => {
 	const text = await bannerAfterFailedSend(() => Response.json({ error: "Service unavailable." }, { status: 503 }));
 	assert.equal(text, "The server is not available now. Wait a moment, and then try again.");
+});
+
+test("the banner of a busy server does not say that the app retries", async () => {
+	const text = await bannerAfterFailedSend(() => Response.json({ error: "OrbiTutor is busy. Retrying…" }, { status: 503 }));
+	assert.equal(text, "OrbiTutor is busy. Wait a moment, and then try again.");
+});
+
+test("an app with a sign-in page offers it in a new tab, and the typed message stays and can go out again", async () => {
+	await withChat(signedOut, { signInPath: "/sign-in" }, async (fixture, posts) => {
+		const editor = () => fixture.document.querySelector<HTMLElement>('[data-testid="composer"] [data-file-path-input]')!;
+		const send = async () => {
+			await act(async () => {
+				const event = new window.Event("keydown", { bubbles: true, cancelable: true });
+				Object.assign(event, { key: "Enter" });
+				editor().dispatchEvent(event);
+			});
+			await settle();
+		};
+		await act(async () => { editor().textContent = "What is a limit?"; editor().dispatchEvent(new window.Event("input", { bubbles: true })); });
+		await send();
+		assert.equal(banner(fixture), "You are signed out. Sign in, and then try again. Your text stays on this page.");
+		const link = signInLink(fixture);
+		assert.equal(link?.getAttribute("href"), "/sign-in");
+		assert.equal(link?.getAttribute("target"), "_blank", "this tab keeps the typed text");
+		assert.equal(link?.textContent, "Sign in (new tab)");
+		assert.equal(editor().textContent, "What is a limit?");
+		assert.equal(posts(), 1);
+		await send();
+		assert.equal(posts(), 2, "the chat can send the same message after the sign-in");
+	});
+});
+
+test("an app with no sign-in page shows no sign-in link", async () => {
+	await withChat(signedOut, {}, async (fixture) => {
+		await retry(fixture);
+		assert.ok(!signInLink(fixture));
+	});
+});
+
+test("another error has no sign-in link", async () => {
+	await withChat(() => Response.json({ error: "Service unavailable." }, { status: 503 }), { signInPath: "/sign-in" }, async (fixture) => {
+		await retry(fixture);
+		assert.ok(!signInLink(fixture));
+	});
 });
