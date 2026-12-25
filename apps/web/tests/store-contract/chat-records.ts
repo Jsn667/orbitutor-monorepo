@@ -57,19 +57,26 @@ export function chatRecordCases(open: () => Promise<ContractSession>): void {
 			assert.deepEqual(s.chatStore.getChat(practice.id)!.practiceSource, source);
 		});
 
-		it("getChat hides a key in the provider error of an older record, and the next write keeps it hidden", async () => {
+		it("getChat replaces the provider's words in an older record, and the next write keeps it clean", async () => {
 			const s = await open();
 			const chat = s.chatStore.createChat("Refused key");
-			const failed = (id: string, errorMessage: string) => ({ id, role: "assistant", content: [], stopReason: "error", errorMessage, timestamp: 2 }) as never;
-			s.chatStore.saveMessages(chat.id, [user("m1", "sk-test-abcd1234"), failed("m2", "401: {\"message\":\"Incorrect API key provided: sk-test-abcd1234\"}"), failed("m3", "400: {\"message\":\"Bad value sk-test-abcd1234\"}")]);
-			await s.reopen();
-			const read = () => s.chatStore.getChat(chat.id)!.messages.map((m) => (m as { errorMessage?: string }).errorMessage);
-			const hidden = [undefined, "401 status code (no body)", "400: {\"message\":\"Bad value (key hidden)\"}"];
-			assert.deepEqual(read(), hidden);
-			assert.equal((s.chatStore.getChat(chat.id)!.messages[0] as { content?: unknown }).content, "sk-test-abcd1234", "the learner's own words do not change");
-			s.chatStore.renameChat(chat.id, "Renamed");
-			await s.reopen();
-			assert.deepEqual(read(), hidden);
+			const failed = (id: string, errorMessage: string) => ({ id, role: "assistant", content: [], stopReason: "error", errorMessage, diagnostics: [{ type: "x", error: { message: "sk-test-abcd1234" } }], timestamp: 2 }) as never;
+			s.chatStore.saveMessages(chat.id, [user("m1", "my text"), failed("m2", '401: {"message":"Incorrect API key provided: sk-test-abcd1234"}'), failed("m3", '400: {"message":"Bad value sk-test-abcd1234"}'), failed("m4", "The model refused to complete the request")]);
+			const reply = { id: "s1", role: "assistant" as const, text: "", at: "2026-10-02T00:00:00.000Z", error: "401 Unauthorized: The key abcd1234 is revoked" };
+			s.chatStore.updateSideChats(chat.id, () => [{ id: "t1", anchor: {} as never, open: true, createdAt: reply.at, messages: [reply], contextSnapshot: [reply] }]);
+			for (const title of ["Read", "Write"]) {
+				await s.reopen();
+				const record = s.chatStore.getChat(chat.id)!;
+				assert.ok(!/abcd1234|diagnostics/.test(JSON.stringify(record)), title);
+				assert.deepEqual(record.messages.map((m) => (m as { errorMessage?: string }).errorMessage), [
+					undefined,
+					"The provider refused your API key. Check it in Settings, Providers.",
+					"The provider refused the request (error 400). Try again, or choose another model.",
+					"The model refused to complete the request",
+				]);
+				assert.equal(record.sideChats?.[0]?.messages[0]?.error, "The provider refused your API key. Check it in Settings, Providers.");
+				s.chatStore.renameChat(chat.id, title);
+			}
 		});
 
 		it("getChat returns a fresh copy every time", async () => {

@@ -140,11 +140,11 @@ describe("tavilyProvider (wire shape per docs.tavily.com, verified 2026-09-20)",
 		assert.deepEqual(hits, [{ title: "Example", url: "https://example.com/a", snippet: "line1 line2" }]);
 	});
 
-	it("maps the {detail:{error}} error body into the message", async () => {
+	it("an error has the status only, because the body can have the key", async () => {
 		const provider = tavilyProvider("tvly-throwaway-key-00001", async () =>
-			new Response(JSON.stringify({ detail: { error: "Unauthorized: missing or invalid API key." } }), { status: 401 }),
+			new Response(JSON.stringify({ detail: { error: "Unauthorized: tvly-throwaway-key-00001" } }), { status: 401 }),
 		);
-		await assert.rejects(provider.search("q", 5), /Tavily search API 401: Unauthorized/);
+		await assert.rejects(provider.search("q", 5), (error: Error) => error.message === "Tavily search API 401");
 	});
 });
 
@@ -175,7 +175,7 @@ describe("braveProvider (wire shape per Brave's dashboard docs, verified 2026-09
 		const provider = braveProvider("brave-throwaway-key-00001", async () =>
 			new Response("rate limited", { status: 429 }),
 		);
-		await assert.rejects(provider.search("q", 5), /Brave search API 429/);
+		await assert.rejects(provider.search("q", 5), (error: Error) => error.message === "Brave search API 429");
 	});
 });
 

@@ -1,71 +1,86 @@
-/** How pi-ai starts a provider's error: "OpenAI API error (401): ", "401: ",
- *  "401 " before a body, or "got status: UNAVAILABLE. " (Google). */
-const PREFIX = /^(?:[\w .-]{1,60} error \(([45]\d\d)\): |([45]\d\d): |([45]\d\d) (?=[{"<]|[45]\d\d\b|status code)|got status: [A-Z_]{1,40}\. (?=\{))/;
+/**
+ * The texts for an error of a model's provider. The provider's own words can
+ * have a part of the learner's key, and a custom endpoint can write anything.
+ * Thus the app saves and shows only the fixed texts of this file (threat model,
+ * rule 2). The phone has the same rule (apps/mobile/src/solo/engine/entry.ts).
+ */
+const KEY = "The provider refused your API key. Check it in Settings, Providers.";
+const NO_KEY = "This provider has no API key. Add one in Settings, Providers.";
+const LIMIT = "You reached the usage limit of your provider. Check your account there, or try again later.";
+const MODEL = "This model is not available anymore. Open Settings and choose another model.";
+const DOWN = "The provider is not available now. Try again later.";
+const TOO_LONG = "This lesson is too long for the model. Choose a model with a larger context window.";
+const CONTENT = "The provider blocked this message because of its content rules.";
+const REGION = "The provider does not offer this model in your region.";
+const IMAGES = "This model does not accept images.";
+const NETWORK = "The app could not reach the provider. Check your connection, and then try again.";
+const STOPPED = "The provider stopped the reply because of an error. Try again.";
+/** The model layer throws it when a custom endpoint is gone (agent/models.ts). */
+export const CUSTOM_MODEL_GONE = "The selected custom model is unavailable.";
 
-/** The start of an HTML document. A proxy or a crashed server answers with one. */
-const HTML_PAGE = /^\s*<(?:!doctype\s+html|!--|(?:html|head|body)\b)/i;
+const FIXED = new Set([KEY, NO_KEY, LIMIT, MODEL, DOWN, TOO_LONG, CONTENT, REGION, IMAGES, NETWORK, STOPPED, CUSTOM_MODEL_GONE]);
+const refused = (status: number) => `The provider refused the request (error ${status}). Try again, or choose another model.`;
 
-const LIMIT = /quota|\brate.?limit|billing|credit balance|insufficient (?:balance|credit|funds)/i;
-const KEY = /api.?key|unauthori[sz]ed|authentication/i;
-const REFUSED_KEY = /\b(?:incorrect|invalid) (?:x-)?api.?key|api.?key (?:is )?(?:not valid|invalid)/i;
+/** How pi-ai starts a provider's error: "OpenAI API error (401): ", "401: " or
+ *  "401 " before a body, "401 Unauthorized: ", or "got status: UNAVAILABLE. ". */
+const PREFIX = /^(?:[\w .-]{1,60} error \(([45]\d\d)\)|([45]\d\d)(?=: | [{"<]| [45]\d\d\b| status code| [A-Z][A-Za-z ]{2,40}: )|got status: [A-Z_]{1,40}\. (?=\{))/;
 
-const REFUSED = "The provider refused your API key. Check it in Settings, Providers.";
+const NO_KEY_WORDS = /\bno api key\b/i;
+const KEY_WORDS = /api.?key|unauthori[sz]ed|authentication/i;
+const LIMIT_WORDS = /quota|\brate.?limit|billing|credit balance|insufficient (?:balance|credit|funds)/i;
+const CAUSES: readonly [RegExp, string][] = [
+	[/context.?(?:length|window)|too many (?:input )?tokens|(?:prompt|input) is too long|input token count/i, TOO_LONG],
+	[/content.?(?:policy|filter)|prohibited.?content|moderation|flagged/i, CONTENT],
+	[/\b(?:country|region|territory)\b|location is not supported/i, REGION],
+	[/images?\b.{0,60}\bnot supported|not support.{0,60}\bimages?\b/i, IMAGES],
+];
+const NETWORK_WORDS = /fetch failed|connection error|connection (?:closed|reset|refused)|ECONN|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|network|socket|timed? ?out/i;
 
-interface ProviderError {
-	/** The words for a known cause. They are the phone's (apps/mobile/src/lib/user-error.ts). */
-	known?: string;
-	/** The provider's own words, or "" when a learner cannot read them. */
-	message: string;
+/** The text to save and to show for an error that came from a provider. */
+export function savedProviderError(text: string): string {
+	if (isFixedText(text)) return text;
+	const status = statusOf(text);
+	return causeOf(status, text) ?? (status ? refused(status) : NETWORK_WORDS.test(text) ? NETWORK : STOPPED);
 }
 
-/** What a provider's error means, or null for a message that is not a provider's. */
-export function providerErrorText(text: string): ProviderError | null {
+function causeOf(status: number, text: string): string | undefined {
+	if (status === 402 || status === 429) return LIMIT;
+	if (NO_KEY_WORDS.test(text)) return NO_KEY;
+	if (status === 401) return KEY;
+	if (LIMIT_WORDS.test(text)) return LIMIT;
+	if (KEY_WORDS.test(text)) return KEY;
+	for (const [words, cause] of CAUSES) if (words.test(text)) return cause;
+	// A 404 can also mean a missing feature, for example no tool support.
+	if (status === 404 && (/model/i.test(text) || /status code/.test(text))) return MODEL;
+	return status >= 500 || /overloaded/i.test(text) ? DOWN : undefined;
+}
+
+function isFixedText(text: string): boolean {
+	return FIXED.has(text) || text === refused(Number(/\(error (\d{3})\)/.exec(text)?.[1]));
+}
+
+function statusOf(text: string): number {
 	const prefix = PREFIX.exec(text);
-	// An SDK can repeat the status: "OpenAI API error (401): 401 Incorrect API key".
-	const rest = prefix ? text.slice(prefix[0].length).replace(/^[45]\d\d (?=\S)/, "") : text;
-	const body = providerBody(rest, prefix !== null);
-	if (!prefix && !body) return REFUSED_KEY.test(text) ? { known: knownCause(401, "", ""), message: "" } : null;
-	const message = body ? body.message : readableText(rest, true);
-	const status = Number(prefix?.[1] ?? prefix?.[2] ?? prefix?.[3] ?? body?.code);
-	// "400 status code (no body)" says nothing without its number.
-	const shown = message.startsWith("status code") ? text : message;
-	return { known: knownCause(status, message, `${message} ${body?.kind ?? ""}`), message: shown };
+	const { error } = (jsonContainer(text) ?? {}) as { error?: { code?: unknown } };
+	const status = Number(prefix?.[1] ?? prefix?.[2] ?? error?.code ?? /"code":\s*([45]\d\d)\b/.exec(prefix ? text : "")?.[1]);
+	return status >= 400 && status < 600 ? status : 0;
 }
 
-/** A 403 or a 404 can have another cause (a blocked topic, a missing feature).
- *  Thus it needs the provider's words before it names the key or the model. */
-function knownCause(status: number, message: string, words: string): string | undefined {
-	if (status === 402 || status === 429 || LIMIT.test(words))
-		return "You reached the usage limit of your provider. Check your account there, or try again later.";
-	if (status === 401 || KEY.test(words)) return REFUSED;
-	if (status === 404 && (/model/i.test(message) || !message || message.startsWith("status code")))
-		return "This model is not available anymore. Open Settings and choose another model.";
-	if (status >= 500 || /overloaded/i.test(words)) return "The provider is not available now. Try again later.";
-	return undefined;
+const REFUSED_KEY = /\b(?:incorrect|invalid) (?:x-)?api.?key|api.?key (?:is )?(?:not valid|invalid)/i;
+/** Known key formats, a key that is covered in part, or a long word with a digit. */
+const KEY_PART = /\b(?:c?sk-|gsk_|xai-|AIza|fw_|hf_|nvapi-|tgp_|vck_)[\w*.-]{4,}|\*{3,}[\w-]|\bBearer\s+\S*\d|\b(?=[A-Za-z_-]{0,64}\d)[\w-]{32,}/;
+
+/** True for a text that has the form of a provider's error, or a key in it.
+ *  The app's own error texts do not have it. */
+export function looksLikeProviderError(text: string): boolean {
+	if (isFixedText(text)) return true;
+	const body = jsonContainer(text) as { error?: unknown } | null;
+	return PREFIX.test(text) || (typeof body?.error === "object" && body.error !== null) || REFUSED_KEY.test(text) || KEY_PART.test(text);
 }
 
-/** The error in a provider's JSON body. Without a prefix before it, only a body
- *  with an `error` object is a provider's: the app's own server sends a text. */
-function providerBody(text: string, hasPrefix: boolean): { message: string; kind: string; code: unknown } | null {
-	const body = jsonContainer(text) as Record<string, unknown> | null;
-	if (!body) return null;
-	const nested = typeof body.error === "object" && body.error !== null;
-	if (!nested && !hasPrefix) return null;
-	const error = (nested ? body.error : body) as Record<string, unknown>;
-	const own = [error.message, error.error, error.detail].find((value) => typeof value === "string") as string | undefined;
-	return { message: innerMessage(own ?? ""), kind: [error.type, error.code, error.status].join(" "), code: error.code };
-}
-
-/** Google can put a second JSON body inside the message. */
-function innerMessage(text: string): string {
-	const inner = jsonContainer(text) as { error?: { message?: unknown } } | null;
-	const message = inner ? inner.error?.message : text;
-	return typeof message === "string" ? readableText(message, true) : "";
-}
-
-/** The text, or "" for a web page and, on request, for JSON that is cut. */
-export function readableText(text: string, hideJson: boolean): string {
-	return HTML_PAGE.test(text) || (hideJson && /^\s*(?:\{|\[\s*[[{"\]])/.test(text)) ? "" : text;
+/** The rule for a text that can be the app's own, or that an older version saved. */
+export function savedErrorText(text: string): string {
+	return looksLikeProviderError(text) ? savedProviderError(text) : text;
 }
 
 /** The JSON object or array that the text holds, or null for any other text. */
@@ -75,32 +90,5 @@ export function jsonContainer(text: string): object | null {
 		return typeof value === "object" ? value : null;
 	} catch {
 		return null;
-	}
-}
-
-/** The known key formats, and a key that a provider covers in part ("****1234").
- *  The list cannot have each format, so a long word with a digit counts too. */
-const KEY_PART = /(?:\b(?:c?sk-|gsk_|xai-|AIza|fw_|hf_|nvapi-|tgp_|vck_)|\*{3,})[\w*.-]*[\w*-]|\bBearer\s+[^\s"',]+|[\w-]{32,}/g;
-
-const KNOWN_KEY = /^(?:c?sk-|gsk_|xai-|AIza|fw_|hf_|nvapi-|tgp_|vck_|\*)/;
-/** A long name with no digit, or a short word after "Bearer". */
-const ORDINARY_WORDS = /^(?:[A-Za-z_-]{32,}|Bearer\s+[a-z]{1,16}[.,;:]?)$/;
-
-export function hideKeys(text: string): string {
-	return text.replace(KEY_PART, (part) => (ORDINARY_WORDS.test(part) && !KNOWN_KEY.test(part) ? part : "(key hidden)"));
-}
-
-/** The provider error that the app can save and send to a page. The text of a
- *  refused key can have the key in any format, so nothing of it stays. */
-export function savedProviderError(text: string): string {
-	return providerErrorText(text)?.known === REFUSED ? "401 status code (no body)" : hideKeys(text);
-}
-
-/** The same rule for the messages of a lesson that an older app version saved.
- *  It changes the given messages. */
-export function hideKeysInErrors(messages: readonly unknown[] | undefined): void {
-	for (const message of messages ?? []) {
-		const failed = message as { errorMessage?: unknown } | null;
-		if (typeof failed?.errorMessage === "string") failed.errorMessage = savedProviderError(failed.errorMessage);
 	}
 }

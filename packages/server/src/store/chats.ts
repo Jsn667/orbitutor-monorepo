@@ -15,7 +15,7 @@ import { emit } from "@orbitutor/core/events";
 import type { ChatStore } from "@orbitutor/core/ports";
 import { lessonOf, type DueLesson } from "@orbitutor/core/practice-due";
 import { copyPracticeSource, type PracticeSource } from "@orbitutor/core/practice-source";
-import { hideKeysInErrors } from "@orbitutor/core/provider-error-text";
+import { cleanChatErrors } from "@orbitutor/core/saved-errors";
 import type { ChatRecord, ChatSettings, ChatSummary, ExtractionRunUsage, ImageSnapshot, PlanTree, SideChatThread, TurnUsage } from "@orbitutor/core/contracts";
 import { CURRENT_CHAT_VERSION } from "@orbitutor/core/contracts";
 import type { LhMessage } from "@orbitutor/core/native-messages";
@@ -79,8 +79,7 @@ function getChat(id: string): ChatRecord | null {
 		console.error(`[chat ${id}] record stamped with schema version ${v} > ${CURRENT_CHAT_VERSION} — this app build is older; refusing to read it`);
 		return null;
 	}
-	hideKeysInErrors((parsed as ChatRecord).messages);
-	return parsed as ChatRecord;
+	return cleanChatErrors(parsed as ChatRecord);
 }
 
 /** The lessons that getLesson read, each with the stamp of its file. A write

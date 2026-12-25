@@ -17,6 +17,7 @@ import type { JobStore } from "@orbitutor/core/ports";
 import type { CreateJobInit, JobPatch } from "@orbitutor/core/ports";
 import type { JobRecord } from "@orbitutor/core/contracts";
 import { removeLeftoverTemps, writeFileAtomicSync } from "./atomic-write.ts";
+import { cleanJobErrors } from "@orbitutor/core/saved-errors";
 
 /** Background jobs (data/jobs). Not in config.ts PATHS (orchestrator-owned). */
 const JOBS_DIR = path.join(/* turbopackIgnore: true */ PATHS.data, "jobs");
@@ -68,7 +69,7 @@ function createJob(init: CreateJobInit): JobRecord {
 
 function getJob(id: string): JobRecord | null {
 	try {
-		return JSON.parse(fs.readFileSync(/* turbopackIgnore: true */ jobFile(id), "utf-8")) as JobRecord;
+		return cleanJobErrors(JSON.parse(fs.readFileSync(/* turbopackIgnore: true */ jobFile(id), "utf-8")) as JobRecord);
 	} catch {
 		return null;
 	}

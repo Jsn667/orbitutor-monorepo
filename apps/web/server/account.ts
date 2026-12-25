@@ -44,6 +44,7 @@ import { requireUser } from "./user-context.ts";
 import { stopDeletedUserWork } from "./lifecycle.ts";
 import { getLoadedUserData, markUserDataDeleted, type UserData } from "./user-data.ts";
 import { zipStream, type ZipEntry } from "./zip.ts";
+import { cleanChatErrors, cleanJobErrors } from "@orbitutor/core/saved-errors";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => Response.json(body, { status, headers: { ...NO_STORE, ...headers } });
@@ -134,6 +135,8 @@ async function readExportSnapshot(userId: string): Promise<ExportSnapshot> {
 		const tables: ExportSnapshot["tables"] = [];
 		for (const { table, orderBy } of EXPORT_TABLES) {
 			const { rows } = await client.query(`SELECT * FROM ${table} WHERE user_id = $1 ORDER BY ${orderBy}`, [userId]);
+			// An older version could save a provider's raw error, with a part of a key.
+			for (const { record } of rows) if (typeof record === "object" && record !== null) cleanJobErrors(cleanChatErrors(record));
 			tables.push({ table, rows: rows.map(({ user_id: _owner, ...row }) => row) });
 		}
 		return {
