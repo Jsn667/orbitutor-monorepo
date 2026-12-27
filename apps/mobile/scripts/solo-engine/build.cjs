@@ -18,15 +18,19 @@ const OUT = path.join(ROOT, ".cache/solo-engine");
 
 /** Server files (relative to packages/server) that the phone replaces. */
 const REPLACED =
-	/^src\/(config|agent\/(models|prompt-segments|provider-events|background-capture|tools\/(read|ls|find|grep|learner-image|pdf-figure|fs-shared)))\.ts$/;
+	/^src\/(config|server\/(keys|stores)|agent\/(models|prompt-segments|provider-events|background-capture|image-processing\/index|subagents\/(headless|pdf-reader)|tools\/(read|ls|find|grep|learner-image|pdf-figure|pdf-read|safe-fetch|fs-shared)))\.ts$/;
+/** The job runner's folder for PDFs. All other files must not use these. */
+const RUNNER_FILES = /^node:(fs\/promises|os|path)$/;
 /** Prompt parts about tools that the phone does not have. */
 const NO_PROMPT =
-	/^(shared\/(30-learner-files|35-side-conversations)|teacher\/(40-jobs|50-demos|55-images))\.md$/;
+	/^(shared\/(30-learner-files|35-side-conversations)|teacher\/55-images)\.md$/;
 const PHONE_PROMPT =
 	"## This session runs on a phone\n\n" +
-	"You have no tools for files, web research, PDFs, images, demos, figures or background agents. " +
+	"You have no tools for files, PDFs or the learner's own pictures. " +
 	"Where these instructions mention one, work from your own " +
-	"knowledge and from this session. Never offer or promise one. Plain text, math and Mermaid diagrams work.";
+	"knowledge and from this session. Never offer or promise one. " +
+	"Research reads web pages, but it cannot read a PDF on the web. " +
+	"Plain text, math and Mermaid diagrams work.";
 
 const serverOf = (root) => path.join(root, "packages/server");
 
@@ -83,6 +87,9 @@ exports.buildSoloEngine = function buildSoloEngine(monorepoRoot = MONOREPO) {
 		},
 		alias: {
 			"node:crypto": path.join(ROOT, "src/shims/node-crypto.ts"),
+			"@mixmark-io/domino": path.join(ENGINE, "assistant-parts.ts"),
+			// linkedom tries this package for pictures. The phone has none.
+			canvas: path.join(root, "node_modules/linkedom/commonjs/canvas-shim.cjs"),
 			"lh-model-catalog": path.join(
 				root,
 				"node_modules/@earendil-works/pi-ai/dist/models.generated.js",
@@ -120,6 +127,11 @@ if (require.main === module) {
 	const replace = {
 		name: "phone-versions",
 		setup(build) {
+			build.onResolve({ filter: RUNNER_FILES }, (a) =>
+				path.relative(server, a.importer) === "src/agent/subagents/runner.ts"
+					? { path: path.join(ENGINE, "assistant-parts.ts") }
+					: undefined,
+			);
 			build.onResolve({ filter: /^(\.|@orbitutor\/server\/|#server\/)/ }, (a) => {
 				const file = importedFile(server, a.path, a.resolveDir);
 				// The Anthropic package reads sign-in files with these. The phone has only keys.
@@ -142,6 +154,12 @@ if (require.main === module) {
 				console.error(
 					`solo engine: these files come from apps/desktop (ADR 0002):\n${fromDesktop.join("\n")}`,
 				);
+				process.exit(1);
+			}
+			// Metro cannot find a package that the bundle leaves out.
+			const missing = Object.values(r.metafile.outputs).flatMap((o) => o.imports);
+			if (missing.length) {
+				console.error(`solo engine: not in the bundle: ${missing.map((i) => i.path).join(", ")}`);
 				process.exit(1);
 			}
 			if (process.env.SOLO_ENGINE_META)

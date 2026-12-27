@@ -53,12 +53,22 @@ export {
 } from "@orbitutor/server/server/turn-service.ts";
 export { configureChatGPT } from "./chatgpt-bridge";
 
-/** Tools that cannot run on the phone (no files, no sub-agents). */
+// The assistants (issue 12 F1)
+export { createJobRunner } from "@orbitutor/server/agent/subagents/runner.ts";
+export { fireJobAbort, isJobLive } from "@orbitutor/server/agent/subagents/aborts.ts";
+export {
+	braveProvider,
+	exaProvider,
+	firecrawlProvider,
+	ollamaProvider,
+	resolveSearchEngineFor,
+	tavilyProvider,
+} from "@orbitutor/server/server/search.ts";
+export { configureAssistants } from "./assistant-parts";
+
+/** Tools that cannot run on the phone (no files, no PDFs until F2). */
 export const PHONE_TOOLS_OFF: Record<string, boolean> = Object.fromEntries(
-	["read", "ls", "find", "grep", "show_image", "research", "pdf", "demo", "visual"].map((t) => [
-		t,
-		false,
-	]),
+	["read", "ls", "find", "grep", "show_image", "pdf"].map((t) => [t, false]),
 );
 
 /** The desktop's practice agent. It does not filter its own tools, so the phone does. */

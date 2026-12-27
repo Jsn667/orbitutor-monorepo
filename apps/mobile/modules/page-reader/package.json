@@ -1,0 +1,9 @@
+{
+  "name": "page-reader",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Expo module: reads one public web page over HTTPS for the research assistant.",
+  "license": "MIT",
+  "author": "OrbiTutor Mobile",
+  "main": "src/index.ts"
+}
