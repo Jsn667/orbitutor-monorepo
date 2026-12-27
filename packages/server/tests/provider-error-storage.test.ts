@@ -5,8 +5,10 @@ import { afterEach, test } from "node:test";
 import { savedErrorText, savedProviderError } from "@orbitutor/core/provider-error-text";
 import { cleanStoredErrors } from "@orbitutor/core/saved-errors";
 import { buildSubagentSteer } from "@orbitutor/core/contracts";
+import { Agent } from "@earendil-works/pi-agent-core";
 import { AssistantMessageEventStream } from "@earendil-works/pi-ai/utils/event-stream";
 import { piEngineForSpec, piModels } from "../src/agent/models.ts";
+import { runPiTurn } from "../src/server/pi/ui-stream.ts";
 import { withSavedErrors } from "../src/agent/saved-provider-errors.ts";
 
 const SECRET = "sk-test-abcd1234efgh5678";
@@ -19,6 +21,7 @@ const CONTENT = "The provider blocked this message because of its content rules.
 const REGION = "The provider does not offer this model in your region.";
 const IMAGES = "This model does not accept images.";
 const NETWORK = "The app could not reach the provider. Check your connection, and then try again.";
+const HIDDEN = "The app does not show this error, because it can have a part of a key.";
 const STOPPED = "The provider stopped the reply because of an error. Try again.";
 const refused = (status: number) => `The provider refused the request (error ${status}). Try again, or choose another model.`;
 
@@ -105,7 +108,7 @@ test("the app's own error texts stay", () => {
 });
 
 test("an older text with a short key in an unknown format does not stay", () => {
-	for (const text of ["Invalid token: abcd1234", "The key abcd1234 is revoked", 'Bad credential "abcd1234"', "The secret is abcd1234"]) assert.equal(savedErrorText(text), STOPPED, text);
+	for (const text of ["Invalid token: abcd1234", "The key abcd1234 is revoked", 'Bad credential "abcd1234"', "The secret is abcd1234"]) assert.equal(savedErrorText(text), HIDDEN, text);
 });
 
 for (const provider of ["openrouter", "anthropic", "google", "openai", "radius"]) {
@@ -128,6 +131,55 @@ test("a stopped reply keeps only an abort text of the app, in a new and in an ol
 	const saved = (errorMessage: string) => (cleanStoredErrors({ messages: [{ role: "assistant", stopReason: "aborted", errorMessage, diagnostics: [{ type: "x", error: { message: "Provider words abcd1234" } }] }] }).messages as unknown[])[0];
 	for (const text of ["Provider words abcd1234", "401: Provider words", "Request was aborted: abcd1234"]) assert.deepEqual(saved(text), { role: "assistant", stopReason: "aborted", errorMessage: "Request was aborted" }, text);
 	for (const text of ABORT_TEXTS) assert.deepEqual(saved(text), { role: "assistant", stopReason: "aborted", errorMessage: text });
+});
+
+/** Text and an error in one chunk: the error is on the shared message before the reader sees the text. */
+const RAW = `Upstream rejected credential ${SECRET}`;
+const sse = (...events: Record<string, unknown>[]) => events.map((event) => `${event.type ? `event: ${event.type}\n` : ""}data: ${JSON.stringify(event)}\n\n`).join("");
+const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } };
+const TEXT_AND_ERROR = {
+	openrouter: sse({ id: "x", choices: [{ index: 0, delta: { role: "assistant", content: "Hello" } }] }, { id: "x", error: { code: 401, message: RAW }, choices: [{ index: 0, delta: {}, finish_reason: "error" }] }),
+	anthropic: sse({ type: "message_start", message: { id: "m", type: "message", role: "assistant", content: [], model: "m", usage: { input_tokens: 1, output_tokens: 1 } } }, { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } }, { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "Hello" } }, { type: "error", error: { type: "authentication_error", message: RAW } }),
+	openai: sse({ type: "response.created", response: { id: "r" } }, { type: "response.output_item.added", output_index: 0, item: { type: "message", id: "i", role: "assistant", content: [] } }, { type: "response.content_part.added", output_index: 0, content_index: 0, item_id: "i", part: { type: "output_text", text: "", annotations: [] } }, { type: "response.output_text.delta", output_index: 0, content_index: 0, item_id: "i", delta: "Hello" }, { type: "error", code: "invalid_api_key", message: RAW }),
+	google: `${sse({ candidates: [{ content: { role: "model", parts: [{ text: "Hello" }] } }] })}${JSON.stringify({ error: { code: 401, message: RAW, status: "UNAUTHENTICATED" } })}\n\n`,
+	radius: sse({ type: "start" }, { type: "text_start", contentIndex: 0 }, { type: "text_delta", contentIndex: 0, delta: "Hello" }, { type: "error", reason: "error", usage, errorMessage: RAW }),
+};
+
+for (const [provider, body] of Object.entries(TEXT_AND_ERROR)) {
+	test(`${provider}: no event of a turn has the raw error, with text and the error in one chunk`, async () => {
+		globalThis.fetch = async () => new Response(body, { headers: { "content-type": "text/event-stream" } });
+		const models = piModels().getModels(provider);
+		const { model, streamFn } = piEngineForSpec({ provider, id: (models.find((m) => provider === "openrouter" && m.api === "openai-completions") ?? models[0]!).id });
+		const agent = new Agent({ initialState: { model, systemPrompt: "", tools: [], messages: [{ role: "user", content: "Hi", timestamp: 1 }] }, streamFn, getApiKey: () => SECRET } as never);
+		let saved: unknown;
+		const turn = runPiTurn({ agent, onFinish: (messages: unknown) => { saved = messages; } } as never);
+		const wire = await new Response(turn.subscribe()).text();
+		assert.ok(wire.includes("Hello") && wire.includes("message_update"), "the text came first");
+		assert.ok(JSON.stringify(saved).includes('"stopReason":"error"'));
+		for (const line of [...wire.split("\n"), JSON.stringify(saved)]) assert.ok(!/abcd1234|Upstream rejected/.test(line), line.slice(0, 300));
+	});
+}
+
+test("an event that the reader keeps stays clean when the raw error comes after it", async () => {
+	const { model } = piEngineForSpec({ provider: "openai", id: piModels().getModels("openai")[0]!.id });
+	const source = new AssistantMessageEventStream();
+	const partial: Record<string, unknown> = { role: "assistant", content: [], stopReason: "pending" };
+	source.push({ type: "start", partial } as never);
+	const events = (await withSavedErrors(() => source)(model, { messages: [] } as never))[Symbol.asyncIterator]();
+	const { value: first } = await events.next();
+	assert.deepEqual(first, { type: "start", partial: { role: "assistant", content: [], stopReason: "pending" } }, "no new field without an error");
+	// The order of pi-ai: the state, the text, more words of an upstream provider, the event.
+	partial.stopReason = "error";
+	partial.diagnostics = [{ type: "x", error: { message: RAW } }];
+	partial.errorMessage = `429: ${RAW}`;
+	(partial.errorMessage as string) += `\n${RAW}`;
+	assert.equal((first as { partial: unknown }).partial, partial, "the same object: other code finds a message by its identity");
+	assert.deepEqual(JSON.parse(JSON.stringify(first)).partial, { role: "assistant", content: [], stopReason: "error", errorMessage: LIMIT });
+	source.push({ type: "error", reason: "error", error: partial } as never);
+	const { value: last } = await events.next();
+	assert.equal((last as { error: unknown }).error, partial);
+	delete partial.durationMs; // The event stream of pi-ai adds it.
+	assert.deepEqual(structuredClone(partial), { role: "assistant", content: [], stopReason: "error", errorMessage: LIMIT });
 });
 
 test("a part of a reply that goes on has no raw error", async () => {
@@ -209,8 +261,8 @@ test("the causes and their words", () => {
 test("an older text: each key format goes, and an ordinary word stays", () => {
 	const letters = "abcdefghijklmnopqrstuvwxyzabcdef";
 	const keys = ["sk-", "csk-", "gsk_", "xai-", "AIza", "fw_", "hf_", "nvapi-", "tgp_", "vck_"].map((start) => `${start}abcd`);
-	for (const word of [...keys, "***d", "Bearer ab1", "Bearer  ab1", `${letters.slice(1)}1`, `1${letters.slice(1)}`, "key: abcd12", 'key": "abcd1234"', "Token is 1234abcd", "secret=abcd1234", "credentials: abcd1234"]) assert.equal(savedErrorText(`Value ${word}`), STOPPED, word);
-	for (const word of ["sk-abc", "sk- abcd", "** d", "*** d", "Bearer token", letters, `${letters.slice(2)}1`, "key: abc12", "key: 1234567", "key: abcdefgh", "keyboard a1b2c3d4"]) assert.equal(savedErrorText(`Value ${word}`), `Value ${word}`, word);
+	for (const word of [...keys, "***d", "Bearer ab1", "Bearer  ab1", `${letters.slice(1)}1`, `1${letters.slice(1)}`, "key: abcd1234", 'key": "abcd1234"', "Token is 1234abcd", "secret=abcd1234", "credentials: abcd1234"]) assert.equal(savedErrorText(`Value ${word}`), HIDDEN, word);
+	for (const word of ["sk-abc", "sk- abcd", "** d", "*** d", "Bearer token", letters, `${letters.slice(2)}1`, "key: abcd123", "key: 12345678", "key: abcdefgh", "keyboard a1b2c3d4"]) assert.equal(savedErrorText(`Value ${word}`), `Value ${word}`, word);
 });
 
 test("an older side chat and an older plugin task show no words of the provider", () => {
