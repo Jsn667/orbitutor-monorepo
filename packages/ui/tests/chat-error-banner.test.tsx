@@ -25,12 +25,13 @@ async function withChat(answer: () => Response, facts: AppFacts, run: (fixture: 
 		fixture = await mountPluginChrome({ activate() {} }, <AppFactsProvider facts={facts}><Chat chatId="one" title="Synthetic lesson" initialMessages={messages} /></AppFactsProvider>, {
 			pathname: "/chat/one",
 			prepareDom(dom) {
-				const saved = [[dom.window, "location"], [dom.window, "localStorage"], [dom.window.HTMLElement.prototype, "getAnimations"], [dom.window.HTMLElement.prototype, "animate"]]
+				const saved = [[dom.window, "location"], [dom.window, "localStorage"], [dom.window.HTMLElement.prototype, "getAnimations"], [dom.window.HTMLElement.prototype, "animate"], [dom.window.HTMLElement.prototype, "scrollIntoView"]]
 					.map(([object, key]) => ({ object: object as object, key: key as string, descriptor: Object.getOwnPropertyDescriptor(object, key as string) }));
 				Object.defineProperty(dom.window, "location", { configurable: true, value: new URL("http://fixture/chat/one") });
 				Object.defineProperty(dom.window, "localStorage", { configurable: true, value: { getItem: () => null, setItem() {}, removeItem() {} } });
 				Object.defineProperty(dom.window.HTMLElement.prototype, "getAnimations", { configurable: true, value: () => [] });
 				Object.defineProperty(dom.window.HTMLElement.prototype, "animate", { configurable: true, value: () => ({ cancel() {}, finished: Promise.resolve() }) });
+				Object.defineProperty(dom.window.HTMLElement.prototype, "scrollIntoView", { configurable: true, value() {} });
 				return () => { for (const { object, key, descriptor } of saved) { if (descriptor) Object.defineProperty(object, key, descriptor); else Reflect.deleteProperty(object, key); } };
 			},
 			fetch: async (input, init) => {
@@ -151,51 +152,100 @@ test("the Tab key goes from the message box to the banner's sign-in link and Ret
 	});
 });
 
-test("Enter on the sign-in link opens the link after Tab, and belongs to the message after a pointer click", async () => {
-	await withChat(signedOut, { signInPath: "/sign-in" }, async (fixture, posts) => {
-		const editor = fixture.document.querySelector<HTMLElement>('[data-testid="composer"] [data-file-path-input]')!;
-		await act(async () => { editor.textContent = "What is a limit?"; editor.dispatchEvent(new window.Event("input", { bubbles: true })); });
-		await retry(fixture);
-		assert.equal(posts(), 1);
-		const enter = async (focusVisible: boolean) => {
-			const link = signInLink(fixture) as unknown as HTMLElement;
-			const matches = link.matches.bind(link);
-			link.matches = (selector: string) => selector === ":focus-visible" ? focusVisible : matches(selector);
-			const event = new window.Event("keydown", { bubbles: true, cancelable: true });
-			Object.assign(event, { key: "Enter" });
-			await act(async () => { link.dispatchEvent(event); });
+/** The events of a real browser, in their order. No test here answers ":focus-visible":
+ *  in Chromium, the Enter key press itself makes a clicked link match it. */
+function keyboardAndPointer(fixture: Fixture) {
+	const send = (target: Element | Document, type: string, init: object = {}) => {
+		const event = new window.Event(type, { bubbles: true, cancelable: true });
+		Object.assign(event, init);
+		target.dispatchEvent(event);
+		return event;
+	};
+	const focused = () => (fixture.document.activeElement ?? fixture.document.body) as unknown as Element;
+	return {
+		focused,
+		/** One key on the focused element. True: the app took the key from the browser. */
+		async press(key: string) {
+			let event!: Event;
+			await act(async () => {
+				// This chat has no KeyboardShortcuts: a Tab that reaches the window sends the Tab event.
+				let reached = false;
+				const onWindow = () => { reached = true; };
+				window.addEventListener("keydown", onWindow);
+				event = send(focused(), "keydown", { key });
+				window.removeEventListener("keydown", onWindow);
+				if (key === "Tab" && reached) window.dispatchEvent(new CustomEvent("lh:kbd-cycle-fields"));
+			});
 			await settle();
 			return event.defaultPrevented;
-		};
-		assert.equal(await enter(true), false, "the browser opens the link");
+		},
+		/** A click that opens a new tab, and the way back to this tab. */
+		async clickAndComeBack(link: HTMLElement) {
+			await act(async () => {
+				send(link, "pointerdown");
+				link.focus();
+				send(link, "focusout"); // the window loses the focus: the link stays the active element
+				send(link, "focusin");
+			});
+		},
+	};
+}
+
+test("Enter opens the sign-in link after Tab, and belongs to the message after a click on the link", async () => {
+	await withChat(signedOut, { signInPath: "/sign-in" }, async (fixture, posts) => {
+		await retry(fixture);
 		assert.equal(posts(), 1);
-		assert.equal(await enter(false), true);
+		const user = keyboardAndPointer(fixture);
+		await user.press("Tab");
+		await user.press("Tab");
+		assert.ok(user.focused() === signInLink(fixture) as unknown as Element);
+		assert.equal(await user.press("Enter"), false, "the browser opens the link");
+		assert.equal(posts(), 1);
+		await user.clickAndComeBack(signInLink(fixture) as unknown as HTMLElement);
+		assert.equal(await user.press("Enter"), true, "a click on a link that Tab reached counts as a click");
 	});
 });
 
-test("Enter on a link does not open a folded question; Enter with no focus does", async () => {
-	const messages = [
-		{ id: "u", role: "user", content: [{ type: "text", text: "Teach me limits." }], timestamp: 1 },
-		{ id: "p", role: "assistant", content: [{ type: "toolCall", id: "p1", name: "probe_done", arguments: { assessment: { strands: [], summary: "New." } } }], stopReason: "toolUse", timestamp: 2 },
-		{ id: "pr", role: "toolResult", toolCallId: "p1", toolName: "probe_done", content: [{ type: "text", text: "ok" }], isError: false, timestamp: 3 },
-		{ id: "q", role: "assistant", content: [{ type: "toolCall", id: "q1", name: "quiz", arguments: {
-			nodeId: "a", question: "Is it finite?", options: [{ label: "Yes", value: "yes" }, { label: "No", value: "no" }], correctAnswer: "yes", explanation: "Yes.",
-		} }], stopReason: "toolUse", timestamp: 4 },
-	] as unknown as LhMessage[];
-	await withChat(signedOut, { signInPath: "/sign-in" }, async (fixture) => {
-		const enter = async (target: Element) => {
-			const event = new window.Event("keydown", { bubbles: true, cancelable: true });
-			Object.assign(event, { key: "Enter" });
-			await act(async () => { target.dispatchEvent(event); });
-			await settle();
-			return event.defaultPrevented;
-		};
+const quizMessages = (type?: string) => [
+	{ id: "u", role: "user", content: [{ type: "text", text: "Teach me limits." }], timestamp: 1 },
+	{ id: "p", role: "assistant", content: [{ type: "toolCall", id: "p1", name: "probe_done", arguments: { assessment: { strands: [], summary: "New." } } }], stopReason: "toolUse", timestamp: 2 },
+	{ id: "pr", role: "toolResult", toolCallId: "p1", toolName: "probe_done", content: [{ type: "text", text: "ok" }], isError: false, timestamp: 3 },
+	{ id: "q", role: "assistant", content: [{ type: "toolCall", id: "q1", name: "quiz", arguments: {
+		nodeId: "a", ...(type ? { type } : {}), question: "Is it finite?", options: [{ label: "Yes", value: "yes" }, { label: "No", value: "no" }], correctAnswer: "yes", explanation: "Yes.",
+	} }], stopReason: "toolUse", timestamp: 4 },
+] as unknown as LhMessage[];
+
+test("on a folded question, Enter opens a link that the keyboard reached, and opens the question after a click on the link", async () => {
+	await withChat(signedOut, {}, async (fixture) => {
 		// The transcript has links too, for example in the teacher's text.
-		const link = fixture.document.createElement("a");
-		link.setAttribute("href", "/sign-in");
-		link.matches = (selector: string) => selector === ":focus-visible";
-		fixture.document.body.append(link);
-		assert.equal(await enter(link as unknown as Element), false, "the browser opens the link");
-		assert.equal(await enter(fixture.document.body as unknown as Element), true, "the folded question opens");
-	}, messages);
+		const link = fixture.document.createElement("a") as unknown as HTMLElement;
+		link.setAttribute("href", "/source");
+		fixture.document.body.append(link as never);
+		const user = keyboardAndPointer(fixture);
+		await user.press("Tab");
+		link.focus();
+		assert.equal(await user.press("Enter"), false, "the browser opens the link");
+		await user.clickAndComeBack(link);
+		assert.equal(await user.press("Enter"), true, "the folded question opens");
+	}, quizMessages());
+});
+
+test("with an open question, Tab goes from the answers to the thinking field, the banner's actions and back, and Enter opens the link", async () => {
+	await withChat(signedOut, { signInPath: "/sign-in" }, async (fixture) => {
+		const user = keyboardAndPointer(fixture);
+		// Answer the question while signed out: the banner shows, and the question is still open.
+		await user.press("Tab");
+		await user.press(" ");
+		await user.press("Enter");
+		assert.ok(!!signInLink(fixture), "the banner shows");
+		(fixture.document.body as unknown as HTMLElement).focus();
+		const seen: string[] = [];
+		for (let i = 0; i < 4; i++) {
+			await user.press("Tab");
+			const el = user.focused();
+			seen.push(el.closest("[data-kbdrow]") ? "answers" : el.hasAttribute("data-file-path-input") ? "thinking" : el.getAttribute("data-testid") ?? el.tagName);
+			if (el === signInLink(fixture) as unknown as Element) assert.equal(await user.press("Enter"), false, "the browser opens the link");
+		}
+		assert.deepEqual(seen, ["answers", "thinking", "chat-sign-in", "answers"]);
+	}, quizMessages("predict"));
 });

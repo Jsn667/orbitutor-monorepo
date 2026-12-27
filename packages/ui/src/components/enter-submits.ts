@@ -20,9 +20,8 @@
  * leaves focus ON that button; the learner's next Enter must SUBMIT, not
  * re-activate the toggle — the report that born this rule. But two button
  * populations keep native Enter-activates:
- *   1. KEYBOARD-focused buttons — :focus-visible means focus arrived by
- *      keyboard (the arrow-walked menus; Tab is dead app-wide, so this
- *      only happens inside overlays);
+ *   1. KEYBOARD-focused buttons: a key moved the focus there (the
+ *      arrow-walked menus, the Tab chains; focus-origin.ts);
  *   2. buttons inside an OPEN OVERLAY — menus walk focus with arrows and
  *      Enter activates the walked button natively (menu-shell's contract),
  *      dialogs are their own surfaced layer (the ONE-ESC LAW's layers).
@@ -37,6 +36,7 @@
  */
 
 import { useEffect, useRef, type RefObject } from "react";
+import { focusedByKeyboard } from "./focus-origin";
 import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
 import { pluginQuestionKeySuppressed, composingQuestionKey } from "./plugin-question-keys";
@@ -49,15 +49,9 @@ const OVERLAY_ROOTS = '[data-lh-menu], [data-radix-popper-content-wrapper], [rol
 /** Pure decision, exported for pins: does a focused button or link keep native
  *  Enter (true) or does Enter belong to submit (false)? */
 export function buttonKeepsNativeEnter(el: HTMLElement): boolean {
-	// Keyboard-walked focus: the menu arrows landed here — Enter activates.
-	// (Guarded: a selector engine without the pseudo — linkedom in the
-	// test harness — degrades to "not keyboard focus", never throws on
-	// every Enter.)
-	try {
-		if (el.matches(":focus-visible")) return true;
-	} catch {
-		// unsupported pseudo — treat as pointer focus
-	}
+	// Keyboard-walked focus: Tab or the menu arrows landed here, and Enter
+	// activates. Not ":focus-visible" (see focus-origin.ts).
+	if (focusedByKeyboard(el)) return true;
 	// Inside an open overlay: the overlay owns its keys.
 	return !!el.closest(OVERLAY_ROOTS);
 }

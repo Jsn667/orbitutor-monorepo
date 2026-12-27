@@ -35,7 +35,7 @@ import { AnsweredCard } from "#ui/components/answered-card.tsx";
 import { MalformedQuestion } from "#ui/components/malformed-question.tsx";
 import { SubagentSteerCard } from "#ui/components/artifacts/steer-card.tsx";
 import { ChatSessionComposer } from "#ui/components/composer.tsx";
-import { useEnterSubmits } from "#ui/components/enter-submits.ts";
+import { buttonKeepsNativeEnter, useEnterSubmits } from "#ui/components/enter-submits.ts";
 import { blurAfterPointerClick } from "#ui/components/focus-hygiene.ts";
 import { dockStateKey } from "#ui/components/dock-state-key.ts";
 import { clearOpeningPrompt, readOpeningPromptEntry, stashOpeningPrompt, OPENING_PROMPT_FAILURE } from "#ui/components/opening-prompt.ts";
@@ -2791,7 +2791,7 @@ export function DockOverlay({
 	// invitation or collapsed by scroll — Enter is never dead. Any live
 	// dictation FINISHES FIRST (the flush lands in the reading-thinking
 	// field, its live claim — the nothing-gets-lost law), then the check
-	// opens. A typing surface, a focused button or a link owns its own Enter (the
+	// opens. A typing surface, a button or a link that a key reached owns its Enter (the
 	// reading-thinking field opens from INSIDE when the check is closed;
 	// a focused button activates natively) — this listener claims only
 	// the dead case: plain focus with Enter doing nothing.
@@ -2806,7 +2806,7 @@ export function DockOverlay({
 				((t.tagName === "INPUT" && (t as HTMLInputElement).type !== "range") ||
 				t.tagName === "TEXTAREA" ||
 				t.isContentEditable ||
-				t.closest("button, a"))
+				t.closest("button") || (t.tagName === "A" && buttonKeepsNativeEnter(t)))
 			)
 				return;
 			e.preventDefault();
