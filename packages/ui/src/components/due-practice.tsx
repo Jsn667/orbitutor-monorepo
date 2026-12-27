@@ -92,10 +92,12 @@ export function DuePracticeSection({
 								<button
 									type="button"
 									data-testid="due-step"
-									disabled={busy}
+									// Not "disabled": the browser would take the focus away from the
+									// row, and a keyboard learner would lose the place after a failed start.
+									aria-disabled={busy}
 									title={`Practice this step: ${step.stepTitle} (${step.lessonTitle})`}
-									onClick={() => onPractice(step)}
-									className={`flex w-full items-center gap-2 rounded-lg px-1.5 py-1.5 text-left transition-colors hover:bg-accent disabled:opacity-50 ${FOCUS_RING}`}
+									onClick={() => { if (!busy) onPractice(step); }}
+									className={`flex w-full items-center gap-2 rounded-lg px-1.5 py-1.5 text-left transition-colors hover:bg-accent aria-disabled:opacity-50 ${FOCUS_RING}`}
 								>
 									<RingIcon level={step.level} />
 									<span data-testid="due-step-title" className="min-w-0 truncate text-foreground">{step.stepTitle}</span>

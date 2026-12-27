@@ -132,7 +132,7 @@ it("makes one practice for two fast clicks, for the lesson of the row (two lesso
 	const rows = () => [...document.querySelectorAll<HTMLElement>('[data-testid="due-step"]')];
 	await act(async () => rows()[1]!.click());
 	await settle();
-	assert.deepEqual(rows().map((r) => r.hasAttribute("disabled")), [true, true]);
+	assert.deepEqual(rows().map((r) => r.getAttribute("aria-disabled") === "true"), [true, true]);
 	await act(async () => rows()[0]!.click());
 	await act(async () => release(json({ id: "chat_p2", title: "x" })));
 	await settle();
@@ -174,13 +174,13 @@ it("keeps the rows off until the practice page shows: a second click makes no se
 	await act(async () => rows()[0]!.click());
 	await settle();
 	assert.deepEqual(nav.pushes, ["/chat/chat_p1"]);
-	assert.deepEqual(rows().map((r) => r.hasAttribute("disabled")), [true, true]);
+	assert.deepEqual(rows().map((r) => r.getAttribute("aria-disabled") === "true"), [true, true]);
 	await act(async () => rows()[1]!.click());
 	await settle();
 	assert.equal(starts().length, 1);
 	// The navigation ended and the section is still here: the rows work again.
 	await nav.end();
-	assert.deepEqual(rows().map((r) => r.hasAttribute("disabled")), [false, false]);
+	assert.deepEqual(rows().map((r) => r.getAttribute("aria-disabled") === "true"), [false, false]);
 	await act(async () => rows()[1]!.click());
 	await settle();
 	assert.equal(starts().length, 2);
