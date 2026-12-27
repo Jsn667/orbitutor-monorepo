@@ -191,3 +191,31 @@ test("an older job shows no words of the provider", () => {
 	const good = { result: { brief: `A finding about ${"a1".repeat(20)}`, sources: [] } };
 	assert.deepEqual(cleanStoredErrors(structuredClone(good)), good, "a good result does not change");
 });
+
+test("the causes and their words", () => {
+	for (const [text, expected] of [
+		["OpenAI API error (418): no", refused(418)], ["OpenAI API error (500): no", DOWN], ["500: no", DOWN], ["402: no", LIMIT],
+		["418 I am: no", refused(418)], ["418 418 no", refused(418)], ["418 A teapot: no", refused(418)],
+		['{"error":{"code":399}}', STOPPED], ['{"error":{"code":600}}', STOPPED], ["{\"error\":null}", STOPPED], ["null", STOPPED],
+		['got status: BAD. {"error":{"code": 418}} x', refused(418)],
+		["400: the model has no tools", refused(400)], ["403: authentication", KEY], ["403: unauthorised", KEY], ["403: unauthorized", KEY], ["403: apikey", KEY],
+		["Invalid x-api-key", KEY], ["incorrect apikey", KEY], ["apikey invalid", KEY], ["The api key is not valid", KEY],
+		["400: ratelimit", LIMIT], ["400: contextlength", TOO_LONG], ["400: too many tokens", TOO_LONG], ["400: too many input tokens", TOO_LONG],
+		["400: contentpolicy", CONTENT], ["400: prohibitedcontent", CONTENT], ["400: does not support this image", IMAGES], ["400: does not support any images", IMAGES],
+		["timeout", NETWORK], ["time out", NETWORK], ["timed out", NETWORK],
+	] as const) assert.equal(savedProviderError(text), expected, text);
+});
+
+test("an older text: each key format goes, and an ordinary word stays", () => {
+	const letters = "abcdefghijklmnopqrstuvwxyzabcdef";
+	const keys = ["sk-", "csk-", "gsk_", "xai-", "AIza", "fw_", "hf_", "nvapi-", "tgp_", "vck_"].map((start) => `${start}abcd`);
+	for (const word of [...keys, "***d", "Bearer ab1", "Bearer  ab1", `${letters.slice(1)}1`, `1${letters.slice(1)}`, "key: abcd12", 'key": "abcd1234"', "Token is 1234abcd", "secret=abcd1234", "credentials: abcd1234"]) assert.equal(savedErrorText(`Value ${word}`), STOPPED, word);
+	for (const word of ["sk-abc", "sk- abcd", "** d", "*** d", "Bearer token", letters, `${letters.slice(2)}1`, "key: abc12", "key: 1234567", "key: abcdefgh", "keyboard a1b2c3d4"]) assert.equal(savedErrorText(`Value ${word}`), `Value ${word}`, word);
+});
+
+test("an older side chat and an older plugin task show no words of the provider", () => {
+	const raw = "401: Provider words";
+	assert.deepEqual(cleanStoredErrors({ sideChats: [{ messages: [{ error: raw }], contextSnapshot: [{ error: raw }, { text: raw }] }] }), { sideChats: [{ messages: [{ error: KEY }], contextSnapshot: [{ error: KEY }, { text: raw }] }] });
+	assert.deepEqual(cleanStoredErrors({ error: { code: "run_error", message: raw } }), { error: { code: "run_error", message: KEY } });
+	for (const same of [{ messages: ["text", { role: "assistant", errorMessage: 5 }] }, { result: { brief: `A finding. Research failed: ${raw}` } }, { error: `A note, the reader crashed — ${raw}` }]) assert.deepEqual(cleanStoredErrors(structuredClone(same) as never), same);
+});
