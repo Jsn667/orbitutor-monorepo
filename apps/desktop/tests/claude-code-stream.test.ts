@@ -692,7 +692,7 @@ test("refusal stop reason → error", async (t) => {
 	assert.equal(getErrorMessage(events), "The model refused to complete the request");
 });
 
-test("non-zero exit mid-stream → error naming the exit code, stderr logged not shown, process and temp dirs gone", async (t) => {
+test("non-zero exit mid-stream → error naming the exit code, stderr not shown and not logged, process and temp dirs gone", async (t) => {
 	const consoleError = t.mock.method(console, "error", () => {});
 	const midStream = readFixtureLines("text.jsonl").slice(0, 5);
 	const { events, calls } = await runScenario(t, [...midStream, exitWith(1, "Error: ENOENT /home/someone/.claude/x\n    at main\n")]);
@@ -703,9 +703,9 @@ test("non-zero exit mid-stream → error naming the exit code, stderr logged not
 	);
 
 	assert.equal(getErrorMessage(events), "claude CLI exited with code 1");
-	assert.ok(
-		consoleError.mock.calls.some((call) => call.arguments.some((argument) => String(argument).includes("ENOENT /home/someone/.claude/x"))),
-	);
+	const logged = consoleError.mock.calls.map((call) => call.arguments.map(String).join(" ")).join("\n");
+	assert.match(logged, /claude CLI wrote 49 characters of error output/, "the log has the size only: the output can have a key");
+	assert.equal(logged.includes("ENOENT"), false);
 
 	const error = getLastEvent(events);
 	assert.ok(error.type === "error");
