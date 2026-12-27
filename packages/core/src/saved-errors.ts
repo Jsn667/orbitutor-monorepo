@@ -1,14 +1,14 @@
-import { savedErrorText } from "./provider-error-text.ts";
+import { savedAbortText, savedErrorText } from "./provider-error-text.ts";
 
 /** An assistant message as pi-ai makes it. `diagnostics` has the provider's raw
  *  error, and no code of the app reads it. */
-interface FailedMessage { errorMessage?: unknown; diagnostics?: unknown }
+interface FailedMessage { stopReason?: unknown; errorMessage?: unknown; diagnostics?: unknown }
 
 /** Older app versions saved the provider's own words. The stores call these
  *  functions on each record that they read, so the next write saves it clean.
  *  They change the given record. */
 export function cleanMessageErrors(message: FailedMessage, rule: (text: string) => string = savedErrorText): void {
-	if (typeof message.errorMessage === "string") message.errorMessage = rule(message.errorMessage);
+	if (typeof message.errorMessage === "string") message.errorMessage = (message.stopReason === "aborted" ? savedAbortText : rule)(message.errorMessage);
 	delete message.diagnostics;
 }
 

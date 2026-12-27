@@ -8,7 +8,7 @@ import { cleanMessageErrors } from "@orbitutor/core/saved-errors";
  *  It changes the message in place: other code finds a message by its identity. */
 export function withSavedErrors(streamFn: StreamFunction, ownTexts = false): StreamFunction {
 	const clean = (message: AssistantMessage) => {
-		cleanMessageErrors(message, ownTexts || message.stopReason === "aborted" ? savedErrorText : savedProviderError);
+		cleanMessageErrors(message, ownTexts ? savedErrorText : savedProviderError);
 		return message;
 	};
 	return (model, context, options) => {

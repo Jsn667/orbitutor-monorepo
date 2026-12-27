@@ -91,6 +91,16 @@ export function savedErrorText(text: string): string {
 	return looksLikeProviderError(text) ? savedProviderError(text) : text;
 }
 
+const ABORTED = "Request was aborted";
+/** The abort texts of the app, of pi-ai and of `fetch`. */
+const ABORT_TEXTS = new Set([ABORTED, "Request aborted", "Request aborted by user", "The operation was aborted", "This operation was aborted", "Worker model request cancelled", "Plugin inference cancelled or disabled"]);
+
+/** The rule for a reply that the learner stopped. pi-ai keeps the provider's
+ *  own words there when an error came at the same time. */
+export function savedAbortText(text: string): string {
+	return ABORT_TEXTS.has(text) ? text : ABORTED;
+}
+
 /** The JSON object or array that the text holds, or null for any other text. */
 export function jsonContainer(text: string): object | null {
 	try {

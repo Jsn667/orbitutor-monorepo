@@ -22,6 +22,8 @@ const NETWORK = "The app could not reach the provider. Check your connection, an
 const STOPPED = "The provider stopped the reply because of an error. Try again.";
 const refused = (status: number) => `The provider refused the request (error ${status}). Try again, or choose another model.`;
 
+const ABORT_TEXTS = ["Request was aborted", "Request aborted", "Request aborted by user", "The operation was aborted", "This operation was aborted", "Worker model request cancelled", "Plugin inference cancelled or disabled"];
+
 const originalFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = originalFetch; });
 
@@ -104,6 +106,28 @@ test("the app's own error texts stay", () => {
 
 test("an older text with a short key in an unknown format does not stay", () => {
 	for (const text of ["Invalid token: abcd1234", "The key abcd1234 is revoked", 'Bad credential "abcd1234"', "The secret is abcd1234"]) assert.equal(savedErrorText(text), STOPPED, text);
+});
+
+for (const provider of ["openrouter", "anthropic", "google", "openai", "radius"]) {
+	test(`${provider}: Stop during a refused key leaves no words of the provider`, async () => {
+		const stop = new AbortController();
+		globalThis.fetch = async () => {
+			stop.abort();
+			return Response.json({ error: { code: 401, message: `Provider words ${SECRET}` } }, { status: 401 });
+		};
+		const { model, streamFn } = piEngineForSpec({ provider, id: piModels().getModels(provider)[0]!.id });
+		const stream = await streamFn(model, { messages: [{ role: "user", content: "Hello", timestamp: 1 }] } as never, { apiKey: SECRET, maxRetries: 0, signal: stop.signal } as never);
+		const result = await stream.result();
+		assert.equal(result.stopReason, "aborted");
+		assert.equal(ABORT_TEXTS.includes(result.errorMessage!), true, result.errorMessage);
+		assert.ok(!/abcd1234|Provider words|diagnostics/.test(JSON.stringify(result)));
+	});
+}
+
+test("a stopped reply keeps only an abort text of the app, in a new and in an older record", () => {
+	const saved = (errorMessage: string) => (cleanStoredErrors({ messages: [{ role: "assistant", stopReason: "aborted", errorMessage, diagnostics: [{ type: "x", error: { message: "Provider words abcd1234" } }] }] }).messages as unknown[])[0];
+	for (const text of ["Provider words abcd1234", "401: Provider words", "Request was aborted: abcd1234"]) assert.deepEqual(saved(text), { role: "assistant", stopReason: "aborted", errorMessage: "Request was aborted" }, text);
+	for (const text of ABORT_TEXTS) assert.deepEqual(saved(text), { role: "assistant", stopReason: "aborted", errorMessage: text });
 });
 
 test("a part of a reply that goes on has no raw error", async () => {
