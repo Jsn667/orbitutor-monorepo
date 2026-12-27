@@ -1,4 +1,4 @@
-import { jsonContainer, looksLikeProviderError, savedProviderError } from "@orbitutor/core";
+import { jsonContainer, looksLikeProviderError, savedErrorText } from "@orbitutor/core";
 
 /** The texts that `fetch` throws when the request never reaches the server. */
 const UNREACHABLE = new Set([
@@ -17,7 +17,8 @@ const GENERAL = "Something went wrong. Try again.";
 export function chatErrorText(message: string | undefined): string {
 	if (!message) return GENERAL;
 	if (UNREACHABLE.has(message)) return "The app could not reach the server. Check your connection, and then try again.";
-	if (looksLikeProviderError(message)) return savedProviderError(message);
+	const saved = savedErrorText(message);
+	if (looksLikeProviderError(saved)) return saved;
 	const body = jsonContainer(message);
 	if (!body) return withDetail(HTML_PAGE.test(message) ? "" : message);
 	const { error } = body as { error?: unknown };
