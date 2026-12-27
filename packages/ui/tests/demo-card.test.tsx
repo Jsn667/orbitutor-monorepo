@@ -24,6 +24,9 @@ afterEach(async () => { await act(async () => root?.unmount()); });
 
 async function card() {
 	const sent: string[] = [];
+	const asked: unknown[] = [];
+	const frameWindow = { postMessage: (data: unknown) => void asked.push(data) };
+	Object.defineProperty(dom.window.HTMLElement.prototype, "contentWindow", { configurable: true, get: () => frameWindow });
 	const host = dom.document.createElement("div");
 	dom.document.body.append(host);
 	root = createRoot(host as unknown as Element);
@@ -32,18 +35,17 @@ async function card() {
 		<ChatActionsContext.Provider value={actions}><DemoOutputCard output={{ title: "Waves", html, tested: true }} /></ChatActionsContext.Provider>,
 	));
 	const frame = host.querySelector("iframe")!;
-	const frameWindow = {};
-	Object.defineProperty(frame, "contentWindow", { configurable: true, value: frameWindow });
 	const post = (data: unknown, source: unknown = frameWindow) => act(async () => {
 		dom.window.dispatchEvent(Object.assign(new dom.window.Event("message"), { data, source }));
 	});
 	const chip = () => host.querySelector('[data-testid="demo-error-chip"]')?.textContent ?? null;
 	const send = () => act(async () => { host.querySelector('[data-testid="demo-error-send"]')!.dispatchEvent(new dom.window.Event("click", { bubbles: true })); });
-	return { frame, post, chip, send, sent };
+	return { asked, frame, post, chip, send, sent };
 }
 
 it("shows the guarded page in a frame that can only run scripts", async () => {
-	const { frame, chip } = await card();
+	const { asked, frame, chip } = await card();
+	assert.deepEqual(asked, [{ type: "demo-hello" }], "asks for the messages from before the card listened");
 	assert.equal(frame.getAttribute("sandbox"), "allow-scripts");
 	assert.equal(frame.getAttribute("srcdoc"), demoSandboxPage(html));
 	assert.equal(chip(), null);

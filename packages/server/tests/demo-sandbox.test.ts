@@ -125,6 +125,19 @@ const WAYS_OUT: Record<string, (u: (path: string) => string, udp: number) => str
 	"broken HTML": (u) => `--></style></script></title><img src="${u("a")}"><script>document.querySelectorAll("meta").forEach(m=>m.remove());new Image().src="${u("b")}"</script><img src="${u("c")}"`,
 	WebRTC: (_u, udp) => `<script>${stun(udp)}</script>`,
 	"WebRTC of a child frame": (_u, udp) => `<div id=h></div><iframe srcdoc="<script>${stun(udp)}</script>"></iframe><script>var f=document.createElement("iframe");f.srcdoc="<script>${stun(udp)}<"+"/script>";h.attachShadow({mode:"closed"}).append(f)</script>`,
+	// The demo changes the built-ins that a guard in the same page could use.
+	...Object.fromEntries(Object.entries({
+		"Function.call": `Function.prototype.call=Function.prototype.apply=function(){}`,
+		"addedNodes": `Object.defineProperty(MutationRecord.prototype,"addedNodes",{get(){return []}})`,
+		"nodeType": `Object.defineProperty(Node.prototype,"nodeType",{get(){return 3}})`,
+		"NodeList.length": `Object.defineProperty(NodeList.prototype,"length",{get(){return 0}})`,
+		"Array.forEach": `Array.prototype.forEach=NodeList.prototype.forEach=function(){}`,
+		"Reflect.apply": `Reflect.apply=function(){};Element.prototype.remove=Element.prototype.matches=Element.prototype.querySelectorAll=function(){}`,
+		"setTimeout": `window.setTimeout=function(){throw 1}`,
+		"Object.prototype": `Object.prototype.attributeFilter=7`,
+	}).map(([name, change]) => [`WebRTC after a change of ${name}`, (_u: (path: string) => string, udp: number) =>
+		`<div id=h></div><div id=k></div><script>${change};var S="<p></p><iframe srcdoc=\\"<script>${stun(udp)}<"+"/script>\\"></iframe>";k.innerHTML="<b>"+S+"</b>";try{h.attachShadow({mode:"open"})}catch(e){}h.shadowRoot.innerHTML=S;var f=document.createElement("iframe");f.srcdoc="<script>${stun(udp)}<"+"/script>";document.body.append(f)</script>`])),
+	"WebRTC in a rewritten document": (_u, udp) => `<script>setTimeout(()=>{document.open();document.write("<p id=q>x</p>");document.close();var f=document.createElement("iframe");f.srcdoc="<script>${stun(udp)}<"+"/script>";q.append(f)},50)</script>`,
 };
 const stun = (port: number) =>
 	`var p=new RTCPeerConnection({iceServers:[{urls:'stun:127.0.0.1:${port}'}]});p.createDataChannel('x');p.createOffer().then(o=>p.setLocalDescription(o))`;
@@ -215,6 +228,20 @@ describe("a demo in a real Chrome", { skip: chrome ? false : "no Chrome (set CHR
 			"nothing to see": `<img src="https://example.com/map.png">`,
 			"a navigation": `<p>x</p><script>location.href="https://example.com/"</script>`,
 		})) assert.deepEqual(await signs(html), blocked, why);
+	});
+
+	it("tells the card again when the card starts to listen after the demo", async () => {
+		card.html = `<!doctype html><link rel="icon" href="data:,"><iframe sandbox="allow-scripts" srcdoc="${demoSandboxPage(`<p>x</p><script>location.href="https://example.com/"</script>`).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"></iframe>`;
+		const page = await browser.newPage();
+		await page.goto(`${base}/card`, { waitUntil: "load" });
+		await new Promise((resolve) => setTimeout(resolve, 800));
+		const got = await page.evaluate(`new Promise((done) => {
+			var got = []; onmessage = (e) => got.push(e.data.type);
+			document.querySelector("iframe").contentWindow.postMessage({ type: "demo-hello" }, "*");
+			setTimeout(() => done(got), 300);
+		})`) as string[];
+		await page.close();
+		assert.ok(got.includes("demo-blocked"), got.join());
 	});
 
 	it("tells nothing when the demo works in spite of the block, and keeps a normal error", async () => {

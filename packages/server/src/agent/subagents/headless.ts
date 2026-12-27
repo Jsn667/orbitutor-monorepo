@@ -306,7 +306,7 @@ async function withBrowserPage<T>(fn: (page: import("puppeteer-core").Page) => P
 		// Explicit path when we found one; otherwise let puppeteer resolve the
 		// system Chrome install itself via the "chrome" channel.
 		...(executablePath ? { executablePath } : { channel: "chrome" as const }),
-		args: ["--disable-gpu", "--no-sandbox", "--disable-dev-shm-usage"],
+		args: ["--disable-gpu", "--no-sandbox", "--disable-dev-shm-usage", "--webrtc-ip-handling-policy=disable_non_proxied_udp"],
 	});
 	try {
 		const page = await browser.newPage();

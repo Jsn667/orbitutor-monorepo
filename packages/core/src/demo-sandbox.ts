@@ -41,30 +41,41 @@ export function isDemoRequestAllowed(url: string): boolean {
 }
 
 /**
- * The first script of the demo frame. The CSP does not cover WebRTC, so the
- * script removes it here, and removes each child frame, because a child frame
- * has its own WebRTC. An observer runs before a new child frame can run a
- * script. This is a second layer and not a full guard: a closed declarative
- * shadow root hides a child frame from the observer, and no page script can
- * stop a preconnect, a DNS lookup or Chrome's `<link rel="prerender">`.
+ * The first script of the demo frame. The CSP does not cover WebRTC, and it
+ * does not stop a `srcdoc` child frame, which has its own WebRTC. Thus the
+ * script removes WebRTC, and an observer removes each child frame before that
+ * frame can run a script.
  *
- * `blocked()` tells the bridge below that the block stopped something.
+ * This is a second layer in the same page as the demo, not a rule of the
+ * browser. It captures each built-in before the demo runs, and calls them
+ * only through the captured `apply`, because a demo can replace them. The
+ * known gaps are in docs/adr/0005-demo-network-block.md.
+ *
+ * `blocked()` tells the bridge below that the block stopped something. It
+ * runs after the removal and can throw: the demo can change what it uses.
  */
-const GUARD = `var w=window,d=document,E=Element.prototype;
+const GUARD = `var w=window,d=document,E=Element.prototype,apply=Reflect.apply;
 ["RTCPeerConnection","webkitRTCPeerConnection","RTCDataChannel","RTCRtpSender","RTCRtpReceiver","RTCRtpTransceiver","RTCIceCandidate","RTCSessionDescription"].forEach(function(n){
 try{Object.defineProperty(w,n,{value:undefined,writable:false,configurable:false})}catch(e){}});
-var remove=E.remove,matches=E.matches,find=E.querySelectorAll,each=Array.prototype.forEach,FRAMES="iframe,frame,object,embed";
-var drop=function(n){remove.call(n);blocked()};
+var getter=function(type,name){return Object.getOwnPropertyDescriptor(type.prototype,name).get};
+var nodeType=getter(Node,"nodeType"),added=getter(MutationRecord,"addedNodes"),size=getter(NodeList,"length");
+var remove=E.remove,matches=E.matches,find=E.querySelectorAll,FRAMES=["iframe,frame,object,embed"],NONE=[];
+var drop=function(n){apply(remove,n,NONE);try{blocked()}catch(e){}};
 var clean=function(n){
-if(n.nodeType!==1)return;
-if(matches.call(n,FRAMES))return drop(n);
-each.call(find.call(n,FRAMES),drop)
+if(apply(nodeType,n,NONE)!==1)return;
+if(apply(matches,n,FRAMES))return drop(n);
+var list=apply(find,n,FRAMES),count=apply(size,list,NONE);
+for(var i=0;i<count;i++)drop(list[i])
 };
-var observer=new MutationObserver(function(records){each.call(records,function(r){each.call(r.addedNodes,clean)})});
-var observe=MutationObserver.prototype.observe,attach=E.attachShadow;
-var watch=function(root){observe.call(observer,root,{subtree:true,childList:true})};
+var observer=new MutationObserver(function(records){
+for(var i=0;i<records.length;i++){
+var list=apply(added,records[i],NONE),count=apply(size,list,NONE);
+for(var k=0;k<count;k++)clean(list[k])
+}});
+var observe=MutationObserver.prototype.observe,attach=E.attachShadow,ALL={__proto__:null,subtree:true,childList:true};
+var watch=function(root){apply(observe,observer,[root,ALL])};
 watch(d);
-Object.defineProperty(E,"attachShadow",{writable:false,configurable:false,value:function(init){var root=attach.call(this,init);watch(root);return root}});`;
+Object.defineProperty(E,"attachShadow",{writable:false,configurable:false,value:function(init){var root=apply(attach,this,[init]);watch(root);return root}});`;
 
 /**
  * The bridge to the card: `demo-resize` (the card sets the frame height),
@@ -123,15 +134,20 @@ ${GUARD}
 
 /**
  * The script of the outer page. It passes the bridge messages of the demo
- * frame to the card. It also sees when the policy stops a navigation of the
- * demo frame: the browser then shows its own error page in that frame.
+ * frame to the card. It keeps the last message of each type, because a demo
+ * can start before the card listens: the card then sends `demo-hello`. It
+ * also sees when the policy stops a navigation of the demo frame: the browser
+ * then shows its own error page in that frame.
  */
 const OUTER_SCRIPT = `(function(){
-var types=["demo-resize","demo-error","demo-blocked"];
-var send=function(m){if(parent!==window)parent.postMessage(m,"*")};
+var types=["demo-resize","demo-error","demo-blocked"],last={};
+var post=function(m){if(parent!==window)parent.postMessage(m,"*")};
+var send=function(m){last[m.type]=m;post(m)};
 window.addEventListener("message",function(e){
+if(!e.data)return;
+if(e.source===parent&&e.data.type==="demo-hello")return types.forEach(function(t){if(last[t])post(last[t])});
 var f=document.querySelector("iframe");
-if(f&&e.source===f.contentWindow&&e.data&&types.indexOf(e.data.type)>=0)send(e.data)
+if(f&&e.source===f.contentWindow&&types.indexOf(e.data.type)>=0)send(e.data)
 });
 document.addEventListener("securitypolicyviolation",function(e){if(/^frame-src/.test(e.effectiveDirective||""))send({type:"demo-blocked"})});
 })();`;

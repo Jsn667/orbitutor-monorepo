@@ -10,7 +10,9 @@ A demo is HTML and JavaScript that a model wrote. It can contain text of the les
 
 1. The policy is one constant, `DEMO_CSP` in `packages/core/src/demo-sandbox.ts`. The desktop, the web app and the phone import it. It permits scripts, style sheets and fonts from `cdn.jsdelivr.net`, `unpkg.com` and `cdnjs.cloudflare.com`, and `data:` and `blob:` media. It blocks all other sources, child frames and workers.
 2. The desktop and the web app show `demoSandboxPage(html)`. This is our own outer page with one sandboxed frame. The frame's document starts with our CSP and our script, before the first byte of the demo. The outer page is necessary because a CSP does not stop a document that navigates itself: the `frame-src 'none'` of the outer page does.
-3. A CSP does not cover WebRTC. Our script removes it from the demo and removes each child frame. The desktop shell also sets the WebRTC policy `disable_non_proxied_udp` for all its pages.
+3. A CSP does not cover WebRTC, and `frame-src 'none'` and `child-src 'none'` do not stop a `srcdoc` child frame, which has its own WebRTC (measured). Two layers cover this:
+   - The browser enforces: the desktop shell sets the WebRTC policy `disable_non_proxied_udp` for all its pages, and the hidden test starts Chromium with `--webrtc-ip-handling-policy=disable_non_proxied_udp`. This stops UDP.
+   - Only our script does this: it removes WebRTC from the demo and removes each child frame. The script is in the same page as the hostile code. Thus it is a second layer. It calls only built-ins that it captured before the demo runs.
 4. The hidden test of a new demo runs the same page, in the same sandbox. Thus a demo that the block breaks fails its test before the learner sees it. The web app's test browser stays stricter: it has no network at all, thus also no CDN.
 5. When the block breaks a saved demo, the card shows a plain message in its error row. A blocked request alone shows nothing.
 
@@ -21,5 +23,6 @@ A demo is HTML and JavaScript that a model wrote. It can contain text of the les
 - Known gaps, measured with Chrome 159 and Electron 44. No page script or CSP can close them:
   - Chrome (web app): `<link rel="prerender">` still sends one GET request with a full address. A hostile demo can send lesson text with it. Electron does not do this.
   - Chrome (web app): `<link rel="preconnect">` and a blocked navigation still open a connection to the host, with no request. Chrome and Electron: `<link rel="dns-prefetch">` still asks DNS for a host name. Text in a host name can leave in this way. The owner accepted the same channel on the phone (D-018).
-  - A child frame in a closed declarative shadow root keeps its own WebRTC. In the desktop app only TURN over TCP stays open for it.
-- Firefox was not tested.
+  - A child frame in a declarative shadow root (`<template shadowrootmode>`) is hidden from our script and keeps its own WebRTC. In the web app it can send data to any host. In the desktop app only TURN over TCP stays open for it.
+- A demo that the learner downloads has no block when the learner opens the file.
+- Firefox and Safari were not tested.

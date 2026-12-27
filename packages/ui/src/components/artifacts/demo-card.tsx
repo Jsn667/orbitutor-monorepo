@@ -147,6 +147,8 @@ function DemoFrame({
 			setState((prev) => reduceDemoBridgeState(prev, event.data));
 		};
 		window.addEventListener("message", onMessage);
+		// The demo of a server-rendered page can run before this listener is on.
+		iframeRef.current?.contentWindow?.postMessage({ type: "demo-hello" }, "*");
 		return () => window.removeEventListener("message", onMessage);
 	}, []);
 
