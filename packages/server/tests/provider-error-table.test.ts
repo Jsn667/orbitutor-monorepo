@@ -40,6 +40,7 @@ const PROVIDER = [
 const POSSIBLE_KEYS = [
 	"apikey=abcd1234", "api_key abcd1234", "api-key: abcd1234", "x-api-key abcd1234", "X_API_KEY=abcd1234", "access_token=abcd1234", "Invalid token: abcd1234",
 	`key: ${UUID}`, `Bad value ${HASH}`, `Bad value ${HASH}.pdf5`, `Bad value ab-${HASH}`, "Bad value sk-abcd in notes.pdf",
+	`Bad value ${HASH} in /data/notes.pdf`, `Bad value abcdefgh1234567-abcdefgh12345678`,
 ];
 
 const OWN = [
@@ -50,7 +51,8 @@ const OWN = [
 	"ENOENT: no such file or directory, stat '/Users/me/lecture-notes-on-linear-algebra-week-03.pdf'",
 	`ENOENT: no such file or directory, open '/data/img/${HASH}'`,
 	`ENOENT: no such file or directory, open 'C:\\data\\${HASH}'`,
-	`File not found: ${HASH}.pdf`,
+	...["pdf", "jpg", "htm", "doc", "ppt", "ts", "mjs", "tsx", "mp3"].map((end) => `File not found: ${HASH}.${end}`),
+	"Bad value abcdefgh1234567-abcdefgh1234567",
 	`No upload u_${"a1".repeat(16)}`,
 	"model gemini-2.5-flash-preview-native-audio-dialog is unavailable",
 	"The plan token: step1a is not known",

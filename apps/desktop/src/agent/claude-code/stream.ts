@@ -633,8 +633,7 @@ class ClaudeProcess implements LiveProcess {
 		// A parked worker still owns the pending error after the child exits.
 		// Keep the abort listener until that error is consumed or retired.
 		if (!this.pendingError || !this.workerOwner) this.setSignal(undefined);
-		// The size only: the output can have a part of a key.
-		if (this.stderr.trim()) console.error(`claude CLI wrote ${this.stderr.trim().length} characters of error output`);
+		if (this.stderr.trim()) console.error(`claude CLI wrote ${this.stderr.trim().length} characters of error output`); // It can have a key.
 		this.turn.fail(message, "error");
 		removeTurnResources(this.bridge, this.files).catch((error: unknown) => {
 			console.error("claude CLI cleanup failed:", error);
