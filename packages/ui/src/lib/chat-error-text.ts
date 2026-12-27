@@ -1,4 +1,4 @@
-import { jsonContainer, looksLikeProviderError, savedProviderError } from "@orbitutor/core/provider-error-text";
+import { jsonContainer, looksLikeProviderError, savedProviderError } from "@orbitutor/core";
 
 /** The texts that `fetch` throws when the request never reaches the server. */
 const UNREACHABLE = new Set([

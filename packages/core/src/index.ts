@@ -143,3 +143,5 @@ export * from "./practice-due.ts";
 export * from "./step-chat-target.ts";
 // The welcome back card (slice L5). Pure, browser-safe.
 export * from "./welcome-back.ts";
+// The fixed texts for a provider's error. Pure, browser-safe.
+export * from "./provider-error-text.ts";
