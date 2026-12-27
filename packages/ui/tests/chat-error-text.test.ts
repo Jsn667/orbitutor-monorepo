@@ -99,6 +99,11 @@ describe("chatErrorText: the provider refuses", () => {
 		for (const message of ["Bad value sk-abcd1234 here", "Incorrect API key provided: abcd1234"]) assert.ok(!chatErrorText(message).includes("abcd1234"));
 	});
 
+	it("shows no provider words in the error field of the server's answer", () => {
+		assert.equal(chatErrorText('{"error":"429 Rate limit reached for QXKEYPLAINabcdef."}'), "You reached the usage limit of your provider. Check your account there, or try again later.");
+		assert.equal(chatErrorText('{"error":"The provider is not available now. Try again later."}'), "The provider is not available now. Try again later.");
+	});
+
 	it("is fast on a long text", () => {
 		const start = performance.now();
 		for (const part of ["a ", "<!---->", " error (", "[", '{"error":', "sk-", "** ", "image "]) chatErrorText(part.repeat(200_000));

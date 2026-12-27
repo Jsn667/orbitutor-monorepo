@@ -37,13 +37,14 @@ function serverError(body: string): string {
 export function chatErrorText(message: string | undefined): string {
 	if (!message) return GENERAL;
 	if (UNREACHABLE.has(message)) return "The app could not reach the server. Check your connection, and then try again.";
-	const saved = savedErrorText(message);
-	if (looksLikeProviderError(saved)) return saved;
-	if (!jsonContainer(message)) return withDetail(HTML_PAGE.test(message) ? "" : message);
+	if (looksLikeProviderError(message) || !jsonContainer(message)) return safeText(HTML_PAGE.test(message) ? "" : message);
 	const error = serverError(message);
-	return SERVER_REFUSALS.get(error) ?? withDetail(error);
+	return SERVER_REFUSALS.get(error) ?? safeText(error);
 }
 
-function withDetail(text: string): string {
-	return text ? `Something went wrong: ${text}` : GENERAL;
+/** The provider's own words and a text with a possible key get a fixed text. */
+function safeText(text: string): string {
+	const saved = savedErrorText(text);
+	if (looksLikeProviderError(saved)) return saved;
+	return saved ? `Something went wrong: ${saved}` : GENERAL;
 }
