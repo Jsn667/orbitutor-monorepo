@@ -13,17 +13,17 @@ The phone can teach lessons without a computer. It is not released for that use 
 
 Facts in the code that shape the design:
 
-| Fact                                                                                                                               | Where                                                                                | Effect                                                     |
-| ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
-| The desktop has no change log, no revision number and no record of deletes                                                         | `packages/server/src/store/chats.ts`                                                 | Sync must compare states. Deletes need new desktop work    |
-| Messages are not only appended. Compaction inserts a marker in the middle, and the invert switch changes a message in place        | `packages/server/src/server/compaction.ts`, `routes/chats/[id]/artifact-ui.ts`       | These two things must stay out of the comparison           |
-| Graph lines have no id of their own. Deletes and `simplifyChains` rewrite whole files                                              | `packages/core/src/graph.ts`, `graph-deletion.ts`                                    | A "union by id" brings deleted lines back                  |
-| A short argument makes `simplifyChains` remove longer ones, also when it is new                                                    | `packages/core/src/graph.ts`                                                         | A line from a phone must not remove a line of the computer |
-| A stored message with the role `system` replaces the fresh prompt. An unknown `customType` goes to the model and not to the screen | `packages/server/src/server/pi/ui-stream.ts`, `packages/core/src/native-messages.ts` | Received messages need a strict parser                     |
-| `getChat` gives null for a missing, a broken and a newer file                                                                      | `packages/server/src/store/chats.ts`                                                 | Sync needs a read that tells them apart                    |
-| The phone's delete record has only an id and a time                                                                                | `apps/mobile/src/store/schema.ts` (`tombstones`)                                     | The phone needs new delete data                            |
-| The mirror removes and replaces lessons that are not `local` and have no waiting change                                            | `apps/mobile/src/store/mirror.ts`                                                    | It must not see synced lessons                             |
-| The gateway does not tell the server which phone calls                                                                             | `apps/desktop/electron/phone-access.cjs`                                             | The gateway must add the device id                         |
+| Fact                                                                                                                               | Where                                                                                | Effect                                                  |
+| ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| The desktop has no change log, no revision number and no record of deletes                                                         | `packages/server/src/store/chats.ts`                                                 | Sync must compare states. Deletes need new desktop work |
+| Messages are not only appended. Compaction inserts a marker in the middle, and the invert switch changes a message in place        | `packages/server/src/server/compaction.ts`, `routes/chats/[id]/artifact-ui.ts`       | These two things must stay out of the comparison        |
+| Graph lines have no id of their own. Deletes and `simplifyChains` rewrite whole files                                              | `packages/core/src/graph.ts`, `graph-deletion.ts`                                    | A "union by id" brings deleted lines back               |
+| A short argument makes `simplifyChains` remove longer ones, also when it is new                                                    | `packages/core/src/graph.ts`                                                         | A line from another device must not erase a line        |
+| A stored message with the role `system` replaces the fresh prompt. An unknown `customType` goes to the model and not to the screen | `packages/server/src/server/pi/ui-stream.ts`, `packages/core/src/native-messages.ts` | Received messages need a strict parser                  |
+| `getChat` gives null for a missing, a broken and a newer file                                                                      | `packages/server/src/store/chats.ts`                                                 | Sync needs a read that tells them apart                 |
+| The phone's delete record has only an id and a time                                                                                | `apps/mobile/src/store/schema.ts` (`tombstones`)                                     | The phone needs new delete data                         |
+| The mirror removes and replaces lessons that are not `local` and have no waiting change                                            | `apps/mobile/src/store/mirror.ts`                                                    | It must not see synced lessons                          |
+| The gateway does not tell the server which phone calls                                                                             | `apps/desktop/electron/phone-access.cjs`                                             | The gateway must add the device id                      |
 
 ## Options
 
@@ -76,7 +76,7 @@ Rules for all steps:
 - Each request can be repeated. A second identical request changes nothing and gets the same answer.
 - The desktop checks "is it busy?", merges and writes in one block with no `await`. Thus no turn can start between the check and the write.
 - A lesson with the state `unreadable` or `newer` does not sync in either direction. The desktop never writes to its file.
-- The family hash has the message ids of the versions and the delete records. The name and the folder have a hash of their own, because they can stay different while a clock is wrong. This is not an error.
+- The family hash has the message ids of the versions and the delete records. It also has the thread ids and message ids of the side chats, and the keys of `turns` and `extractions`. All of them are sorted sets without doubles, so the order on a device does not matter. The name and the folder have a hash of their own, because they can stay different while a clock is wrong. This is not an error.
 - There is no request to empty a Trash, to restore a lesson from it, or to permit something. Only the learner does this, on the screen of each device.
 
 ### 2. Lessons
@@ -100,7 +100,7 @@ The rules are pure functions in `packages/core/src/sync/`. Both apps use the sam
 
 Both devices do the same steps. Thus nothing disappears only because one device has fewer messages, and the order of the syncs does not matter.
 
-**One message id has one content in a family.** The device keeps the content that it had first, in a lesson or in the Trash. This is true on the phone and on the computer. Thus a false text for a known id changes nothing. It is also safe to remove a version that is the start of a longer one, because the longer one has the same text. The confirmation tells the phone which messages the computer had already, and the content hash is only for the others.
+**One message id has one content in a family.** The device keeps the content that it had first, in a lesson or in the Trash. This is true on the phone and on the computer. Thus a false text for a known id changes nothing. If the false text arrives first, the device keeps it. When the texts are different, the lesson thus shows a note at the message: "The other device has other text here", with the other text. It is also safe to remove a version that is the start of a longer one, because the longer one has the same text. The confirmation tells the phone which messages the computer had already, and the content hash is only for the others.
 
 | Part of a lesson                    | Rule                                                                                                                                                                                                                                                                                         |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -159,9 +159,9 @@ A conflict occurs when two devices added different messages after the same point
 
 **Ideas of a deleted lesson.** With `delete-nodes`, both devices hide the ideas and arguments whose evidence comes only from deleted versions. This is a view, not a change of the files. It uses the rules of the current delete code (`deleteSourcesTraces`):
 
-- Evidence is hidden when an active `delete-nodes` record has its message, and no version in the lessons has it. Evidence with no message id is hidden when no version of the family is in the lessons.
+- Evidence is hidden when an active `delete-nodes` record has its message, and no version in the lessons has it. Evidence with no message id is hidden when the family has an active `delete-nodes` record and no version of the family is in the lessons.
 - An idea with other evidence stays, for example from a lesson of the phone that did not sync yet.
-- A record hides ideas only when it covers a version that the device has. The notice gives the number of hidden ideas.
+- A record hides ideas only when it covers a version that the device has or had. The device saves this fact with the record, so it is still true after the Trash is empty. The notice gives the number of hidden ideas.
 - "Restore" cancels the record, so the ideas show again.
 - When the version leaves the Trash, the device erases the hidden lines from its own files. If another device then sends them, they stay hidden.
 
@@ -196,14 +196,18 @@ A new pairing gives the phone a new device id and asks for the permission again.
 | Background jobs                                                       | Do not sync. Their results are in the messages                                                                                                                                                                                                                                                                                                                                       |
 | Keys, tokens, providers, file access, prompts, onboarding, appearance | Never sync                                                                                                                                                                                                                                                                                                                                                                           |
 
-**Graph lines from a phone.** Today `simplifyChains` looks at all arguments together. Thus one false short argument from a phone can remove a real argument. These rules prevent it:
+**Graph lines from a phone.** Today `simplifyChains` looks at all arguments together. Thus one false short argument from another device can erase a real longer one. The result also depends on the order of the lines. These rules prevent a loss:
 
 - The computer saves the device id with each line from a phone, outside the hash. The phone marks the lines from a computer.
-- On both devices, `simplifyChains` runs first on the arguments of the computer alone. Then it can remove only arguments from phones. This is true for each later run too. It needs no removal list, because both devices calculate the same result.
-- **Provenance** must name a family or a note that the computer has. A message id must be in this family. It can be empty, because the apps save arguments with an empty id (`pointOf`). A line with no provenance is permitted, because the current delete code makes such lines.
+- **With sync, `simplifyChains` is only a view.** From the first sync of a data folder, it hides an argument and never erases it from the file. This is true on both devices. It ignores the arguments that a `delete-nodes` record hides. Thus a false short argument can hide a real one, but the real one shows again when the false one is deleted.
+- The two devices can hide different arguments, because the order of their lines is different. This changes only the display, and no line is lost.
+- The file does not grow without a limit. A lesson adds the same argument only one time (`assertedByChat`), a sync adds each line one time, and section 9 has a maximum. The file is larger than today by the arguments that today go away.
+- A desktop with no sync keeps the present behaviour: `simplifyChains` erases redundant arguments after each extraction.
+- **Provenance** must name a family or a note that the computer has. A message id must be in this family. It can be empty, because the apps save arguments with an empty id (`pointOf`). The current delete code also makes lines with no provenance and no `aliases`. Such a line is permitted only for an idea that the computer does not have. Thus it cannot add words to a real idea.
 - **Coverage** also needs a message with `madeOn: "phone"`. Thus a phone cannot mark a computer message as "done". The cost: for a computer message that the phone extracted, and for phone lessons from before S8, the computer extracts again.
 - Each premise and each conclusion must be an idea that exists after the merge.
-- **The computer skips a line that fails and merges the others.** The phone sends it again in the next sync, for example when its lesson was busy. Only a failed calculation or a failed write leaves the complete graph unchanged.
+- **The computer skips a line that fails and merges the others.** The answer has the skipped lines. The phone sends one again only when its lesson or its idea is new on the computer, for example after the lesson was busy. Only a failed calculation or a failed write leaves the complete graph unchanged.
+- **No endless transfer.** After a complete graph sync, the phone saves the hash of its own lines and the graph hash of the computer. It sends the graph only when its own lines changed or a skipped line can now pass. It gets the graph only when the hash of the computer changed. A skipped line alone does not start a transfer.
 
 **Practice results from a phone.** `parsePracticeSource` checks the session. The computer writes at most one line for each step of the session. It skips a result with an invalid time or a time in the future, and tries again in the next sync. Each line has the device id of the phone that sent the session. Such a line does not count while its practice session is deleted. The phone uses the same rule for its own sessions.
 
@@ -234,16 +238,16 @@ One parser in `packages/core/src/sync/parse.ts` checks each received record on b
 - **Ids and times:** each id has its form, and message ids are unique in a version. A time is missing, or it is a whole number of milliseconds up to the year 9999.
 - **Side chats** and their `contextSnapshot` go through the same checks.
 
-**The learner can see each received text.** For a received `custom` or `toolResult` message, the app makes the text for the model again from the details that the screen shows. If the two texts are equal, nothing more occurs. If not, or if the app cannot make it, the message shows a row "Text for the teacher" that opens the full text. A tool call in a received `assistant` message has the same row when the screen does not show its input. This one rule is for each type:
+**The learner can see each received text.** For a received `custom` or `toolResult` message, the app makes the text for the model again from the details that the screen shows. If the two texts are equal, nothing more occurs. If not, or if the app cannot make it, the message shows a row "Text for the teacher" that opens the full text. The row also shows when a field of the details goes into the text for the model and the screen does not show this field. A tool call in a received `assistant` message has the same row when the screen does not show its input. The `thinking` blocks and the `contextSnapshot` of a side chat follow the same rule. This one rule is for each type:
 
-| Type                                                                                  | How the app makes the text again                                                                   |
-| ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `probe-handoff`, `practice-next`, `subagent-abort`, `plan-block`, `problem-dismissed` | From the fixed text of the type. The last two never go to the model                                |
-| `practice-thinking`, `side-question`, `graph-context` with no practice                | From the details                                                                                   |
-| `subagent-steer`                                                                      | From the result in the details                                                                     |
-| `graph-context` of a practice session                                                 | It has lesson excerpts that are not in the details, so the row shows                               |
-| `side-question-told`, `plugin-problem-submission`                                     | The app has no exact copy of the text, so the row shows                                            |
-| `toolResult`                                                                          | From the details, for the tools that make their text from them. For each other tool, the row shows |
+| Type                                                                                  | How the app makes the text again                                                                                                                                                |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `probe-handoff`, `practice-next`, `subagent-abort`, `plan-block`, `problem-dismissed` | From the fixed text of the type. A `plan-block` never goes to the model. A `problem-dismissed` goes to it only in a summary (`serializeForSummary`), and its text must be empty |
+| `practice-thinking`, `side-question`, `graph-context` with no practice                | From the details                                                                                                                                                                |
+| `subagent-steer`                                                                      | From the result in the details. A demo or a figure with `notes` always shows the row, because the card does not show the notes                                                  |
+| `graph-context` of a practice session                                                 | It has lesson excerpts that are not in the details, so the row shows                                                                                                            |
+| `side-question-told`, `plugin-problem-submission`                                     | The app has no exact copy of the text, so the row shows                                                                                                                         |
+| `toolResult`                                                                          | From the details, for the tools that make their text from them. For each other tool, the row shows                                                                              |
 
 A refused lesson stays on its own device, and the learner sees error state 16. The other lessons sync.
 
@@ -290,6 +294,7 @@ The computer keeps the id, the name and the dates of each phone in `<dataDir>/sy
 - With two computers, an idea or an imported note that the learner deletes alone stays on the other computer. The learner must delete it there too. The phone does not show it.
 - A name can be lost when both devices changed it, or when a clock was wrong. No lesson depends on a clock.
 - The result of a practice session from the phone does not count while the learner has this session in the Trash or deleted it.
+- After the first sync, the graph file also keeps redundant arguments. They are hidden.
 - The phone has no delete for one idea today. If it gets one, the idea must be deleted on the computer, or it comes back.
 - On a long lesson, each device makes its own summary. The second one costs one more model call.
 - `phone-access.cjs` has 936 lines. The sync checks go in a new file, `phone-access-sync.cjs`.
@@ -395,7 +400,7 @@ These facts are for the owner. They apply to a stolen, unlocked phone until the 
 
 ## Threat model: proposed text
 
-`.claude/claude-security-guidance.md` has 7186 bytes, and 7453 bytes after PR #59. It must stay under 8 KB (8192 bytes). The new text has 1161 bytes, so the file would be too large. **Proposal:** S5 joins the three practice sections ("Practice ledger", "study summary" and "due practice") into one. They have 2755 bytes, and the new section has 1636 bytes. The file then has 7497 bytes. No rule is lost: only the reasons and the repeated sentences are gone.
+`.claude/claude-security-guidance.md` has 7186 bytes, and 7453 bytes after PR #59. It must stay under 8 KB (8192 bytes). The new text has 1157 bytes, so the file would be too large. **Proposal:** S5 joins the three practice sections ("Practice ledger", "study summary" and "due practice") into one. They have 2755 bytes, and the new section has 1636 bytes. The file then has 7493 bytes. No rule is lost: only the reasons and the repeated sentences are gone.
 
 The first new section replaces the three old ones:
 
@@ -416,7 +421,7 @@ The second new section comes after it:
 
 - Entry points, desktop only: `/api/sync/*`. The gateway sets the device id and checks the permission (device id and data folder id), the decoded path, the id form, size and rate before the body. The server refuses a request with no device id.
 - One strict parser on both devices (`packages/core/src/sync/`): fixed roles (never `system`), a fixed `customType` list, exact fields, sizes, ids and times. The learner can see each received text that the model reads. An import starts no turn, tool, job, extraction, plugin or request.
-- A sync erases nothing and replaces no message text. It can add, rename, and hide a lesson and its ideas in the Trash, for 30 days after the learner's "OK". No route empties the Trash or gives a permission. A phone sends no removal list, plan, summary, setting or ledger line, and its graph lines never remove a computer line.
+- A sync erases nothing and replaces no message text. It can add, rename, and hide a lesson and its ideas in the Trash, for 30 days after the learner's "OK". No route empties the Trash or gives a permission. A phone sends no removal list, plan, summary, setting or ledger line, and its graph lines never erase another line.
 - Each imported lesson, line and result has the device id of its carrier.
 - Synced text is data (rule 7), but it reaches the teacher, whose file tools have no folder limit by default.
 - Both sides run `cleanStoredErrors` before each hash, save and send. No key, no file path.
@@ -427,21 +432,21 @@ The old text says that `review` events never come from a client. This is true fo
 - The header of `apps/desktop/electron/phone-access.cjs` says that only the folder writes pass through checks. The new text must name the sync writes.
 - Rule 8 says that the desktop has a strict CSP for demos. This is not true today: `demo-card.tsx` has only the sandbox. A demo can thus load data from the network. The condition of S4 corrects it for the desktop and the web app.
 
-| Threat                                                             | Guard                                                                                                                                     |
-| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| A part of a key travels in the error text of a provider            | Both devices call `cleanStoredErrors` before each hash, save and send                                                                     |
-| A synced message replaces the prompt or is hidden from the learner | The parser: fixed roles and types, exact fields. The row "Text for the teacher" shows each text that the screen does not have             |
-| A device with false data erases lessons                            | The Trash, with a notice and 30 days. Each device keeps its own text for a known message                                                  |
-| A phone erases the plan, the summary or the graph                  | The plan comes from the messages. No summary syncs, and a phone sends no removal list. Its arguments remove only arguments from phones    |
-| A phone marks lessons as done, so that extraction skips them       | Coverage only for messages with `madeOn: "phone"`                                                                                         |
-| A phone writes false practice results                              | Not fully possible to prevent. A result does not count while its practice session is deleted                                              |
-| A false tool result in a lesson gives instructions to the teacher  | Lesson text is data (rule 7). The file restriction is off by default, so the learner must set the allowed folders. S4 tests such a lesson |
-| A demo or figure in a synced lesson runs code                      | The sandbox, and the phone's CSP on both devices. This is a condition of S4                                                               |
-| An id writes to the file of another lesson, or uses a special name | The id forms, the compare in lowercase, the id in the file, the prefix `fork_` and `Map` (section 3)                                      |
-| A very large or very deep body, a slow body, or a full disk        | The limits of section 9                                                                                                                   |
-| One phone uses the name of another phone                           | The gateway sets the device id from the token                                                                                             |
-| Lessons go to another person's computer                            | A question on both devices, and no `mirror` lesson in a sync                                                                              |
-| Learner text in a log                                              | Logs contain ids, counts and codes only                                                                                                   |
+| Threat                                                             | Guard                                                                                                                                       |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| A part of a key travels in the error text of a provider            | Both devices call `cleanStoredErrors` before each hash, save and send                                                                       |
+| A synced message replaces the prompt or is hidden from the learner | The parser: fixed roles and types, exact fields. The row "Text for the teacher" shows each text that the screen does not have               |
+| A device with false data erases lessons                            | The Trash, with a notice and 30 days. Each device keeps its own text for a known message                                                    |
+| A phone erases the plan, the summary or the graph                  | The plan comes from the messages. No summary syncs, and a phone sends no removal list. Its arguments can hide an argument, but not erase it |
+| A phone marks lessons as done, so that extraction skips them       | Coverage only for messages with `madeOn: "phone"`                                                                                           |
+| A phone writes false practice results                              | Not fully possible to prevent. A result does not count while its practice session is deleted                                                |
+| A false tool result in a lesson gives instructions to the teacher  | Lesson text is data (rule 7). The file restriction is off by default, so the learner must set the allowed folders. S4 tests such a lesson   |
+| A demo or figure in a synced lesson runs code                      | The sandbox, and the phone's CSP on both devices. This is a condition of S4                                                                 |
+| An id writes to the file of another lesson, or uses a special name | The id forms, the compare in lowercase, the id in the file, the prefix `fork_` and `Map` (section 3)                                        |
+| A very large or very deep body, a slow body, or a full disk        | The limits of section 9                                                                                                                     |
+| One phone uses the name of another phone                           | The gateway sets the device id from the token                                                                                               |
+| Lessons go to another person's computer                            | A question on both devices, and no `mirror` lesson in a sync                                                                                |
+| Learner text in a log                                              | Logs contain ids, counts and codes only                                                                                                     |
 
 ## Error states
 
@@ -501,10 +506,12 @@ Acceptance:
 - A test for each rule in sections 2 to 6. A property test does the runs of the model with the real functions, and each fault in the model's list makes it fail. It also covers what the model does not cover.
 - **Parser:** it refuses the role `system`, an unknown `customType` and an unknown field. It refuses a double id, a bad time and a bad side chat. Each golden lesson passes and does not change. The golden data needs lessons from older app versions, with older job texts.
 - **Content:** false text for a known id, two contents for one id in one request, and a changed delete record change nothing.
-- **Text for the teacher:** for each custom type and each tool, a different text shows the row, and an equal text does not.
+- **Text for the teacher:** for each custom type and each tool, a different text shows the row, and an equal text does not. The row also shows for hidden `thinking` blocks, a `contextSnapshot` and the `notes` of a demo or a figure.
+- **False text first:** false text for a known message id arrives before the true text. The app keeps the first text and shows the difference.
+- **Family hash:** a new side chat message, turn or extraction changes the hash. Another order does not change it.
 - **Copies:** the `fork_` id has a separator in its hash, and an id from the other device is never used. An old id form works for a lesson in the Trash.
 - **Hostile ids:** `CHAT_ABC` next to `chat_abc`, `fork_…` as a new family, `__proto__`, `constructor`, `con`, `nul`, `../x`, an encoded path and an id with 10,000 characters.
-- **Graph:** a short false argument, a circle, a missing idea, false coverage for a computer message and a chain that is too deep. No computer line goes away, now or in the next extraction. One bad line does not stop the others. Real phone data passes: arguments with an empty message id, evidence from computer messages, and lessons with no `madeOn`.
+- **Graph:** a short false argument, a circle, a missing idea, false coverage for a computer message and a chain that is too deep. No line goes away from the file, now or in the next extraction. A false short argument arrives and is then deleted: the real argument shows again on both devices. A line that always fails causes no endless sync. The computer skips a phone line with no provenance that adds false words to a real idea. One bad line does not stop the others. Real phone data passes: arguments with an empty message id, evidence from computer messages, and lessons with no `madeOn`.
 - **Numbers:** `2^53`, `-1`, `1.5`, `NaN` and text. The next name of the learner wins. Clocks that are one day wrong, one millisecond less and one more. Two different names do not change the family hash.
 - The study summary counts a message in two versions one time, and a family as one lesson. The phone and the desktop calculate the same hash for the golden data.
 
@@ -512,9 +519,9 @@ Acceptance:
 Acceptance:
 
 - The read for sync gives `missing`, `unreadable`, `newer` or the record. The invert switch cannot remove a message that arrived during its request (from the code, this defect exists today).
-- **Files:** a stop after each file operation of a family, with real files and a new start, loses nothing. An id that is different only in its case never changes the other file, also in `sync/families/` and on a case-sensitive disk. A broken family file does not stop the start.
+- **Files:** a stop after each file operation of a family, with real files and a new start, loses nothing. An id that is different only in its case never changes the other file, also in `sync/families/` and on a case-sensitive disk. A broken family file or several families of 200 MB do not stop the start.
 - **Deletes:** each delete path of the desktop uses the Trash, and a crash at each point keeps the lesson or the Trash. Pictures of a lesson in the Trash stay. The Trash keeps a version before the notice, also after the clock moves 10 years. The days start with "OK" and not when a hidden window makes the notice. A restore brings back the lesson, its name, its folder and the ideas that this device still has. An old id form works in the Trash.
-- **Ideas:** `delete-nodes` hides only ideas with no other evidence, and it hides nothing for a version that the device does not have. The delete of a lesson puts nothing on the removal list. The ledger, the graph and the coverage use the family id. Each phone line keeps its device id. A write of a family keeps `updatedAt` and unknown fields.
+- **Ideas:** `delete-nodes` hides only ideas with no other evidence, and it hides nothing for a version that the device never had. The ideas stay hidden after the Trash is empty, also when another device sends them again. The delete of a lesson puts nothing on the removal list. The ledger, the graph and the coverage use the family id. Each phone line keeps its device id. A write of a family keeps `updatedAt` and unknown fields.
 
 **S3. Phone stores.** Files: `apps/mobile/src/store/` (schema version 2), `mirror.ts` and `apps/mobile/src/solo/local-fetch.ts` (show synced lessons). Version 2 adds the origin `synced`, delete records, the Trash, folders, the review ledger, change numbers and outbox entities.
 Acceptance:
@@ -535,7 +542,8 @@ Acceptance:
 Acceptance:
 
 - The allowlist has exactly the methods and paths of section 1. Encoded, double encoded and mixed-case paths get 404.
-- No sync route answers before the yes on the computer, also not with a different status for a lesson that exists. Another data folder and a new pairing ask again.
+- No sync route answers before the yes on the computer, also not with a different status for a lesson that exists. Another data folder and a new pairing ask again. A new pairing gets new limits for its device, but the total of all phones stays.
+- "Arrived through this phone" marks a lesson that also has messages from a computer.
 - The permission goes away while a body arrives: nothing is written. A removed phone gets 401 in the middle of a sync.
 - Parallel bodies, slow bodies, a false length and each limit of section 9 have a test. A device id header from the phone is dropped. The query `after` must have the form of a family id.
 
@@ -544,11 +552,14 @@ Acceptance:
 
 - Phone first and computer first with the golden data and the real desktop server. Cut the connection at each step of section 1. Two phone stores with one server, and one phone store with two servers. A restored data folder moves deleted lessons to the Trash and shows the notice. With three devices, a restored lesson can go to the Trash again, and nothing is lost.
 - **Hostile server:** false hashes, a manifest without end, wrong ids, a body that is too large, a redirect and a slow answer. The phone keeps its data and stops with an error state.
+- False text for a known message id arrives from a second computer before the true text: the phone shows the difference. A line that always fails starts no second graph transfer.
 - The time for the hash and the sync of 100 lessons on the owner's iPhone is measured and recorded.
 
 **S7. Phone and desktop screens.** Files: `apps/mobile/src/app/` (Settings, "Where lessons run", lesson list, Trash), the Trash and the notice on the desktop (`packages/ui`), and `apps/mobile/src/lib/user-error.ts`.
 Acceptance:
 
+- The list "Arrived through this phone" shows the mark for lessons with computer messages, also after a new pairing. The limits for all phones do not start again.
+- A real idea shows no false words after a phone sends a line with no provenance for it.
 - "Sync now", the last sync time and the waiting count. Each error state shows its message in a test.
 - The notice shows the exact list of lessons that the sync moved. "Restore all" restores only this list. "Turn off sync" stops the sync for this phone. The days start with "OK" and not in a hidden window. A second notice for the same lesson shows after a new delete. After "Restore", the app says when some ideas did not come back.
 - A name with HTML, Markdown, a link, a line break or right-to-left characters shows as plain text.
