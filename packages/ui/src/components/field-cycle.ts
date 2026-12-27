@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { focusedByKeyboard } from "./focus-origin";
 import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
 
@@ -36,4 +37,31 @@ export function useFieldCycle(fields: () => readonly HTMLElement[]) {
 		window.addEventListener("lh:kbd-cycle-fields", onCycle);
 		return () => window.removeEventListener("lh:kbd-cycle-fields", onCycle);
 	}, [fields, controller]);
+}
+
+const inBanner = (el: Element | null) => !!el?.closest?.('[data-testid="chat-error-banner"]');
+
+/** An open question owns Tab. After its last field, its walk has the actions of
+ *  the chat's error banner. False: the walk goes on in the question. */
+export function focusNextBannerAction(active: Element | null, lastField: Element | null): boolean {
+	if (!inBanner(active) && !lastField?.contains(active)) return false;
+	const actions = [...document.querySelectorAll<HTMLElement>('[data-testid="chat-error-banner"] a, [data-testid="chat-error-banner"] button')];
+	const next = actions[actions.findIndex((el) => el === active) + 1];
+	next?.focus();
+	return !!next;
+}
+
+/** Enter and Space belong to a banner action that Tab reached, not to the open question. */
+export function bannerActionOwnsKey(key: string, target: Element | null): boolean {
+	return (key === "Enter" || key === " ") && inBanner(target) && focusedByKeyboard(target!);
+}
+
+/**
+ * The controls of the due list and the study days on the start screen (the
+ * desktop's home, the web app's /chat/new). The Tab chain has them after the
+ * message box: the browser's own Tab walk is off, so this chain is the only
+ * keyboard way to them.
+ */
+export function startScreenControls(): HTMLElement[] {
+	return Array.from(document.querySelectorAll<HTMLElement>('[data-testid="due-practice"] button, [data-testid="study-summary"] button'));
 }

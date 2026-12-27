@@ -19,6 +19,9 @@ export interface AppFacts {
 	 *  the home screen's due practice and study days, and the sidebar's "Due
 	 *  practice" row leads there. */
 	newSessionIsHome?: boolean;
+	/** The app's sign-in page. The chat links to it, in a new tab, when the
+	 *  server says that the learner is signed out. */
+	signInPath?: string;
 }
 
 /** App-supplied components the shared UI renders in fixed places. */

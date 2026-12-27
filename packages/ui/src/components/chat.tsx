@@ -15,7 +15,7 @@ import { visibleQueuedSteers } from "@orbitutor/core/session-core";
 import { SetupDialog } from "#ui/components/setup-dialog.tsx";
 import { Hint } from "#ui/components/ui/hint.tsx";
 import { cn } from "#ui/lib/utils.ts";
-import { chatErrorText } from "#ui/lib/chat-error-text.ts";
+import { ChatErrorBanner } from "#ui/components/chat-error-banner.tsx";
 import { useModelSetup, selectedModelUnavailable, openModelPicker, ZeroKeysPill } from "#ui/components/setup-cta.tsx";
 import { useStickToBottomContext, type StickToBottomContext } from "use-stick-to-bottom";
 import {
@@ -35,7 +35,7 @@ import { AnsweredCard } from "#ui/components/answered-card.tsx";
 import { MalformedQuestion } from "#ui/components/malformed-question.tsx";
 import { SubagentSteerCard } from "#ui/components/artifacts/steer-card.tsx";
 import { ChatSessionComposer } from "#ui/components/composer.tsx";
-import { useEnterSubmits } from "#ui/components/enter-submits.ts";
+import { buttonKeepsNativeEnter, useEnterSubmits } from "#ui/components/enter-submits.ts";
 import { blurAfterPointerClick } from "#ui/components/focus-hygiene.ts";
 import { dockStateKey } from "#ui/components/dock-state-key.ts";
 import { clearOpeningPrompt, readOpeningPromptEntry, stashOpeningPrompt, OPENING_PROMPT_FAILURE } from "#ui/components/opening-prompt.ts";
@@ -939,11 +939,10 @@ export function Chat({
 	// the current text (the page owns the separator, dictate-flush style);
 	// interims ghost in the stats bar's middle slot next to the meter.
 	// TAB CYCLES THE CHAT'S FIELDS (owner, keyboard round 2026-10-06):
-	// reading-thinking → the active dock's field → the composer, in
-	// visual order, forward-only with wrap; Tab from anywhere else
-	// focuses the first live field (navigate IN). Gathered from live
-	// DOM at event time — the docks mount and unmount, refs would go
-	// stale. The quiz dock's rows↔thinking claim never reaches here.
+	// reading-thinking → the active dock's field → the composer → the error
+	// banner's actions, forward-only with wrap; Tab from anywhere else focuses
+	// the first live field (navigate IN). Gathered from live DOM at event time:
+	// refs would go stale. The quiz dock's rows↔thinking claim never reaches here.
 	const cycleChatFields = useCallback((): readonly HTMLElement[] => {
 		const pick = (sel: string) => Array.from(document.querySelectorAll<HTMLElement>(sel));
 		return [
@@ -951,6 +950,7 @@ export function Chat({
 			...pick('[data-testid="question-dock"] [data-file-path-input]'),
 			...pick('[data-testid="practice-dock"] [data-file-path-input]'),
 			...pick('[data-testid="composer"] [data-file-path-input]'),
+			...pick('[data-testid="chat-error-banner"] a, [data-testid="chat-error-banner"] button'),
 		];
 	}, []);
 	useFieldCycle(cycleChatFields);
@@ -2022,16 +2022,7 @@ export function Chat({
 								<PendingTurnIndicator evaluating={evaluating} />
 							)}
 							{openingError && <p role="alert" className="text-sm text-destructive">{OPENING_PROMPT_FAILURE}</p>}
-							{error && (
-								<div className="flex items-center justify-between gap-3 rounded-lg border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm">
-									<span role="alert" data-testid="chat-error-text">{chatErrorText(error.message)}</span>
-									{retryable && (
-										<Button variant="outline" size="xs" data-testid="retry-failed-turn" onClick={retryFailedTurn}>
-											Retry
-										</Button>
-									)}
-								</div>
-							)}
+							{error && <ChatErrorBanner message={error.message} onRetry={retryable ? retryFailedTurn : undefined} />}
 						</div>
 
 						{/* The dock's reserved tail (DockOverlay reports its height):
@@ -2800,7 +2791,7 @@ export function DockOverlay({
 	// invitation or collapsed by scroll — Enter is never dead. Any live
 	// dictation FINISHES FIRST (the flush lands in the reading-thinking
 	// field, its live claim — the nothing-gets-lost law), then the check
-	// opens. A typing surface or a focused button owns its own Enter (the
+	// opens. A typing surface, a button or a link that a key reached owns its Enter (the
 	// reading-thinking field opens from INSIDE when the check is closed;
 	// a focused button activates natively) — this listener claims only
 	// the dead case: plain focus with Enter doing nothing.
@@ -2815,7 +2806,7 @@ export function DockOverlay({
 				((t.tagName === "INPUT" && (t as HTMLInputElement).type !== "range") ||
 				t.tagName === "TEXTAREA" ||
 				t.isContentEditable ||
-				t.closest("button"))
+				t.closest("button") || (t.tagName === "A" && buttonKeepsNativeEnter(t)))
 			)
 				return;
 			e.preventDefault();

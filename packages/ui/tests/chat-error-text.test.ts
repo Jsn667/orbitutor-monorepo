@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { chatErrorText } from "../src/lib/chat-error-text.ts";
+import { chatErrorText, isSignInRefusal } from "../src/lib/chat-error-text.ts";
 
 const UNREACHABLE = "The app could not reach the server. Check your connection, and then try again.";
 
@@ -59,6 +59,24 @@ describe("chatErrorText: the server refuses", () => {
 	it("keeps a plain text that only looks like markup or JSON", () => {
 		for (const text of ["<tool> is not known", "{not json", "503", "null"]) {
 			assert.equal(chatErrorText(text), `Something went wrong: ${text}`);
+		}
+	});
+});
+
+describe("chatErrorText: the hosted server refuses", () => {
+	// The server's text says "Retrying…", but the app's retries are over when the banner shows it.
+	it("does not say that the app still retries when the server is busy", () => {
+		assert.equal(chatErrorText('{"error":"OrbiTutor is busy. Retrying…"}'), "OrbiTutor is busy. Wait a moment, and then try again.");
+	});
+
+	it("says that the learner is signed out", () => {
+		assert.equal(chatErrorText('{"error":"Sign-in required."}'), "You are signed out. Sign in, and then try again. Your text stays on this page.");
+	});
+
+	it("knows the sign-in refusal from any other message", () => {
+		assert.equal(isSignInRefusal('{"error":"Sign-in required."}'), true);
+		for (const message of [undefined, "", "Sign-in required.", '{"error":"Service unavailable."}', '{"error":{"message":"Sign-in required."}}', "null"]) {
+			assert.equal(isSignInRefusal(message), false, message);
 		}
 	});
 });

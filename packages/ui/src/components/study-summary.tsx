@@ -12,6 +12,7 @@ import {
 	studyLines,
 	type StudySummary,
 } from "@orbitutor/core";
+import { blurAfterPointerClick, FOCUS_RING } from "#ui/components/focus-hygiene.ts";
 import { usePopoverDismiss } from "#ui/components/popover-dismiss.ts";
 import { INTERACTION_LAYER_Z_BASE } from "#ui/components/host-dialog.tsx";
 
@@ -102,8 +103,11 @@ export function StudySummaryPill({ state, open, onToggle }: { state: StudySummar
 			aria-expanded={open}
 			aria-label={label}
 			title={label}
-			onClick={onToggle}
-			className={`flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-xs tabular-nums transition-colors hover:bg-accent ${
+			onClick={(e) => {
+				blurAfterPointerClick(e);
+				onToggle();
+			}}
+			className={`flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-xs tabular-nums transition-colors hover:bg-accent ${FOCUS_RING} ${
 				open ? "text-foreground" : "text-muted-foreground hover:text-foreground"
 			}`}
 		>
@@ -181,7 +185,7 @@ export function StudySummaryPanel({ state, onRetry }: { state: StudySummaryState
 			{state.status === "error" && (
 				<div className="flex items-center justify-between gap-2">
 					<p role="alert" className="text-muted-foreground">{STUDY_SUMMARY_ERROR}</p>
-					<button type="button" data-testid="study-retry" onClick={onRetry} className="shrink-0 rounded-md px-2 py-1 text-foreground hover:bg-accent">
+					<button type="button" data-testid="study-retry" onClick={onRetry} className={`shrink-0 rounded-md px-2 py-1 text-foreground hover:bg-accent ${FOCUS_RING}`}>
 						Try again
 					</button>
 				</div>

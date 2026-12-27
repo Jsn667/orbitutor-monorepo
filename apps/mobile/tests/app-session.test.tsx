@@ -555,6 +555,14 @@ describe("phase, lesson plan and answered cards (slice B)", () => {
 		expect(screen.getByText(PROBE.explanation)).toBeTruthy();
 	});
 
+	it("limits the text size of the Plan chip, so that it keeps its height in the bar", async () => {
+		const id = plannedSession({ withCheck: false });
+		await renderRouter(APP, { initialUrl: `/session/${id}` });
+		const label = within(await screen.findByTestId("open-plan")).getByText("Plan");
+		// The line height of the label is 15 points, and the chip is 24 points high.
+		expect(label.props.maxFontSizeMultiplier * 15).toBeLessThanOrEqual(24);
+	});
+
 	it("error state: a malformed answer record shows a plain line and no raw data", async () => {
 		const id = mac.add("Tides", [{ role: "user", id: "u_1", content: "Tides", timestamp: 1 }]);
 		mac.chats
@@ -568,4 +576,16 @@ describe("phase, lesson plan and answered cards (slice B)", () => {
 		expect(await screen.findByText("Answered. The phone cannot show this answer.")).toBeTruthy();
 		expect(screen.queryByText(/secret_raw_value/)).toBeNull();
 	});
+});
+
+// The navigation bar has one height (44 points). A title that grows with the
+// text size of the phone runs into the status bar.
+it("limits the text size of the title, so that it stays in the navigation bar", async () => {
+	const id = mac.add("How the tides work");
+	await renderRouter(APP, { initialUrl: `/session/${id}` });
+	const phase = await screen.findByTestId("session-phase");
+	const title = screen.getByTestId("session-title");
+	// The two line heights of the header are 22 and 15 points.
+	for (const text of [title, phase])
+		expect(text.props.maxFontSizeMultiplier * (22 + 15)).toBeLessThanOrEqual(44);
 });

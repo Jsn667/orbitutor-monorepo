@@ -10,7 +10,7 @@ import { SetupDialog } from "#ui/components/setup-dialog.tsx";
 import { ComposerActions, NodePickerControl } from "#ui/components/composer-actions.tsx";
 import { useModelSetup, selectedModelUnavailable, openModelPicker, ZeroKeysPill } from "#ui/components/setup-cta.tsx";
 import { DictationBar, joinDictation, useDictation } from "#ui/components/dictation.tsx";
-import { useFieldCycle } from "#ui/components/field-cycle.ts";
+import { startScreenControls, useFieldCycle } from "#ui/components/field-cycle.ts";
 import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
 import { SidebarToggle } from "#ui/components/sidebar.tsx";
@@ -83,12 +83,13 @@ export function Home({
 	 * dictation target IS this textarea, so no case-split is needed. */
 	const topicInputRef = useRef<HTMLDivElement>(null);
 	// Tab navigates INTO the topic composer (owner, keyboard round
-	// 2026-10-06): the only text field on this surface — and home's
+	// 2026-10-06), then walks the due list and the study days, and comes back.
+	// The topic composer is the only text field on this surface — and home's
 	// composer is its OWN textarea, not the shared Composer component,
 	// so the chain is the ref itself (the smoke caught a selector that
 	// matched nothing here).
 	const cycleTopicField = useCallback(
-		(): readonly HTMLElement[] => (topicInputRef.current ? [topicInputRef.current] : []),
+		(): readonly HTMLElement[] => (topicInputRef.current ? [topicInputRef.current, ...startScreenControls()] : []),
 		[],
 	);
 	useFieldCycle(cycleTopicField);

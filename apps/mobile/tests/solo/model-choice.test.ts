@@ -118,8 +118,39 @@ it("has its own message for each error text of a provider, with no part of the k
 		expect(log).not.toHaveBeenCalled();
 		return message;
 	});
-	expect(new Set(shown).size).toBe(5);
+	expect(new Set(shown).size).toBe(6);
 	expect(shown.join()).not.toContain("sk-");
+});
+
+it.each([
+	["The provider refused the API key.", "OpenAI API error (401): 401 Unauthorized"],
+	["The provider refused the API key.", 'Error: 401 {"error":{"message":"no"}}'],
+	[
+		"The provider refused the API key.",
+		'403 {"error":{"type":"permission_error","message":"Your API key does not have permission."}}',
+	],
+	[
+		"The provider refused the API key.",
+		'{"error":{"code":400,"message":"API key not valid. Pass a valid API key."}}',
+	],
+	[
+		"The provider refused the request.",
+		'403 {"error":{"type":"permission_error","message":"Your region is not supported."}}',
+	],
+	["The provider refused the request.", "Error: OpenAI API error (403): 403 Blocked topic"],
+	["The provider refused the request.", "403 Blocked topic: credit unions, balance of power"],
+	[
+		"The provider's usage limit is reached.",
+		'400 {"error":{"message":"Your credit balance is too low to access the API."}}',
+	],
+	["The provider does not offer this model.", "404 status code (no body)"],
+	["The provider is not available.", 'got status: UNAVAILABLE. {"error":{"code":503}}'],
+	["The provider is not available.", '{"type":"error","error":{"type":"overloaded_error"}}'],
+	["The reply stopped before it was complete.", "404 Not Found"],
+	["The reply stopped before it was complete.", "You have no permission to read this file"],
+	["The reply stopped before it was complete.", "The stream ended after 512 tokens"],
+])("saves %p for the provider's text %p", (saved, raw) => {
+	expect(providerStreamError(raw)).toBe(saved);
 });
 
 it("has its own message for each error text of the engine", () => {

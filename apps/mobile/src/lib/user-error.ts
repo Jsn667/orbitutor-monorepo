@@ -156,6 +156,9 @@ const SOLO_TEXTS: Record<string, UserMessage> = {
 		"The provider refused your API key. Check it in Settings, Providers.",
 	),
 	"The provider does not offer this model.": MODEL_GONE,
+	"The provider refused the request.": userMessage(
+		"The provider refused this request. The topic or your region can be the cause. Change your message, or choose another model in Settings.",
+	),
 	"The provider is not available.": userMessage(
 		"The provider is not available now. Try again later.",
 	),
