@@ -55,6 +55,7 @@ let phoneAccess = null; // mobile fork: phone gateway + its window
 // Must run before the LH_DEV_URL suffix below — dev becomes
 // "OrbiTutor-dev".
 app.setName(PRODUCT_NAME);
+app.on("web-contents-created", (_event, contents) => contents.setWebRTCIPHandlingPolicy("disable_non_proxied_udp")); // Rule 8: a demo CSP does not cover WebRTC.
 const AUTH_FILE = () => path.join(app.getPath("userData"), "auth.json");
 const DATA_DIR = () => path.join(app.getPath("userData"), "data");
 
@@ -109,9 +110,9 @@ if (process.argv.includes("--browser-service")) {
 			const port = await freePort();
 			// Must land before app-ready for Chromium to pick it up.
 			app.commandLine.appendSwitch("remote-debugging-port", String(port));
+			app.commandLine.appendSwitch("disable-features", "IsolateSandboxedIframes"); // Else runDemoOnPage misses the demo frame's errors.
 			await app.whenReady();
-			// A hidden window keeps the app lifecycle ordinary on every
-			// platform (no window-all-closed handler is installed here).
+			// A hidden window keeps the app lifecycle ordinary (no window-all-closed handler).
 			const win = new BrowserWindow({ show: false });
 			await win.loadURL("about:blank");
 			// Window load is not a DevTools HTTP readiness barrier. Confirm the

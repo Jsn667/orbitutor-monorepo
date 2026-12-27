@@ -4,6 +4,7 @@ import * as path from "node:path";
 import { appPaths } from "#server/app-paths.ts";
 import type { PDFPageProxy } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { standardFontsDir } from "./pdf-ops";
+import { demoSandboxPage, isDemoRequestAllowed } from "@orbitutor/core/demo-sandbox";
 import { svgImageSource } from "@orbitutor/core/svg-image-source";
 import { hook } from "#server/lib/hook.ts";
 
@@ -319,19 +320,8 @@ async function withBrowserPage<T>(fn: (page: import("puppeteer-core").Page) => P
 // Demo HTML is model output, so it is untrusted.
 // They load in memory on about:blank, which gives the document an opaque
 // origin like the learner's sandboxed iframe. A file:// document could read
-// any local file. As a second layer, requests for any other scheme (file:
-// included) are aborted while the page is loaded.
-
-const ISOLATED_PAGE_SCHEMES = new Set(["http:", "https:", "data:", "blob:", "about:"]);
-
-/** Request filter for isolated pages (pure; exported for tests). */
-export function isIsolatedPageRequestAllowed(url: string): boolean {
-	try {
-		return ISOLATED_PAGE_SCHEMES.has(new URL(url).protocol);
-	} catch {
-		return false;
-	}
-}
+// any local file. As a second layer under the page's own policy, requests
+// for anything but in-memory data and the CDN hosts are aborted.
 
 type IsolatedPage = Pick<
 	import("puppeteer-core").Page,
@@ -346,7 +336,7 @@ class IsolatedPageCleanupError extends Error {}
 export async function loadIsolatedPage(
 	page: IsolatedPage,
 	html: string,
-	allowRequest: (url: string) => boolean = isIsolatedPageRequestAllowed,
+	allowRequest: (url: string) => boolean = isDemoRequestAllowed,
 ): Promise<() => Promise<void>> {
 	const onRequest = (request: import("puppeteer-core").HTTPRequest) => {
 		const decision = allowRequest(request.url()) ? request.continue() : request.abort("accessdenied");
@@ -411,12 +401,15 @@ async function runDemo(html: string, opts: RunDemoOptions = {}): Promise<DemoRun
 }
 
 /** Production execution on an owned page; the packaged gate uses this same
- * function with its explicitly scratch-profiled helper target. */
+ * function with its explicitly scratch-profiled helper target. The demo runs
+ * in the page that the lesson card shows, with the same network block. The
+ * browser must keep that sandboxed frame in the page's own process, or the
+ * events below miss it: puppeteer's default flags do, and so does main.cjs. */
 export async function runDemoOnPage(
 	page: import("puppeteer-core").Page,
 	html: string,
 	opts: RunDemoOptions = {},
-	allowRequest: (url: string) => boolean = isIsolatedPageRequestAllowed,
+	allowRequest: (url: string) => boolean = isDemoRequestAllowed,
 ): Promise<DemoRunResult> {
 	const settleMs = opts.settleMs ?? 2000;
 	const consoleErrors: string[] = [];
@@ -436,11 +429,11 @@ export async function runDemoOnPage(
 	try {
 		let cleanup: (() => Promise<void>) | undefined;
 		try {
-			cleanup = await loadIsolatedPage(page, html, allowRequest);
+			cleanup = await loadIsolatedPage(page, demoSandboxPage(html), allowRequest);
 			await new Promise((resolve) => setTimeout(resolve, settleMs));
 			if (opts.probe) {
 				try {
-					probeResult = await page.evaluate(opts.probe);
+					probeResult = await page.mainFrame().childFrames()[0]!.evaluate(opts.probe);
 				} catch (err) {
 					pageErrors.push(`probe failed: ${err instanceof Error ? err.message : String(err)}`);
 				}
@@ -459,7 +452,7 @@ export async function runDemoOnPage(
 	}
 
 	return {
-		consoleErrors,
+		consoleErrors: [...new Set(consoleErrors)],
 		pageErrors,
 		failedRequests,
 		...(probed ? { probeResult } : {}),

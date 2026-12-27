@@ -6,7 +6,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { isIsolatedPageRequestAllowed, loadIsolatedPage } from "../src/agent/subagents/headless.ts";
+import { loadIsolatedPage } from "../src/agent/subagents/headless.ts";
 
 type RequestHandler = (request: unknown) => void;
 
@@ -54,41 +54,14 @@ function fakePage(opts: { url?: string; setContentError?: Error; resetError?: Er
 	return { page: page as unknown as Parameters<typeof loadIsolatedPage>[0], calls, handlers, request };
 }
 
-describe("isolated page request filter", () => {
-	it("allows web, data, blob and about URLs", () => {
-		for (const url of [
-			"https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js",
-			"http://example.com/x.js",
-			"data:image/png;base64,AAAA",
-			"blob:null/1b4e28ba-2fa1-11d2-883f-0016d3cca427",
-			"about:blank",
-		]) {
-			assert.equal(isIsolatedPageRequestAllowed(url), true, url);
-		}
-	});
-
-	it("rejects file and browser-internal URLs, whatever their case", () => {
-		for (const url of [
-			"file:///etc/passwd",
-			"FILE:///Users/someone/.ssh/id_ed25519",
-			"file://localhost/C:/Users/someone/auth.json",
-			"chrome://settings",
-			"devtools://devtools/bundled/inspector.html",
-			"chrome-extension://abc/x.js",
-			"not a url",
-		]) {
-			assert.equal(isIsolatedPageRequestAllowed(url), false, url);
-		}
-	});
-});
-
 describe("loadIsolatedPage", () => {
 	it("writes the markup into about:blank with the filter on, never navigating to a file", async () => {
 		const fake = fakePage();
 		const cleanup = await loadIsolatedPage(fake.page, "<p>demo</p>");
 		assert.deepEqual(fake.calls, ["on request", "interception true", "setContent <p>demo</p> load"]);
 		assert.ok(!fake.calls.some((call) => call.includes("file:")));
-		assert.deepEqual(fake.request("https://cdn.example/lib.js"), ["continue"]);
+		assert.deepEqual(fake.request("https://cdn.jsdelivr.net/lib.js"), ["continue"]);
+		assert.deepEqual(fake.request("https://cdn.example/lib.js"), ["abort accessdenied"]);
 		assert.deepEqual(fake.request("file:///etc/passwd"), ["abort accessdenied"]);
 		await cleanup();
 	});

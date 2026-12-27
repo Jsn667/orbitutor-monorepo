@@ -8,6 +8,7 @@ import { ChatActionsContext } from "#ui/components/chat.tsx";
 import { downloadFile, slugFilename } from "#ui/components/artifacts/download.ts";
 import { DispatchCard } from "#ui/components/artifacts/dispatch-card.tsx";
 import type { ArtifactPartProps, DemoResult } from "@orbitutor/core";
+import { demoSandboxPage } from "@orbitutor/core/demo-sandbox";
 
 /**
  * Demo artifact card (W6): while the part is input-available, a job activity
@@ -15,54 +16,33 @@ import type { ArtifactPartProps, DemoResult } from "@orbitutor/core";
  * runs in a SANDBOXED iframe (sandbox="allow-scripts", no allow-same-origin →
  * no access to app storage/cookies/DOM).
  *
- * The bridge script (contracts.ts "Demo iframe bridge") is auto-injected into
- * every demo by buildDemoSrcDoc — never the model's job: ResizeObserver →
- * postMessage {type:"demo-resize",height} (parent sizes the iframe) and
- * window.onerror → {type:"demo-error",message} (error chip on the card, with
- * a "Send to teacher" button that feeds the error back into the lesson — the
- * fix loop).
+ * The frame shows the page of @orbitutor/core/demo-sandbox: it blocks the
+ * network and puts the bridge script before the demo's own code. The bridge
+ * sends {type:"demo-resize",height} (the card sizes the iframe),
+ * {type:"demo-error",message} (error chip on the card, with a "Send to
+ * teacher" button that feeds the error back into the lesson — the fix loop)
+ * and {type:"demo-blocked"} (the same chip, with a plain explanation: the
+ * network block broke the demo).
  *
  * Bridge message handling is a pure function (reduceDemoBridgeState) so
  * tests cover it without a DOM.
  */
 
-// ─── bridge injection + message handling (pure, testable) ───────────────────
-
-export const DEMO_BRIDGE_SCRIPT = `<script>(function(){
-var send=function(m){try{parent.postMessage(m,"*")}catch(e){}};
-var post=function(){
-var b=document.body;
-if(!b){send({type:"demo-resize",height:document.documentElement.scrollHeight});return}
-var h=Math.max(b.scrollHeight,b.getBoundingClientRect().height);
-var cs=getComputedStyle(b);
-h+=(parseFloat(cs.marginTop)||0)+(parseFloat(cs.marginBottom)||0);
-send({type:"demo-resize",height:Math.ceil(h)})
-};
-if(typeof ResizeObserver!=="undefined"){new ResizeObserver(post).observe(document.documentElement)}
-window.addEventListener("resize",post);
-window.addEventListener("load",post);
-window.addEventListener("error",function(e){send({type:"demo-error",message:e.message||String(e)})});
-setTimeout(post,50);
-setTimeout(post,400);
-})();</script>`;
-
-/** Inject the bridge before </body> (or at the end of a body-less document). */
-export function buildDemoSrcDoc(html: string): string {
-	if (/<\/body>/i.test(html)) return html.replace(/<\/body>/i, `${DEMO_BRIDGE_SCRIPT}</body>`);
-	return `${html}${DEMO_BRIDGE_SCRIPT}`;
-}
+// ─── message handling (pure, testable) ───────────────────
 
 export interface DemoBridgeState {
 	height: number | null;
 	error: string | null;
+	/** The network block broke the demo. */
+	blocked: boolean;
 }
 
-export const INITIAL_DEMO_BRIDGE_STATE: DemoBridgeState = { height: null, error: null };
+export const INITIAL_DEMO_BRIDGE_STATE: DemoBridgeState = { height: null, error: null, blocked: false };
 
 const MIN_HEIGHT = 80;
 const MAX_HEIGHT = 2400;
 
-/** Pure reducer over incoming postMessage data (contracts.ts DemoBridgeMessage). */
+/** Pure reducer over incoming postMessage data. */
 export function reduceDemoBridgeState(state: DemoBridgeState, data: unknown): DemoBridgeState {
 	if (typeof data !== "object" || data === null) return state;
 	const message = data as { type?: unknown; height?: unknown; message?: unknown };
@@ -75,6 +55,7 @@ export function reduceDemoBridgeState(state: DemoBridgeState, data: unknown): De
 		const text = typeof message.message === "string" && message.message.trim() ? message.message : "unknown error";
 		return text === state.error ? state : { ...state, error: text };
 	}
+	if (message.type === "demo-blocked") return state.blocked ? state : { ...state, blocked: true };
 	return state;
 }
 
@@ -156,7 +137,7 @@ function DemoFrame({
 			body: JSON.stringify({ input: { messageId, inverted: next } }),
 		}).catch(() => {});
 	};
-	const srcDoc = useMemo(() => buildDemoSrcDoc(html), [html]);
+	const srcDoc = useMemo(() => demoSandboxPage(html), [html]);
 
 	useEffect(() => {
 		const onMessage = (event: MessageEvent) => {
@@ -201,11 +182,12 @@ function DemoFrame({
 					</button>
 				</div>
 			</div>
-			{state.error && (
+			{(state.blocked || state.error) && (
 				<DemoErrorChip
-					title={title}
-					message={state.error}
-					onSend={actions ? () => actions.sendText(`The demo "${title}" threw an error: ${state.error}`) : undefined}
+					message={state.blocked ? null : state.error}
+					onSend={actions ? () => actions.sendText(state.blocked
+						? `The demo "${title}" does not work, because it uses something that OrbiTutor blocks, for example data from the internet. Please build it again with all of its data inside the demo.`
+						: `The demo "${title}" threw an error: ${state.error}`) : undefined}
 				/>
 			)}
 			<iframe
@@ -236,13 +218,12 @@ function DemoFrame({
 	);
 }
 
+/** `message`: the demo's own error text, or null when the network block broke the demo. */
 export function DemoErrorChip({
-	title,
 	message,
 	onSend,
 }: {
-	title: string;
-	message: string;
+	message: string | null;
 	onSend?: () => void;
 }) {
 	return (
@@ -250,10 +231,18 @@ export function DemoErrorChip({
 			className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-error/10 px-3 py-2 text-sm text-error"
 			data-testid="demo-error-chip"
 		>
-			<span className="font-medium">This demo threw an error</span>
-			<span className="min-w-0 flex-1 truncate font-mono text-xs" title={message}>
-				{message}
-			</span>
+			{message === null ? (
+				<span className="min-w-0 flex-1">
+					This demo does not work here. It uses something that OrbiTutor blocks for your safety, for example data from the internet.
+				</span>
+			) : (
+				<>
+					<span className="font-medium">This demo threw an error</span>
+					<span className="min-w-0 flex-1 truncate font-mono text-xs" title={message}>
+						{message}
+					</span>
+				</>
+			)}
 			{onSend && (
 				<button
 					type="button"

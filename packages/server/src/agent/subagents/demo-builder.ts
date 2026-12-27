@@ -5,6 +5,7 @@ import { serverExecute } from "../tool-execute.ts";
 import type { PiEngine } from "../models.ts";
 import { runSubagent } from "./pi-run.ts";
 import type { DemoResult } from "@orbitutor/core/contracts";
+import { DEMO_CDN_HOSTS } from "@orbitutor/core/demo-sandbox";
 import { getHeadless, type DemoRunResult, type HeadlessApi } from "./headless.ts";
 import { healToolRecord } from "../tools/heal.ts";
 
@@ -51,8 +52,12 @@ receive a brief for ONE interactive teaching instrument and deliver a single sel
 that runs it. You never see the lesson; the brief is everything you know.
 
 Runtime contract (the document runs in a sandboxed iframe, sandbox="allow-scripts", opaque origin):
-- Single file. Vanilla JS + Canvas 2D or SVG. CDN imports (e.g. a plotting or math library) are allowed
-  when they genuinely help — but prefer dependency-free; you own the failure if a CDN import fails.
+- Single file. Vanilla JS + Canvas 2D or SVG. Prefer dependency-free. When a library genuinely helps, load
+  its script, style sheet or font over https from ${DEMO_CDN_HOSTS.join(", ")} (no other host). You own the
+  failure: if run_demo says that the file did not load, write the demo without it.
+- NO other network. The sandbox blocks fetch, XMLHttpRequest, WebSocket and WebRTC (also to the CDN hosts),
+  and each image, sound or video that is not a data: or blob: URL. Put all data inside the document.
+- NO web workers, nested frames, form submits, new windows, alert/confirm/prompt, or links to other pages.
 - NO localStorage, sessionStorage, or document.cookie — the sandbox makes them throw.
 - The parent sizes the iframe to the document height automatically; just build normal flowing layout.
   Make the demo fill the width and size its own height sensibly.
@@ -170,6 +175,11 @@ function formatRunResult(result: DemoRunResult): string {
 		sections.push(`Uncaught errors:\n${result.pageErrors.slice(0, 10).map((e) => `- ${e}`).join("\n")}`);
 	if (result.failedRequests.length > 0)
 		sections.push(`Failed requests:\n${result.failedRequests.slice(0, 10).map((r) => `- ${r}`).join("\n")}`);
+	if ([...result.consoleErrors, ...result.pageErrors].some((e) => e.includes("Content Security Policy")))
+		sections.push(
+			"The demo sandbox blocked something that this document uses, and it blocks it for the learner too. " +
+				"Remove it: put the data inside the document, or load a library from an allowed CDN host.",
+		);
 	sections.push("Fix the document (write_demo) and re-test (run_demo).");
 	return sections.join("\n");
 }

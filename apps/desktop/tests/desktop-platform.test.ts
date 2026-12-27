@@ -23,7 +23,7 @@ function windowOptions(platform: string, env: Record<string, string> = {}, repor
 		once() {}
 	}
 	const electron = {
-		app: { setName() {}, getPath: () => "/fixture/OrbiTutor", setPath() {}, requestSingleInstanceLock: () => false, quit() {} },
+		app: { setName() {}, on() {}, getPath: () => "/fixture/OrbiTutor", setPath() {}, requestSingleInstanceLock: () => false, quit() {} },
 		BrowserWindow: FakeWindow,
 		nativeTheme: { shouldUseDarkColors: true, themeSource: "system", on() {} },
 		session: { defaultSession: { setPermissionRequestHandler() {}, setPermissionCheckHandler() {} } },
@@ -111,7 +111,7 @@ describe("desktop appearance boot and IPC", () => {
 		const context = {
 			require: (id: string) => {
 				if (id === "electron") return {
-					app: { setName() {}, getPath: () => "/fixture/shell", setPath() {}, requestSingleInstanceLock: () => false,
+					app: { setName() {}, on() {}, getPath: () => "/fixture/shell", setPath() {}, requestSingleInstanceLock: () => false,
 						quit() {}, on() {}, once() {}, removeListener() {}, whenReady: async () => {} },
 					BrowserWindow: FakeWindow, nativeTheme,
 					Menu: { buildFromTemplate() {}, setApplicationMenu() {} },

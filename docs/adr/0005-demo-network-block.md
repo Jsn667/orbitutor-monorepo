@@ -1,0 +1,25 @@
+# 0005. One network block for the demos of all apps
+
+- Status: accepted (2026-12-27; the owner approved the block and its cost: a demo that loads data from the internet stops working)
+
+## Context
+
+A demo is HTML and JavaScript that a model wrote. It can contain text of the lesson. The phone gave its demos a strict CSP (D-018 in `apps/mobile/docs/DECISIONS.md`). The desktop and the web app gave them only `sandbox="allow-scripts"`. Thus a demo could send data to any host, and it could send requests to the learner's local network.
+
+## Decision
+
+1. The policy is one constant, `DEMO_CSP` in `packages/core/src/demo-sandbox.ts`. The desktop, the web app and the phone import it. It permits scripts, style sheets and fonts from `cdn.jsdelivr.net`, `unpkg.com` and `cdnjs.cloudflare.com`, and `data:` and `blob:` media. It blocks all other sources, child frames and workers.
+2. The desktop and the web app show `demoSandboxPage(html)`. This is our own outer page with one sandboxed frame. The frame's document starts with our CSP and our script, before the first byte of the demo. The outer page is necessary because a CSP does not stop a document that navigates itself: the `frame-src 'none'` of the outer page does.
+3. A CSP does not cover WebRTC. Our script removes it from the demo and removes each child frame. The desktop shell also sets the WebRTC policy `disable_non_proxied_udp` for all its pages.
+4. The hidden test of a new demo runs the same page, in the same sandbox. Thus a demo that the block breaks fails its test before the learner sees it. The web app's test browser stays stricter: it has no network at all, thus also no CDN.
+5. When the block breaks a saved demo, the card shows a plain message in its error row. A blocked request alone shows nothing.
+
+## Consequences
+
+- These demos stop working: demos that load data, images, sound or a library from another host, demos with a web worker or a nested frame, and links to other pages.
+- The CDN operators see the learner's IP address and the address of each file that a demo loads.
+- Known gaps, measured with Chrome 159 and Electron 44. No page script or CSP can close them:
+  - Chrome (web app): `<link rel="prerender">` still sends one GET request with a full address. A hostile demo can send lesson text with it. Electron does not do this.
+  - Chrome (web app): `<link rel="preconnect">` and a blocked navigation still open a connection to the host, with no request. Chrome and Electron: `<link rel="dns-prefetch">` still asks DNS for a host name. Text in a host name can leave in this way. The owner accepted the same channel on the phone (D-018).
+  - A child frame in a closed declarative shadow root keeps its own WebRTC. In the desktop app only TURN over TCP stays open for it.
+- Firefox was not tested.

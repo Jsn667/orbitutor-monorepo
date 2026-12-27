@@ -58,6 +58,8 @@ export {
 	type QuestionAnswerData,
 	type QuestionData,
 } from "@orbitutor/core";
+// The network policy of a demo (D-018): one policy for all three apps.
+export { DEMO_CDN_HOSTS, DEMO_CSP } from "@orbitutor/core/demo-sandbox";
 // The desktop's display repair for an SVG figure (issue 19): it adds the
 // SVG namespace and writes &nbsp; as a number. Pure, no imports.
 export { svgImageSource } from "@orbitutor/core/svg-image-source";

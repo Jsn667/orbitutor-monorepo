@@ -20,7 +20,7 @@ function helperFixture(connected = true, channel = true) {
 	const appReady = new Promise<void>((resolve) => { allowAppReady = resolve; });
 	let allowReadiness!: () => void;
 	const readiness = new Promise<void>((resolve) => { allowReadiness = resolve; });
-	const state = { quits: 0, exits: [] as number[], windows: 0, readinessCalls: 0, stdinReads: 0, signal: undefined as AbortSignal | undefined };
+	const state = { quits: 0, exits: [] as number[], switches: [] as string[], windows: 0, readinessCalls: 0, stdinReads: 0, signal: undefined as AbortSignal | undefined };
 	const logs: string[] = [];
 	const errors: string[] = [];
 	// Match Electron 44's Windows override, not a native pipe.
@@ -32,7 +32,7 @@ function helperFixture(connected = true, channel = true) {
 	});
 	Object.defineProperty(process, "stdin", { get() { state.stdinReads++; return stdin; } });
 	const app = {
-		setName() {}, commandLine: { appendSwitch() {} }, whenReady: () => appReady,
+		setName() {}, on() {}, commandLine: { appendSwitch(...args: string[]) { state.switches.push(args.join("=")); } }, whenReady: () => appReady,
 		quit() { state.quits++; }, exit(code: number) { state.exits.push(code); },
 	};
 	class FakeWindow {
@@ -83,6 +83,7 @@ describe("browser-service IPC-owned lifetime", () => {
 		helper.allowReadiness();
 		await turn();
 		assert.deepEqual(helper.logs, ["BROWSER_SERVICE_CDP 54321"]);
+		assert.ok(helper.state.switches.includes("disable-features=IsolateSandboxedIframes"), "the demo test sees the errors of the demo frame");
 		assert.deepEqual(helper.state.exits, []);
 		helper.disconnect();
 		assert.equal(helper.state.quits, 1);
