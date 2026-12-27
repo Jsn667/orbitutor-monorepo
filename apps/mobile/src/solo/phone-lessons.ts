@@ -44,7 +44,12 @@ function createLessons(store: LocalStore) {
 	});
 	const dictationToken = async () =>
 		deepgramGrant((await providerKeys.all()).DEEPGRAM_API_KEY, providerFetch("deepgram"));
-	return { store, models, assistants: turns.assistants, fetch: createLocalFetch(store, turns, dictationToken) };
+	return {
+		store,
+		models,
+		assistants: turns.assistants,
+		fetch: createLocalFetch(store, turns, dictationToken),
+	};
 }
 
 let lessons: ReturnType<typeof createLessons> | null = null;

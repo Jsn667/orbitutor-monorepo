@@ -95,7 +95,9 @@ it("fails a demo that needs a file that the phone blocks", async () => {
 
 it("draws a figure as a picture, with no script and no network", async () => {
 	const pages = await host();
-	const { result } = await start(() => pages.renderSvg('<svg width="10"><script>x()</script></svg>'));
+	const { result } = await start(() =>
+		pages.renderSvg('<svg width="10"><script>x()</script></svg>'),
+	);
 	expect(html()).toContain(FIGURE_CSP);
 	expect(html()).not.toContain("<script");
 	await answer(JSON.stringify({ type: "figure-png", data: "iVBORw0KGgo=" }));
@@ -137,8 +139,7 @@ it("fails when the page does not answer, and then runs the next one", async () =
 it("fails when the page stops", async () => {
 	const pages = await host();
 	const { result } = await start(() => pages.runDemo("<p>x</p>"));
-	const stop = () =>
-		act(async () => (shown().props.onContentProcessDidTerminate as () => void)());
+	const stop = () => act(async () => (shown().props.onContentProcessDidTerminate as () => void)());
 	await stop(); // the island loads the page one more time
 	await stop();
 	await expect(result).rejects.toThrow("stopped");
@@ -180,7 +181,8 @@ it("cuts long error texts of a page", async () => {
 it("the test script keeps the demo's text inside its own string", async () => {
 	const pages = await host();
 	await start(() => pages.runDemo("<p>x</p>", { probe: '"</script><img src=x>"' }));
-	const inner = /srcdoc="([^"]*)"/.exec(html())![1]!
+	const inner = /srcdoc="([^"]*)"/
+		.exec(html())![1]!
 		.replace(/&quot;/g, '"')
 		.replace(/&lt;/g, "<")
 		.replace(/&amp;/g, "&");

@@ -269,7 +269,7 @@ describe("transcriptRows with a steer artifact", () => {
 	});
 
 	it("error state 11: another steer kind gives a Mac-only row, not the steer text", () => {
-		const rows = transcriptRows([steer({ kind: "research", result: { brief: "x" } })]);
+		const rows = transcriptRows([steer({ kind: "plugin", result: { text: "x" } })]);
 		expect(rows).toEqual([
 			{ kind: "artifact", id: "sa_m9", messageId: "m9", artifact: { kind: "mac-only" } },
 		]);

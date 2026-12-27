@@ -37,7 +37,12 @@ function choice(
 		keys: async () => keys,
 		fetchFor: () => jest.fn(),
 	});
-	return { pick: phoneModels.forSession, cheap: phoneModels.cheap, forSlot: phoneModels.forSlot, fetch };
+	return {
+		pick: phoneModels.forSession,
+		cheap: phoneModels.cheap,
+		forSlot: phoneModels.forSlot,
+		fetch,
+	};
 }
 const CLAUDE = { provider: "anthropic", id: "claude-opus-4-5" };
 const GEMINI = { provider: "google", id: "gemini-2.5-pro" };

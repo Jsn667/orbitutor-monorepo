@@ -4,7 +4,7 @@
  * search field.
  */
 import { Button as MenuItem, Host, Menu } from "@expo/ui/swift-ui";
-import { font, foregroundStyle } from "@expo/ui/swift-ui/modifiers";
+import { disabled as isDisabled, font, foregroundStyle } from "@expo/ui/swift-ui/modifiers";
 import type { SymbolViewProps } from "expo-symbols";
 import { useState, type ReactNode } from "react";
 import { FlatList, Modal, Pressable, StyleSheet, Switch, Text, View } from "react-native";
@@ -131,11 +131,13 @@ export function TokensRow({
 export function MenuButton<T extends string>({
 	value,
 	options,
+	disabled = false,
 	onPick,
 	testID,
 }: {
 	value: string | undefined;
-	options: readonly { value: T; label: string }[];
+	options: readonly { value: T; label: string; disabled?: boolean }[];
+	disabled?: boolean;
 	onPick: (value: T) => void;
 	testID: string;
 }) {
@@ -145,7 +147,11 @@ export function MenuButton<T extends string>({
 			<Menu
 				label={`${options.find((o) => o.value === value)?.label ?? "—"} ▾`}
 				testID={testID}
-				modifiers={[foregroundStyle(c.text), font({ family: FONT.ui, size: 12.5 })]}
+				modifiers={[
+					foregroundStyle(disabled ? c.muted : c.text),
+					font({ family: FONT.ui, size: 12.5 }),
+					isDisabled(disabled),
+				]}
 			>
 				{options.map((option) => (
 					<MenuItem
@@ -153,6 +159,7 @@ export function MenuButton<T extends string>({
 						label={option.label}
 						systemImage={option.value === value ? "checkmark" : undefined}
 						onPress={() => onPick(option.value)}
+						modifiers={[isDisabled(option.disabled ?? false)]}
 						testID={`${testID}-${option.value}`}
 					/>
 				))}

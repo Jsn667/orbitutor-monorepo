@@ -182,7 +182,10 @@ export function createAssistants(
 			startTurn(chatId).catch((error: unknown) =>
 				console.warn("lesson: the turn with a result did not start", error),
 			);
-		wakes.set(chatId, setTimeout(() => void start(), graceMs));
+		wakes.set(
+			chatId,
+			setTimeout(() => void start(), graceMs),
+		);
 	}
 
 	return {

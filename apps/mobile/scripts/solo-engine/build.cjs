@@ -22,8 +22,7 @@ const REPLACED =
 /** The job runner's folder for PDFs. All other files must not use these. */
 const RUNNER_FILES = /^node:(fs\/promises|os|path)$/;
 /** Prompt parts about tools that the phone does not have. */
-const NO_PROMPT =
-	/^(shared\/(30-learner-files|35-side-conversations)|teacher\/55-images)\.md$/;
+const NO_PROMPT = /^(shared\/(30-learner-files|35-side-conversations)|teacher\/55-images)\.md$/;
 const PHONE_PROMPT =
 	"## This session runs on a phone\n\n" +
 	"You have no tools for files, PDFs or the learner's own pictures. " +
@@ -103,7 +102,7 @@ exports.buildSoloEngine = function buildSoloEngine(monorepoRoot = MONOREPO) {
 	// esbuild's sync API has no plugins, so a child process runs the build.
 	require("node:child_process").execFileSync(
 		process.execPath,
-		[__filename, JSON.stringify({ root, options })],
+		[module.filename, JSON.stringify({ root, options })],
 		{ stdio: ["ignore", "ignore", "inherit"] },
 	);
 	return outfile;

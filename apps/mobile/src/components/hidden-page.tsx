@@ -32,7 +32,7 @@ export function HiddenPageHost({ pages = hiddenPages }: { pages?: HiddenPages })
 				minHeight={0}
 				maxHeight={0}
 				fill
-				onOtherMessage={(raw) => pages.message(page.id, raw)}
+				onOtherMessage={(raw) => pages.received(page.id, raw)}
 				onFail={() => pages.stopped(page.id)}
 			/>
 		</View>

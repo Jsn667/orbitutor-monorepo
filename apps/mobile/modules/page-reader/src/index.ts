@@ -6,7 +6,8 @@ export type PageReadError =
 	"bad-address" | "not-public" | "network" | "too-large" | "timeout" | "encoding" | "cancelled";
 
 export type PageReadResult =
-	{ status: number; contentType: string; location?: string; text: string } | { error: PageReadError };
+	| { status: number; contentType: string; location?: string; text: string }
+	| { error: PageReadError };
 
 export interface NativePageReader {
 	/** Reads `https://<host><path>` one time and follows no redirect. */

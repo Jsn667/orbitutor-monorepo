@@ -92,6 +92,21 @@ it("teaches with no Mac: the question, the answer and the next reply", async () 
 	expect(mockPhone.store!.chats.listChats()).toHaveLength(1);
 });
 
+it("an assistant with no model: the lesson goes on, and the card opens the setup", async () => {
+	replies([
+		[call("probe_done", { assessment: { strands: [{ strand: "Tides", assessment: "New." }] } })],
+		[say("I have a plan.")],
+		[call("visual", { brief: "The Earth and the Moon." })],
+		[say("In words, then.")],
+		[say("Go on.")],
+	]);
+	await start("Show me the tides.");
+	expect(await screen.findByText("Figure agent needs model setup")).toBeTruthy();
+	expect(await screen.findByText("In words, then.")).toBeTruthy();
+	await fireEvent.press(screen.getByText("Set up models"));
+	await waitFor(() => expect(screen).toHavePathname("/setup-models"));
+});
+
 it("without a ChatGPT sign-in, the text goes back to the composer", async () => {
 	mockPhone.signedIn = false;
 	await start("Teach me the seasons.");

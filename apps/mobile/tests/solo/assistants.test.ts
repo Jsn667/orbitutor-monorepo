@@ -226,10 +226,7 @@ it("practice can use research", async () => {
 it("gives a result to the turn that runs now", async () => {
 	const id = lesson();
 	const slow = later();
-	const a = app(
-		[[call("demo", DEMO)], slow.reply, [say("And here is your demo.")]],
-		buildDemo(),
-	);
+	const a = app([[call("demo", DEMO)], slow.reply, [say("And here is your demo.")]], buildDemo());
 	await a.send(id, text("Show me."));
 	await until(() => jobOf(id)?.status === "done");
 	expect(steers(a.messages(id))).toHaveLength(0);
@@ -423,8 +420,7 @@ it("the turn with a result does not start: the result comes with the next turn",
 			return teacher.engine;
 		},
 		assistants: {
-			openEngine: async () =>
-				scriptedEngine([...drawFigure().slice(0, 2), figure.reply]).engine,
+			openEngine: async () => scriptedEngine([...drawFigure().slice(0, 2), figure.reply]).engine,
 			search: async () => null,
 			graceMs: 5,
 		},
@@ -449,11 +445,7 @@ it("a result does not start a turn after a failed reply: Try again takes it", as
 	const id = lesson();
 	const figure = later();
 	const a = app(
-		[
-			[call("visual", FIGURE)],
-			{ error: "The provider is not available." },
-			[say("Look.")],
-		],
+		[[call("visual", FIGURE)], { error: "The provider is not available." }, [say("Look.")]],
 		[...drawFigure().slice(0, 2), figure.reply],
 	);
 	await a.send(id, text("Draw it."));
@@ -469,10 +461,7 @@ it("a result does not start a turn after a failed reply: Try again takes it", as
 
 it("the app closed during the turn with a result: the session offers Try again", async () => {
 	const id = lesson();
-	const a = app(
-		[[call("visual", FIGURE)], [say("Wait.")], new Promise(() => {})],
-		drawFigure(),
-	);
+	const a = app([[call("visual", FIGURE)], [say("Wait.")], new Promise(() => {})], drawFigure());
 	await a.send(id, text("Draw it."));
 	await until(() => a.teacher.contexts.length === 3);
 	const next = app([[say("Look.")]], []);

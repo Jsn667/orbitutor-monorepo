@@ -1,4 +1,5 @@
 // A raw TLS server for run-test.sh: each path gives one exact answer.
+const { Buffer } = require("node:buffer");
 const tls = require("node:tls");
 const fs = require("node:fs");
 const [, , key, cert] = process.argv;

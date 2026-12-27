@@ -160,7 +160,7 @@ export function createHiddenPages() {
 			listeners.add(listener);
 			return () => void listeners.delete(listener);
 		},
-		message(id: number, raw: string) {
+		received(id: number, raw: string) {
 			const [job] = queue;
 			if (job?.id !== id) return;
 			let message: unknown;

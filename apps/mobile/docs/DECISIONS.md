@@ -442,7 +442,7 @@ Status values: `proposed`, `accepted`, `done`, `reverted`, `replaced by D-NNN`.
 - Problem: the desktop tests a demo and draws a figure for its assistant in a hidden browser. The phone has none.
 - Options: (a) no test on the phone; (b) a hidden WebView with looser rules; (c) a hidden WebView with the page rules of D-018.
 - Decision and why: (c). The assistant must see what the learner will see. A demo that needs a blocked file fails its test, so the assistant repairs it. No looser page exists in the app.
-- How: `src/components/hidden-page.tsx` shows one page at a time, with `incognito`, the lock script and the CSP of the lesson. A figure has no script and no network: a page of our own draws the SVG as a picture and gives a PNG. A page that does not answer in time, or whose process stops, fails the test, and the assistant can try again.
+- How: `src/lib/hidden-pages.ts` and `src/components/hidden-page.tsx` show one page at a time, with `incognito`, the lock script and the CSP of the lesson. A figure has no script and no network: a page of our own draws the SVG as a picture and gives a PNG. A page that does not answer in time, or whose process stops, fails the test, and the assistant can try again.
 - Impact: a demo test runs its CDN requests (D-018: three fixed hosts) with no tap from the learner. The CSP is the same, so a demo can reach no other host.
 - Validation: `tests/hidden-page.test.tsx`, `tests/solo/assistants.test.ts`.
 - Links: D-018, D-025, `docs/reviews/2026-11-23-artifact-sandbox.md`.

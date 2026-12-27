@@ -14,15 +14,16 @@ import type { AnsweredCard } from "@/lib/answer-card";
 import { PHASE_LABEL } from "@/lib/plan";
 import { teacherText } from "@/lib/teacher-text";
 import { ArtifactRow } from "./artifact-card";
+import { AssistantRow } from "./assistant-cards";
 import { PlanBlock } from "./plan-graph";
 import type { TranscriptRow } from "@/lib/transcript";
-import type { ToolRowData } from "@/lib/tool-row";
 import { Markdown } from "./markdown";
 import { ProbeCard } from "./probe-card";
 import { ConcludeCard, NextProblemLine, PracticeThinking, ProblemCard } from "./practice-cards";
 import { ConfidenceRail } from "./confidence-rail";
 import { FONT, LABEL, ReadingText, TYPE, alpha, usePalette } from "./ui";
 import { SPACE } from "./spacing";
+import { ToolRow } from "./tool-row";
 import { RevealScope, RevealSlot, useRevealActive } from "./reveal";
 
 const stepCount = (n: number) => `${n} step${n === 1 ? "" : "s"}`;
@@ -255,59 +256,6 @@ function optionTint(c: ReturnType<typeof usePalette>, selected: boolean, mark: M
 	return { borderColor: c.line };
 }
 
-/** A folded tool call, as the desktop's tool-call card. */
-function ToolRow({ row }: { row: ToolRowData }) {
-	const c = usePalette();
-	const [open, setOpen] = useState(false);
-	return (
-		<Pressable
-			onPress={() => setOpen((o) => !o)}
-			accessibilityRole="button"
-			accessibilityState={{ expanded: open }}
-			accessibilityLabel={`${row.failed ? "Failed tool" : "Tool"} ${row.name}${row.arg ? `, ${row.arg}` : ""}`}
-			testID={`tool-${row.id}`}
-		>
-			<View style={styles.toolHead}>
-				<Text style={[LABEL, { color: row.failed ? c.danger : c.muted }]}>
-					{row.name.toUpperCase()}
-				</Text>
-				{row.arg ? (
-					<Text style={[styles.toolArg, { color: c.muted }]} numberOfLines={1}>
-						{row.arg}
-					</Text>
-				) : null}
-				<Text style={[styles.toolArg, { color: c.muted }]}>{open ? "▾" : "▸"}</Text>
-			</View>
-			{open ? (
-				<View
-					style={[styles.toolPanel, { borderColor: c.line, backgroundColor: c.panel }]}
-					testID={`tool-panel-${row.id}`}
-				>
-					{row.input ? <ToolBlock title="INPUT" text={row.input} /> : null}
-					{row.failed ? (
-						<ToolBlock title="ERROR" text="The tool failed." color={c.danger} />
-					) : row.output ? (
-						<ToolBlock title="OUTPUT" text={row.output} />
-					) : null}
-					{!row.input && !row.failed && !row.output ? (
-						<Text style={[styles.toolText, { color: c.muted }]}>No input or output.</Text>
-					) : null}
-				</View>
-			) : null}
-		</Pressable>
-	);
-}
-
-function ToolBlock({ title, text, color }: { title: string; text: string; color?: string }) {
-	const c = usePalette();
-	return (
-		<View style={styles.toolBlock}>
-			<Text style={[LABEL, { color: c.muted }]}>{title}</Text>
-			<Text style={[styles.toolText, { color: color ?? c.text }]}>{text}</Text>
-		</View>
-	);
-}
-
 function Row({ row, onOpenPlan }: { row: TranscriptRow; onOpenPlan: () => void }) {
 	const c = usePalette();
 	switch (row.kind) {
@@ -387,6 +335,11 @@ function Row({ row, onOpenPlan }: { row: TranscriptRow; onOpenPlan: () => void }
 			return <ConcludeCard id={row.id} data={row.data} />;
 		case "practice-next":
 			return <NextProblemLine id={row.id} />;
+		case "assistant":
+		case "assistant-aborted":
+		case "research":
+		case "research-failed":
+			return <AssistantRow row={row} />;
 		case "artifact":
 			return <ArtifactRow id={row.id} messageId={row.messageId} artifact={row.artifact} />;
 	}
@@ -488,15 +441,4 @@ const styles = StyleSheet.create({
 	center: { textAlign: "center" },
 	divider: { flexDirection: "row", alignItems: "center", gap: SPACE.md, marginVertical: SPACE.xs },
 	rule: { flex: 1, borderTopWidth: 2, borderStyle: "dotted" },
-	toolHead: { flexDirection: "row", alignItems: "center", gap: SPACE.sm },
-	toolArg: { ...TYPE.xs, fontFamily: FONT.ui, flexShrink: 1 },
-	toolPanel: {
-		marginTop: SPACE.sm,
-		borderWidth: 1,
-		borderRadius: 16,
-		padding: SPACE.md,
-		gap: SPACE.sm,
-	},
-	toolBlock: { gap: SPACE.xs },
-	toolText: { fontFamily: FONT.ui, fontSize: 11, lineHeight: 18 },
 });

@@ -1074,7 +1074,7 @@ Error states (each has a test in `tests/solo/`):
 Not built yet:
 
 - GitHub Copilot and Grok. The desktop's sign-ins use the identity of other apps (GitHub's uses that of VS Code, Grok's that of the Grok command-line tool). In an App Store app this is a risk for the learner's account and for the review. The user decides.
-- The search keys, and the switches of the research, demo, visual and pdf tools. They come with those tools (slice F).
+- The switch of the pdf tool. It comes with that tool (slice F2). Slice F1 built the search keys and the other switches.
 
 ### Slice E4: Appearance, General and Where lessons run (approved and built 2026-12-04)
 
@@ -1143,6 +1143,27 @@ Error states (each gets a test):
 | The file type or size does not work (F2)            | The same                                                    | The phone can attach pictures and PDFs of up to 25 MB.      |
 | A PDF is damaged or has a password (F2)             | The PDF reader fails, and the teacher says it               | PDF reader failed                                           |
 | An attached file is gone (F2)                       | The teacher gets the failure                                | None                                                        |
+
+State of F1 (2026-12-27): built in `feat/phone-assistants`. Jest and the test of the native page reader pass. Not run on the Simulator or the iPhone yet. It needs a new native build (`modules/page-reader`).
+
+Where the code is:
+
+- `src/solo/assistants.ts`: the jobs, the results into the lesson, the pause in the background. `src/solo/phone-search.ts`: the web search. `src/store/job-store.ts`: the saved jobs.
+- `src/lib/hidden-pages.ts` and `src/components/hidden-page.tsx`: the hidden page (D-031). `src/components/assistants-host.tsx` starts it while lessons run on this phone.
+- `src/lib/page-fetch.ts` and `modules/page-reader`: the pages of research (D-030).
+- `src/lib/assistants.ts` and `src/components/assistant-cards.tsx`: the cards. They also show the assistants of a lesson on the computer. `src/components/search-settings.tsx`: the search keys and Search engine.
+
+Tests of the F1 error states (in the order of the table):
+
+- An assistant fails: `tests/solo/assistants.test.ts`, `tests/assistant-cards.test.tsx`.
+- No model, or no key: the same files, and `tests/solo/app-solo.test.tsx` (the button in the app).
+- The app closes or stops in the background: `tests/solo/assistants.test.ts`, `tests/assistants-host.test.tsx`.
+- A question is open, the turn does not start, the session is deleted: `tests/solo/assistants.test.ts`.
+- The hidden page stops, or the phone blocks a file: `tests/hidden-page.test.tsx`, `tests/solo/assistants.test.ts`.
+- No search key, or no key of the chosen engine: `tests/solo/phone-search.test.ts`, `tests/solo/phone-settings.test.tsx`.
+- A page that is not public, not HTTPS or too large: `tests/page-fetch.test.ts`, `npm run test:native-page-reader`.
+
+Not in F1: a control to stop one assistant. The desktop has it in its activity list, and the phone has no such list. A deleted session stops its assistants.
 
 ### Slice A: built (2026-12-04), waits for the user's real lesson
 
