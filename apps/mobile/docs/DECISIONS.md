@@ -413,3 +413,36 @@ Status values: `proposed`, `accepted`, `done`, `reverted`, `replaced by D-NNN`.
 - Keys stay in the Keychain under ADR 0001 and D-028: the wizard's dictation page reuses the Dictation section of Settings and stores no key itself.
 - Validation: `tests/onboarding.test.ts`, `tests/app-onboarding.test.tsx`, and the Simulator check on an iPhone SE and an iPhone Pro Max size.
 - Links: ADR 0004, issue L8 in `docs/ISSUES.md`.
+
+## D-030 Research reads web pages through its own native page reader, public HTTPS addresses only (2026-12-27) `accepted`
+
+- Area: phone
+- Problem: the research assistant (issue 12, slice F1) must read pages of any site. D-026 allows only the addresses of the providers. A page is untrusted: it can tell the assistant to open an address on the learner's home network.
+- How we found it: the design of slice F1. The user approved the rule: a second fetch, only for research page reads. It uses HTTPS only, sends no key, no token and no cookie, stores no cookie, and refuses local names and IP addresses, also after each redirect. It has a size limit and a time limit.
+- What we checked (Expo 58, `expo/ios/Expo/Fetch`): `expo/fetch` with `credentials: "omit"` sends no cookie, and with `redirect: "manual"` it does not follow a redirect. But it takes a name, and `URLSession` finds the address itself. So the app cannot see the address before the request. A public name can point to `192.168.1.1`, and a check of the name before the request does not help: the second lookup can give another address (DNS rebinding).
+- Options:
+  1. `expo/fetch` with a check of the name. It leaves the gap above.
+  2. A reader service on the internet. Each address that research reads then goes to one more company.
+  3. A small native module that finds the address, checks it, and connects to that exact address.
+- Decision: option 3, `modules/page-reader`. One call reads one address and follows no redirect:
+  - It takes only a host name, a path and a time limit. It makes the request itself: `GET`, port 443, no other header from JS. It gives back only the status, the content type, the `Location` header and the text. It drops `Set-Cookie`.
+  - It finds all the addresses of the name one time. If one of them is not public, it refuses. It also refuses an address in the phone's own networks, because a device at home can have a public IPv6 address.
+  - It connects to a checked address, with no second lookup and with no proxy. iOS checks the certificate for the name before the request leaves the phone.
+  - It reads at most 5 MB (the desktop's limit) and stops after 30 s.
+- `src/lib/page-fetch.ts` checks each URL before each step: `https`, port 443, no user name or password, no IP address in any form, no local name (`localhost`, a name with no dot, `.local`, `.home.arpa` and the like). It follows at most 5 redirects, and each redirect gets all the checks again. One time limit of 30 s covers all the steps.
+- Not on the phone: the desktop's second try with `r.jina.ai` for a page that needs JavaScript (option 2), and PDF pages (slice F2 or later). Research gets a refusal and reads another page.
+- The search keys use the rule of D-026: each search service has its own addresses in `provider-hosts.ts`, and a key goes only to its own service.
+- Validation: `npm run test:native-page-reader` (address rules, a real TLS server, a wrong certificate, size, time, no cookie), `tests/page-fetch.test.ts` (names, redirects, limits), `tests/transport-security.test.ts` (the audited files).
+- Impact and trade-offs: a new native build is necessary. On a network that allows the web only through a proxy, research cannot read pages. A page can still make research open another public HTTPS address, with words of its own question in it, as on the desktop.
+- Links: D-018, D-024, D-026, issue 12 slice F1, `docs/TRANSPORT-SECURITY.md`.
+
+## D-031 The phone tests demos and draws figures in a hidden page with the lesson's own rules (2026-12-27) `accepted`
+
+- Area: phone
+- Problem: the desktop tests a demo and draws a figure for its assistant in a hidden browser. The phone has none.
+- Options: (a) no test on the phone; (b) a hidden WebView with looser rules; (c) a hidden WebView with the page rules of D-018.
+- Decision and why: (c). The assistant must see what the learner will see. A demo that needs a blocked file fails its test, so the assistant repairs it. No looser page exists in the app.
+- How: `src/components/hidden-page.tsx` shows one page at a time, with `incognito`, the lock script and the CSP of the lesson. A figure has no script and no network: a page of our own draws the SVG as a picture and gives a PNG. A page that does not answer in time, or whose process stops, fails the test, and the assistant can try again.
+- Impact: a demo test runs its CDN requests (D-018: three fixed hosts) with no tap from the learner. The CSP is the same, so a demo can reach no other host.
+- Validation: `tests/hidden-page.test.tsx`, `tests/solo/assistants.test.ts`.
+- Links: D-018, D-025, `docs/reviews/2026-11-23-artifact-sandbox.md`.

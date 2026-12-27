@@ -1,6 +1,6 @@
 # Transport security
 
-Last update: 2026-11-16 (issue 15). Read this before you change how the phone reaches the network.
+Last update: 2026-12-27 (D-030). Read this before you change how the phone reaches the network.
 
 ## Policy now: "pinned"
 
@@ -58,6 +58,24 @@ Lessons without a computer need a path to OpenAI. It does not go to the Mac.
 - A test compares the list with the desktop's model catalog. A changed address in the catalog makes the test fail.
 - The keys are in the Keychain (this device only). The screens show only the last 4 characters.
 - The Google package cannot take our fetch. The engine build replaces the global `fetch` in the whole bundle with the one for Google, so a request that forgets its fetch cannot reach another server.
+
+## Research pages (issue 12 F1, D-030, 2026-12-27)
+
+The research assistant reads web pages. This is the only path to an address that is not in a fixed list.
+
+- Path: `src/lib/page-fetch.ts` checks each URL and calls the native module `modules/page-reader`. Only the research assistant's `web_fetch` tool uses it.
+- What leaves the phone: a `GET` with the host and the path, and fixed headers. No key, no token, no cookie. JS cannot add a header.
+- The URL checks (JS, before each step): `https` only, port 443, no user name or password, no IP address, no local name.
+- The address checks (`modules/page-reader/ios/PublicAddress.swift`, before each connection): each address of the name must be public, and not in one of the phone's own networks. On an IPv6-only mobile network, a NAT64 address (`64:ff9b::/96`) counts as the IPv4 address inside it.
+- The connection (`PageReader.swift`) goes to the checked address itself. There is no second lookup, so a name that changes its address (DNS rebinding) does not help an attacker. It uses no proxy.
+- Trust: the system's certificate check for the host name, before the request leaves the phone. ATS is off, so the module does this check itself.
+- Redirects: the module follows none. `page-fetch.ts` follows at most 5, and each one gets all the checks again before a request.
+- Limits: 5 MB for each page, 30 s for all the steps together. Only text types.
+- What comes back: the status, the content type, the `Location` and the text. No cookie reaches the app, and the module stores nothing.
+- The text of a page is untrusted. It goes to the research assistant, which has only `web_search` and `web_fetch`. It cannot read a key, a file or a setting.
+- The search keys use the provider rule above: `provider-hosts.ts` has the addresses of each search service.
+- Known limits: the phone does not know the public address of the learner's router. A page can name that address, but the router needs a valid certificate for the name, or the connection stops. A page can make research open another public address, with words of the research question in it.
+- Guards: `npm run test:native-page-reader`, `tests/page-fetch.test.ts`, `tests/transport-security.test.ts`.
 
 ## Other policies
 
