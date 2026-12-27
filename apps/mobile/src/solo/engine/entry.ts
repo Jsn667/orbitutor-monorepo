@@ -55,7 +55,7 @@ export { configureChatGPT } from "./chatgpt-bridge";
 
 // The assistants (issue 12 F1)
 export { createJobRunner } from "@orbitutor/server/agent/subagents/runner.ts";
-export { fireJobAbort, isJobLive } from "@orbitutor/server/agent/subagents/aborts.ts";
+export { fireJobAbort } from "@orbitutor/server/agent/subagents/aborts.ts";
 export {
 	braveProvider,
 	exaProvider,

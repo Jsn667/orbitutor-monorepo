@@ -13,7 +13,11 @@ const origins = (provider: string) => [
 ];
 
 it("each provider's addresses are those of the desktop's catalog", () => {
-	const { chatgpt: _plan, deepgram: _speech, ...hosts } = PROVIDER_HOSTS;
+	const { chatgpt: _plan, deepgram: _speech, ...rest } = PROVIDER_HOSTS;
+	// tests/solo/phone-search.test.ts checks the search services.
+	const hosts = Object.fromEntries(
+		Object.entries(rest).filter(([id]) => !id.startsWith("search-")),
+	);
 	const withModels = AUTH_PROVIDER_KEYS.filter((p) => providerModels(p.id).length > 0);
 	expect(hosts).toEqual(Object.fromEntries(withModels.map((p) => [p.id, origins(p.id)])));
 });

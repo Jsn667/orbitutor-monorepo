@@ -239,6 +239,8 @@ export {
 	DEFAULT_THINKING_ORDER,
 	EXTRACTION_CHUNK_TOKENS_FLOOR,
 	FACTORY_SETTINGS,
+	isModelsRefusal,
+	isProviderKeyRefusal,
 	sanitizeUserSettings,
 	type AppearanceSettings,
 	type ModelSlotName,
@@ -257,11 +259,25 @@ export {
 	type DismissInput,
 } from "@orbitutor/core/input-events";
 export { emit, subscribe } from "@orbitutor/core/events";
-export { buildProbeHandoffSteer, steerDelivered } from "@orbitutor/core/contracts/jobs";
+export {
+	buildAbortSteer,
+	buildProbeHandoffSteer,
+	buildSubagentSteer,
+	setSteerUiInverted,
+	steerDelivered,
+} from "@orbitutor/core/contracts/jobs";
+export {
+	SEARCH_ENGINES,
+	type SearchEngineId,
+	type SearchProvider,
+	type SearchStatus,
+} from "@orbitutor/core/search";
 export { titleFromPrompt } from "@orbitutor/core/contracts/graph";
 export type { CallUsage } from "@orbitutor/core/contracts/chat";
 export {
 	asAgentMessages,
+	endsInDismissal,
+	endsInQuestionRecovery,
 	hasProbeDone,
 	hasUnresolvedQuestion,
 	needsContinuation,

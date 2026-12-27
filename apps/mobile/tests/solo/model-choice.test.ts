@@ -37,7 +37,7 @@ function choice(
 		keys: async () => keys,
 		fetchFor: () => jest.fn(),
 	});
-	return { pick: phoneModels.forSession, cheap: phoneModels.cheap, fetch };
+	return { pick: phoneModels.forSession, cheap: phoneModels.cheap, forSlot: phoneModels.forSlot, fetch };
 }
 const CLAUDE = { provider: "anthropic", id: "claude-opus-4-5" };
 const GEMINI = { provider: "google", id: "gemini-2.5-pro" };
@@ -173,4 +173,13 @@ it("refuses each request when the phone's store does not open", async () => {
 		/saved lessons/,
 	);
 	expect(log).not.toHaveBeenCalled();
+});
+
+it("an assistant uses the model of its slot, and no other model in its place", async () => {
+	const models = { strong: { model: CLAUDE }, vision: { model: GEMINI } };
+	const a = choice(ok(MODELS), undefined, models, KEYS);
+	expect((await a.forSlot("vision")).model).toMatchObject(GEMINI);
+	await expect(a.forSlot("cheap")).rejects.toMatchObject({ code: "noModel" });
+	const noKey = choice(ok(MODELS), undefined, models);
+	await expect(noKey.forSlot("vision")).rejects.toMatchObject({ code: "keyMissing" });
 });

@@ -1,9 +1,10 @@
 /**
  * JobStore on SQLite (issue 09), with the rules of the desktop's fs adapter
  * (`src/store/jobs.ts`): identity fields never change, an update without
- * `updatedAt` sets it to now, lists are newest activity first.
+ * `updatedAt` sets it to now, lists are newest activity first. Each change
+ * tells the open screens (`jobs-changed`).
  */
-import type { JobRecord, JobStore } from "@/lib/shared";
+import { emit, type JobRecord, type JobStore } from "@/lib/shared";
 
 import type { OutboxWriter } from "./outbox";
 import type { SqlDatabase } from "./sql";
@@ -20,6 +21,8 @@ export interface JobStoreDeps {
 export interface LocalJobStore extends JobStore {
 	/** Writes a job record as it is, with no outbox row (the golden import, issue 10 sync). */
 	importJob(record: JobRecord): void;
+	/** The jobs that still work, or whose result is not in the lesson yet. Oldest activity first. */
+	openJobs(): JobRecord[];
 }
 
 export function createJobStore(deps: JobStoreDeps): LocalJobStore {
@@ -78,11 +81,12 @@ export function createJobStore(deps: JobStoreDeps): LocalJobStore {
 				...(init.plugin ? { plugin: init.plugin } : {}),
 			};
 			db.transaction(() => write(record));
+			emit("jobs-changed", { chatId: record.chatId });
 			return record;
 		},
 		getJob,
 		updateJob(id, patch) {
-			return db.transaction(() => {
+			const saved = db.transaction(() => {
 				const record = getJob(id);
 				if (!record) return null;
 				const next: JobRecord = {
@@ -99,9 +103,18 @@ export function createJobStore(deps: JobStoreDeps): LocalJobStore {
 				write(next);
 				return next;
 			});
+			if (saved) emit("jobs-changed", { chatId: saved.chatId });
+			return saved;
 		},
 		importJob: (record) => write(record, false),
 		listJobs,
+		openJobs: () =>
+			db
+				.all<{ json: string }>(
+					`SELECT json FROM jobs WHERE json_extract(json, '$.status') = 'running'
+					 OR json_extract(json, '$.delivery.status') = 'pending' ORDER BY updated_at, rowid`,
+				)
+				.map((row) => JSON.parse(row.json) as JobRecord),
 		findJobByToolCallId(chatId, toolCallId) {
 			return listJobs(chatId).find((j) => j.toolCallId === toolCallId) ?? null;
 		},
