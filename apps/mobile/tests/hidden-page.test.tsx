@@ -1,0 +1,190 @@
+/**
+ * The hidden page of the assistants (D-031): one page at a time, with the
+ * lesson's own page rules, and an error when it stops or does not answer.
+ */
+import { act, render, screen } from "@testing-library/react-native";
+import { runInNewContext } from "node:vm";
+
+import { HiddenPageHost } from "@/components/hidden-page";
+import { allowIslandLoad } from "@/components/web-island";
+import { DEMO_CSP, DEMO_LOCK_SCRIPT, FIGURE_CSP } from "@/lib/artifact-html";
+import { createHiddenPages, PAGE_WAIT_MS } from "@/lib/hidden-pages";
+
+import { resetWebviews, sendFromPage, webviews } from "./helpers/fake-webview";
+
+const CLEAN = { consoleErrors: [], pageErrors: [], failedRequests: [] };
+const report = (value: object) => JSON.stringify({ type: "demo-test", ...CLEAN, ...value });
+const shown = () => webviews()[0]!;
+const html = () => (shown().props.source as { html: string }).html;
+const answer = (raw: string) => act(async () => sendFromPage(shown(), raw));
+
+beforeEach(resetWebviews);
+const made: ReturnType<typeof createHiddenPages>[] = [];
+afterEach(async () => {
+	await act(async () => {
+		for (const pages of made.splice(0))
+			for (let page = pages.current(); page; page = pages.current()) pages.stopped(page.id);
+	});
+	jest.useRealTimers();
+});
+
+async function host() {
+	const pages = createHiddenPages();
+	made.push(pages);
+	await render(<HiddenPageHost pages={pages} />);
+	return pages;
+}
+/** Starts a run and lets the host show it. */
+async function start<T>(run: () => Promise<T>) {
+	let result!: Promise<T>;
+	await act(async () => {
+		result = run();
+		result.catch(() => {});
+	});
+	return { result };
+}
+
+it("tests a demo with the page rules of the lesson", async () => {
+	const pages = await host();
+	expect(webviews()).toHaveLength(0);
+	const { result } = await start(() => pages.runDemo("<p>x</p>", { probe: "1 + 1" }));
+	const page = html();
+	expect(page).toContain(DEMO_CSP);
+	expect(page).toContain('<iframe sandbox="allow-scripts" srcdoc="');
+	expect(page).toContain(DEMO_LOCK_SCRIPT.slice(0, 40));
+	const { props } = shown();
+	expect(props).toMatchObject({ incognito: true, mediaCapturePermissionGrantType: "deny" });
+	expect(allowIslandLoad("https://example.com/")).toBe(false);
+	await answer(report({ probeResult: 2 }));
+	expect(await result).toEqual({ ...CLEAN, probeResult: 2, ok: true });
+	expect(screen.queryByTestId("hidden-page")).toBeNull();
+});
+
+it("cannot be seen, touched or read", async () => {
+	const pages = await host();
+	await start(() => pages.renderSvg("<svg/>"));
+	const view = screen.getByTestId("hidden-page", { includeHiddenElements: true });
+	expect(view.props).toMatchObject({
+		pointerEvents: "none",
+		accessibilityElementsHidden: true,
+	});
+	expect(screen.queryByTestId("hidden-page")).toBeNull();
+});
+
+it("gives the errors of a demo", async () => {
+	const pages = await host();
+	const { result } = await start(() => pages.runDemo("<p>x</p>"));
+	await answer(report({ pageErrors: ["x is not defined"], consoleErrors: ["bad"] }));
+	expect(await result).toMatchObject({
+		ok: false,
+		pageErrors: ["x is not defined"],
+		consoleErrors: ["bad"],
+	});
+});
+
+it("fails a demo that needs a file that the phone blocks", async () => {
+	const pages = await host();
+	const demo = '<script src="https://evil.example/x.js"></script>';
+	const { result } = await start(() => pages.runDemo(demo));
+	await answer(report({}));
+	const { ok, failedRequests } = await result;
+	expect(ok).toBe(false);
+	expect(failedRequests.join()).toContain("evil.example");
+	expect(failedRequests.join()).toContain("cdn.jsdelivr.net");
+});
+
+it("draws a figure as a picture, with no script and no network", async () => {
+	const pages = await host();
+	const { result } = await start(() => pages.renderSvg('<svg width="10"><script>x()</script></svg>'));
+	expect(html()).toContain(FIGURE_CSP);
+	expect(html()).not.toContain("<script");
+	await answer(JSON.stringify({ type: "figure-png", data: "iVBORw0KGgo=" }));
+	expect(await result).toBe("iVBORw0KGgo=");
+});
+
+it("gives an error for a figure that cannot be drawn", async () => {
+	const pages = await host();
+	const { result } = await start(() => pages.renderSvg("<svg"));
+	await answer(JSON.stringify({ type: "figure-error" }));
+	await expect(result).rejects.toThrow("cannot be drawn");
+});
+
+it("runs one page at a time, in order", async () => {
+	const pages = await host();
+	const one = await start(() => pages.renderSvg("<svg/>"));
+	const two = await start(() => pages.runDemo("<p>two</p>"));
+	expect(webviews()).toHaveLength(1);
+	await answer(JSON.stringify({ type: "figure-png", data: "AAAA" }));
+	expect(await one.result).toBe("AAAA");
+	expect(webviews()).toHaveLength(1);
+	await answer(report({}));
+	expect((await two.result).ok).toBe(true);
+});
+
+it("fails when the page does not answer, and then runs the next one", async () => {
+	jest.useFakeTimers();
+	const pages = await host();
+	const { result } = await start(() => pages.runDemo("<script>for(;;);</script>"));
+	const next = await start(() => pages.renderSvg("<svg/>"));
+	const refused = expect(result).rejects.toThrow("did not answer");
+	await act(() => jest.advanceTimersByTimeAsync(PAGE_WAIT_MS));
+	await refused;
+	expect(webviews()).toHaveLength(1);
+	await answer(JSON.stringify({ type: "figure-png", data: "AAAA" }));
+	expect(await next.result).toBe("AAAA");
+});
+
+it("fails when the page stops", async () => {
+	const pages = await host();
+	const { result } = await start(() => pages.runDemo("<p>x</p>"));
+	const stop = () =>
+		act(async () => (shown().props.onContentProcessDidTerminate as () => void)());
+	await stop(); // the island loads the page one more time
+	await stop();
+	await expect(result).rejects.toThrow("stopped");
+});
+
+it("fails when no hidden page is on the screen", async () => {
+	jest.useFakeTimers();
+	const { result } = await start(() => createHiddenPages().runDemo("<p>x</p>"));
+	const refused = expect(result).rejects.toThrow("did not answer");
+	await act(() => jest.advanceTimersByTimeAsync(PAGE_WAIT_MS));
+	await refused;
+});
+
+it.each([
+	"not json",
+	'{"type":"demo-test"}',
+	'{"type":"demo-test","consoleErrors":"x","pageErrors":[],"failedRequests":[]}',
+	'{"type":"figure-png","data":"<script>"}',
+	'{"type":"figure-png","data":""}',
+])("does not trust a message that is not ours: %s", async (raw) => {
+	const pages = await host();
+	const { result } = await start(() => pages.runDemo("<p>x</p>"));
+	const done = jest.fn();
+	void result.then(done, done);
+	await answer(raw);
+	expect(done).not.toHaveBeenCalled();
+});
+
+it("cuts long error texts of a page", async () => {
+	const pages = await host();
+	const { result } = await start(() => pages.runDemo("<p>x</p>"));
+	const many = Array.from({ length: 50 }, (_, i) => `${i}`.repeat(5000));
+	await answer(report({ pageErrors: many }));
+	const { pageErrors } = await result;
+	expect(pageErrors).toHaveLength(20);
+	expect(Math.max(...pageErrors.map((e) => e.length))).toBeLessThanOrEqual(500);
+});
+
+it("the test script keeps the demo's text inside its own string", async () => {
+	const pages = await host();
+	await start(() => pages.runDemo("<p>x</p>", { probe: '"</script><img src=x>"' }));
+	const inner = /srcdoc="([^"]*)"/.exec(html())![1]!
+		.replace(/&quot;/g, '"')
+		.replace(/&lt;/g, "<")
+		.replace(/&amp;/g, "&");
+	const scripts = [...inner.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]!);
+	expect(scripts).toHaveLength(2);
+	expect(() => runInNewContext(`(function(){${scripts[1]}})`)).not.toThrow();
+});

@@ -58,12 +58,15 @@ const escapeAttr = (text: string) =>
  * The demo page: the app's own page with one sandboxed frame. The frame's
  * document keeps its head open, so the demo's own head elements go into it;
  * the parser ignores the demo's own doctype and `<head>` tag. The white
- * background is the desktop's (the iframe has `bg-white`).
+ * background is the desktop's (the iframe has `bg-white`). `testScript` is
+ * our own script for the hidden test of a demo (hidden-pages.ts).
  */
-export function demoPage(html: string): string {
+export function demoPage(html: string, testScript?: string): string {
 	const inner =
 		`<!doctype html><html><head>${meta(DEMO_CSP, "width=device-width, initial-scale=1")}` +
-		`<script>${DEMO_LOCK_SCRIPT}</script><style>html{background:#fff}</style>` +
+		`<script>${DEMO_LOCK_SCRIPT}</script>` +
+		(testScript ? `<script>${testScript}</script>` : "") +
+		`<style>html{background:#fff}</style>` +
 		html;
 	return (
 		`<!doctype html><html><head>${meta(DEMO_CSP, "width=device-width, initial-scale=1")}` +
