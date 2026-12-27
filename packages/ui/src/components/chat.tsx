@@ -939,11 +939,10 @@ export function Chat({
 	// the current text (the page owns the separator, dictate-flush style);
 	// interims ghost in the stats bar's middle slot next to the meter.
 	// TAB CYCLES THE CHAT'S FIELDS (owner, keyboard round 2026-10-06):
-	// reading-thinking → the active dock's field → the composer, in
-	// visual order, forward-only with wrap; Tab from anywhere else
-	// focuses the first live field (navigate IN). Gathered from live
-	// DOM at event time — the docks mount and unmount, refs would go
-	// stale. The quiz dock's rows↔thinking claim never reaches here.
+	// reading-thinking → the active dock's field → the composer → the error
+	// banner's actions, forward-only with wrap; Tab from anywhere else focuses
+	// the first live field (navigate IN). Gathered from live DOM at event time:
+	// refs would go stale. The quiz dock's rows↔thinking claim never reaches here.
 	const cycleChatFields = useCallback((): readonly HTMLElement[] => {
 		const pick = (sel: string) => Array.from(document.querySelectorAll<HTMLElement>(sel));
 		return [
@@ -951,6 +950,7 @@ export function Chat({
 			...pick('[data-testid="question-dock"] [data-file-path-input]'),
 			...pick('[data-testid="practice-dock"] [data-file-path-input]'),
 			...pick('[data-testid="composer"] [data-file-path-input]'),
+			...pick('[data-testid="chat-error-banner"] a, [data-testid="chat-error-banner"] button'),
 		];
 	}, []);
 	useFieldCycle(cycleChatFields);

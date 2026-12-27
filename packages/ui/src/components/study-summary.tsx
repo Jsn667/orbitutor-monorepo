@@ -12,7 +12,7 @@ import {
 	studyLines,
 	type StudySummary,
 } from "@orbitutor/core";
-import { blurAfterPointerClick } from "#ui/components/focus-hygiene.ts";
+import { blurAfterPointerClick, FOCUS_RING } from "#ui/components/focus-hygiene.ts";
 import { usePopoverDismiss } from "#ui/components/popover-dismiss.ts";
 import { INTERACTION_LAYER_Z_BASE } from "#ui/components/host-dialog.tsx";
 
@@ -24,9 +24,6 @@ import { INTERACTION_LAYER_Z_BASE } from "#ui/components/host-dialog.tsx";
  */
 
 export const STUDY_SUMMARY_ERROR = "The study days could not be read.";
-
-/** The app has no default outline: a control that the Tab key reaches draws its own ring. */
-const FOCUS_RING = "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 
 export type StudySummaryState =
 	| { status: "loading" }

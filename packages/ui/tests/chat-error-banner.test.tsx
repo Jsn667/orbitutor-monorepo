@@ -132,3 +132,19 @@ test("another error has no sign-in link", async () => {
 		assert.ok(!signInLink(fixture));
 	});
 });
+
+test("the Tab key goes from the message box to the banner's sign-in link and Retry, and back", async () => {
+	await withChat(signedOut, { signInPath: "/sign-in" }, async (fixture) => {
+		await retry(fixture);
+		const seen: string[] = [];
+		(fixture.document.body as unknown as HTMLElement).focus();
+		for (let i = 0; i < 4; i++) {
+			// The app's Tab key sends this event (keyboard-shortcuts.tsx).
+			await act(async () => { window.dispatchEvent(new CustomEvent("lh:kbd-cycle-fields")); });
+			const el = fixture.document.activeElement as HTMLElement | null;
+			seen.push(el?.hasAttribute("data-file-path-input") ? "message box" : el?.getAttribute("data-testid") ?? "nothing");
+			if (i === 1 || i === 2) assert.ok(/focus-visible:ring-/.test(el?.className ?? ""), `${seen[i]} has no focus ring`);
+		}
+		assert.deepEqual(seen, ["message box", "chat-sign-in", "retry-failed-turn", "message box"]);
+	});
+});

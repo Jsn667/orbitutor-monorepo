@@ -12,7 +12,7 @@ export function ChatErrorBanner({ message, onRetry }: {
 }) {
 	const { signInPath } = useAppFacts();
 	return (
-		<div className="flex items-center justify-between gap-3 rounded-lg border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm">
+		<div data-testid="chat-error-banner" className="flex items-center justify-between gap-3 rounded-lg border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm">
 			<span role="alert" data-testid="chat-error-text">{chatErrorText(message)}</span>
 			<span className="flex shrink-0 items-center gap-2">
 				{signInPath && isSignInRefusal(message) && (

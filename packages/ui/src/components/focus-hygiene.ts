@@ -18,6 +18,9 @@
  * keyboard user keeps their focus.
  */
 
+/** The app has no default outline: a control that the Tab key reaches draws its own ring. */
+export const FOCUS_RING = "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+
 /** Attach as (or compose into) a transient control's onClick: blurs the
  *  control after POINTER clicks (keyboard clicks keep focus). Node-safe
  *  duck-typing — no HTMLElement global needed (the test harness runs

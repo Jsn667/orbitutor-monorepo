@@ -196,3 +196,60 @@ it("makes one practice for two clicks before the next render", async () => {
 	assert.equal(starts().length, 1);
 	assert.deepEqual(router.pushes, ["/chat/chat_p1"]);
 });
+
+/** A click as a browser sends it: the button has the focus first. Detail 0 is Enter or Space, 1 is the pointer. */
+async function clickWithFocus(id: string, detail: 0 | 1) {
+	await act(async () => {
+		const el = find(id)!;
+		el.focus();
+		el.blur = () => document.body.focus(); // linkedom has no blur
+		const event = new dom.window.Event("click", { bubbles: true });
+		Object.assign(event, { detail });
+		el.dispatchEvent(event);
+	});
+	await settle();
+}
+const focusedId = () => document.activeElement?.getAttribute("data-testid") ?? "nothing";
+
+it("leaves no focus on a row after a pointer click, so that Enter does not start a failed practice again", async () => {
+	await mount();
+	answer = () => json({ error: "no" }, 500);
+	await clickWithFocus("due-step", 1);
+	assert.ok(!!find("due-practice-error"));
+	assert.equal(focusedId(), "nothing");
+});
+
+it("keeps the focus on the row after a start with the keyboard fails", async () => {
+	await mount();
+	answer = () => json({ error: "no" }, 500);
+	await clickWithFocus("due-step", 0);
+	assert.ok(!!find("due-practice-error"));
+	assert.equal(focusedId(), "due-step");
+});
+
+it("moves the focus to the section's title after Close with the keyboard, and not after a pointer click", async () => {
+	await mount();
+	answer = () => json({ error: "no" }, 500);
+	await openStep();
+	await clickWithFocus("due-practice-error-close", 0);
+	assert.ok(!find("due-practice-error"));
+	assert.equal(focusedId(), "due-practice-toggle");
+	await openStep();
+	await clickWithFocus("due-practice-error-close", 1);
+	assert.notEqual(focusedId(), "due-practice-toggle");
+});
+
+it("moves the focus to the section's title after Try again with the keyboard", async () => {
+	const good = globalThis.fetch;
+	globalThis.fetch = (async () => json({ error: "no" }, 500)) as typeof fetch;
+	const originalError = console.error;
+	console.error = () => {};
+	try {
+		await mount();
+		assert.ok(!!find("due-practice-retry"));
+		globalThis.fetch = good;
+		await clickWithFocus("due-practice-retry", 0);
+	} finally { console.error = originalError; }
+	assert.ok(!find("due-practice-retry"));
+	assert.equal(focusedId(), "due-practice-toggle");
+});
