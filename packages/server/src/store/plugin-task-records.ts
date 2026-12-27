@@ -1,3 +1,4 @@
+import { cleanStoredErrors } from "@orbitutor/core/saved-errors";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -86,7 +87,7 @@ export function createPluginTaskRecordStore(directory: string): PluginTaskRecord
 		} catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return null; throw error; }
 		let parsed: unknown;
 		try { parsed = JSON.parse(raw); } catch { throw new Error(`Corrupt plugin task JSON: ${id}`); }
-		return validatePluginTaskRecord(parsed, id);
+		return cleanStoredErrors(validatePluginTaskRecord(parsed, id));
 	};
 	return {
 		get,

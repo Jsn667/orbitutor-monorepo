@@ -10,7 +10,7 @@ import type { JobStore } from "@orbitutor/core/ports";
 import type { JobRecord } from "@orbitutor/core/contracts";
 import type { Stores } from "../active-stores.ts";
 import type { AdapterContext, PgAdapterModule } from "./types.ts";
-import { cleanJobErrors } from "@orbitutor/core/saved-errors";
+import { cleanStoredErrors } from "@orbitutor/core/saved-errors";
 
 export interface JobRow {
 	id: string;
@@ -54,7 +54,7 @@ export function createPgJobStore(snapshot: JobSnapshot, ctx: AdapterContext): Jo
 
 	function getJob(id: string): JobRecord | null {
 		const text = texts.get(id);
-		return text === undefined ? null : cleanJobErrors(JSON.parse(text) as JobRecord);
+		return text === undefined ? null : cleanStoredErrors(JSON.parse(text) as JobRecord);
 	}
 
 	function listJobs(chatId: string): JobRecord[] {

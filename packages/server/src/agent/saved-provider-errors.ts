@@ -17,6 +17,7 @@ export function withSavedErrors(streamFn: StreamFunction, ownTexts = false): Str
 		const result = stream.result.bind(stream);
 		stream[Symbol.asyncIterator] = async function* (): AsyncGenerator<AssistantMessageEvent> {
 			for await (const event of { [Symbol.asyncIterator]: events }) {
+				if ("partial" in event) delete event.partial.diagnostics;
 				if (event.type === "error") clean(event.error);
 				if (event.type === "done") clean(event.message);
 				yield event;

@@ -3,8 +3,11 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { savedErrorText, savedProviderError } from "@orbitutor/core/provider-error-text";
-import { cleanJobErrors } from "@orbitutor/core/saved-errors";
+import { cleanStoredErrors } from "@orbitutor/core/saved-errors";
+import { buildSubagentSteer } from "@orbitutor/core/contracts";
+import { AssistantMessageEventStream } from "@earendil-works/pi-ai/utils/event-stream";
 import { piEngineForSpec, piModels } from "../src/agent/models.ts";
+import { withSavedErrors } from "../src/agent/saved-provider-errors.ts";
 
 const SECRET = "sk-test-abcd1234efgh5678";
 const KEY = "The provider refused your API key. Check it in Settings, Providers.";
@@ -69,7 +72,17 @@ for (const [text, expected] of [
 	['403: {"message":"Your chosen model requires moderation and your input was flagged"}', CONTENT],
 	['403 {"error":{"message":"Country, region, or territory not supported"}}', REGION],
 	['400: {"message":"Image input is not supported"}', IMAGES],
+	['403: {"message":"Input flagged","metadata":{"flagged_input":"How does an API key authentication quota work?"}}', CONTENT],
+	["The model refused to complete the request", CONTENT],
+	["Provider stopped with: SAFETY", CONTENT],
+	['503: {"message":"Authentication service unavailable"}', DOWN],
+	["Provider is not configured: openrouter", "This provider has no API key. Add one in Settings, Providers."],
+	["refusing to connect to a private or local address (localhost)", "The app cannot use a private or local address for a custom model."],
 	['403: {"message":"This is not permitted"}', refused(403)],
+	['API Error: 401 {"type":"error","error":{"type":"authentication_error","message":"Bad key abcd1234"}}', KEY],
+	['Failed to authenticate. API Error: 401 {"type":"error","error":{"message":"Bad value abcd1234"}}', KEY],
+	["API Error: Rate limit reached", LIMIT],
+	["API Error: Connection error.", NETWORK],
 	["413 <html><body>413 Request Entity Too Large</body></html>", refused(413)],
 	["Invalid token: abcd1234", STOPPED],
 	["Cannot generate limited output", STOPPED],
@@ -77,21 +90,80 @@ for (const [text, expected] of [
 ] as const) {
 	test(`the saved text for: ${text.slice(0, 70).replace(/\n/g, " ")}`, () => {
 		assert.equal(savedProviderError(text), expected);
+		if (/^(?:\{|got|.*API Error|[\w ]*\(?\d{3})/.test(text)) assert.equal(savedErrorText(text), expected, "the rule for older records");
 		assert.equal(savedProviderError(expected), expected, "a saved text does not change");
 		assert.equal(savedErrorText(expected), expected);
 	});
 }
 
 test("the app's own error texts stay", () => {
-	for (const text of ["The model refused to complete the request", "claude CLI failed to start", "No openrouter key is set", "The model call failed.", "claude CLI not found at /Users/me/.nvm/versions/node/v26.1.0/bin/claude"]) {
+	for (const text of ["The model refused to complete the request", "claude CLI failed to start", "You have hit your limit · resets 3pm", "No openrouter key is set", "The model call failed.", `File not found: /uploads/u_${"a1".repeat(16)}/notes.pdf`, "claude CLI not found at /Users/me/.nvm/versions/node/v26.1.0/bin/claude"]) {
 		assert.equal(savedErrorText(text), text);
 	}
 });
 
+test("an older text with a short key in an unknown format does not stay", () => {
+	for (const text of ["Invalid token: abcd1234", "The key abcd1234 is revoked", 'Bad credential "abcd1234"', "The secret is abcd1234"]) assert.equal(savedErrorText(text), STOPPED, text);
+});
+
+test("a part of a reply that goes on has no raw error", async () => {
+	const { model } = piEngineForSpec({ provider: "openai", id: piModels().getModels("openai")[0]!.id });
+	const partial = { role: "assistant", content: [], stopReason: "stop", diagnostics: [{ type: "retry", error: { message: "Bad key abcd1234" } }] };
+	const streamFn = withSavedErrors(() => {
+		const stream = new AssistantMessageEventStream();
+		stream.push({ type: "start", partial } as never);
+		stream.push({ type: "done", reason: "stop", message: { ...partial } } as never);
+		return stream;
+	});
+	const events: string[] = [];
+	for await (const event of await streamFn(model, { messages: [] } as never)) events.push(JSON.stringify(event));
+	assert.equal(events.length, 2);
+	assert.ok(!/abcd1234|diagnostics/.test(events.join()));
+});
+
+test("an older plugin job, and the messages that gave a failed result to the teacher, show no words of the provider", () => {
+	const raw = "401 Unauthorized: The key abcd1234 is revoked";
+	const outcome = { id: "t1", status: "failed" as const, error: { code: "run_error" as const, message: raw } };
+	const plugin = () => ({ pluginId: "p", toolName: "make", input: {}, outcome: structuredClone(outcome), text: `Background tool make failed: ${raw}` });
+	assert.deepEqual(cleanStoredErrors({ error: raw, result: plugin() }), {
+		error: KEY,
+		result: { ...plugin(), outcome: { ...outcome, error: { code: "run_error", message: KEY } }, text: `Background tool make failed: ${KEY}` },
+	});
+	for (const [kind, result] of [
+		["research", { brief: `Research failed: ${raw}`, sources: [] }],
+		["pdf", { path: "a.pdf", question: "", brief: `PDF failed: the reader crashed — ${raw}`, pagesRead: [], pagesConsulted: [] }],
+		["demo", { title: "A demo", html: "", tested: true, notes: `FAILED: the builder crashed — ${raw}` }],
+		["visual", { svg: "", notes: `FAILED: ${raw}` }],
+		["plugin", plugin()],
+	] as const) {
+		const steer = buildSubagentSteer({ id: "j1", kind, toolCallId: "c1" }, result as never);
+		const before = steer.content as string;
+		cleanStoredErrors({ messages: [steer] });
+		assert.ok(!JSON.stringify(steer).includes("abcd1234"), kind);
+		assert.equal(steer.content, before.replace(raw, KEY), `${kind}: the other words of the message stay`);
+	}
+	const typed = { role: "user", content: `Why do I see "${raw}"?`, details: { result: { notes: `FAILED: ${raw}` } } };
+	assert.deepEqual(cleanStoredErrors({ messages: [structuredClone(typed)] }), { messages: [typed] }, "the learner's own words stay");
+});
+
+test("a broken older record does not stop the read, and the rule is fast", () => {
+	const broken = { messages: [null, { role: "assistant", errorMessage: "401: Bad key abcd1234" }], sideChats: [null, {}, { messages: [null] }] } as never;
+	assert.ok(JSON.stringify(cleanStoredErrors(broken)).includes(KEY));
+	for (const details of [null, "x", { result: null }, { result: { outcome: null, text: 1 } }]) cleanStoredErrors({ messages: [{ role: "custom", content: null, details }] });
+	assert.equal(cleanStoredErrors({ messages: {}, sideChats: "x" } as never) !== null, true);
+	const start = performance.now();
+	for (const part of ["*", "** ", "sk-", "a", "a1 ", "image ", "key ", "token a", "API Error: "]) savedErrorText(part.repeat(200_000));
+	assert.ok(performance.now() - start < 2000);
+});
+
 test("an older job shows no words of the provider", () => {
 	const raw = `401: {"message":"Incorrect API key provided: ${SECRET}"}`;
-	assert.deepEqual(cleanJobErrors({ error: raw, result: { brief: `Research failed: ${raw}`, sources: [] } }), { error: KEY, result: { brief: `Research failed: ${KEY}`, sources: [] } });
-	assert.deepEqual(cleanJobErrors({ error: `FAILED: ${raw}`, result: { svg: "", notes: `FAILED: ${raw}` } }), { error: `FAILED: ${KEY}`, result: { svg: "", notes: `FAILED: ${KEY}` } });
+	assert.deepEqual(cleanStoredErrors({ error: raw, result: { brief: `Research failed: ${raw}`, sources: [] } }), { error: KEY, result: { brief: `Research failed: ${KEY}`, sources: [] } });
+	for (const start of ["PDF failed: the reader crashed — ", "FAILED: the builder crashed — ", "FAILED: the maker crashed — ", "FAILED: final verification crashed — "]) {
+		assert.deepEqual(cleanStoredErrors({ result: { notes: start + "401: Bad key abcd1234" } }), { result: { notes: start + KEY } });
+	}
+	assert.deepEqual(cleanStoredErrors({ error: "the reader crashed — 401 Unauthorized: The key abcd1234 is revoked" }), { error: `the reader crashed — ${KEY}` }, "a PDF job keeps the reason without its first words");
+	assert.deepEqual(cleanStoredErrors({ error: `FAILED: ${raw}`, result: { svg: "", notes: `FAILED: ${raw}` } }), { error: `FAILED: ${KEY}`, result: { svg: "", notes: `FAILED: ${KEY}` } });
 	const good = { result: { brief: `A finding about ${"a1".repeat(20)}`, sources: [] } };
-	assert.deepEqual(cleanJobErrors(structuredClone(good)), good, "a good result does not change");
+	assert.deepEqual(cleanStoredErrors(structuredClone(good)), good, "a good result does not change");
 });

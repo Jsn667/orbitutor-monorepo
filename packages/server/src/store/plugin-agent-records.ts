@@ -1,3 +1,4 @@
+import { cleanStoredErrors } from "@orbitutor/core/saved-errors";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -42,7 +43,7 @@ export function createPluginAgentRecordStore(directory: string): PluginAgentReco
 			if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
 			throw error;
 		}
-		try { return validatePluginAgentRecord(JSON.parse(text), id); }
+		try { return cleanStoredErrors(validatePluginAgentRecord(JSON.parse(text), id)); }
 		catch (error) { throw new Error(`Unable to read plugin agent record ${id}`, { cause: error }); }
 	};
 	return {

@@ -257,7 +257,7 @@ describe("account export and delete (hosted)", () => {
 		stores.settingsStore.writeSettings(goldenJson("settings.json"));
 		stores.promptOverrideStore.writeOverride("system-prompt.md", `custom base for ${title}`);
 		stores.pluginRecordStores.createPluginAgentRecordStore("/x/core-plugin-data/flashcards/agents").save({
-			version: 1, id: "a1", definitionId: "helper", status: "idle", messages: [], pending: [], acceptedInputs: [],
+			version: 1, id: "a1", definitionId: "helper", status: "error", error: "401: Incorrect API key provided: raw-key-1234", messages: [], pending: [], acceptedInputs: [],
 			createdAt: "2026-10-31T00:00:00.000Z", updatedAt: "2026-10-31T00:00:00.000Z",
 		} as never);
 		stores.authStore.setAuthVar("OPENAI_API_KEY", SECRET);

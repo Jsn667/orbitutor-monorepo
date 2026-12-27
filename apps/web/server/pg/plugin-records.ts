@@ -15,6 +15,7 @@
  * A save validates synchronously (an invalid record throws and changes
  * nothing, as with fs) and is then durable once the queue flushes.
  */
+import { cleanStoredErrors } from "@orbitutor/core/saved-errors";
 import path from "node:path";
 import type pg from "pg";
 import { PLUGIN_ID_PATTERN } from "@orbitutor/core/plugins";
@@ -103,7 +104,7 @@ export function createPgPluginRecordStores(snapshot: PluginRecordSnapshot, ctx: 
 			assertPluginAgentId(id);
 			const text = all.agent.get(pluginId)?.get(id);
 			if (text === undefined) return null;
-			try { return validatePluginAgentRecord(JSON.parse(text), id); }
+			try { return cleanStoredErrors(validatePluginAgentRecord(JSON.parse(text), id)); }
 			catch (error) { throw new Error(`Unable to read plugin agent record ${id}`, { cause: error }); }
 		};
 		return {
@@ -127,7 +128,7 @@ export function createPgPluginRecordStores(snapshot: PluginRecordSnapshot, ctx: 
 			if (text === undefined) return null;
 			let parsed: unknown;
 			try { parsed = JSON.parse(text); } catch { throw new Error(`Corrupt plugin task JSON: ${id}`); }
-			return validatePluginTaskRecord(parsed, id);
+			return cleanStoredErrors(validatePluginTaskRecord(parsed, id));
 		};
 		return {
 			get,
