@@ -1,5 +1,6 @@
 "use client";
 
+import { trackFocusOrigin } from "./focus-origin";
 import {
 	createContext, useContext, useId, useLayoutEffect, useRef, useState,
 	useSyncExternalStore, type ReactNode, type RefObject,
@@ -418,10 +419,12 @@ export function InteractionLayersProvider({ children }: { children: ReactNode })
 		window.addEventListener("keydown", capture, true);
 		document.addEventListener("keydown", bubble);
 		document.addEventListener("focusin", focus, true);
+		const untrackFocusOrigin = trackFocusOrigin(document);
 		return () => {
 			window.removeEventListener("keydown", capture, true);
 			document.removeEventListener("keydown", bubble);
 			document.removeEventListener("focusin", focus, true);
+			untrackFocusOrigin();
 		};
 	}, [controller]);
 	return <LayersContext.Provider value={controller}>{children}</LayersContext.Provider>;

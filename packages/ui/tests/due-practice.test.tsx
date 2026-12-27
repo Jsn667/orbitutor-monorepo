@@ -302,10 +302,17 @@ describe("due practice", () => {
 		assert.ok(find("due-step"));
 	});
 
-	it("stops the rows while a practice starts, and shows why a start failed", async () => {
+	// A browser takes the focus away from a button that gets "disabled": the
+	// learner who pressed Enter on a row would lose the place in the list.
+	it("stops the rows while a practice starts and leaves them the focus, and shows why a start failed", async () => {
 		answers = [[]];
-		await mount(<DuePracticeSection due={{ steps: [step("a", -2)], failed: false, open: true, now: NOW }} busy error="A step is no longer in the lesson plan. Open the plan again." onPractice={() => {}} onRetry={() => {}} onCloseError={() => {}} />);
-		assert.ok(find("due-step")!.hasAttribute("disabled"));
+		const started: string[] = [];
+		await mount(<DuePracticeSection due={{ steps: [step("a", -2)], failed: false, open: true, now: NOW }} busy error="A step is no longer in the lesson plan. Open the plan again." onPractice={(s) => started.push(s.stepId)} onRetry={() => {}} onCloseError={() => {}} />);
+		const busyRow = find("due-step")!;
+		assert.equal(busyRow.getAttribute("aria-disabled"), "true");
+		assert.equal(busyRow.hasAttribute("disabled"), false);
+		await press(busyRow);
+		assert.deepEqual(started, []);
 		assert.match(find("due-practice-error")!.textContent!, /no longer in the lesson plan/);
 	});
 });

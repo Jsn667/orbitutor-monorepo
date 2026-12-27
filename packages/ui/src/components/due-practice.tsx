@@ -8,10 +8,11 @@
  * and opens it; nothing is made before the click. With no due steps, neither
  * part shows.
  */
-import { useEffect } from "react";
+import { useEffect, useRef, type MouseEvent } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ChevronDownIcon, ChevronRightIcon, RepeatIcon } from "lucide-react";
 import { dueCountText, dueStepText, type DueStepView } from "@orbitutor/core";
+import { blurAfterPointerClick, FOCUS_RING } from "#ui/components/focus-hygiene.ts";
 import { useStepPracticeStart } from "#ui/components/plan-practice.tsx";
 import { RingIcon } from "#ui/components/plan-strength.tsx";
 import { useAppFacts } from "#ui/providers.tsx";
@@ -38,6 +39,13 @@ export function DuePracticeSection({
 	onCloseError: () => void;
 }) {
 	const { steps, failed, open, now } = due;
+	const toggleRef = useRef<HTMLButtonElement>(null);
+	/** "Try again" and "Close" leave the page after their click: a keyboard learner continues at the title. */
+	const leave = (e: MouseEvent<HTMLButtonElement>, action: () => void) => {
+		if (e.detail === 0) toggleRef.current?.focus();
+		else blurAfterPointerClick(e);
+		action();
+	};
 	if (steps.length === 0 && !failed && !error) return null;
 	const Chevron = open ? ChevronDownIcon : ChevronRightIcon;
 	return (
@@ -47,11 +55,15 @@ export function DuePracticeSection({
 			className="mb-2 rounded-xl border bg-card/90 text-xs shadow-lg backdrop-blur"
 		>
 			<button
+				ref={toggleRef}
 				type="button"
 				aria-expanded={open}
 				data-testid="due-practice-toggle"
-				onClick={() => setDuePracticeOpen(!open)}
-				className="flex w-full items-center gap-1.5 rounded-xl px-3 py-2 text-left font-medium transition-colors hover:bg-accent"
+				onClick={(e) => {
+					blurAfterPointerClick(e);
+					setDuePracticeOpen(!open);
+				}}
+				className={`flex w-full items-center gap-1.5 rounded-xl px-3 py-2 text-left font-medium transition-colors hover:bg-accent ${FOCUS_RING}`}
 			>
 				<Chevron aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
 				<span className="flex-1">Due practice</span>
@@ -66,7 +78,7 @@ export function DuePracticeSection({
 					{failed && (
 						<div className="flex items-center justify-between gap-2 px-1.5 pb-1">
 							<p role="alert" data-testid="due-practice-read-error" className="text-muted-foreground">{DUE_READ_ERROR}</p>
-							<button type="button" data-testid="due-practice-retry" onClick={onRetry} className="shrink-0 rounded-md px-2 py-1 hover:bg-accent">
+							<button type="button" data-testid="due-practice-retry" onClick={(e) => leave(e, onRetry)} className={`shrink-0 rounded-md px-2 py-1 hover:bg-accent ${FOCUS_RING}`}>
 								Try again
 							</button>
 						</div>
@@ -74,7 +86,7 @@ export function DuePracticeSection({
 					{error && (
 						<div className="flex items-center justify-between gap-2 px-1.5 pb-1">
 							<p role="alert" data-testid="due-practice-error" className="text-destructive">{error}</p>
-							<button type="button" data-testid="due-practice-error-close" onClick={onCloseError} className="shrink-0 rounded-md px-2 py-1 hover:bg-accent">
+							<button type="button" data-testid="due-practice-error-close" onClick={(e) => leave(e, onCloseError)} className={`shrink-0 rounded-md px-2 py-1 hover:bg-accent ${FOCUS_RING}`}>
 								Close
 							</button>
 						</div>
@@ -85,10 +97,15 @@ export function DuePracticeSection({
 								<button
 									type="button"
 									data-testid="due-step"
-									disabled={busy}
+									// Not "disabled": the browser would take the focus away from the
+									// row, and a keyboard learner would lose the place after a failed start.
+									aria-disabled={busy}
 									title={`Practice this step: ${step.stepTitle} (${step.lessonTitle})`}
-									onClick={() => onPractice(step)}
-									className="flex w-full items-center gap-2 rounded-lg px-1.5 py-1.5 text-left transition-colors hover:bg-accent disabled:opacity-50"
+									onClick={(e) => {
+										blurAfterPointerClick(e);
+										if (!busy) onPractice(step);
+									}}
+									className={`flex w-full items-center gap-2 rounded-lg px-1.5 py-1.5 text-left transition-colors hover:bg-accent aria-disabled:opacity-50 ${FOCUS_RING}`}
 								>
 									<RingIcon level={step.level} />
 									<span data-testid="due-step-title" className="min-w-0 truncate text-foreground">{step.stepTitle}</span>

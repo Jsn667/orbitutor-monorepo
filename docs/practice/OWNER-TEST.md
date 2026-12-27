@@ -44,6 +44,7 @@ The lessons, the settings and the keys of these apps are in this folder. The des
 
 - **Desktop:** make the window narrow. The buttons at the top stay apart.
 - **Desktop and web:** Settings, "Run setup again".
+- **Desktop and web:** press Tab on the home screen (web: the new chat screen). The focus goes from the message box to the due list, to the study days, and back. Enter on a step starts its practice.
 - **Web:** stop the app in the terminal (Ctrl-C) while a lesson is open, and send a message. The chat says that it could not reach the server.
 - **Web:** click "Due practice" in the sidebar while a lesson is open.
 - **Phone:** open a large plan. Is the text large enough when the plan fits the screen? Zoom with a double tap and with two fingers.
@@ -59,4 +60,3 @@ The lessons, the settings and the keys of these apps are in this folder. The des
 ## Known, for later
 
 - With very large text on the phone, the welcome card fills the screen (issue L5).
-- The Tab key does not reach the due list or the study days (issue L3).
