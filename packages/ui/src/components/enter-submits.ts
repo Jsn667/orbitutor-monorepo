@@ -26,6 +26,8 @@
  *   2. buttons inside an OPEN OVERLAY — menus walk focus with arrows and
  *      Enter activates the walked button natively (menu-shell's contract),
  *      dialogs are their own surfaced layer (the ONE-ESC LAW's layers).
+ * A link follows the same split: after Tab, Enter opens it (the chat banner's
+ * sign-in link); after a pointer click, Enter submits.
  * The pointer-clicked transcript button fails both tests → Enter is ours
  * (preventDefault also suppresses the browser's default activation, so
  * the toggle does not fire underneath the submit).
@@ -44,7 +46,7 @@ import { isTypingSurface } from "@orbitutor/core";
  *  themselves data-lh-menu; Radix poppers/dialogs carry their own attrs). */
 const OVERLAY_ROOTS = '[data-lh-menu], [data-radix-popper-content-wrapper], [role="menu"], [role="dialog"]';
 
-/** Pure decision, exported for pins: does a focused BUTTON keep native
+/** Pure decision, exported for pins: does a focused button or link keep native
  *  Enter (true) or does Enter belong to submit (false)? */
 export function buttonKeepsNativeEnter(el: HTMLElement): boolean {
 	// Keyboard-walked focus: the menu arrows landed here — Enter activates.
@@ -73,7 +75,7 @@ export function useEnterSubmits(submit: () => void, scopeRef?: RefObject<HTMLEle
 			if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
 			if (isTypingSurface(e)) return;
 			const target = e.target as HTMLElement | null;
-			if (target?.tagName === "BUTTON" && buttonKeepsNativeEnter(target)) return;
+			if ((target?.tagName === "BUTTON" || target?.tagName === "A") && buttonKeepsNativeEnter(target)) return;
 			e.preventDefault();
 			submitRef.current();
 		};
