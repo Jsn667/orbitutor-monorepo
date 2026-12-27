@@ -1,6 +1,6 @@
 # 0005. The phone starts each sync, and the desktop merges
 
-- Status: proposed (2026-12-24, corrected 2026-12-27 after the design reviews and the security audits; issue 10 and slice D of issue 12 in `apps/mobile/docs/ISSUES.md`; the owner reviews it with the PR)
+- Status: accepted (2026-12-27, owner: the five decisions at the end of this document; issue 10 and slice D of issue 12 in `apps/mobile/docs/ISSUES.md`)
 
 ## Context
 
@@ -571,7 +571,9 @@ Acceptance: a solo lesson writes `completed` and `review` events. The due list w
 **S9. Proof and release gate.** Files: tests and documents only.
 Acceptance: all data-loss tests of `apps/mobile/docs/PRD.md` on a real iPhone and a **copy** of a data folder, never the owner's real one. Both owner cases (phone first, computer first). A restored desktop backup and a restored iPhone backup. The export of all lessons works. Then the owner can permit the release of the phone alone.
 
-## Decisions for the owner
+## Decisions of the owner
+
+The owner agreed with all five on 2026-12-27.
 
 1. **You use the same lesson on the phone and on the computer before they sync. What do you want to see?** Recommendation: two lessons. Consequence: nothing is lost, but you delete the version that you do not want. The computer's version normally stays first, but a false or wrong version can take its place in the list.
 2. **You delete a lesson on one device, but you continued it on the other. Which one wins?** Recommendation: the lesson stays. Consequence: you must delete it again if you do not want it.
