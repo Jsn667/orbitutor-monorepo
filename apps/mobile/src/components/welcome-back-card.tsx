@@ -44,6 +44,8 @@ import { SPACE } from "./spacing";
 const LARGE_TEXT = 1.6;
 /** The most of the screen height that the card takes with large text. */
 const LARGE_TEXT_HEIGHT = 0.3;
+/** The title stays on one row, so that the actions have room below it. */
+const TITLE_TEXT_LIMIT = 2;
 
 interface Props {
 	/** A practice session shows no card. */
@@ -201,7 +203,11 @@ function CardBody({
 		>
 			<View style={styles.header}>
 				<View style={styles.heading}>
-					<Text style={[styles.title, { color: c.text }]} accessibilityRole="header">
+					<Text
+						style={[styles.title, { color: c.text }]}
+						maxFontSizeMultiplier={TITLE_TEXT_LIMIT}
+						accessibilityRole="header"
+					>
 						Welcome back
 					</Text>
 					{large ? null : days}

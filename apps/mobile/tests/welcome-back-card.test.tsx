@@ -178,6 +178,16 @@ it("has a height limit with large text, and each action scrolls into view", asyn
 	expect(show).toHaveBeenLastCalledWith({ kind: "first", messageId: "m3" });
 });
 
+// At the largest text size (3.1), a title of two rows leaves room for only a
+// part of one button.
+it("keeps its title on one row with the largest text, so that the actions show", async () => {
+	mockWindow.fontScale = 3.12;
+	await open(lesson(3));
+	const title = await screen.findByText("Welcome back");
+	const { lineHeight } = StyleSheet.flatten(title.props.style);
+	expect(title.props.maxFontSizeMultiplier * lineHeight).toBeLessThanOrEqual(48);
+});
+
 it("has no height limit with standard text", async () => {
 	await open(lesson(3));
 	const card = await screen.findByTestId("welcome-back");
