@@ -1,58 +1,109 @@
-// The lesson, delete, title and practice rules of ADR 0005, for one sync of one
-// phone with one computer. `rules` turns one rule off (see FAULTS in run.mjs).
+// The lesson, delete, trash, title and practice rules of ADR 0005, for one sync of
+// one phone with one computer. `rules` turns one rule off (see FAULTS in run.mjs).
+//
+// A version: { messages, title }. A title: { change, phone, text }.
+// A family on a device: { live, trash, deletes }.
+//   trash: [{ version, left }], where `left` is null until the learner saw the notice.
+//   deletes: delete id -> { ids, cancelled }.
 
-const DELETE_LIMIT = 2; // the ADR has 10 in 24 hours; a small number tests more
+/** How far a change number can be in front of the receiver's clock ("one day"). */
+export const DAY = 50;
+/** The days that a version stays in the Trash after the notice. */
+export const TRASH_DAYS = 3;
 
-// ─── The merge rules (section 2 to 4 of the ADR) ─────────────────────────────
+// ─── The merge rules (sections 2 to 4 of the ADR) ────────────────────────────
 
-/** A version without the machine entries at its end. */
-export function core(version, rules) {
-	let end = version.length;
-	if (!rules.machineCounts) while (end > 0 && version[end - 1].machine) end--;
-	return version.slice(0, end);
+/** The messages without the machine entries at the end. */
+export function core(messages, rules) {
+	let end = messages.length;
+	if (!rules.machineCounts) while (end > 0 && messages[end - 1].machine) end--;
+	return messages.slice(0, end);
 }
-export const keyOf = (version) => version.map((m) => m.id).join(" ");
+export const keyOf = (messages) => messages.map((m) => m.id).join(" ");
 export const startsWith = (list, start) =>
 	start.length <= list.length && start.every((m, i) => m.id === list[i].id);
-export const isDeleted = (version, deleted, rules) => {
-	if (!deleted) return false;
-	const list = core(version, rules);
+const isStartOf = (a, b, rules) => startsWith(b.messages, core(a.messages, rules));
+
+export function covers(event, messages, rules) {
+	if (event.cancelled) return false;
+	const list = core(messages, rules);
 	return rules.bluntDelete
-		? list.some((m) => deleted.has(m.id))
-		: list.every((m) => deleted.has(m.id));
-};
+		? list.some((m) => event.ids.has(m.id))
+		: list.every((m) => event.ids.has(m.id));
+}
+export const isDeleted = (messages, deletes, rules) =>
+	[...deletes.values()].some((event) => covers(event, messages, rules));
 
 /** The order at a fork: made on a computer, then the earlier one, then the id. */
 function compareVersions(a, b) {
+	const [x, y] = [a.messages, b.messages];
 	let i = 0;
-	while (i < a.length && i < b.length && a[i].id === b[i].id) i++;
-	if (i === a.length || i === b.length) return a.length - b.length;
-	const [x, y] = [a[i], b[i]];
-	return x.phone - y.phone || x.at - y.at || (x.id < y.id ? -1 : 1);
+	while (i < x.length && i < y.length && x[i].id === y[i].id) i++;
+	if (i === x.length || i === y.length) return x.length - y.length;
+	return (
+		x[i].phone - y[i].phone ||
+		(x[i].at ?? 0) - (y[i].at ?? 0) || // a missing time is 0
+		(x[i].id < y[i].id ? -1 : 1)
+	);
 }
 
-/** All versions that stay, in order. The first one has the id of the lesson. */
-export function settle(versions, deleted, rules) {
-	const list = versions
-		.filter((v) => !isDeleted(v, deleted, rules))
-		.sort(
-			(a, b) =>
-				core(b, rules).length - core(a, rules).length ||
-				b.length - a.length ||
-				(keyOf(a) < keyOf(b) ? -1 : 1),
-		);
+/** Without the versions that are a start of another version. */
+function longest(versions, rules) {
+	const list = [...versions].sort(
+		(a, b) =>
+			core(b.messages, rules).length - core(a.messages, rules).length ||
+			b.messages.length - a.messages.length ||
+			(keyOf(a.messages) < keyOf(b.messages) ? -1 : 1),
+	);
 	const kept = [];
-	for (const v of list) if (!kept.some((k) => startsWith(k, core(v, rules)))) kept.push(v);
-	if (rules.longerWins) return kept.slice(0, 1);
-	return kept.sort(compareVersions);
+	for (const v of list) if (!kept.some((k) => isStartOf(v, k, rules))) kept.push(v);
+	return kept;
+}
+
+/** The higher number wins, then a change from a computer, then the text. */
+const newerTitle = (a, b) => {
+	if (!a || !b) return a ?? b;
+	return (a.change - b.change || b.phone - a.phone || (a.text > b.text ? 1 : -1)) > 0 ? a : b;
+};
+
+/**
+ * Splits all known versions into the lessons and the Trash. It is a function of its
+ * input only, so a crash or a repeated request cannot give another result.
+ * `mine`: the versions that this device has, also from its Trash. `theirs`: received ones.
+ */
+export function settle(mine, theirs, deletes, rules) {
+	const all = [...mine.map((e) => e.version), ...theirs];
+	// A version takes the newest name of each version that it continues.
+	const named = (v) => ({
+		messages: v.messages,
+		title: all.filter((u) => isStartOf(u, v, rules)).reduce((t, u) => newerTitle(t, u.title), null),
+	});
+	let live = longest(
+		all.filter((v) => !isDeleted(v.messages, deletes, rules)),
+		rules,
+	).map(named);
+	if (rules.longerWins) live = live.slice(0, 1);
+	live.sort(compareVersions);
+	if (rules.noTrash) return { live, trash: [] };
+	// A device puts only its own versions in its Trash.
+	const dead = mine.filter((e) => isDeleted(e.version.messages, deletes, rules));
+	const kept = longest(
+		dead.map((e) => e.version),
+		rules,
+	).filter((v) => !live.some((l) => isStartOf(v, l, rules)));
+	const trash = kept.map((v) => ({
+		version: named(v),
+		left: rules.noNotice ? TRASH_DAYS : dead.find((e) => e.version === v).left,
+	}));
+	return { live, trash };
 }
 
 /** The record ids of the versions of one lesson. */
 export function recordsOf(root, versions) {
 	const earlier = new Set();
 	return versions.map((version, i) => {
-		const own = version.find((m) => !earlier.has(m.id));
-		for (const m of version) earlier.add(m.id);
+		const own = version.messages.find((m) => !earlier.has(m.id));
+		for (const m of version.messages) earlier.add(m.id);
 		return { id: i === 0 ? root : `${root}~${own.id}`, version };
 	});
 }
@@ -62,198 +113,180 @@ export function recordsOf(root, versions) {
 export const newDevice = (name, phone) => ({
 	name,
 	phone,
-	lessons: new Map(), // root -> versions
-	deleted: new Map(), // root -> set of message ids
+	clock: 0, // how wrong the clock is
+	lessons: new Map(), // root -> family
 	ledger: new Map(), // "practice step" -> { grade, at }
-	titles: new Map(), // record id -> { change, phone, text }
-	marks: new Map(), // computer: phone name -> mark
-	count: 0, // computer: only for the fault "a plain counter"
-	deletesByPhones: 0,
-	waiting: new Map(), // computer: root -> deletes that wait for a yes
-	peers: new Map(), // phone: computer name -> { confirmed, pending, held }
+	files: new Map(), // computer only: root -> { records, sync }, the files on the disk
 });
-export const copyOf = (d) => structuredClone({ ...d, peers: new Map() });
-const peerOf = (phone, computer) => {
-	let peer = phone.peers.get(computer.name);
-	if (!peer) phone.peers.set(computer.name, (peer = { pending: [], held: new Map() }));
-	return peer;
-};
-export const versionsOf = (d, root) => d.lessons.get(root) ?? [];
+export const familyOf = (d, root) =>
+	d.lessons.get(root) ?? { live: [], trash: [], deletes: new Map() };
+const own = (family) => [
+	...family.live.map((version) => ({ version, left: null })),
+	...family.trash,
+];
 
-export function put(d, root, versions, rules) {
-	if (versions.length > 0) d.lessons.set(root, versions);
-	else d.lessons.delete(root);
-	// The device reads the practice results from the transcripts that it has.
-	for (const { id, version } of recordsOf(root, versions))
-		for (const m of version)
+/** Saves a family. A computer can stop after each file (`cut`). A phone has a transaction. */
+export function save(d, root, family, rules, cut = () => {}) {
+	d.lessons.set(root, family);
+	for (const { id, version } of recordsOf(root, family.live))
+		for (const m of version.messages)
 			if (m.grade !== undefined) review(d, `${rules.copyLedger ? id : root} ${m.step}`, m);
+	if (d.phone) return;
+	const disk = d.files.get(root) ?? { records: new Map(), sync: null };
+	d.files.set(root, disk);
+	const records = new Map(recordsOf(root, family.live).map((r) => [r.id, r.version]));
+	// First one file with the complete family, then the lesson files, then the end mark.
+	const { trash, deletes } = family;
+	disk.sync = { trash, deletes: new Map(deletes), all: rules.noJournal ? [] : family.live };
+	cut();
+	for (const [id, version] of records) {
+		disk.records.set(id, version);
+		cut();
+	}
+	for (const id of [...disk.records.keys()]) {
+		if (records.has(id)) continue;
+		disk.records.delete(id);
+		cut();
+	}
+	disk.sync = { ...disk.sync, all: [] };
+}
+/** The start of the desktop app: it knows only the files. */
+export function restart(d, rules) {
+	if (d.phone) return;
+	d.lessons = new Map();
+	for (const [root, { records, sync }] of d.files) {
+		const deletes = sync?.deletes ?? new Map();
+		const mine = [...records.values(), ...(sync?.all ?? [])].map((version) => ({
+			version,
+			left: null,
+		}));
+		save(
+			d,
+			root,
+			{ ...settle([...mine, ...(sync?.trash ?? [])], [], deletes, rules), deletes },
+			rules,
+		);
+	}
 }
 function review(d, key, { grade, at }) {
 	const known = d.ledger.get(key);
+	const time = at ?? 0;
 	d.ledger.set(
 		key,
-		known ? { grade: Math.min(known.grade, grade), at: Math.min(known.at, at) } : { grade, at },
+		known
+			? { grade: Math.min(known.grade, grade), at: Math.min(known.at, time) }
+			: { grade, at: time },
 	);
 }
-function addDeleted(d, root, ids) {
-	const all = d.deleted.get(root) ?? new Set();
-	for (const id of ids) all.add(id);
-	d.deleted.set(root, all);
-}
-export function deleteVersion(d, root, version, rules) {
-	addDeleted(
+
+// ─── What the learner does ───────────────────────────────────────────────────
+
+export const update = (d, root, family, rules) =>
+	save(
 		d,
 		root,
-		version.map((m) => m.id),
-	);
-	put(
-		d,
-		root,
-		settle(
-			versionsOf(d, root).filter((v) => v !== version),
-			d.deleted.get(root),
-			rules,
-		),
+		{ ...settle(own(family), [], family.deletes, rules), deletes: family.deletes },
 		rules,
 	);
+/** A delete on this device is final here, as today. Other devices use their Trash. */
+export function deleteVersion(d, root, version, id, rules) {
+	const family = familyOf(d, root);
+	const deletes = new Map(family.deletes);
+	deletes.set(id, { ids: new Set(version.messages.map((m) => m.id)), cancelled: false });
+	update(d, root, { ...family, live: family.live.filter((v) => v !== version), deletes }, rules);
+}
+/** "Restore" cancels each delete that covers the version. */
+export function restoreVersion(d, root, entry, world, rules) {
+	const family = familyOf(d, root);
+	const { messages } = entry.version;
+	const deletes = new Map(family.deletes);
+	if (rules.markerMessage) {
+		const version = {
+			...entry.version,
+			messages: [...messages, { ...world.message(d), marker: true }],
+		};
+		const trash = family.trash.map((e) => (e === entry ? { ...e, version } : e));
+		return update(d, root, { ...family, trash }, rules);
+	}
+	for (const [id, event] of deletes)
+		if (covers(event, messages, rules)) deletes.set(id, { ...event, cancelled: true });
+	update(d, root, { ...family, deletes }, rules);
+}
+export function rename(d, root, version, text, now, rules) {
+	const last = version.title?.change ?? 0;
+	const change = rules.numbers === "counter" ? last + 1 : Math.max(last + 1, now);
+	const family = familyOf(d, root);
+	const title = { change, phone: d.phone, text };
+	const live = family.live.map((v) => (v === version ? { ...v, title } : v));
+	update(d, root, { ...family, live }, rules);
+	return title;
 }
 
 // ─── One sync (section 1) ────────────────────────────────────────────────────
 
 export class Cut extends Error {}
 
-/** `world` gives: cut() can stop the sync, during() can change a device, mark(). */
+/** `world` gives: cut() can stop the sync, during() can change a device, now(d). */
 export function sync(phone, computer, rules, world) {
-	const peer = peerOf(phone, computer);
-	compareMark(phone, computer, peer, rules, world);
-	answerQuestions(phone, computer, peer, rules, world);
-	for (const root of new Set([
-		...phone.deleted.keys(),
-		...computer.lessons.keys(),
-		...phone.lessons.keys(),
-	])) {
-		if (peer.held.has(root) || computer.waiting.has(root) || world.busy()) continue;
-		if (!sendDelete(phone, computer, root, rules)) continue;
-		world.cut();
-		sendLesson(phone, computer, root, rules, world);
+	for (const d of [phone, computer]) renumber(d, world.now(d), rules);
+	for (const root of new Set([...computer.lessons.keys(), ...phone.lessons.keys()])) {
+		if (world.busy()) continue;
+		merge(computer, root, familyOf(phone, root), computer, rules, world);
 		world.cut();
 		world.during();
-		takeLesson(phone, computer, root, rules);
+		merge(phone, root, familyOf(computer, root), computer, rules, world);
 		world.cut();
 	}
 	for (const [key, line] of computer.ledger) review(phone, key, line);
-	syncTitles(phone, computer, world);
 }
 
-/** Manifest, decision, new mark. The phone saves its decision before it sends the new mark. */
-function compareMark(phone, computer, peer, rules, world) {
-	const seen = computer.marks.get(phone.name);
-	let same = seen !== undefined && (seen === peer.confirmed || peer.pending.includes(seen));
-	if (rules.mark === "none") same = true;
-	if (rules.mark === "counter") same = computer.count >= (peer.count ?? 0);
-	const mark = world.mark();
-	if (rules.mark === "early") {
-		peer.pending.push(mark);
-		computer.marks.set(phone.name, mark);
+function merge(d, root, received, computer, rules, world) {
+	const mine = familyOf(d, root);
+	const first = familyOf(computer, root).live[0];
+	const deletes = new Map(mine.deletes);
+	for (const [id, event] of received.deletes)
+		deletes.set(id, {
+			ids: event.ids,
+			cancelled: event.cancelled || (deletes.get(id)?.cancelled ?? false),
+		});
+	const theirs = received.live.map((v) => ({
+		messages: v.messages,
+		title: takeTitle(v, mine, world.now(d), rules),
+	}));
+	const next = settle(own(mine), theirs, deletes, rules);
+	if (rules.computerKeepsId && first) {
+		const keeps = next.live.find((v) => isStartOf(first, v, rules));
+		if (keeps) next.live = [keeps, ...next.live.filter((v) => v !== keeps)];
 	}
-	world.cut();
-	if (!same) {
-		for (const root of new Set([...phone.lessons.keys(), ...computer.lessons.keys()]))
-			if (disagree(phone, computer, root, rules)) peer.held.set(root, null);
-	}
-	if (rules.mark !== "early") {
-		peer.pending.push(mark);
-		world.cut();
-		computer.marks.set(phone.name, mark);
-		computer.count++;
-	}
-	world.cut();
-	peer.confirmed = mark;
-	peer.count = computer.count;
-	peer.pending = [];
-}
-/** One device has a version that the other one deleted. */
-const disagree = (phone, computer, root, rules) =>
-	versionsOf(computer, root).some((v) => isDeleted(v, phone.deleted.get(root), rules)) ||
-	versionsOf(phone, root).some((v) => isDeleted(v, computer.deleted.get(root), rules));
-
-function answerQuestions(phone, computer, peer, rules, world) {
-	for (const [root, answer] of [...peer.held]) {
-		if (answer === null && disagree(phone, computer, root, rules)) continue;
-		if (answer === "keep") {
-			keep(computer, root, phone.deleted.get(root), rules, world);
-			world.cut();
-			keep(phone, root, computer.deleted.get(root), rules, world);
-		}
-		peer.held.delete(root);
-	}
-}
-/** "Keep" adds a restore marker: a message that no delete record has. */
-export function keep(d, root, deleted, rules, world) {
-	const versions = versionsOf(d, root).map((v) =>
-		isDeleted(v, deleted, rules) ? [...v, world.message(d)] : v,
-	);
-	put(d, root, versions, rules);
+	if (rules.titleById) titlesById(root, next.live, mine.live, received.live);
+	save(d, root, { ...next, deletes }, rules, world.cut);
 }
 
-/** False: the delete waits for a yes on the computer. */
-function sendDelete(phone, computer, root, rules) {
-	const dead = versionsOf(computer, root).filter((v) =>
-		isDeleted(v, phone.deleted.get(root), rules),
-	);
-	if (dead.length === 0) return true;
-	if (computer.deletesByPhones >= DELETE_LIMIT) {
-		computer.waiting.set(root, new Set(phone.deleted.get(root)));
-		return false;
+/** A number that is too far in front of the clock counts as 0: each other name wins. */
+function takeTitle({ title, messages }, mine, now, rules) {
+	if (!title || rules.numbers === "counter" || rules.numbers === "open") return title;
+	if (rules.numbers === "limit") {
+		const last = mine.live.find((v) => v.messages[0].id === messages[0].id)?.title?.change ?? 0;
+		return title.change > last + 3 ? null : title; // 1000 in the ADR of 8aa9910f
 	}
-	computer.deletesByPhones++;
-	for (const v of dead) deleteVersion(computer, root, v, rules);
-	return true;
+	return title.change > now + DAY ? { ...title, change: 0 } : title;
 }
-function sendLesson(phone, computer, root, rules, world) {
-	const mine = versionsOf(computer, root);
-	const deleted = computer.deleted.get(root);
-	const next = order(settle([...mine, ...versionsOf(phone, root)], deleted, rules), mine, rules);
-	// The computer writes the copies first and the lesson last. After a stop
-	// between two files, it settles the files that it has when it starts again.
-	put(
-		computer,
-		root,
-		order(settle([...mine, ...next.slice(1)], deleted, rules), mine, rules),
-		rules,
-	);
-	world.cut();
-	put(computer, root, next, rules);
-}
-function takeLesson(phone, computer, root, rules) {
-	if (computer.deleted.has(root)) addDeleted(phone, root, computer.deleted.get(root));
-	const theirs = versionsOf(computer, root);
-	put(
-		phone,
-		root,
-		order(
-			settle([...versionsOf(phone, root), ...theirs], phone.deleted.get(root), rules),
-			theirs,
-			rules,
-		),
-		rules,
-	);
-}
-/** The first version of the ADR: the version that continues the computer's lesson keeps the id. */
-function order(versions, computers, rules) {
-	if (!rules.computerKeepsId || computers.length === 0) return versions;
-	const first = versions.find((v) => startsWith(v, core(computers[0], rules)));
-	return first ? [first, ...versions.filter((v) => v !== first)] : versions;
-}
-
-/** The higher change number wins, then the computer, then the text. No base and no clock. */
-const newerTitle = (a, b) =>
-	!b || (a && (a.change - b.change || b.phone - a.phone || (a.text > b.text ? 1 : -1)) > 0) ? a : b;
-function syncTitles(phone, computer, world) {
-	for (const id of new Set([...phone.titles.keys(), ...computer.titles.keys()])) {
-		const title = newerTitle(phone.titles.get(id), computer.titles.get(id));
-		computer.titles.set(id, title);
-		world.cut();
-		phone.titles.set(id, title);
+/** A device corrects its own numbers after its clock was wrong. */
+function renumber(d, now, rules) {
+	if (rules.numbers) return;
+	for (const [root, family] of d.lessons) {
+		if (!family.live.some((v) => v.title?.change > now + DAY)) continue;
+		const live = family.live.map((v) =>
+			v.title?.change > now + DAY ? { ...v, title: { ...v.title, change: now } } : v,
+		);
+		save(d, root, { ...family, live }, rules);
 	}
+}
+/** The rule of 8aa9910f: a name belongs to a record id, not to a version. */
+function titlesById(root, next, ...known) {
+	const names = new Map();
+	for (const versions of known)
+		for (const { id, version } of recordsOf(root, versions))
+			names.set(id, newerTitle(names.get(id) ?? null, version.title));
+	for (const { id, version } of recordsOf(root, next)) version.title = names.get(id) ?? null;
 }
