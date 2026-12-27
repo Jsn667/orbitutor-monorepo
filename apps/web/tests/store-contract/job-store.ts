@@ -39,6 +39,20 @@ export function jobStoreCases(open: () => Promise<ContractSession>): void {
 			jobStore.deleteJobsForChat("chat_storetest");
 		});
 
+		it("a read replaces the provider's words in an older job", async () => {
+			const s = await open();
+			const raw = "401 Unauthorized: The key abcd1234 is revoked";
+			const job = s.jobStore.createJob({ kind: "pdf", chatId: "chat_oldjob", toolCallId: "call-old" });
+			s.jobStore.updateJob(job.id, { status: "error", error: `the reader crashed — ${raw}`, result: { brief: `PDF failed: the reader crashed — ${raw}` } });
+			await s.reopen();
+			for (const read of [s.jobStore.getJob(job.id), s.jobStore.listJobs("chat_oldjob")]) {
+				const text = JSON.stringify(read);
+				assert.equal(text.split("The provider refused your API key.").length, 3, "in the error and in the result");
+				assert.ok(!text.includes("abcd1234"));
+			}
+			s.jobStore.deleteJobsForChat("chat_oldjob");
+		});
+
 		// ── push-architecture S4 (2026-10-02): every WRITE announces on the
 		// events channel (notify-after-write); reads stay silent ──
 		it("every mutation emits jobs-changed {chatId}; reads emit nothing", async () => {

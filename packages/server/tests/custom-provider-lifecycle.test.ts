@@ -113,7 +113,7 @@ test("teacher-bound read returns image without contradictory omission note", asy
 test("backend image rejection surfaces once, never retries without images", async () => {
 	globalThis.fetch = async (url, init) => { capture(url, init); return Response.json({ error: { message: "images rejected by backend" } }, { status: 400 }); };
 	const result = await run(piEngineForSpec({ provider: "custom", id: "m" }), [{ role: "user", content: [image], timestamp: 0 }]);
-	assert.equal(result.stopReason, "error"); assert.match(result.errorMessage ?? "", /images rejected/); assert.equal(requests.length, 1);
+	assert.equal(result.stopReason, "error"); assert.match(result.errorMessage ?? "", /^The provider refused the request \(error 400\)/); assert.equal(requests.length, 1);
 });
 test("existing engine refuses nonce mismatch on EVERY operation, without falling back to env", async () => {
 	const engine = piEngineForSpec({ provider: "custom", id: "m" }); await run(engine);

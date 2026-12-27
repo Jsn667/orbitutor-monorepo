@@ -420,7 +420,7 @@ describe("native app and conversation identity", { concurrency: false }, () => {
 				await assert.rejects(runSubagent([], {
 					engine: { ...engine, streamFn: (model, context, options) => { sessionId = options?.sessionId; return engine.streamFn(model, context, options); } },
 					systemPrompt: "Offline", prompt: "Offline", maxTurns: 1,
-				}), /closed fixture/);
+				}), /The provider refused the request \(error 400\)/);
 				assert.match(sessionId ?? "", /^[0-9a-f-]{36}$/);
 				assert.equal(requests.length, 1);
 				const { headers, body } = requests[0]!;

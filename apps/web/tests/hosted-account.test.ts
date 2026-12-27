@@ -242,8 +242,11 @@ describe("account export and delete (hosted)", () => {
 	const seedHandler = withUser(async (_request: Request, _context: unknown) => {
 		const title = `${requireUser().userId}'s chat`;
 		const chat = stores.chatStore.createChat(title);
-		stores.chatStore.saveMessages(chat.id, [{ id: "m1", role: "user", timestamp: 1, content: [{ type: "text", text: "hello" }, { type: "image", data: PNG.toString("base64"), mimeType: "image/png" }] }] as never);
-		stores.jobStore.createJob({ kind: "research", chatId: chat.id, toolCallId: "t1" });
+		stores.chatStore.saveMessages(chat.id, [{ id: "m1", role: "user", timestamp: 1, content: [{ type: "text", text: "hello" }, { type: "image", data: PNG.toString("base64"), mimeType: "image/png" }] },
+			// An older version saved the provider's own words, with a part of a key.
+			{ id: "m2", role: "assistant", timestamp: 2, content: [], stopReason: "error", errorMessage: "401: Incorrect API key provided: raw-key-1234" }] as never);
+		const job = stores.jobStore.createJob({ kind: "research", chatId: chat.id, toolCallId: "t1" });
+		stores.jobStore.updateJob(job.id, { error: "401: Incorrect API key provided: raw-key-1234" });
 		stores.graphStore.appendNode(firstLine("nodes.jsonl"));
 		stores.graphStore.appendChain(firstLine("chains.jsonl"));
 		stores.graphStore.appendCheckpoint(firstLine("sessions.jsonl"));
@@ -254,7 +257,7 @@ describe("account export and delete (hosted)", () => {
 		stores.settingsStore.writeSettings(goldenJson("settings.json"));
 		stores.promptOverrideStore.writeOverride("system-prompt.md", `custom base for ${title}`);
 		stores.pluginRecordStores.createPluginAgentRecordStore("/x/core-plugin-data/flashcards/agents").save({
-			version: 1, id: "a1", definitionId: "helper", status: "idle", messages: [], pending: [], acceptedInputs: [],
+			version: 1, id: "a1", definitionId: "helper", status: "error", error: "401: Incorrect API key provided: raw-key-1234", messages: [], pending: [], acceptedInputs: [],
 			createdAt: "2026-10-31T00:00:00.000Z", updatedAt: "2026-10-31T00:00:00.000Z",
 		} as never);
 		stores.authStore.setAuthVar("OPENAI_API_KEY", SECRET);
@@ -348,6 +351,7 @@ describe("account export and delete (hosted)", () => {
 		const ciphertext = await db.ownerPool.query<{ ciphertext: Buffer }>("SELECT ciphertext FROM user_secrets WHERE user_id = $1", [alice.userId]);
 		const all = Buffer.concat([...entries.values()]).toString("latin1");
 		assert.equal(all.includes(SECRET), false, "no decrypted key");
+		assert.equal(all.includes("raw-key-1234"), false, "no part of a key from an older error");
 		assert.equal(all.includes(ciphertext.rows[0]!.ciphertext.toString("base64")), false);
 		assert.equal(all.includes(ciphertext.rows[0]!.ciphertext.toString("hex")), false);
 		for (const word of ["ciphertext", "wrapped_dek", "accessToken", "refreshToken", "idToken"]) assert.equal(all.includes(word), false, word);

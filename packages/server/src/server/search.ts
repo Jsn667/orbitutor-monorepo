@@ -46,17 +46,9 @@ export function tavilyProvider(apiKey: string, fetchFn: FetchLike = fetch): Sear
 				signal: AbortSignal.timeout(30_000),
 			});
 			if (!resp.ok) {
-				const body = await resp.text();
-				// Their error body is {detail: {error: "…"}} — surface the
-				// message when present, else the raw slice.
-				let detail = body.slice(0, 200);
-				try {
-					const parsed = JSON.parse(body) as { detail?: { error?: string } };
-					if (parsed.detail?.error) detail = parsed.detail.error.slice(0, 200);
-				} catch {
-					/* keep the raw slice */
-				}
-				throw new Error(`Tavily search API ${resp.status}: ${detail}`);
+				// The body can have the key, and the researcher's model reads this text.
+				await resp.body?.cancel();
+				throw new Error(`Tavily search API ${resp.status}`);
 			}
 			const data = (await resp.json()) as {
 				results?: Array<{ title?: string; url?: string; content?: string }>;
@@ -91,8 +83,8 @@ export function braveProvider(apiKey: string, fetchFn: FetchLike = fetch): Searc
 				signal: AbortSignal.timeout(30_000),
 			});
 			if (!resp.ok) {
-				const body = await resp.text();
-				throw new Error(`Brave search API ${resp.status}: ${body.slice(0, 200)}`);
+				await resp.body?.cancel();
+				throw new Error(`Brave search API ${resp.status}`);
 			}
 			const data = (await resp.json()) as {
 				web?: { results?: Array<{ title?: string; url?: string; description?: string }> };

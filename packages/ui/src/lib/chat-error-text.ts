@@ -1,4 +1,4 @@
-import { jsonContainer, providerErrorText, readableText } from "./provider-error-text.ts";
+import { jsonContainer, looksLikeProviderError, savedErrorText } from "@orbitutor/core";
 
 /** The texts that `fetch` throws when the request never reaches the server. */
 const UNREACHABLE = new Set([
@@ -6,6 +6,9 @@ const UNREACHABLE = new Set([
 	"Load failed", // Safari
 	"NetworkError when attempting to fetch resource.", // Firefox
 ]);
+
+/** The start of an HTML document. A proxy or a crashed server answers with one. */
+const HTML_PAGE = /^\s*<(?:!doctype\s+html|!--|(?:html|head|body)\b)/i;
 
 const GENERAL = "Something went wrong. Try again.";
 
@@ -29,26 +32,19 @@ function serverError(body: string): string {
 	return typeof error === "string" ? error : "";
 }
 
-/** A provider can put a part of the learner's key in its text. This list has the
- *  known key formats and "****1234". It cannot have each format. */
-const KEY_PART = /(?:\b(?:c?sk-|gsk_|xai-|AIza|fw_|hf_|nvapi-|tgp_|vck_)|\*{3,})[\w*.-]*[\w*-]/g;
-
 /** The text of the chat's error banner. The message is a browser's own text, the
  *  body of the server's answer, or the error of the model's provider. */
 export function chatErrorText(message: string | undefined): string {
-	return explain(message).replace(KEY_PART, "(key hidden)");
-}
-
-function explain(message: string | undefined): string {
 	if (!message) return GENERAL;
 	if (UNREACHABLE.has(message)) return "The app could not reach the server. Check your connection, and then try again.";
-	const provider = providerErrorText(message);
-	if (provider) return provider.known ?? withDetail(provider.message);
-	if (!jsonContainer(message)) return withDetail(readableText(message, false));
+	if (looksLikeProviderError(message) || !jsonContainer(message)) return safeText(HTML_PAGE.test(message) ? "" : message);
 	const error = serverError(message);
-	return SERVER_REFUSALS.get(error) ?? withDetail(error);
+	return SERVER_REFUSALS.get(error) ?? safeText(error);
 }
 
-function withDetail(text: string): string {
-	return text ? `Something went wrong: ${text}` : GENERAL;
+/** The provider's own words and a text with a possible key get a fixed text. */
+function safeText(text: string): string {
+	const saved = savedErrorText(text);
+	if (looksLikeProviderError(saved)) return saved;
+	return saved ? `Something went wrong: ${saved}` : GENERAL;
 }

@@ -52,6 +52,15 @@ describe("route defaults (desktop)", () => {
 		assert.equal((await post({ kind: "extraction", id: "chat_nowhere" })).status, 200);
 	});
 
+	it("dictation: a refusal of Deepgram gives the status only, because the body can have the key", async (t) => {
+		fs.writeFileSync(process.env.LH_AUTH_FILE!, JSON.stringify({ DEEPGRAM_API_KEY: "d".repeat(40) }));
+		t.after(() => fs.rmSync(process.env.LH_AUTH_FILE!));
+		t.mock.method(globalThis, "fetch", async () => new Response(`Invalid credentials: ${"d".repeat(40)}`, { status: 401 }));
+		const res = await stt.GET();
+		assert.equal(res.status, 502);
+		assert.deepEqual(await res.json(), { message: "Deepgram token grant failed (401)." });
+	});
+
 	it("dictation without a Deepgram key: 503 that says where the key goes", async () => {
 		const res = await stt.GET();
 		assert.equal(res.status, 503);
