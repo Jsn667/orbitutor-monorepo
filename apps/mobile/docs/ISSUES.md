@@ -1106,9 +1106,9 @@ Good to know:
 - Checked on 2026-12-04 on the iPhone SE Simulator (Release build), alone and with the test computer. Found and fixed: the text of the iOS status bar did not follow the theme, the switches of all settings were too high, and "Set up your models" opened at each start of the app.
 - Not checked: the iPhone, and the web pages inside a lesson (math, charts, demos) in the new themes.
 
-### Slice F: figures, demos, research and PDFs (planned 2026-12-04, waits for the user's approval)
+### Slice F: figures, demos, research and PDFs (planned 2026-12-04, approved by the user on 2026-12-27)
 
-The mockup is `first-screen-mockup/assistants.html` and `.png` (session notes folder). Branch: `feat/12-f-assistants`, on `feat/12-e4-appearance`.
+The mockup is `first-screen-mockup/assistants.html` and `.png` (session notes folder). The user approved the four screens and the network rule. Branch for F1: `feat/phone-assistants`, into `feat/learning`.
 
 Approach: the phone runs the desktop's own assistants (fork `src/agent/subagents/runner.ts`). Only the desktop-only parts get a phone version:
 
@@ -1121,7 +1121,7 @@ Two parts, each with its own PR:
 - **F1.** Research, demos and figures. The assistant cards in the lesson. The Tools switches, Search engine and the Search keys.
 - **F2.** Attached pictures and PDFs: the paperclip, `pdf`, `show_image`, and a figure on a learner's picture or PDF page. It needs new native packages, so it needs a new build. The paperclip shows only while lessons run on this phone.
 
-Network decision to write before the code (D-028): research must read pages of any site, and D-026 allows only provider addresses. Proposal: a second fetch, only for research. It sends no key and no cookie, uses HTTPS only, and refuses local names and IP addresses, also after a redirect. Search keys use the provider rule of D-026.
+Network decision (approved, write it as D-030 before the code): research must read pages of any site, and D-026 allows only provider addresses. The rule: a second fetch, only for research. It sends no key and no cookie, uses HTTPS only, and refuses local names and IP addresses, also after a redirect. Search keys use the provider rule of D-026.
 
 Error states (each gets a test):
 
