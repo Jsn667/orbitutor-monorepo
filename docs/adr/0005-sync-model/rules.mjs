@@ -2,6 +2,8 @@
 // one phone with one computer. `rules` turns one rule off (see FAULTS in run.mjs).
 //
 // A version: { messages, title }. A title: { change, phone, text }.
+// A message: { id, text, at, phone, machine, step, grade }. The rules compare ids. Each
+// device keeps its own content for a message id that it has, so a sync replaces nothing.
 // A family on a device: { live, trash, deletes }.
 //   trash: [{ version, left }], where `left` is null until the learner saw the notice.
 //   deletes: delete id -> { ids, cancelled }.
@@ -85,7 +87,8 @@ export function settle(mine, theirs, deletes, rules) {
 	if (rules.longerWins) live = live.slice(0, 1);
 	live.sort(compareVersions);
 	if (rules.noTrash) return { live, trash: [] };
-	// A device puts only its own versions in its Trash.
+	// Each device puts its own versions in its Trash. A live version replaces a start of it
+	// only here, where the content of the shared messages is the device's own (see merge).
 	const dead = mine.filter((e) => isDeleted(e.version.messages, deletes, rules));
 	const kept = longest(
 		dead.map((e) => e.version),
@@ -188,12 +191,20 @@ export const update = (d, root, family, rules) =>
 		{ ...settle(own(family), [], family.deletes, rules), deletes: family.deletes },
 		rules,
 	);
-/** A delete on this device is final here, as today. Other devices use their Trash. */
+/** A delete goes to the Trash, as on each other device. The learner knows it, so its
+ *  days start at once. */
 export function deleteVersion(d, root, version, id, rules) {
 	const family = familyOf(d, root);
 	const deletes = new Map(family.deletes);
 	deletes.set(id, { ids: new Set(version.messages.map((m) => m.id)), cancelled: false });
-	update(d, root, { ...family, live: family.live.filter((v) => v !== version), deletes }, rules);
+	update(d, root, { ...family, deletes }, rules);
+	const { trash } = familyOf(d, root);
+	if (trash.length === 0) return;
+	const key = keyOf(version.messages);
+	const seen = trash.map((e) =>
+		keyOf(e.version.messages) === key ? { ...e, left: TRASH_DAYS } : e,
+	);
+	save(d, root, { ...familyOf(d, root), trash: seen }, rules);
 }
 /** "Restore" cancels each delete that covers the version. */
 export function restoreVersion(d, root, entry, world, rules) {
@@ -241,25 +252,43 @@ export function sync(phone, computer, rules, world) {
 }
 
 function merge(d, root, received, computer, rules, world) {
+	// A delete record for a family that this device does not know changes nothing.
+	if (!d.lessons.has(root) && received.live.length === 0) return;
 	const mine = familyOf(d, root);
 	const first = familyOf(computer, root).live[0];
 	const deletes = new Map(mine.deletes);
 	for (const [id, event] of received.deletes)
 		deletes.set(id, {
-			ids: event.ids,
+			// Only `cancelled` of a known record can change.
+			ids: rules.replaceRecord ? event.ids : (deletes.get(id)?.ids ?? event.ids),
 			cancelled: event.cancelled || (deletes.get(id)?.cancelled ?? false),
 		});
+	// In one family, a message id has one content: the device's own, or the first received.
+	const content = new Map();
+	for (const { messages } of [...own(mine).map((e) => e.version), ...received.live])
+		for (const m of messages) if (!content.has(m.id)) content.set(m.id, m);
 	const theirs = received.live.map((v) => ({
-		messages: v.messages,
+		messages: rules.replaceContent ? v.messages : v.messages.map((m) => content.get(m.id)),
 		title: takeTitle(v, mine, world.now(d), rules),
 	}));
-	const next = settle(own(mine), theirs, deletes, rules);
+	let before = own(mine);
+	if (rules.replaceContent && d.phone) before = withContentOf(received.live, before);
+	const next = settle(before, theirs, deletes, rules);
 	if (rules.computerKeepsId && first) {
 		const keeps = next.live.find((v) => isStartOf(first, v, rules));
 		if (keeps) next.live = [keeps, ...next.live.filter((v) => v !== keeps)];
 	}
 	if (rules.titleById) titlesById(root, next.live, mine.live, received.live);
 	save(d, root, { ...next, deletes }, rules, world.cut);
+}
+
+/** The rule of 777788fd: the phone takes the content of the computer. */
+function withContentOf(versions, entries) {
+	const content = new Map(versions.flatMap((v) => v.messages.map((m) => [m.id, m])));
+	return entries.map((e) => {
+		const messages = e.version.messages.map((m) => content.get(m.id) ?? m);
+		return e.left === null ? { ...e, version: { ...e.version, messages } } : e;
+	});
 }
 
 /** A number that is too far in front of the clock counts as 0: each other name wins. */

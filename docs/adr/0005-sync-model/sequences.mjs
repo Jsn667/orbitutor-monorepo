@@ -104,6 +104,46 @@ export const SEQUENCES = {
 		w.sync();
 		return expect(w.live(w.p).length === 1 && w.live(w.c).length === 1, "a lesson is lost");
 	},
+	"a computer sends false text for the same messages": (rules) => {
+		const w = start(rules);
+		w.make(w.p, "s", "a");
+		w.sync();
+		falsify(w.c);
+		w.sync();
+		return expect(!isFalse(w.p), "a message is lost");
+	},
+	"a computer deletes a lesson and sends a longer false one": (rules) => {
+		const w = start(rules);
+		w.make(w.p, "s", "a");
+		w.sync();
+		const ids = new Set(["s", "a"]);
+		falsify(w.c);
+		w.add(w.c, "x");
+		familyOf(w.c, "L").deletes.set("false", { ids, cancelled: false });
+		w.sync();
+		return expect(!isFalse(w.p), "a message is lost");
+	},
+	"a computer sends two contents for one message": (rules) => {
+		const w = start(rules);
+		w.make(w.c, "s", "a");
+		const other = w.version(w.c, ["s", "b"]);
+		other.messages[0] = { ...other.messages[0], text: "false" };
+		familyOf(w.c, "L").live.push(other);
+		w.sync();
+		const texts = new Set(w.live(w.p).map((v) => v.messages[0].text));
+		return expect(w.live(w.p).length === 2 && texts.size === 1, "one message has two contents");
+	},
+	"a device changes a known delete record": (rules) => {
+		const w = start(rules);
+		w.make(w.c, "s");
+		w.sync();
+		w.remove(w.p);
+		w.add(w.c, "b");
+		w.sync();
+		for (const event of familyOf(w.p, "L").deletes.values()) event.ids = new Set(["s", "b"]);
+		w.sync();
+		return expect(w.live(w.c).length === 1, "a lesson is in the Trash with no delete");
+	},
 	"the learner does not open the app for a long time": (rules) => {
 		const w = start(rules);
 		w.make(w.p, "s", "a");
@@ -216,3 +256,19 @@ export function passDay(d, rules) {
 		save(d, root, { ...family, trash }, rules);
 	}
 }
+
+/** A hostile device changes the text and keeps the ids. */
+function falsify(d) {
+	const family = familyOf(d, "L");
+	const live = family.live.map((v) => ({
+		...v,
+		messages: v.messages.map((m) => ({ ...m, text: "false" })),
+	}));
+	d.lessons.set("L", { ...family, live });
+}
+/** The device does not have the true text of "a" anymore, in a lesson or in the Trash. */
+const isFalse = (d) => {
+	const { live, trash } = familyOf(d, "L");
+	const versions = [...live, ...trash.map((e) => e.version)];
+	return !versions.some((v) => v.messages.some((m) => m.id === "a" && m.text !== "false"));
+};

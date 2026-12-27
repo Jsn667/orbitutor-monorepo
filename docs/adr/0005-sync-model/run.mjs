@@ -4,7 +4,7 @@
 // between two files, backups, deletes, the Trash, conflicts, names, wrong clocks and
 // practice. It checks the promises of the ADR after each sync and at the end.
 //
-// Usage: node docs/adr/0005-sync-model/run.mjs [runs] [seconds] [first seed]
+// Usage: node docs/adr/0005-sync-model/run.mjs [runs] [seconds] [first seed] [runs for a fault]
 //   Each rule set in FAULTS must fail, or the model proves nothing. The rules
 //   of the ADR must pass. The exit code is 1 when one of these is not true.
 //
@@ -38,6 +38,7 @@ import { passDay, SEQUENCES } from "./sequences.mjs";
 const RUNS = Number(process.argv[2] ?? 20000);
 const SECONDS = Number(process.argv[3] ?? 240);
 const FIRST_SEED = Number(process.argv[4] ?? 0);
+const FAULT_RUNS = Number(process.argv[5] ?? 3000);
 
 /** Each entry turns one rule of the ADR off, or back to an earlier version of the ADR.
  *  `sequence` is the fixed sequence that must fail each time. */
@@ -72,6 +73,18 @@ const FAULTS = {
 		rules: { numbers: "counter" },
 		sequence: "a new name after a restored backup",
 	},
+	"a device takes the content of the other one (777788fd)": {
+		rules: { replaceContent: true },
+		sequence: "a computer sends false text for the same messages",
+	},
+	"a longer false version replaces the Trash (777788fd)": {
+		rules: { replaceContent: true },
+		sequence: "a computer deletes a lesson and sends a longer false one",
+	},
+	"a known delete record can change (777788fd)": {
+		rules: { replaceRecord: true },
+		sequence: "a device changes a known delete record",
+	},
 	"a number has no maximum": {
 		rules: { numbers: "open" },
 		sequence: "a hostile phone sends the largest number",
@@ -87,6 +100,8 @@ const FAULTS = {
 const state = (d) =>
 	JSON.stringify(
 		[...d.lessons]
+			// A device can have no record for a family that it does not know.
+			.filter(([, family]) => family.live.length > 0)
 			.sort()
 			.map(([root, { live, deletes }]) => [
 				root,
@@ -94,13 +109,13 @@ const state = (d) =>
 				[...deletes].map(([id, event]) => [id, event.cancelled]).sort(),
 			]),
 	);
-/** All messages that a device has, in a lesson or in the Trash. */
+/** All messages with their text that a device has, in a lesson or in the Trash. */
 const messagesOf = (d, rules) =>
 	new Set(
 		[...d.lessons.values()]
 			.flatMap((f) => [...f.live, ...f.trash.map((e) => e.version)])
 			.flatMap((v) => core(v.messages, rules))
-			.map((m) => m.id),
+			.map((m) => `${m.id} ${m.text ?? ""}`),
 	);
 
 /** Of 100 events: writes to 40, deletes to 48, and so on. The others are syncs. */
@@ -115,6 +130,7 @@ const EVENTS = [
 	["day", 72, 63],
 	["mirror", 74, 64],
 	["clock", 76, 65],
+	["hostile", 78, 68],
 ];
 
 /** One random run. Returns null, or the name of the promise that broke. */
@@ -228,6 +244,28 @@ function run(seed, rules, shape) {
 		clock(d) {
 			d.clock = r.pick([0, 0, 2, -2, 5000, -5000]);
 		},
+		/** The device sends false text for the same ids. Sometimes it also deletes the
+		 *  version with a record and adds one message. */
+		hostile(d) {
+			const root = liveRoot(d);
+			if (root === null) return;
+			const family = familyOf(d, root);
+			const at = r.below(family.live.length);
+			const text = `false${next++}`;
+			const falsify = (v) => ({ ...v, messages: v.messages.map((m) => ({ ...m, text })) });
+			const live = family.live.map(falsify);
+			const trash = family.trash.map((e) => ({ ...e, version: falsify(e.version) }));
+			const records = new Map(family.deletes);
+			if (r.chance(0.5)) {
+				const id = `d${next++}`;
+				const ids = new Set(live[at].messages.map((m) => m.id));
+				deletes.set(id, { root, ids });
+				records.set(id, { ids, cancelled: false });
+				live[at].messages.push(message(d));
+				if (root.startsWith("P")) practiceDeleted = true;
+			}
+			update(d, root, { live, trash, deletes: records }, rules);
+		},
 		mirror() {
 			if (!rules.mirrorWrites) return; // the mirror never writes a synced lesson
 			const [phone, computer] = [r.pick(phones), r.pick(computers)];
@@ -267,7 +305,10 @@ function run(seed, rules, shape) {
 		let broken = null;
 		if (!event) broken = syncPair(r.pick(phones), r.pick(computers));
 		else if (event[0] === "mirror") broken = checked(act.mirror, ...phones);
-		else act[event[0]](r.pick(devices));
+		else if (event[0] === "remove") {
+			const d = r.pick(devices);
+			broken = checked(() => act.remove(d), d);
+		} else act[event[0]](r.pick(devices));
 		if (broken) return broken;
 		if (devices.some((d) => tooManyReviews(d, practiced))) return "a review counts twice";
 	}
@@ -371,11 +412,11 @@ for (const [name, check] of [
 	["first ADR, two computers", first.twoComputers],
 	["first ADR, restored backup", first.restoredBackup],
 ]) {
-	const { done, broken, example } = test(check, 3000, 120);
+	const { done, broken, example } = test(check, FAULT_RUNS, 600);
 	report(example, `must fail: ${name} (${done} runs)`, broken);
 }
 for (const [name, { rules, sequence }] of Object.entries(FAULTS)) {
-	const { done, broken, example } = test(withRules(rules), 3000, 120);
+	const { done, broken, example } = test(withRules(rules), FAULT_RUNS, 600);
 	const fixed = sequence && SEQUENCES[sequence](rules);
 	report(
 		sequence ? fixed : example,
