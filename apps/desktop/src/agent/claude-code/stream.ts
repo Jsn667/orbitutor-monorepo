@@ -28,7 +28,7 @@ import { externalCliEnv } from "@orbitutor/core/auth-env";
 import type { LhMessage } from "@orbitutor/core/native-messages";
 import { offerWorkerContinuation } from "@orbitutor/server/agent/worker-request-admission.ts";
 import { ClaudeLaunchError, createClaudeLauncher } from "./launch.ts";
-import { parseCliLine, type CliBlock, type CliEvent, type CliUsage } from "./cli-events.ts";
+import { logCliExit, parseCliLine, type CliBlock, type CliEvent, type CliUsage } from "./cli-events.ts";
 import { ClaudeCodeError } from "./constants.ts";
 import { ContextWindowProbe } from "./context-window.ts";
 import { addLiveProcess, getLiveProcess, removeLiveProcess, type LiveProcess } from "./live-processes.ts";
@@ -436,11 +436,11 @@ class ClaudeProcess implements LiveProcess {
 	) {}
 
 	start(stdinLine: string, signal: AbortSignal | undefined): void {
-		this.child.once("close", (code: number | null) => this.handleClose(`claude CLI exited with code ${code}`));
+		this.child.once("close", (code: number | null) => this.handleClose(`claude CLI exited with code ${code}`, code));
 		this.child.once("error", (error) => {
 			console.error("claude CLI process failed:", error);
 			this.turn.fail(START_FAILED_MESSAGE, "error");
-			this.handleClose(START_FAILED_MESSAGE);
+			this.handleClose(START_FAILED_MESSAGE, null);
 		});
 		this.child.stderr.setEncoding("utf8");
 		this.child.stderr.on("data", (chunk: string) => { this.stderr = (this.stderr + chunk).slice(-65_536); });
@@ -623,7 +623,7 @@ class ClaudeProcess implements LiveProcess {
 		}
 	}
 
-	private handleClose(message: string): void {
+	private handleClose(message: string, code: number | null): void {
 		if (this.closed) return;
 		this.closed = true;
 		this.contextProbe?.close();
@@ -633,7 +633,7 @@ class ClaudeProcess implements LiveProcess {
 		// A parked worker still owns the pending error after the child exits.
 		// Keep the abort listener until that error is consumed or retired.
 		if (!this.pendingError || !this.workerOwner) this.setSignal(undefined);
-		if (this.stderr.trim()) console.error(`claude CLI wrote ${this.stderr.trim().length} characters of error output`); // It can have a key.
+		logCliExit(message, code, this.stderr);
 		this.turn.fail(message, "error");
 		removeTurnResources(this.bridge, this.files).catch((error: unknown) => {
 			console.error("claude CLI cleanup failed:", error);
