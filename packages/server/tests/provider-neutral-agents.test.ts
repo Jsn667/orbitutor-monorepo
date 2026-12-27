@@ -234,7 +234,7 @@ describe("provider-neutral raw agent loops", { concurrency: false }, () => {
 						const engine = piEngineForSpec({ provider: transport.provider, id: transport.id, thinkingLevel: "off" });
 						const run = await runLoop(loop, engine);
 						const failure = "svg" in run.result ? run.result.notes : run.result.brief;
-						assert.match(failure ?? "", new RegExp(`Provider is not configured: ${transport.provider}`));
+						assert.match(failure ?? "", /This provider has no API key/);
 						assert.equal(fetches, 0, "SDK Models guard rejects missing selected-provider auth before transport");
 						assert.equal(run.usages.length, 0);
 						assert.deepEqual(run.renders, []);

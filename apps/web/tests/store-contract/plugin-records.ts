@@ -76,6 +76,19 @@ export function pluginRecordCases(open: () => Promise<ContractSession>): void {
 			assert.deepEqual(tasks(s).get("task_one"), record());
 		});
 
+		it("a read replaces the provider's words in an older task and an older agent", async () => {
+			const s = await open();
+			const raw = "401: Incorrect API key provided: raw-key-1234";
+			const messages = [{ role: "assistant", api: "x", provider: "x", model: "x", usage: {}, content: [], stopReason: "error", errorMessage: raw, timestamp: 1 }] as never;
+			tasks(s).save(record({ status: "failed", completedAt: "2026-10-31T00:01:00.000Z", messages, error: { code: "run_error", message: raw } }));
+			agents(s).save(agent({ status: "error", messages, error: raw } as never));
+			await s.reopen();
+			for (const read of [tasks(s).get("task_one"), tasks(s).list(), agents(s).get("agent_one"), agents(s).list()]) {
+				assert.ok(read && JSON.stringify(read).includes("The provider refused your API key."));
+				assert.ok(!JSON.stringify(read).includes("raw-key-1234"));
+			}
+		});
+
 		it("list follows the fs file-name order", async () => {
 			const s = await open();
 			for (const id of ["b", "a", "a-b", "a_b"]) tasks(s).save(record({ id, requestId: id }));

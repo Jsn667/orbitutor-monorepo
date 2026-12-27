@@ -14,6 +14,7 @@ import assert from "node:assert/strict";
 import { parseHTML } from "linkedom";
 import { describe, it } from "node:test";
 import { buttonKeepsNativeEnter } from "../src/components/enter-submits.ts";
+import { focusedByKeyboard, trackFocusOrigin } from "../src/components/focus-origin.ts";
 import { blurAfterPointerClick } from "../src/components/focus-hygiene.ts";
 
 const { document } = parseHTML("<html><body></body></html>");
@@ -28,18 +29,25 @@ function buttonIn(attrs: Record<string, string>): HTMLElement {
 	return b;
 }
 
+const send = (target: { dispatchEvent(event: never): unknown }, type: string) => target.dispatchEvent(new (document.defaultView as unknown as { Event: typeof Event }).Event(type, { bubbles: true }) as never);
+
 describe("buttonKeepsNativeEnter (the pointer/keyboard Enter split)", () => {
 	it("a transcript button (pointer-focused) does NOT keep native Enter — Enter submits", () => {
 		const b = buttonIn({});
 		assert.equal(buttonKeepsNativeEnter(b), false);
 	});
 
-	it("a keyboard-focused button keeps native Enter (:focus-visible)", () => {
+	it("a keyboard-focused button keeps native Enter; the Enter key press does not make a clicked button one", () => {
 		const b = buttonIn({});
-		// linkedom lacks the pseudo — stub the one call the helper makes.
-		(b as unknown as { matches: (sel: string) => boolean }).matches = (sel: string) =>
-			sel === ":focus-visible";
-		assert.equal(buttonKeepsNativeEnter(b), true);
+		const off = trackFocusOrigin(document as unknown as Document);
+		try {
+			send(document, "keydown");
+			send(b, "focusin");
+			assert.equal(buttonKeepsNativeEnter(b), true);
+			send(b, "pointerdown");
+			send(b, "keydown");
+			assert.equal(buttonKeepsNativeEnter(b), false);
+		} finally { off(); }
 	});
 
 	it("buttons inside overlays keep native Enter: hand-rolled menu, Radix popper, dialog, menu role", () => {
@@ -52,10 +60,36 @@ describe("buttonKeepsNativeEnter (the pointer/keyboard Enter split)", () => {
 		assert.equal(buttonKeepsNativeEnter(buttonIn({ role: "menu" })), true);
 	});
 
-	it("a selector engine without :focus-visible degrades to pointer-focus, never throws", () => {
+});
+
+describe("focusedByKeyboard (what gave the element its focus)", () => {
+	const active = Object.getOwnPropertyDescriptor(document, "activeElement");
+	const setActive = (el: Element) => Object.defineProperty(document, "activeElement", { configurable: true, get: () => el });
+	it("keeps the origin when the window loses the focus and gets it back, also after keys", () => {
 		const b = buttonIn({});
-		assert.doesNotThrow(() => buttonKeepsNativeEnter(b));
-		assert.equal(buttonKeepsNativeEnter(b), false);
+		const off = trackFocusOrigin(document as unknown as Document);
+		try {
+			send(b, "pointerdown");
+			send(b, "focusin");
+			send(b, "keydown"); // the first key of a shortcut that leaves the window
+			setActive(b);
+			send(b, "focusout");
+			send(b, "focusin");
+			assert.equal(focusedByKeyboard(b), false);
+		} finally { off(); if (active) Object.defineProperty(document, "activeElement", active); else Reflect.deleteProperty(document, "activeElement"); }
+	});
+	it("reads the origin again when the focus left the element and came back with a key", () => {
+		const b = buttonIn({});
+		const off = trackFocusOrigin(document as unknown as Document);
+		try {
+			send(b, "pointerdown");
+			send(b, "focusin");
+			setActive(document.body);
+			send(b, "focusout");
+			send(document, "keydown");
+			send(b, "focusin");
+			assert.equal(focusedByKeyboard(b), true);
+		} finally { off(); if (active) Object.defineProperty(document, "activeElement", active); else Reflect.deleteProperty(document, "activeElement"); }
 	});
 });
 

@@ -33,7 +33,7 @@ import { normalizeContext } from "@earendil-works/pi-ai/utils/transcript";
 import { Agent } from "@earendil-works/pi-agent-core";
 import { Type } from "typebox";
 
-import { parseCliLine } from "../src/agent/claude-code/cli-events.ts";
+import { cliExitLog, parseCliLine } from "../src/agent/claude-code/cli-events.ts";
 import { ClaudeCodeError } from "../src/agent/claude-code/constants.ts";
 import { LIVE_PROCESS_IDLE_TIMEOUT_MS, liveProcessIdleTimeoutMs } from "../src/agent/claude-code/live-processes.ts";
 import { CLAUDE_CODE_MODELS, createClaudeCodeProvider } from "../src/agent/claude-code/provider.ts";
@@ -692,7 +692,7 @@ test("refusal stop reason → error", async (t) => {
 	assert.equal(getErrorMessage(events), "The model refused to complete the request");
 });
 
-test("non-zero exit mid-stream → error naming the exit code, stderr logged not shown, process and temp dirs gone", async (t) => {
+test("non-zero exit mid-stream → error naming the exit code, stderr not shown and not logged, process and temp dirs gone", async (t) => {
 	const consoleError = t.mock.method(console, "error", () => {});
 	const midStream = readFixtureLines("text.jsonl").slice(0, 5);
 	const { events, calls } = await runScenario(t, [...midStream, exitWith(1, "Error: ENOENT /home/someone/.claude/x\n    at main\n")]);
@@ -703,9 +703,8 @@ test("non-zero exit mid-stream → error naming the exit code, stderr logged not
 	);
 
 	assert.equal(getErrorMessage(events), "claude CLI exited with code 1");
-	assert.ok(
-		consoleError.mock.calls.some((call) => call.arguments.some((argument) => String(argument).includes("ENOENT /home/someone/.claude/x"))),
-	);
+	const logged = consoleError.mock.calls.map((call) => call.arguments.map(String).join(" ")).join("\n");
+	assert.equal(logged, "claude CLI exited with code 1 (49 characters of error output, known cause: ENOENT)", "no other words: the output can have a key");
 
 	const error = getLastEvent(events);
 	assert.ok(error.type === "error");
@@ -713,6 +712,24 @@ test("non-zero exit mid-stream → error naming the exit code, stderr logged not
 	assert.deepEqual(error.error.content, [{ type: "text", text: "hello there" }]);
 
 	await assertCleanedUp(getOnlyCall(calls));
+});
+
+test("an exit after the reply is complete still puts the exit code in the log", async (t) => {
+	const consoleError = t.mock.method(console, "error", () => {});
+	const { events, calls } = await runScenario(t, [JSON.stringify({ fake: "ignore-term" }), ...readFixtureLines("text.jsonl"), exitWith(2, "Bad key abcd1234\n")]);
+	assert.equal(getLastEvent(events).type, "done");
+	await assertCleanedUp(getOnlyCall(calls));
+	assert.deepEqual(consoleError.mock.calls.map((call) => call.arguments), [["claude CLI exited with code 2 (16 characters of error output, no known cause)"]]);
+});
+
+test("the log line of an exit has the code and the known causes only", () => {
+	const close = "claude CLI exited with code";
+	assert.equal(cliExitLog(`${close} 0`, 0, " \n"), undefined, "a normal end");
+	assert.equal(cliExitLog(`${close} null`, null, ""), undefined, "the app stopped the process");
+	assert.equal(cliExitLog(`${close} 143`, 143, ""), undefined, "the app stopped the process, and the tool gave its own code");
+	assert.equal(cliExitLog(`${close} 3`, 3, ""), `${close} 3 (0 characters of error output, no known cause)`);
+	assert.equal(cliExitLog(`${close} 0`, 0, "warning abcd1234"), `${close} 0 (16 characters of error output, no known cause)`);
+	assert.equal(cliExitLog(`${close} 1`, 1, "error: unknown option '--key=abcd1234'\nEACCES"), `${close} 1 (45 characters of error output, known cause: EACCES, unknown option)`);
 });
 
 test("exit without stderr names the exit code", async (t) => {

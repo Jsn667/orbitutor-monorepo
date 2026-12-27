@@ -14,9 +14,12 @@ import { builtinProviders } from "@earendil-works/pi-ai/providers/all";
 import { lazyApi, lazyStream } from "@earendil-works/pi-ai/api/lazy";
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { type ModelRole } from "#server/config.ts";
+import { CLAUDE_CODE_PROVIDER } from "@orbitutor/core/contracts/claude-code";
+import { CUSTOM_MODEL_GONE } from "@orbitutor/core/provider-error-text";
 import { DEFAULT_THINKING_ORDER } from "@orbitutor/core/settings";
 import { appInfo, type AppInfo } from "#server/app-info.ts";
 import type { SubscriptionDispatchLifecycle as ChatGPTDispatchLifecycle } from "./subscription-request-cycle.ts";
+import { withSavedErrors } from "./saved-provider-errors.ts";
 import { providerExtensions } from "./provider-extensions.ts";
 import { isSubscriptionProvider, subscriptionModel, subscriptionStream } from "./subscription-providers.ts";
 import { hook } from "#server/lib/hook.ts"
@@ -247,7 +250,7 @@ export function piEngineForSpec(spec: ResolvedModelSpec, background: boolean | (
 		// The agent loop forwards state.thinkingLevel as `reasoning` (undefined
 		// = off on pi-ai's scale). Built-ins keep the factory clamp; custom
 		// requests re-resolve thinking against their current metadata below.
-		streamFn: (requestModel, context, options) => {
+		streamFn: withSavedErrors((requestModel, context, options) => {
 			// Read the slot preference for every operation, not just engine creation.
 			// Unset adds NOTHING: native defaults/env and explicit caller options survive.
 			const retention = cacheRetention?.();
@@ -263,7 +266,7 @@ export function piEngineForSpec(spec: ResolvedModelSpec, background: boolean | (
 				// Pi retains the setup of an operation already in flight.
 				const current = piModels();
 				const currentModel = current.getModel(spec.provider, spec.id);
-				if (!currentModel) return lazyStream(requestModel, async () => { throw new Error("The selected custom model is unavailable."); });
+				if (!currentModel) return lazyStream(requestModel, async () => { throw new Error(CUSTOM_MODEL_GONE); });
 				const currentLevel = thinkingPreference
 					? clampThinkingLevel(currentModel, thinkingPreference)
 					: defaultThinkingLevel(currentModel);
@@ -277,7 +280,7 @@ export function piEngineForSpec(spec: ResolvedModelSpec, background: boolean | (
 				? { ...requestModel, compat: { ...requestModel.compat, supportsMessageThreads: false } }
 				: requestModel;
 			return stream(wireModel, context, requestOptions);
-		},
+		}, subscription || spec.provider === CLAUDE_CODE_PROVIDER),
 	};
 }
 

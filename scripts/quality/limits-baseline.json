@@ -33,7 +33,7 @@
 		"packages/server/src/server/settings-body.ts": 528,
 		"packages/ui/src/components/activity-dock.tsx": 541,
 		"packages/ui/src/components/chain-table.tsx": 781,
-		"packages/ui/src/components/chat.tsx": 3066,
+		"packages/ui/src/components/chat.tsx": 3057,
 		"packages/ui/src/components/dictation.tsx": 867,
 		"packages/ui/src/components/graph-canvas.ts": 1348,
 		"packages/ui/src/components/graph-view.tsx": 1651,

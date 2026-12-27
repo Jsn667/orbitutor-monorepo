@@ -29,9 +29,10 @@ export async function GET() {
 			body: JSON.stringify({ ttl_seconds: 300 }),
 		});
 		if (!res.ok) {
-			const detail = await res.text();
+			// The body can have the key, so only the status goes to the page.
+			await res.body?.cancel();
 			return Response.json(
-				{ message: `Deepgram token grant failed (${res.status}): ${detail.slice(0, 200)}` },
+				{ message: `Deepgram token grant failed (${res.status}).` },
 				{ status: 502 },
 			);
 		}

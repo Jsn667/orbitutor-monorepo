@@ -6,6 +6,7 @@ import { ArrowDownIcon, ChevronRightIcon, PlayIcon } from "lucide-react";
 import { Button } from "#ui/components/ui/button.tsx";
 import { finishDictation, isDictationActive, joinDictation, useDictationTarget } from "#ui/components/dictation.tsx";
 import { useEnterSubmits } from "#ui/components/enter-submits.ts";
+import { bannerActionOwnsKey, focusNextBannerAction } from "#ui/components/field-cycle.ts";
 import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
 import { PathInput, pathInputClassName } from "#ui/components/path-input.tsx";
@@ -557,9 +558,8 @@ function QuestionDockForm({
 	   walk stops at the last row). Space acts on the walked row exactly
 	   like a click (multi toggles, single displaces; Other also focuses
 	   its input for typing), Enter submits once an answer exists.
-	   Tab toggles FOCUS between the thinking field and the answer rows
-	   (owner round 3) — nothing else; Shift+Tab is NOT ours (the global
-	   thinking-level cycle owns it). Two guards keep native behavior
+	   Tab walks the answer rows, the thinking field and the error banner's
+	   actions; Shift+Tab is the global thinking-level cycle. Two guards keep native behavior
 	   intact: keys from a TYPING SURFACE keep their meaning (arrows move
 	   the caret, space types), and modifier combos are never ours
 	   (Alt+arrows cycle sessions — they must not ALSO walk the rows).
@@ -623,7 +623,7 @@ function QuestionDockForm({
 			// Alt/Cmd/Ctrl combos are never ours (Alt+arrows cycle sessions
 			// globally — they must not ALSO walk the question rows).
 			const modded = e.altKey || e.metaKey || e.ctrlKey;
-			// Plain Tab toggles focus: rows → thinking. The confidence
+			// Plain Tab walks: rows → thinking → banner actions. The confidence
 			// slider takes NO focus at all (owner, UI round 2026-10-01) —
 			// global ←/→ own its keyboard, so it never joins the chain.
 			// Shift+Tab falls through (the global thinking-level cycle owns
@@ -632,7 +632,7 @@ function QuestionDockForm({
 				e.preventDefault();
 				e.stopPropagation();
 				if (t?.closest?.("[data-kbdrow]")) thinkingRef.current?.focus();
-				else {
+				else if (!focusNextBannerAction(t, thinkingRef.current)) {
 					const idx = kbdIdx ?? 0;
 					setKbdIdx(idx);
 					focusRow(idx);
@@ -641,7 +641,7 @@ function QuestionDockForm({
 			}
 			// Keys from a typing surface keep their meaning (arrows move
 			// the caret, space types).
-			if (typing || modded) return;
+			if (typing || modded || bannerActionOwnsKey(e.key, t)) return;
 			if (e.key === "ArrowDown") {
 				e.preventDefault();
 				const next = Math.min((kbdIdx ?? -1) + 1, rowCount - 1);
