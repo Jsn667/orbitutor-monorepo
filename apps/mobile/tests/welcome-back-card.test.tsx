@@ -135,6 +135,7 @@ beforeEach(() => {
 	show.mockClear();
 	mockPush.mockClear();
 	mockWindow.fontScale = 1;
+	mockWindow.height = 874;
 });
 
 it("shows the last step, its summary, the next step and the links after 3 days", async () => {
@@ -194,6 +195,32 @@ it("has no height limit with standard text", async () => {
 	expect(StyleSheet.flatten(card.props.style).maxHeight).toBeUndefined();
 	const ids = idsInCard();
 	expect(ids.indexOf("welcome-back-current")).toBeLessThan(ids.indexOf("welcome-back-warm-up"));
+});
+
+// 1.353 is the largest standard text size of iOS, 1.786 the smallest
+// accessibility size. 667 is the height of the iPhone SE.
+it.each([
+	[1.353, false],
+	[1.786, true],
+])("at a text scale of %p on a small phone, a height limit is %p", async (scale, limited) => {
+	mockWindow.fontScale = scale;
+	mockWindow.height = 667;
+	await open(lesson(3));
+	const card = await screen.findByTestId("welcome-back");
+	const { maxHeight = Infinity } = StyleSheet.flatten(card.props.style);
+	expect(maxHeight <= 667 / 3).toBe(limited);
+});
+
+it("with large text, shows a start error next to the actions, before the steps (error state)", async () => {
+	mockWindow.fontScale = 3.12;
+	await open(lesson(3), { answer: "offline" });
+	await fireEvent.press(await screen.findByTestId("welcome-back-warm-up"));
+	expect(await screen.findByTestId("welcome-back-error")).toHaveTextContent(/lost the connection/);
+	const ids = idsInCard();
+	const error = ids.indexOf("welcome-back-error");
+	expect(error).toBeGreaterThan(ids.indexOf("welcome-back-scroll"));
+	for (const text of ["days", "current", "next"])
+		expect(ids.indexOf(`welcome-back-${text}`)).toBeGreaterThan(error);
 });
 
 it("does not show after 1 day or in a practice session", async () => {

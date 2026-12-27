@@ -138,6 +138,11 @@ it.each([
 		'403 {"error":{"type":"permission_error","message":"Your region is not supported."}}',
 	],
 	["The provider refused the request.", "Error: OpenAI API error (403): 403 Blocked topic"],
+	["The provider refused the request.", "403 Blocked topic: credit unions, balance of power"],
+	[
+		"The provider's usage limit is reached.",
+		'400 {"error":{"message":"Your credit balance is too low to access the API."}}',
+	],
 	["The provider does not offer this model.", "404 status code (no body)"],
 	["The provider is not available.", 'got status: UNAVAILABLE. {"error":{"code":503}}'],
 	["The provider is not available.", '{"type":"error","error":{"type":"overloaded_error"}}'],

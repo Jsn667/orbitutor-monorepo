@@ -555,6 +555,14 @@ describe("phase, lesson plan and answered cards (slice B)", () => {
 		expect(screen.getByText(PROBE.explanation)).toBeTruthy();
 	});
 
+	it("limits the text size of the Plan chip, so that it keeps its height in the bar", async () => {
+		const id = plannedSession({ withCheck: false });
+		await renderRouter(APP, { initialUrl: `/session/${id}` });
+		const label = within(await screen.findByTestId("open-plan")).getByText("Plan");
+		// The line height of the label is 15 points, and the chip is 24 points high.
+		expect(label.props.maxFontSizeMultiplier * 15).toBeLessThanOrEqual(24);
+	});
+
 	it("error state: a malformed answer record shows a plain line and no raw data", async () => {
 		const id = mac.add("Tides", [{ role: "user", id: "u_1", content: "Tides", timestamp: 1 }]);
 		mac.chats

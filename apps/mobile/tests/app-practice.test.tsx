@@ -391,7 +391,10 @@ describe("slice D: Next problem in the practice pause", () => {
 	it("the header shows PRACTICE, not a phase", async () => {
 		const id = practiceInPause();
 		await renderRouter(APP, { initialUrl: `/session/${id}` });
-		expect(await screen.findByTestId("session-phase")).toHaveTextContent("PRACTICE");
+		const tag = await screen.findByTestId("session-phase");
+		expect(tag).toHaveTextContent("PRACTICE");
+		// With large text, the title (22 points) and the tag (15) stay in the bar (44).
+		expect(tag.props.maxFontSizeMultiplier * (22 + 15)).toBeLessThanOrEqual(44);
 	});
 
 	it("no Next problem after the last problem of a warm-up; the composer stays (slice L5)", async () => {
