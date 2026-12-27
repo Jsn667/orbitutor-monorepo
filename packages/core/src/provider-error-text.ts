@@ -33,7 +33,7 @@ const REFUSED_KEY = /\b(?:incorrect|invalid) (?:x-)?api.?key|api.?key (?:is )?(?
 /** Only for a status that refuses the learner: a body can repeat these words. */
 const REGION_WORDS = /\b(?:country|region|territory)\b/i;
 /** The Claude tool has its own sign-in, and no key in Settings. */
-const CLAUDE_SIGN_IN_WORDS = /run \/login|\boauth token\b/i;
+const needsClaudeSignIn = (text: string) => /run \/login/i.test(text) || (text.includes("API Error: ") && /\boauth token\b/i.test(text));
 const NO_KEY_WORDS = /\bno api key\b|provider is not configured/i;
 const KEY_WORDS = /api.?key|unauthori[sz]ed|authentication/i;
 const LIMIT_WORDS = /quota|\brate.?limit|billing|credit balance|insufficient (?:balance|credit|funds)/i;
@@ -54,7 +54,7 @@ export function savedProviderError(text: string): string {
 }
 
 function causeOf(status: number, text: string): string | undefined {
-	if (CLAUDE_SIGN_IN_WORDS.test(text)) return CLAUDE_SIGN_IN;
+	if (needsClaudeSignIn(text)) return CLAUDE_SIGN_IN;
 	if (status === 402 || status === 429) return LIMIT;
 	if (status === 401 || REFUSED_KEY.test(text)) return KEY;
 	if (!status && NO_KEY_WORDS.test(text)) return NO_KEY;

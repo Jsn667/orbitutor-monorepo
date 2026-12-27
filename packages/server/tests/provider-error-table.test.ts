@@ -7,6 +7,7 @@ import { cleanStoredErrors } from "@orbitutor/core/saved-errors";
 
 const KEY = "The provider refused your API key. Check it in Settings, Providers.";
 const LIMIT = "You reached the usage limit of your provider. Check your account there, or try again later.";
+const CONTENT = "The provider blocked this message because of its content rules.";
 const DOWN = "The provider is not available now. Try again later.";
 const REGION = "The provider does not offer this model in your region.";
 const SIGN_IN = "Claude Code is not signed in. Run /login in Claude Code, and then try again.";
@@ -31,6 +32,11 @@ const PROVIDER = [
 	['400: {"message":"User location is not supported for the API use."}', REGION],
 	['400: {"message":"Invalid schema: region of image"}', refused(400)],
 	['400: {"message":"Write about the country and its network"}', refused(400)],
+	// Only the Claude tool has the sign-in cause: another provider can use the words too.
+	['403: {"message":"Input flagged","metadata":{"flagged_input":"How does an OAuth token work?"}}', CONTENT],
+	['503: {"message":"OAuth token service down"}', DOWN],
+	['401: {"message":"OAuth token has expired"}', KEY],
+	["API Error: 503 Service down", DOWN],
 	["Invalid API key · Please run /login", SIGN_IN],
 	["API Error: 401 OAuth token has expired. Please run /login", SIGN_IN],
 	['Failed to authenticate. API Error: 401 {"error":{"message":"OAuth token has expired"}}', SIGN_IN],
