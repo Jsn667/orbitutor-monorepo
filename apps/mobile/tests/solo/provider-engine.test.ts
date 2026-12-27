@@ -6,6 +6,7 @@ import { keyEngine, providerModels, thinkingLevels } from "lh-solo-engine";
 
 import { PROVIDER_HOSTS } from "@/lib/provider-hosts";
 import { AUTH_PROVIDER_KEYS } from "@/lib/shared";
+import { describeError } from "@/lib/user-error";
 
 const origins = (provider: string) => [
 	...new Set(providerModels(provider).map((m) => new URL(m.baseUrl).origin)),
@@ -146,4 +147,16 @@ it.each(Object.keys(REPLIES))("%s: a refused key has a saved text of ours", asyn
 	);
 	expect(reply.stopReason).toBe("error");
 	expect(reply.errorMessage).toBe("The provider refused the API key.");
+});
+
+// Each SDK writes the status in its own way, so the raw text comes from the SDK.
+it.each(Object.keys(REPLIES))("%s: a 403 for a region does not name the key", async (api) => {
+	const { reply } = await ask(
+		api,
+		() => new Response('{"error":{"message":"Your region is not supported"}}', { status: 403 }),
+	);
+	expect(reply.stopReason).toBe("error");
+	const shown = describeError({ message: reply.errorMessage }, () => {});
+	expect(shown).toMatch(/refused this request.*region/);
+	expect(shown).not.toMatch(/key/i);
 });

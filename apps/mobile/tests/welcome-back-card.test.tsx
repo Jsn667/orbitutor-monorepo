@@ -4,7 +4,7 @@
  */
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import type { ReactElement } from "react";
-import { AppState, Keyboard, type AppStateStatus } from "react-native";
+import { AppState, Keyboard, StyleSheet, type AppStateStatus } from "react-native";
 
 import { WelcomeBackCard } from "@/components/welcome-back-card";
 import { MacFetchContext } from "@/lib/connection-context";
@@ -29,6 +29,12 @@ const mockPush = jest.fn();
 jest.mock("expo-router", () => ({
 	router: { push: (to: unknown) => mockPush(to) },
 	useFocusEffect: () => {},
+}));
+
+const mockWindow = { width: 402, height: 874, scale: 3, fontScale: 1 };
+jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
+	__esModule: true,
+	default: () => mockWindow,
 }));
 
 const DAY = 86_400_000;
@@ -128,6 +134,8 @@ beforeEach(() => {
 	slow = Promise.resolve();
 	show.mockClear();
 	mockPush.mockClear();
+	mockWindow.fontScale = 1;
+	mockWindow.height = 874;
 });
 
 it("shows the last step, its summary, the next step and the links after 3 days", async () => {
@@ -141,6 +149,78 @@ it("shows the last step, its summary, the next step and the links after 3 days",
 	await fireEvent.press(screen.getByTestId("welcome-back-last-link"));
 	expect(show).toHaveBeenLastCalledWith({ kind: "first", messageId: "m3" });
 	expect(posts).toEqual([]);
+});
+
+/** The testIDs in the card, in the order on the screen. */
+function idsInCard(): string[] {
+	const ids: string[] = [];
+	const walk = (node: ReturnType<typeof screen.getByTestId>) => {
+		if (node.props.testID && ids.at(-1) !== node.props.testID) ids.push(node.props.testID);
+		for (const child of node.children) if (typeof child !== "string") walk(child);
+	};
+	walk(screen.getByTestId("welcome-back"));
+	return ids;
+}
+
+it("has a height limit with large text, and each action scrolls into view", async () => {
+	mockWindow.fontScale = 2.14;
+	await open(lesson(3));
+	const card = await screen.findByTestId("welcome-back");
+	expect(StyleSheet.flatten(card.props.style).maxHeight).toBe(262);
+	const ids = idsInCard();
+	// Close stays above the part that scrolls, and the actions are first in it.
+	const scroll = ids.indexOf("welcome-back-scroll");
+	expect(scroll).toBeGreaterThan(ids.indexOf("welcome-back-close"));
+	expect(ids.indexOf("welcome-back-warm-up")).toBeGreaterThan(scroll);
+	for (const action of ["warm-up", "step-link", "last-link"])
+		expect(ids.indexOf(`welcome-back-${action}`)).toBeLessThan(ids.indexOf("welcome-back-current"));
+	expect(screen.getByText("The second idea.")).toBeTruthy();
+	await fireEvent.press(screen.getByTestId("welcome-back-last-link"));
+	expect(show).toHaveBeenLastCalledWith({ kind: "first", messageId: "m3" });
+});
+
+// At the largest text size (3.1), a title of two rows leaves room for only a
+// part of one button.
+it("keeps its title on one row with the largest text, so that the actions show", async () => {
+	mockWindow.fontScale = 3.12;
+	await open(lesson(3));
+	const title = await screen.findByText("Welcome back");
+	const { lineHeight } = StyleSheet.flatten(title.props.style);
+	expect(title.props.maxFontSizeMultiplier * lineHeight).toBeLessThanOrEqual(48);
+});
+
+it("has no height limit with standard text", async () => {
+	await open(lesson(3));
+	const card = await screen.findByTestId("welcome-back");
+	expect(StyleSheet.flatten(card.props.style).maxHeight).toBeUndefined();
+	const ids = idsInCard();
+	expect(ids.indexOf("welcome-back-current")).toBeLessThan(ids.indexOf("welcome-back-warm-up"));
+});
+
+// 1.353 is the largest standard text size of iOS, 1.786 the smallest
+// accessibility size. 667 is the height of the iPhone SE.
+it.each([
+	[1.353, false],
+	[1.786, true],
+])("at a text scale of %p on a small phone, a height limit is %p", async (scale, limited) => {
+	mockWindow.fontScale = scale;
+	mockWindow.height = 667;
+	await open(lesson(3));
+	const card = await screen.findByTestId("welcome-back");
+	const { maxHeight = Infinity } = StyleSheet.flatten(card.props.style);
+	expect(maxHeight <= 667 / 3).toBe(limited);
+});
+
+it("with large text, shows a start error next to the actions, before the steps (error state)", async () => {
+	mockWindow.fontScale = 3.12;
+	await open(lesson(3), { answer: "offline" });
+	await fireEvent.press(await screen.findByTestId("welcome-back-warm-up"));
+	expect(await screen.findByTestId("welcome-back-error")).toHaveTextContent(/lost the connection/);
+	const ids = idsInCard();
+	const error = ids.indexOf("welcome-back-error");
+	expect(error).toBeGreaterThan(ids.indexOf("welcome-back-scroll"));
+	for (const text of ["days", "current", "next"])
+		expect(ids.indexOf(`welcome-back-${text}`)).toBeGreaterThan(error);
 });
 
 it("does not show after 1 day or in a practice session", async () => {
