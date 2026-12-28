@@ -1,6 +1,7 @@
 import type { PluginGraphFileData, PluginLearningData } from "@orbitutor/core/plugins";
 import type { ChatStore, GraphStore } from "@orbitutor/core/ports";
 import { graphSnapshot } from "@orbitutor/core/graph";
+import { asOwn } from "@orbitutor/core/sync/index";
 import { withoutMarks } from "../store/record-sync.ts";
 
 export interface PluginLearningDeps {
@@ -19,8 +20,8 @@ export function createPluginLearningData(deps: PluginLearningDeps): PluginLearni
 	const readers: { [K in keyof PluginGraphFileData]: () => PluginGraphFileData[K] } = {
 		"nodes.jsonl": () => deps.graphStore.readNodes(),
 		"chains.jsonl": () => deps.graphStore.readChains(),
-		"sessions.jsonl": () => deps.graphStore.readCheckpoints(),
-		"coverage.jsonl": () => deps.graphStore.readCoverage(),
+		"sessions.jsonl": () => deps.graphStore.readCheckpoints().map(asOwn),
+		"coverage.jsonl": () => deps.graphStore.readCoverage().map(asOwn),
 		"sources.json": () => deps.graphStore.readSources(),
 		"positions.json": () => deps.graphStore.readPositions(),
 		"render-settings.json": () => deps.readMetadata("render-settings.json"),
