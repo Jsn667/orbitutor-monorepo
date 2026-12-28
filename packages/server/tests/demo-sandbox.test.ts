@@ -363,23 +363,47 @@ describe("a demo in a real Chrome", { skip: chrome ? false : "no Chrome (set CHR
 		await page.close();
 	});
 
-	it("opens no tab after a middle click on a link", async () => {
-		const html = `<a id=c href="${base}/middle/a">x</a> <a id=s href="${base}/middle/b" onauxclick="event.stopPropagation()">x</a> <a id=h href="#h">x</a>`;
-		const middle = async (build: (html: string) => string) => {
+	/** Ways of a demo to keep a link away from our script. */
+	const HOLD: Record<string, string> = {
+		nothing: "",
+		stopPropagation: `for(const t of ["click","auxclick"])addEventListener(t,(e)=>e.stopPropagation(),true)`,
+		cancelBubble: `for(const t of ["click","auxclick"])addEventListener(t,(e)=>{e.cancelBubble=true},true)`,
+		"the prototype": `for(const t of ["click","auxclick"])c.addEventListener(t,(e)=>Event.prototype.stopPropagation.call(e))`,
+		"a replaced addEventListener": `window.addEventListener=EventTarget.prototype.addEventListener=function(){}`,
+		"replaced built-ins": `Event.prototype.preventDefault=Function.prototype.call=Reflect.apply=function(){};for(const n of ["ctrlKey","metaKey","shiftKey","altKey","button"])Object.defineProperty(MouseEvent.prototype,n,{get(){return 0}})`,
+		"a rewritten document": `setTimeout(()=>{var h=c.outerHTML;document.open();for(const t of ["click","auxclick"])addEventListener(t,(e)=>e.stopImmediatePropagation(),true);document.write(h);document.close()},50)`,
+	};
+
+	it("opens no tab after a middle click or a click with a key, whatever the demo does", async () => {
+		const open = async (hold: string, build: (html: string) => string, key?: "Meta" | "Control" | "Shift" | "Alt") => {
 			hits.clear();
+			const html = `<a id=c href="${base}/tab/a">link</a><script>${hold}</script>`;
 			card.html = `<!doctype html><link rel="icon" href="data:,"><iframe sandbox="allow-scripts" srcdoc="${build(html).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"></iframe>`;
 			const page = await browser.newPage();
 			await page.goto(`${base}/card`, { waitUntil: "load" });
+			await new Promise((resolve) => setTimeout(resolve, 150));
 			const before = (await browser.pages()).length;
-			for (const id of ["c", "s", "h"]) await (await page.frames().at(-1)!.waitForSelector(`#${id}`))!.click({ button: "middle" });
-			await new Promise((resolve) => setTimeout(resolve, 600));
+			const link = (await page.frames().at(-1)!.waitForSelector("#c"))!;
+			if (key) await page.keyboard.down(key);
+			await link.click(key ? {} : { button: "middle" });
+			if (key) await page.keyboard.up(key);
+			await new Promise((resolve) => setTimeout(resolve, 400));
 			const pages = await browser.pages();
 			for (const tab of pages.slice(before)) await tab.close();
 			await page.close();
-			return { tabs: pages.length > before, requests: [...hits].filter((name) => name !== "favicon.ico") };
+			return { tabs: pages.length - before, requests: [...hits].filter((name) => name !== "favicon.ico") };
 		};
-		assert.deepEqual(await middle((plain) => plain), { tabs: true, requests: ["middle"] }, "a frame with no script of ours");
-		assert.deepEqual(await middle(demoSandboxPage), { tabs: false, requests: [] });
+		const command = process.platform === "darwin" ? "Meta" : "Control";
+		const leaks: string[] = [];
+		for (const key of [undefined, command] as const) {
+			assert.deepEqual(await open("", (plain) => plain, key), { tabs: 1, requests: ["tab"] }, `a frame with no script of ours, ${key}`);
+			for (const [name, hold] of Object.entries(HOLD)) {
+				const { tabs, requests } = await open(hold, demoSandboxPage, key);
+				if (tabs + requests.length > 0) leaks.push(`${name}, ${key ?? "middle"}`);
+			}
+		}
+		assert.deepEqual(leaks, []);
+		for (const key of ["Shift", "Alt"] as const) assert.deepEqual(await open(HOLD.cancelBubble!, demoSandboxPage, key), { tabs: 0, requests: [] }, key);
 	});
 
 	it("sends the content height to the card", async () => {

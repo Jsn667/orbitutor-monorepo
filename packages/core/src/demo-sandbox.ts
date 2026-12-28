@@ -56,6 +56,12 @@ export function isDemoRequestAllowed(url: string): boolean {
  * the name for its own class. A beacon does
  * nothing: the CSP would block it, and the learner cannot miss it.
  *
+ * `tab` stops the browser's own action for a click with another button or
+ * with a key: on a link, the browser opens a new tab, and no sandbox rule
+ * stops that request. It runs first, because a demo can stop the event later.
+ * `document.open()` removes all listeners, so the observer sets them again,
+ * and `stopImmediatePropagation` calls `tab` too.
+ *
  * `dropped()` tells the bridge below about a removed frame. It runs after the
  * removal and can throw: the demo can change what it uses.
  */
@@ -74,7 +80,15 @@ if(apply(matches,n,FRAMES))return drop(n);
 var list=apply(find,n,FRAMES),count=apply(size,list,NONE);
 for(var i=0;i<count;i++)drop(list[i])
 };
+var event=Event.prototype,prevent=event.preventDefault,stop=event.stopImmediatePropagation,on=w.addEventListener;
+var keys=[],names=["ctrlKey","metaKey","shiftKey","altKey","button"];
+for(var j=0;j<5;j++)keys[j]=getter(MouseEvent,names[j]);
+var tab=function(e){try{for(var i=0;i<5;i++)if(apply(keys[i],e,NONE))return apply(prevent,e,NONE)}catch(x){}};
+define(event,"stopImmediatePropagation",{writable:false,configurable:false,value:function(){tab(this);apply(stop,this,NONE)}});
+var arm=function(){apply(on,w,["click",tab,true]);apply(on,w,["auxclick",tab,true])};
+arm();
 var observer=new MutationObserver(function(records){
+arm();
 for(var i=0;i<records.length;i++){
 var list=apply(added,records[i],NONE),count=apply(size,list,NONE);
 for(var k=0;k<count;k++)clean(list[k])
@@ -101,9 +115,11 @@ define(E,"attachShadow",{writable:false,configurable:false,value:function(init){
  * wait of 100 ms is necessary: the event of the policy can come after the
  * error, and a demo can hide an image that did not load.
  *
- * `link` runs on a click on a link, also with the middle button. It acts last,
- * after the handlers of the demo, and does nothing when the demo has its own
- * action for the link. A demo that stops the event gets no movement.
+ * `link` runs on a normal click on a link. It is for comfort and is not a
+ * guard: the outer page stops the navigation too, but that destroys the demo.
+ * It acts last, after the handlers of the demo, and does nothing when the
+ * demo has its own action for the link. A demo that stops the event gets no
+ * movement. A click that opens a tab is the work of `tab` in the guard.
  */
 const BRIDGE = `var send=function(m){try{parent.postMessage(m,"*")}catch(e){}};
 var at=0,worker=0,told={},looking=false;
@@ -160,12 +176,12 @@ var path=e.composedPath(),i=0,h,top;
 while(i<path.length&&!(/^(a|area)$/i.test(path[i].tagName)&&(h=path[i].getAttribute("href")??path[i].getAttribute("xlink:href"))!==null))i++;
 if(i===path.length||e.defaultPrevented)return;
 if(e.eventPhase===1){
-window.removeEventListener(e.type,link);
-window.addEventListener(e.type,link);
+window.removeEventListener("click",link);
+window.addEventListener("click",link);
 return ["stopPropagation","stopImmediatePropagation"].forEach(function(n){var stop=e[n];e[n]=function(){e.preventDefault();stop.call(e)}})
 }
 e.preventDefault();
-if(e.type!=="click"||h[0]!=="#")return;
+if(h[0]!=="#")return;
 location.hash=h;
 if(h[1])return document.querySelector(":target")?.scrollIntoView();
 top=document.createElement("i");
@@ -174,7 +190,6 @@ top.scrollIntoView({block:"nearest"});
 top.remove()
 };
 window.addEventListener("click",link,true);
-window.addEventListener("auxclick",link,true);
 setTimeout(post,50);
 setTimeout(post,400);`;
 

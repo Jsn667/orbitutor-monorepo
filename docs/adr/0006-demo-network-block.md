@@ -15,7 +15,8 @@ A demo is HTML and JavaScript that a model wrote. It can contain text of the les
    - Only our script does this: it removes WebRTC from the demo and removes each child frame. The script is in the same page as the hostile code. Thus it is a second layer. It calls only built-ins that it captured before the demo runs.
 4. The hidden test of a new demo runs the same page, in the same sandbox. Thus a demo that the block breaks fails its test before the learner sees it. The web app's test browser stays stricter: it has no network at all, thus also no CDN.
 5. The card has two levels. When the block breaks a demo, the error row says that the demo does not work here. When the demo runs and a part is missing, a small line says that some parts are blocked. Each level has a button that asks the teacher for a repair. A blocked style, font, prefetch, beacon or pixel shows nothing. The rules are in the comment of `BRIDGE` in `demo-sandbox.ts`.
-6. A stopped navigation destroys the demo. Thus our script handles each click on a link: it goes to a `#place` or to the top of the demo, and stops all other links. A handler of the demo runs first.
+6. A stopped navigation destroys the demo. Thus our script handles each click on a link: it goes to a `#place` or to the top of the demo, and stops all other links. A handler of the demo runs first. This part is for comfort.
+7. In Chrome, a middle click or a click with a key on a link opens a new tab with a request, also from a sandboxed frame. Our script stops the browser action for each such click before the demo can act. This part is a guard, but it is in the page of the demo. Electron 44 opens nothing from a sandboxed frame (measured).
 
 ## Consequences
 
@@ -29,5 +30,6 @@ A demo is HTML and JavaScript that a model wrote. It can contain text of the les
 - Follow-up, before the web app has real users: serve the outer page from a static route of the web app with this response header. It closes prerender, WebRTC, DNS and preconnect in Chrome 159 (measured in the audit of this change). A `<meta>` tag has no effect. Do not send the header in the desktop app: in Electron 44 it made a page with WebRTC hang. The route is static, so the page must get the demo HTML in another way, for example with `postMessage`. Nobody has measured that part.
 
   `Connection-Allowlist: ("https://cdn.jsdelivr.net/*" "https://unpkg.com/*" "https://cdnjs.cloudflare.com/*")`
+- An action of the learner outside the page stays open: "Open link in new tab" in the context menu of the browser, or a drag of a link to the tab bar. The address of the link can hold data. No page script can stop this (not tested).
 - A demo that the learner downloads has no block when the learner opens the file.
 - Firefox and Safari were not tested.
