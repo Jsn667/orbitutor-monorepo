@@ -371,6 +371,7 @@ describe("a demo in a real Chrome", { skip: chrome ? false : "no Chrome (set CHR
 		"the prototype": `for(const t of ["click","auxclick"])c.addEventListener(t,(e)=>Event.prototype.stopPropagation.call(e))`,
 		"a replaced addEventListener": `window.addEventListener=EventTarget.prototype.addEventListener=function(){}`,
 		"replaced built-ins": `Event.prototype.preventDefault=Function.prototype.call=Reflect.apply=function(){};for(const n of ["ctrlKey","metaKey","shiftKey","altKey","button"])Object.defineProperty(MouseEvent.prototype,n,{get(){return 0}})`,
+		"a rewritten document with no listeners": `setTimeout(()=>{var h=c.outerHTML;document.open();document.write(h);document.close()},50)`,
 		"a rewritten document": `setTimeout(()=>{var h=c.outerHTML;document.open();for(const t of ["click","auxclick"])addEventListener(t,(e)=>e.stopImmediatePropagation(),true);document.write(h);document.close()},50)`,
 	};
 
