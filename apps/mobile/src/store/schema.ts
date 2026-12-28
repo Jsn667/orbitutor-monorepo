@@ -4,10 +4,18 @@
  * version up, in one transaction. Never change an entry that shipped; add a
  * new one.
  */
+import { VERSION_2, cleanOldRows, eraseOldPages } from "./schema-v2";
 import type { SqlDatabase } from "./sql";
 
-const MIGRATIONS: readonly string[] = [
-	`
+interface Migration {
+	sql: string;
+	/** Changes rows, in the same transaction. */
+	rows?: (db: SqlDatabase) => void;
+}
+
+const MIGRATIONS: readonly Migration[] = [
+	{
+		sql: `
 	CREATE TABLE chats (
 		id TEXT PRIMARY KEY,
 		title TEXT NOT NULL,
@@ -89,6 +97,8 @@ const MIGRATIONS: readonly string[] = [
 		PRIMARY KEY (entity, entity_id)
 	);
 	`,
+	},
+	{ sql: VERSION_2, rows: cleanOldRows },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
@@ -103,14 +113,19 @@ export class NewerSchemaError extends Error {
 
 export function migrate(db: SqlDatabase): void {
 	db.exec("PRAGMA journal_mode = WAL");
+	// A deleted text leaves the file, and not only the table.
+	db.exec("PRAGMA secure_delete = ON");
 	db.exec("PRAGMA foreign_keys = ON");
 	const row = db.first<{ user_version: number }>("PRAGMA user_version");
 	const current = Number(row?.user_version ?? 0);
 	if (current > SCHEMA_VERSION) throw new NewerSchemaError(current);
 	for (let version = current; version < SCHEMA_VERSION; version++) {
 		db.transaction(() => {
-			db.exec(MIGRATIONS[version]!);
+			const { sql, rows } = MIGRATIONS[version]!;
+			db.exec(sql);
+			rows?.(db);
 			db.exec(`PRAGMA user_version = ${version + 1}`);
 		});
 	}
+	eraseOldPages(db);
 }

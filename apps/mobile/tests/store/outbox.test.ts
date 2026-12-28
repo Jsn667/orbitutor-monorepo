@@ -5,6 +5,7 @@
 import type { LhMessage } from "@/lib/shared";
 
 import { makeTestStore } from "../helpers/local-store";
+import { body, FAMILY, MAC, users, version } from "../helpers/sync-records";
 
 const msg = (id: string) => ({ id, role: "user", content: id, timestamp: 1 }) as LhMessage;
 
@@ -45,15 +46,22 @@ describe("outbox", () => {
 		expect(store.outbox.pending()[0]!.attempts).toBe(2);
 	});
 
-	it("records a delete as a tombstone and a delete row", () => {
+	it("records a delete as a delete record and a delete row", () => {
 		const { id } = store.chats.createChat("A");
 		store.chats.deleteChat(id);
 		expect(store.outbox.pending()).toEqual([
 			expect.objectContaining({ entity: "chat", entityId: id, op: "delete" }),
 		]);
-		expect(store.db.all("SELECT entity, entity_id FROM tombstones")).toEqual([
-			{ entity: "chat", entity_id: id },
-		]);
+		expect(store.db.all("SELECT family_id FROM delete_records")).toEqual([{ family_id: id }]);
+	});
+
+	it("keeps the row when the learner changes a synced lesson during a send", () => {
+		store.sync.families.receive(FAMILY, body([version(users("a"))]), MAC);
+		store.chats.renameChat(FAMILY, "One");
+		const [sent] = store.outbox.pending();
+		store.chats.renameChat(FAMILY, "Two");
+		expect(store.outbox.confirm("chat", FAMILY, sent!.revision)).toBe(false);
+		expect(store.outbox.has("chat", FAMILY)).toBe(true);
 	});
 
 	it("adds no row for a mirror write", () => {

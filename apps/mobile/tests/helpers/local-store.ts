@@ -16,7 +16,10 @@ export function testClock(start = "2026-11-23T10:00:00.000Z"): () => string {
 	};
 }
 
-export function makeTestStore(file?: string): LocalStore & {
+export function makeTestStore(
+	file?: string,
+	options: { familyBytes?: number } = {},
+): LocalStore & {
 	files: ReturnType<typeof memoryImageFiles>;
 	close(): void;
 } {
@@ -24,6 +27,7 @@ export function makeTestStore(file?: string): LocalStore & {
 	const files = memoryImageFiles();
 	let n = 0;
 	const store = createLocalStore({
+		...options,
 		db,
 		files,
 		now: testClock(),
