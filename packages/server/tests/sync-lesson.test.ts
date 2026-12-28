@@ -197,6 +197,7 @@ describe("the merge (section 2)", () => {
 			assert.equal(idsOf(wireVersion(mine.versions[0]!, "computer")), "a b c");
 		});
 		it("stays also after a failed reply that the longer version does not have", () => assert.deepEqual(place(merged(family(version([user("a"), failed("f"), summary("s")])), [lesson("a b")])), ["a s b"]));
+		it("stays after its own failed reply when that reply is still in the lesson", () => assert.deepEqual(place(merged(family(version([user("a"), failed("f"), summary("s")])), [])), ["a f s"]));
 		it("goes only to the versions that have all messages before it", () => {
 			const mine = family(version([user("a"), summary("s1"), user("b"), summary("s2")]));
 			assert.deepEqual(place(merged(mine, [lesson("a c")])).sort(), ["a s1 b s2", "a s1 c"]);
@@ -218,6 +219,10 @@ describe("conflicts and record ids (section 3)", () => {
 	it("the first version has the family id, and each copy has the hash of its first new message", () => {
 		const records = recordsOf(family(lesson("s a"), lesson("s b x"), lesson("s b y")));
 		assert.deepEqual(records.map(({ recordId, conflictOf }) => [recordId, conflictOf]), [[L, undefined], [copyId(L, "b"), L], [copyId(L, "y"), L]]);
+	});
+	it("a failed reply at the end does not give the id of a copy", () => {
+		const records = recordsOf(family(lesson("a b c"), version([user("b"), failed("f")])));
+		assert.notEqual(records[1]!.recordId, copyId(L, "f"));
 	});
 	it("a strange version with no new message also gets its own id", () => {
 		const records = recordsOf(family(lesson("a b c"), lesson("b a"), lesson("c a")));
@@ -249,6 +254,16 @@ describe("deletes and the Trash (section 4)", () => {
 		assert.deepEqual(merge(next, [], [record("d", "a")]).movedToTrash, []);
 		assert.deepEqual(startTrashDays(next!).trash.map((e) => e.daysLeft), [30]);
 	});
+	it("a delete by the learner does not start the days of a lesson that waits for the notice", () => {
+		const waiting = merged(family(lesson("s a"), lesson("s b"), lesson("s c")), [], [record("d", "s a")]);
+		const next = remove(waiting, 0, "d2");
+		assert.deepEqual(next.trash.map((e) => [idsOf(e.version), e.daysLeft]).sort(), [["s a", null], ["s b", 30]]);
+		assert.deepEqual(next.versions.map(idsOf), ["s c"]);
+		// A later merge keeps the days of each one, and names only the new one.
+		const later = merge(next, [], [record("d3", "s c")]);
+		assert.deepEqual(later.family!.trash.map((e) => [idsOf(e.version), e.daysLeft]).sort(), [["s a", null], ["s b", 30], ["s c", null]]);
+		assert.deepEqual(later.movedToTrash.map(idsOf), ["s c"]);
+	});
 	it("a lesson with one more message stays, and it comes back on the first device", () => {
 		assert.deepEqual(lists(merged(family(lesson("a b")), [], [record("d", "a")])), ["a b"]);
 		const back = merged(remove(family(lesson("a"))), [lesson("a b")], [record("d", "a")]);
@@ -259,7 +274,7 @@ describe("deletes and the Trash (section 4)", () => {
 		const next = merged(family(lesson("a b")), [lesson("a c")], [record("d", "a c")]);
 		assert.deepEqual([lists(next), next.trash.length], [["a b"], 0]);
 	});
-	it("refuses the records of a family that it does not know", () => assert.equal(merge(null, [], [record("d", "a")]).family, null));
+	it("refuses the records of a family that it does not know", () => assert.deepEqual(merge(null, [], [record("d", "a")]), { family: null, knownIds: [], movedToTrash: [] }));
 
 	it("in a known record only `cancelled` changes, and only to true", () => {
 		const mine = [newDelete("d", L, users("a"), "delete-nodes")];
@@ -273,6 +288,7 @@ describe("deletes and the Trash (section 4)", () => {
 	it("a record is held when it covers a version that this device has or had", () => {
 		const received = [{ ...record("d", "a b"), held: false }];
 		assert.deepEqual(markHeld(received, [lesson("a")]).map((r) => r.held), [true]);
+		assert.deepEqual(markHeld(received, [lesson("a b c"), lesson("b")]).map((r) => r.held), [true]);
 		assert.deepEqual(markHeld(received, [lesson("a b c")]).map((r) => r.held), [false]);
 		assert.deepEqual(markHeld([{ ...received[0]!, held: true }], []).map((r) => r.held), [true]);
 		assert.equal(merged(family(lesson("a")), [], [record("d", "a")]).deletes[0]!.held, true);
