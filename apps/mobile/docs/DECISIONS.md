@@ -397,8 +397,8 @@ Status values: `proposed`, `accepted`, `done`, `reverted`, `replaced by D-NNN`.
   - Never log a key or a provider error body that can hold one (the phone saves only the fixed texts of `packages/core/src/provider-error-text.ts`).
   - The desktop keeps the keys as plain text in `auth.json` (mode 600), as upstream does. Moving them to the macOS Keychain is a separate change (not planned yet).
 - Correction (2026-12-27): the keys were not only in the Keychain. `expo/fetch` uses the shared URL cache of iOS. This cache saves a request with its `Authorization` header in `Library/Caches/com.orbitutor.app/Cache.db`, in clear text. A test on macOS over HTTPS showed it for a POST and a GET with the status 200, unless the reply had `Cache-Control: no-store`. The file stays on the phone, in the folder of the app. The native module `modules/app-guards` now corrects this at each app start, before the first request:
-  - It deletes the old cache files.
   - It sets the shared cache to a size of zero.
+  - It deletes the old cache files, and checks that they are gone. If a file stays, the next start tries again.
   - It gives `expo/fetch` a session with no cache and no cookie storage.
 - Validation: `tests/provider-network.test.ts` (no address of another provider), `npm run test:native-guards` (a key is in the cache file without the guard, and not with it). A test for sync comes with slice D.
 - Scope (2026-12-21): the monorepo's ADR 0001 (`docs/adr/0001-who-can-read-learner-keys.md`) keeps this rule for the phone and the desktop. The web app has a different rule there: it stores keys encrypted on the server and tells users so.
@@ -450,11 +450,15 @@ Status values: `proposed`, `accepted`, `done`, `reverted`, `replaced by D-NNN`.
 - Decision and why: (c). The assistant must see what the learner will see. A demo that needs a blocked file fails its test, so the assistant repairs it. No looser page exists in the app.
 - How: `src/lib/hidden-pages.ts` and `src/components/hidden-page.tsx` show one page at a time, with `incognito`, the lock script and the CSP of the lesson. A figure has no script and no network: a page of our own draws the SVG as a picture and gives a PNG. A page that does not answer in time, or whose process stops, fails the test, and the assistant can try again.
 - Correction (2026-12-27): the CSP alone does not keep a demo from other hosts. In the Simulator, a script `click()` on a `target="_blank"` link opened a TCP connection and sent the host name in the TLS start, with no tap. So a demo could send data in a host name.
-- The native limit: `modules/app-guards` gives the data store of each WebView a proxy that does not exist, with no way around it. Only the three CDN hosts go around the proxy. WebKit then cannot connect to another host, for each kind of navigation. One change covers the hidden page and the lesson. The click guard in the lock script is the second layer.
+- The native limit: `modules/app-guards` gives the data store of each WebView a proxy that does not exist, with no way around it. Only the three CDN hosts go around the proxy. WebKit then makes no TCP connection to another host. One change covers the hidden page and the lesson. The click guard in the lock script is the second layer.
+- WebRTC (2026-12-28): the proxy has no effect on UDP, and a lock in the document of the demo does not cover a frame that the demo makes. In the Simulator, such a frame sent packets with no tap. Two layers now stop it, on each version of iOS. A test shows that each layer is sufficient alone:
+  - `src/lib/demo-frame-lock.ts` removes WebRTC and WebTransport in each frame, before the first script of the frame.
+  - A demo page loads only one frame, the frame of the demo. Each other page loads none.
 - Known limits of the native limit:
   - It needs iOS 17. On iOS 16.4 to 16.7 the phone does not test a demo, and the demo assistant fails with "Demos need iOS 17 or later on this iPhone."
   - WebKit does not use a proxy for the phone's own addresses (for example `127.0.0.1`). A demo can still open a connection to the phone itself.
-  - We did not check if WebKit still looks up a host name (DNS) before it uses the proxy.
+  - Name lookups (DNS): on macOS, a counter saw no lookup from a limited page, for a link, a request and an early connection. WebKit ignored `dns-prefetch` also with no limit. We did not measure this on an iPhone.
+- Other ways that we tried in WebKit on macOS, with no connection: a worker, a `blob:` frame, a `javascript:` address, an `about:blank` frame and a video list.
 - The size of a message from the page has a limit in the app: 200,000 characters for a demo and 11,000,000 for a figure. The result of a probe is a string of at most 2,000 characters. The word PASSED in a test result is a quality check. It is not a security check.
 - The limits of an assistant (`WORK_LIMITS` in `src/solo/assistant-work.ts`). The desktop has none:
   - `quietMs`, 5 minutes: a run with no part of a reply and no step stops. `expo/fetch` has no time limit of its own.
@@ -464,5 +468,5 @@ Status values: `proposed`, `accepted`, `done`, `reverted`, `replaced by D-NNN`.
 - The learner can end a running assistant on its card. The rules are those of the desktop (`POST /api/activity/abort`): the lesson shows "aborted by the learner", and the teacher gets this fact in the running turn or in a new one.
 - No turn starts by itself after Stop, or after a reply that ended with the app. The results wait for the next message of the learner.
 - Impact: a demo test runs its CDN requests (D-018: three fixed hosts) with no tap from the learner.
-- Validation: `tests/hidden-page.test.tsx`, `tests/solo/assistants.test.ts`, `tests/solo/assistant-limits.test.ts`, `tests/solo/app-solo.test.tsx`, `npm run test:native-guards` (a real WebView on macOS with a counter).
+- Validation: `tests/hidden-page.test.tsx`, `tests/solo/assistants.test.ts`, `tests/solo/assistant-limits.test.ts`, `tests/solo/app-solo.test.tsx`, `npm run test:native-guards` (a real WebView on macOS with counters for TCP, UDP and name lookups, and a control for each way that WebKit itself does not stop).
 - Links: D-018, D-025, `docs/reviews/2026-11-23-artifact-sandbox.md`.

@@ -83,7 +83,7 @@ The research assistant reads web pages. This is the only path to an address that
 `modules/app-guards` works at each app start, before the first request. It opens no connection.
 
 - The URL cache: iOS saved requests of `expo/fetch` with their `Authorization` header in `Cache.db`. The module deletes the old files, sets the shared cache to zero, and gives `expo/fetch` a session with no cache and no cookies.
-- The WebViews: each data store gets a proxy that does not exist (`127.0.0.1:9`) and no way around it, except for the three CDN hosts of D-018. It needs iOS 17. The gaps are in D-031.
+- The WebViews: each data store gets a proxy that does not exist (`127.0.0.1:9`) and no way around it, except for the three CDN hosts of D-018. It needs iOS 17, and it limits only TCP. WebRTC uses UDP, so each frame of a demo gets a lock, and a demo page loads one frame only (all versions of iOS). The gaps are in D-031.
 - Guards: `npm run test:native-guards`, `tests/transport-security.test.ts`.
 
 ## Other policies

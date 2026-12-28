@@ -83,7 +83,7 @@ it("researches with the search engine and the page reader", async () => {
 	]);
 });
 
-it("reads a page with no text one time, and asks no other service for it", async () => {
+it("reads a page with no text one time, and asks no other service (r.jina.ai) for it, also with a Google key", async () => {
 	const sent = jest.fn(async () => new Response("Markdown Content: " + "x".repeat(900)));
 	for (const google of [false, true]) {
 		// The Google package is the only code of the engine with a global fetch.

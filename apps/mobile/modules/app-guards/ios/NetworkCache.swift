@@ -8,11 +8,6 @@ enum NetworkCache {
   /** The files of the system's URL cache. */
   private static let files = ["Cache.db", "Cache.db-shm", "Cache.db-wal", "fsCachedData"]
 
-  /** Deletes the cache that an older version of the app wrote. */
-  static func remove(in folder: URL) {
-    for name in files { try? FileManager.default.removeItem(at: folder.appendingPathComponent(name)) }
-  }
-
   /** The session of `expo/fetch`: no cache and no cookies. */
   static func configuration() -> URLSessionConfiguration {
     let configuration = URLSessionConfiguration.ephemeral
@@ -24,11 +19,22 @@ enum NetworkCache {
     return configuration
   }
 
+  /**
+   * Turns the shared cache off, and then deletes the cache that an older version
+   * of the app wrote. False when a file of it stays: the next start tries again.
+   */
+  static func turnOff(in folder: URL) -> Bool {
+    URLCache.shared = URLCache(memoryCapacity: 0, diskCapacity: 0)
+    let paths = files.map { folder.appendingPathComponent($0) }
+    for path in paths { try? FileManager.default.removeItem(at: path) }
+    return paths.allSatisfy { !FileManager.default.fileExists(atPath: $0.path) }
+  }
+
   /** Before the first request of the app: no other session can use a cache on the disk. */
   static func turnOff() {
-    if let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first,
+    guard let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first,
       let app = Bundle.main.bundleIdentifier
-    { remove(in: caches.appendingPathComponent(app)) }
-    URLCache.shared = URLCache(memoryCapacity: 0, diskCapacity: 0)
+    else { return }
+    if !turnOff(in: caches.appendingPathComponent(app)) { NSLog("AppGuards: an old network cache stays") }
   }
 }
