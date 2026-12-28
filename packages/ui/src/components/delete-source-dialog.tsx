@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactElement, type ReactNode } from "react";
+import { useState, type ReactElement, type ReactNode } from "react";
 import { useCapabilities } from "./capabilities";
 import { keptInTrash } from "./delete-session-dialog";
 import { HostDialog } from "./host-dialog";
@@ -38,13 +38,16 @@ export function DeleteSourceBody({ sources, folders, deleteSessions, onDeleteSes
 	return renderFrame ? renderFrame(frame) : frame;
 }
 
-export function DeleteSourceDialog({ open, sources, folders, onDelete, onClose }: {
-	open: boolean; sources: SourceEntry[]; folders: SourceFolder[]; onDelete: (deleteSessions: boolean) => Promise<void>; onClose: () => void;
-}) {
-	const [deleteSessions, setDeleteSessions] = useState(false), [busy, setBusy] = useState(false), [failure, setFailure] = useState("");
-	useEffect(() => { if (!open) { setDeleteSessions(false); setBusy(false); setFailure(""); } }, [open]);
+interface DeleteSourceDialogProps {
+	sources: SourceEntry[]; folders: SourceFolder[]; onDelete: (deleteSessions: boolean) => Promise<void>; onClose: () => void;
+}
+/** The content is mounted only while the dialog is open, so each one starts with a clean state. */
+export function DeleteSourceDialog({ open, ...props }: DeleteSourceDialogProps & { open: boolean }) {
+	return open && <OpenDialog {...props} />;
+}
 
-	if (!open) return null;
+function OpenDialog({ sources, folders, onDelete, onClose }: DeleteSourceDialogProps) {
+	const [deleteSessions, setDeleteSessions] = useState(false), [busy, setBusy] = useState(false), [failure, setFailure] = useState("");
 	const run = async () => {
 		if (busy) return;
 		setBusy(true); setFailure("");

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactElement, type ReactNode } from "react";
+import { useState, type ReactElement, type ReactNode } from "react";
 import { useCapabilities } from "#ui/components/capabilities.tsx";
 import { HostDialog } from "#ui/components/host-dialog.tsx";
 import type { ChatDeleteMode, ChatListItem, FolderDeletionScope } from "@orbitutor/core";
@@ -96,7 +96,7 @@ export function DeleteSessionDialog({
 	/** Success path — the sidebar owns navigation + list patching. */
 	onDeleted: (id: string, mode: ChatDeleteMode, graphRevision: number) => void;
 }) {
-	return <DeleteDialog chat={chat} path="chats" onClose={onClose} onDone={(body, mode) => onDeleted(chat!.id, mode, body.graphRevision ?? 0)} />;
+	return chat && <DeleteDialog key={chat.id} chat={chat} path="chats" onClose={onClose} onDone={(body, mode) => onDeleted(chat.id, mode, body.graphRevision ?? 0)} />;
 }
 
 /** The sidebar's folder Delete, on the session dialog's surface: the same
@@ -112,15 +112,15 @@ export function DeleteFolderDialog({
 	onClose: () => void;
 	onDeleted: (result: { deletedChatIds: string[]; graphRevision: number }) => void;
 }) {
-	return <DeleteDialog chat={folder && { id: folder.id, title: folder.name }} path="graph/sources/folders" copy={folder?.copy} scope={folder?.scope} onClose={onClose} onStale={onStale}
+	return folder && <DeleteDialog key={folder.id} chat={{ id: folder.id, title: folder.name }} path="graph/sources/folders" copy={folder.copy} scope={folder.scope} onClose={onClose} onStale={onStale}
 		onDone={(body) => onDeleted({ deletedChatIds: body.deletedChatIds ?? [], graphRevision: body.graphRevision ?? 0 })} />;
 }
 
 interface DeleteAnswer { error?: string; code?: string; graphRevision?: number; deletedChatIds?: string[] }
 
-/** The state and the request of both dialogs. */
+/** The state and the request of both dialogs. It is mounted only while the dialog is open, so each one starts with a clean state. */
 function DeleteDialog({ chat, path, copy, scope, onClose, onDone, onStale }: {
-	chat: Pick<ChatListItem, "id" | "title"> | null;
+	chat: Pick<ChatListItem, "id" | "title">;
 	/** The route, before the id. */
 	path: string;
 	copy?: DeleteDialogCopy;
@@ -136,20 +136,14 @@ function DeleteDialog({ chat, path, copy, scope, onClose, onDone, onStale }: {
 	// checkbox's current state (a toggle between failure and retry is a
 	// change of intent, honored as such — the checkbox is disabled while
 	// busy, so no mid-flight switches).
-	const [failure, setFailure] = useState<{ code: string; error: string } | null>(null);
-	const closed = !chat;
-
-	// Fresh state per session: closing resets, opening a new chat starts clean.
-	useEffect(() => {
-		if (closed) {
-			setTraces(false);
-			setBusy(false);
-			setFailure(null);
-		}
-	}, [closed]);
+	const [failure, setFailure] = useState<{ error: string } | null>(null);
+	const fail = (error: string) => {
+		setFailure({ error });
+		setBusy(false);
+	};
 
 	const run = async () => {
-		if (!chat || busy) return;
+		if (busy) return;
 		const mode: ChatDeleteMode = traces ? "delete-nodes" : "preserve-graph";
 		setBusy(true);
 		setFailure(null);
@@ -166,18 +160,14 @@ function DeleteDialog({ chat, path, copy, scope, onClose, onDone, onStale }: {
 			if (!res.ok) {
 				// 409 (turn/jobs running) and 503 (extraction winding down) are
 				// both retryable — keep the dialog open, show the server's line.
-				setFailure({ code: body.code ?? "error", error: body.error ?? `Delete failed (${res.status})` });
-				setBusy(false);
+				fail(body.error ?? `Delete failed (${res.status})`);
 				return;
 			}
 			onDone(body, mode);
 		} catch {
-			setFailure({ code: "network", error: "Delete failed — network error. Try again." });
-			setBusy(false);
+			fail("Delete failed — network error. Try again.");
 		}
 	};
-
-	if (!chat) return null;
 
 	return <DeleteSessionBody
 				chat={chat}
@@ -212,7 +202,7 @@ export function DeleteSessionBody({
 	/** The graph-traces checkbox — unchecked by default (preserve-graph). */
 	traces: boolean;
 	busy: boolean;
-	failure: { code: string; error: string } | null;
+	failure: { code?: string; error: string } | null;
 	onTraces: (next: boolean) => void;
 	onClose: () => void;
 	onRun: () => void;

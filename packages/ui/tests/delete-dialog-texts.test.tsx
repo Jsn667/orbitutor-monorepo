@@ -45,8 +45,11 @@ describe("the requests of the delete dialogs", () => {
 	let root: Root | undefined;
 	let restore: () => void = nothing;
 	const originalFetch = globalThis.fetch;
+	/** The dialog gives the focus back in a timer, and it needs the document. */
+	const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
 	afterEach(async () => {
 		await act(async () => root?.unmount());
+		await settled();
 		restore();
 		globalThis.fetch = originalFetch;
 	});
@@ -93,6 +96,7 @@ describe("the requests of the delete dialogs", () => {
 		await f.press("delete-confirm");
 		assert.deepEqual(stale, ["Gone"]);
 		await act(async () => root!.unmount());
+		await settled();
 		restore();
 		const s = await open(<DeleteSessionDialog chat={{ id: "c", title: "Tides" }} onClose={nothing} onDeleted={() => assert.fail()} />, gone);
 		await s.press("delete-confirm");
