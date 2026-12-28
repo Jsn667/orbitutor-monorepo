@@ -137,7 +137,7 @@ A conflict occurs when two devices added different messages after the same point
 6. The fixed id of the probe handoff uses the family id (`steer_probe_<family>`). Without this rule, the apps add a false error reply to a copy.
 7. A version can get a different record id later, for example when the learner deletes the first version. Its name and folder are a part of it. Its finished jobs and plugin data go with it, and an open page follows it.
 
-**Safe writes on the desktop.** Each family has one more file, `<dataDir>/sync/families/<family>.json`. It holds the delete records and the Trash. If this file is broken, the app starts normally, the lessons work, and this family does not sync (state `unreadable`). When a write changes more than one lesson file, it first puts all versions into this file. Then it writes the lesson files, and then it clears the versions. When the desktop starts, it does the merge again for each family with versions in this file. Thus a crash between two files loses nothing.
+**Safe writes on the desktop.** Each family has one more file, `<dataDir>/sync/families/<family>.jsonl`. It holds the delete records and the Trash (its form is in the decisions of S2). If this file is broken, the app starts normally, the lessons work, and this family does not sync (state `unreadable`). When a write changes more than one lesson file, it first puts all versions into this file. Then it writes the lesson files, and then it clears the versions. When the desktop starts, it does the merge again for each family with versions in this file. Thus a crash between two files loses nothing.
 
 **Safe ids.** macOS and Windows normally see `CHAT_ABC.json` and `chat_abc.json` as one file. Thus an id from the other device needs these checks:
 
@@ -572,6 +572,31 @@ Acceptance:
 - **Trash.** Erase ideas only with `eraseAfterTrash` and the result of `passTrashDay` or `emptyTrash`. "OK" and "Restore all" use the exact list of the notice (`trashKey`).
 - **Extraction.** Set `keepRedundantChains: true` from the first sync of the data folder. Save this fact in the data folder. Do not calculate `graphView` for each request without a cache.
 - **Practice.** Lesson names, step titles and summaries go outside the `<lesson-excerpt>` quote in `newPracticeContextMessage` today. Quote and limit them, because another device can write them.
+
+Decisions of S2 (2026-12-28):
+
+1. **The family file** has one JSON value on each line. The first line is the head: the delete records, a short list of the Trash and the days. Each other line is one large part. The start of the app reads only the heads. Thus a Trash of 200 MB does not stop the start. A lesson that was never deleted and never synced has no such file.
+2. **A write of more than one file** first puts the new versions in the family file (`pending`). A write of only one lesson file does not, because its rename is complete or did not occur. Each read before the repair already sees the new state. The desktop does the repair at the start, before a lesson opens (`startTrash` in `apps/desktop/instrumentation.ts`).
+3. **The number and the mark of a lesson** are in the field `sync` of its file. An older app keeps this field but does not update it. Thus the number counts only while its name is the title. The mark counts only while the lesson has the same number of messages and the same last one. A name with no number has the number 0.
+4. **The folders** have their numbers in the field `sync` of `source-organization.json`. The store compares this field with the visible part, so a change by an older app gets a new number. When the learner moves a lesson, its version becomes a version of the learner (`moveVersion`).
+5. **The first sync** changes `graph/format.json` to version 2. From then on, each graph line has its hash, and a merge erases no redundant argument. The web database keeps version 1. While a deleted lesson hides ideas, a merge also erases no argument, because "Restore" can need it.
+6. **The view of the graph** (`shownGraphStore`) is for each reader: the screens, the teacher tools, the auditor, practice, plugins and the phone. The code that writes the files uses all lines. The view stays in memory until a file changes. It also removes the ids of the devices.
+7. **The jobs** of a version in the Trash wait with the id `trash_<hash>`. They come back with "Restore". The settings and the unknown fields of a lesson stay with their version.
+8. **Erase after the Trash:** the head keeps the message ids of the erased versions (`erasing`) until the graph files are written. A stop continues at the next start, or on the next day of use.
+9. **The removal list** is `sync/removed.json`. It also gets the ideas that go away when the learner deletes the source of a lesson that stays, or a note. This delete applies to all versions of the lesson, because they share one id. "Restore" does not bring these ideas back.
+10. **A delete refuses** when the app cannot read a file of the lesson, or when a newer app saved it. It changes nothing, and it gives a clear message. A selection of lessons is checked completely before the first change.
+11. **The limit of 200 MB** applies to each received version (`receiveFamily`). A version that only continues a known one costs its new messages. The numbers of the received data are in `sync/received.json`. They only grow: an empty Trash does not give a device more place.
+12. **The web app** has a store with no Trash (`noSyncStore`). Its deletes and its database do not change. The one change for it is the text of a practice session, where all names are now in quotes.
+13. A note has no saved hash. The notes are few, and their hash is fast to calculate.
+14. The probe handoff has the family id, also in a copy.
+15. A half-made practice session (its first write failed) is deleted at once and does not go to the Trash.
+
+**An older app on the same data folder** loses no lesson. It ignores the folder `sync/`: deleted lessons do not show, and it cannot restore them. Hidden ideas show again. Its delete is final. After the first sync it refuses the graph with a message ("The app is older than its data"), and it can fail to open a lesson, because the coverage is a part of the graph.
+
+**Not a part of S2:**
+
+- The Trash has no screen before S7. Until then, the learner cannot restore a lesson or empty the Trash, and the text of the delete dialog still says that the delete is permanent.
+- A plugin can save data with the id of a lesson in its own files. The app does not know these files. When the first version of a lesson is deleted, this data stays with the old id.
 
 **S3. Phone stores.** Files: `apps/mobile/src/store/` (schema version 2), `mirror.ts` and `apps/mobile/src/solo/local-fetch.ts` (show synced lessons). Version 2 adds the origin `synced`, delete records, the Trash, folders, the review ledger, change numbers and outbox entities.
 Acceptance:
