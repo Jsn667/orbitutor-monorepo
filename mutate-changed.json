@@ -1,0 +1,29 @@
+{
+  "commandTests": [
+    {
+      "dir": "apps/desktop",
+      "tests": "tests/**/*.test.{ts,tsx}",
+      "command": "NODE_ENV=test npx tsx --test --test-reporter=dot {imports} {files}"
+    },
+    {
+      "dir": "apps/web",
+      "tests": "tests/**/*.test.{ts,tsx}",
+      "command": "NODE_ENV=test npx tsx --test --test-reporter=dot {imports} {files}"
+    },
+    {
+      "dir": "packages/server",
+      "tests": "tests/**/*.test.{ts,tsx}",
+      "command": "NODE_ENV=test npx tsx --test --test-reporter=dot {imports} {files}"
+    },
+    {
+      "dir": "packages/ui",
+      "tests": "tests/**/*.test.{ts,tsx}",
+      "command": "NODE_ENV=test npx tsx --test --test-reporter=dot {imports} {files}"
+    },
+    {
+      "dir": "apps/website",
+      "tests": "tests/**/*.test.{ts,tsx}",
+      "command": "NODE_ENV=test npx tsx --test --test-reporter=dot {imports} {files}"
+    }
+  ]
+}

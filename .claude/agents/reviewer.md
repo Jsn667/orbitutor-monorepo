@@ -51,7 +51,7 @@ The caller gives you the PR number or the branch and, if there is one, the workt
 
 11. **Boundaries.** Apps never import each other; `packages/core` stays pure (no `node:`, React or DOM); `@orbitutor/ui` imports `@orbitutor/server` for types only; the desktop has no web code. A change to `packages/core` lists checks for the desktop, the web app and the phone.
 12. **Limits.** A new entry or a higher number in `scripts/quality/limits-baseline.json` or `scripts/quality/bundle-budget.json` needs a reason in the PR. Otherwise it is a should-fix finding.
-13. **Mutation.** A change to pure logic in `packages/core` shows the `npm run quality:mutate` result, with each surviving mutant killed or explained.
+13. **Mutation.** A change to pure logic in `packages/core` shows the `npm run quality:mutate` result, with each surviving mutant killed or explained, and each NOT TESTED line named.
 14. **Phone and desktop parity.** A change to a behavior that both apps have (settings names, sections and order, lesson flow) either changes both or says why not. Settings use the desktop's names and order.
 15. **Data safety.** No test, script or migration uses the real data folder (`~/Library/Application Support/OrbiTutor`). Tests set `LH_DATA_DIR` to a temporary folder. A migration of learner data has a backup step.
 16. **Keys and errors.** No key or provider error body in a log or in text for the user (threat model rules 1 and 2). If the diff touches keys, sign-in, the phone gateway, Electron IPC, web routes or migrations, fetches, demos, CI or dependencies, say in the report that `security-auditor` must also run.

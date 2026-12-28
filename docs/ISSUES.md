@@ -9,7 +9,7 @@ The monorepo has the quality checks now (`AGENTS.md`, "Limits" and "Mutation tes
 Acceptance criteria:
 
 1. `docs/AUDIT-<date>.md` records:
-   - the mutation score of each `packages/core` module (`npm run quality:mutate`, run in the background: about 2–3 minutes for a small file on the owner's Mac);
+   - the mutation score of each `packages/core` module (the owner starts it in his own terminal: `mutate-changed --owner-approved --full`);
    - the line and branch coverage of each workspace;
    - the import cycles and the long and complex files (from `scripts/quality/limits-baseline.json`: 3 cycles, 46 files over 500 lines, 9 files over complexity 20 on 2026-12-21);
    - the copied blocks of code (for example with `jscpd`), mainly between `apps/mobile` and `apps/desktop`;
