@@ -26,6 +26,7 @@ import { assertGraphFormat, readGraphFormat } from "../store/graph-format.ts";
 import { createPluginAgentRecordStore } from "../store/plugin-agent-records.ts";
 import { createPluginTaskRecordStore, readPluginTaskRecord, recoverPluginTaskRecords } from "../store/plugin-task-records.ts";
 import { practiceReviewStore } from "../store/practice-reviews.ts";
+import { syncStore, type SyncStore } from "../store/sync-store.ts";
 import type {
 	AuthStore,
 	ChatStore,
@@ -43,6 +44,8 @@ import { hook } from "../lib/hook.ts";
 // write the machine-wide model-catalog cache uses.
 export { safePluginDataDirectory } from "../store/plugin-data-paths.ts";
 export { writeFileAtomicSync } from "../store/atomic-write.ts";
+// The store of an app with no Trash and no sync.
+export { noSyncStore } from "../store/sync-store.ts";
 
 /** Every store a user's data is reached through. Satisfies core/graph.ts's
  * GraphDeps structurally. The non-port members group the adapter functions
@@ -58,6 +61,8 @@ export interface Stores {
 	promptOverrideStore: PromptOverrideStore;
 	/** The review ledger of spaced practice (ADR 0003). */
 	practiceReviewStore: PracticeReviewStore;
+	/** The families of the lessons, the Trash and the sync state (ADR 0005). */
+	syncStore: SyncStore;
 	/** The custom endpoint's binding + key, one atomic record (src/store/auth.ts). */
 	customAuthStore: { readCustomAuth: typeof readCustomAuth; writeCustomAuth: typeof writeCustomAuth };
 	/** The file-access policy as read from the settings record (src/store/settings.ts). */
@@ -86,6 +91,7 @@ export const desktopStores: Stores = {
 	authStore,
 	promptOverrideStore: promptOverrides,
 	practiceReviewStore,
+	syncStore,
 	customAuthStore: { readCustomAuth, writeCustomAuth },
 	fileAccessSettingsStore: { readFileAccessSettings },
 	renderSettingsStore: { readRenderSettings, writeRenderSettings },
@@ -144,6 +150,7 @@ export const stores: Stores = {
 	authStore: delegate("authStore"),
 	promptOverrideStore: delegate("promptOverrideStore"),
 	practiceReviewStore: delegate("practiceReviewStore"),
+	syncStore: delegate("syncStore"),
 	customAuthStore: delegate("customAuthStore"),
 	fileAccessSettingsStore: delegate("fileAccessSettingsStore"),
 	renderSettingsStore: delegate("renderSettingsStore"),

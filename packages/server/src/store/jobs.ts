@@ -131,6 +131,39 @@ function deleteJobsForChat(chatId: string): number {
 	return removed;
 }
 
+// ─── For the store of the families (sync-records.ts) ─────────────────────────
+
+/** The ids of the jobs of some lessons, by the id of the lesson. One read of the folder. */
+export function jobIdsOf(chatIds: ReadonlySet<string>): Map<string, string[]> {
+	const out = new Map<string, string[]>();
+	let names: string[];
+	try {
+		names = fs.readdirSync(/* turbopackIgnore: true */ JOBS_DIR);
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === "ENOENT") return out;
+		throw error;
+	}
+	for (const name of names) {
+		const job = name.endsWith(".json") ? getJob(name.slice(0, -5)) : null;
+		if (job && chatIds.has(job.chatId)) out.set(job.chatId, [...(out.get(job.chatId) ?? []), job.id]);
+	}
+	return out;
+}
+
+/** Gives jobs to another lesson record: a version of a lesson can get another
+ *  record id, and a lesson can go to the Trash. The plan has the ids of the
+ *  jobs, so a second run after a stop changes nothing more. */
+export function moveJobs(plan: Readonly<Record<string, string>>): void {
+	const touched = new Set<string>();
+	for (const [id, chatId] of Object.entries(plan)) {
+		const job = getJob(id);
+		if (!job || job.chatId === chatId) continue;
+		writeJob({ ...job, chatId });
+		touched.add(job.chatId).add(chatId);
+	}
+	for (const chatId of touched) emit("jobs-changed", { chatId });
+}
+
 export const jobStore: JobStore = {
 	createJob,
 	getJob,

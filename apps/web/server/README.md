@@ -57,7 +57,8 @@ correct. `Stores` members: `chatStore`, `graphStore`, `sourceOrganizationStore`,
 (the core ports), plus `customAuthStore`, `fileAccessSettingsStore`,
 `renderSettingsStore`, `graphFormatStore` and `pluginRecordStores`, which group
 the adapter functions server modules used to import from `src/store/`. A hosted
-`Stores` must provide every member with the same method names.
+`Stores` must provide every member with the same method names. `syncStore` (the Trash and the
+sync, ADR 0005) is `noSyncStore` here: a delete is final and nothing syncs. It has no table.
 
 No package module outside `src/store/`, `server/active-stores.ts`, tests and
 CLI scripts imports `src/store/*`. Package modules that `stores.ts` reaches

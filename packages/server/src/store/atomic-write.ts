@@ -35,17 +35,22 @@ import { randomUUID } from "node:crypto";
 const TEMP_MARKER = ".tmp-";
 const RENAME_RETRY_MS = 100;
 
+/** One text, or the parts of a large file one after the other. A JavaScript text has a maximum length. */
+function writeParts(fd: number, text: string | readonly (string | Uint8Array)[]): void {
+	for (const part of typeof text === "string" ? [text] : text) fs.writeFileSync(fd, part, "utf-8");
+}
+
 /** Replace `file` with `text` (UTF-8). Throws on failure, with the old file
  *  untouched, except when the in-place fallback fails midway: then the temp
  *  file beside it keeps the complete new bytes. */
-export function writeFileAtomicSync(file: string, text: string, options?: { mode?: number; allowInPlaceFallback?: boolean }): void {
+export function writeFileAtomicSync(file: string, text: string | readonly (string | Uint8Array)[], options?: { mode?: number; allowInPlaceFallback?: boolean }): void {
 	const tmp = `${file}${TEMP_MARKER}${randomUUID()}`;
 	let target: number;
 	try {
 		const fd = fs.openSync(tmp, "wx", options?.mode ?? 0o666);
 		try {
 			if (options?.mode !== undefined) fs.fchmodSync(fd, options.mode); // umask may have cleared bits of the create mode
-			fs.writeFileSync(fd, text, "utf-8");
+			writeParts(fd, text);
 			fs.fsyncSync(fd);
 		} finally {
 			fs.closeSync(fd);
@@ -58,7 +63,7 @@ export function writeFileAtomicSync(file: string, text: string, options?: { mode
 		throw error;
 	}
 	try {
-		fs.writeFileSync(target, text, "utf-8"); // if this fails, the temp is kept: it is the only complete copy
+		writeParts(target, text); // if this fails, the temp is kept: it is the only complete copy
 	} finally {
 		fs.closeSync(target);
 	}

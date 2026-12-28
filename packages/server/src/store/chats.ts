@@ -21,7 +21,9 @@ import { CURRENT_CHAT_VERSION } from "@orbitutor/core/contracts";
 import type { LhMessage } from "@orbitutor/core/native-messages";
 import { activeProblemOf, danglingQuestionOf, problemCountOf } from "@orbitutor/core/native-messages";
 import { phaseAt3Lh } from "@orbitutor/core/phases";
+import { nextChange } from "@orbitutor/core/sync/index";
 import { removeLeftoverTemps, writeFileAtomicSync } from "./atomic-write.ts";
+import { nameOf } from "./record-sync.ts";
 
 function chatFile(id: string): string {
 	if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new Error(`Invalid chat id: ${id}`);
@@ -64,22 +66,64 @@ function writeChat(record: ChatRecord): void {
 	writeFileAtomicSync(chatFile(record.id), JSON.stringify({ ...record, version: CURRENT_CHAT_VERSION }, null, "\t"), { allowInPlaceFallback: true });
 }
 
-function getChat(id: string): ChatRecord | null {
+/** What a read of a lesson file gives. The sync must know why a lesson is not
+ *  there: it never writes to a file that it cannot read (ADR 0005). */
+export type ChatRead = { state: "missing" | "unreadable" | "newer" } | { state: "ok"; record: ChatRecord };
+
+export function readChat(id: string): ChatRead {
 	let parsed: unknown;
 	try {
 		parsed = JSON.parse(fs.readFileSync(/* turbopackIgnore: true */ chatFile(id), "utf-8"));
-	} catch {
-		return null;
+	} catch (error) {
+		return { state: (error as NodeJS.ErrnoException).code === "ENOENT" ? "missing" : "unreadable" };
 	}
 	// Honest refusal (owner ruling 2026-10-10): a record stamped NEWER than
 	// this build (the downgrade scenario) reads as absent, never misparsed —
 	// the next read-modify-write must not rewrite what it doesn't understand.
-	const v = (parsed as { version?: unknown }).version;
+	const v = (parsed as { version?: unknown } | null)?.version;
 	if (typeof v === "number" && v > CURRENT_CHAT_VERSION) {
 		console.error(`[chat ${id}] record stamped with schema version ${v} > ${CURRENT_CHAT_VERSION} — this app build is older; refusing to read it`);
-		return null;
+		return { state: "newer" };
 	}
-	return cleanStoredErrors(parsed as ChatRecord);
+	if (typeof parsed !== "object" || parsed === null) return { state: "unreadable" };
+	return { state: "ok", record: cleanStoredErrors(parsed as ChatRecord) };
+}
+
+function getChat(id: string): ChatRecord | null {
+	const read = readChat(id);
+	return read.state === "ok" ? read.record : null;
+}
+
+/** For the store of the families (sync-records.ts). No fallback that writes
+ *  directly into the file: a stop there would leave a half lesson. The caller
+ *  emits the event after its last write. */
+export function writeSyncedChat(record: ChatRecord): void {
+	fs.mkdirSync(PATHS.chats, { recursive: true });
+	writeFileAtomicSync(chatFile(record.id), JSON.stringify({ ...record, version: CURRENT_CHAT_VERSION }, null, "\t"));
+}
+/** Throws when the file stays there. A missing file is not an error. */
+export function removeChatFile(id: string): void {
+	try {
+		fs.unlinkSync(chatFile(id));
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+	}
+	removeLeftoverTemps(chatFile(id));
+}
+/** The exact ids of the lesson files. */
+export function chatIds(): string[] {
+	try {
+		return fs.readdirSync(/* turbopackIgnore: true */ PATHS.chats).filter((name) => name.endsWith(".json")).map((name) => name.slice(0, -5));
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+		throw error;
+	}
+}
+
+/** Changes with each write of a lesson file, also by another program. Null: no file. */
+export function chatStamp(id: string): string | null {
+	const stat = fs.statSync(/* turbopackIgnore: true */ chatFile(id), { bigint: true, throwIfNoEntry: false });
+	return stat ? `${stat.ino}:${stat.size}:${stat.mtimeNs}` : null;
 }
 
 /** The lessons that getLesson read, each with the stamp of its file. A write
@@ -87,12 +131,14 @@ function getChat(id: string): ChatRecord | null {
 const lessons = new Map<string, { stamp: string; lesson: DueLesson | null }>();
 
 function getLesson(id: string): DueLesson | null {
-	let stamp: string;
+	let stamp: string | null = null;
 	try {
-		const stat = fs.statSync(/* turbopackIgnore: true */ chatFile(id), { bigint: true });
-		stamp = `${stat.ino}:${stat.size}:${stat.mtimeNs}`;
+		stamp = chatStamp(id);
 	} catch {
-		lessons.delete(id); // deleted, or not a chat id
+		/* not a chat id, or the disk refuses the read */
+	}
+	if (stamp === null) {
+		lessons.delete(id);
 		return null;
 	}
 	const known = lessons.get(id);
@@ -113,7 +159,7 @@ function getLesson(id: string): DueLesson | null {
  *  makes these "corrupt") must not blank the whole sidebar — same isolation
  *  getChat's per-file catch gives. */
 export function chatSummaryOf(record: ChatRecord): ChatSummary | null {
-	const { messages, tree: _tree, turns: _turns, extractions: _extractions, imageSnapshots: _imageSnapshots, sideChats: _sideChats, ...summary } = record;
+	const { messages, tree: _tree, turns: _turns, extractions: _extractions, imageSnapshots: _imageSnapshots, sideChats: _sideChats, sync: _sync, ...summary } = record;
 	try {
 		return {
 			// turns and extractions stay out of the list payload (list =
@@ -238,7 +284,11 @@ function saveSettings(id: string, settings: ChatSettings): void {
 function renameChat(id: string, title: string): ChatRecord {
 	const record = getChat(id);
 	if (!record) throw new Error(`Chat not found: ${id}`);
+	const last = nameOf(record);
 	record.title = title.trim() || "Untitled session";
+	// The number of the change, for the sync. The learner named the lesson, so
+	// it is a lesson of the learner now, also when another device sent it.
+	record.sync = { name: { value: record.title, change: nextChange(last.change, Date.now()), by: "computer" } };
 	writeChat(record);
 	emit("chats-changed", {});
 	return record;
