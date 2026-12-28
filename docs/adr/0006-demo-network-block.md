@@ -16,7 +16,7 @@ A demo is HTML and JavaScript that a model wrote. It can contain text of the les
 4. The hidden test of a new demo runs the same page, in the same sandbox. Thus a demo that the block breaks fails its test before the learner sees it. The web app's test browser stays stricter: it has no network at all, thus also no CDN.
 5. The card has two levels. When the block breaks a demo, the error row says that the demo does not work here. When the demo runs and a part is missing, a small line says that some parts are blocked. Each level has a button that asks the teacher for a repair. A blocked style, font, prefetch, beacon or pixel shows nothing. The rules are in the comment of `BRIDGE` in `demo-sandbox.ts`.
 6. A stopped navigation destroys the demo. Thus our script handles each click on a link: it goes to a `#place` or to the top of the demo, and stops all other links. A handler of the demo runs first. This part is for comfort.
-7. In Chrome, a middle click or a click with a key on a link opens a new tab with a request, also from a sandboxed frame. Our script stops the browser action for each such click before the demo can act. This part is a guard, but it is in the page of the demo. Electron 44 opens nothing from a sandboxed frame (measured).
+7. In Chrome, a middle click or a click with a key on a link opens a new tab with a request, also from a sandboxed frame. Our script stops the browser action for each such click before the demo can act. It permits a click with a key on an element that is not in a link and cannot hide one, for example a checkbox. This part is a guard, but it is in the page of the demo. Electron 44 opens nothing from a sandboxed frame (measured).
 
 ## Consequences
 
@@ -31,6 +31,7 @@ A demo is HTML and JavaScript that a model wrote. It can contain text of the les
 
   `Connection-Allowlist: ("https://cdn.jsdelivr.net/*" "https://unpkg.com/*" "https://cdnjs.cloudflare.com/*")`
 - An action of the learner outside the page stays open in the web app: "Open link in new tab" in the context menu of the browser, or a drag of a link to the tab bar. The address of the link can hold data. No page script can stop this (not tested). Nobody has measured whether `Connection-Allowlist` covers a new tab, so do not rely on it for this gap.
+- In the web app, one real click still opens a tab with a request: a click with Cmd or Ctrl on an element in a slot of a link, when the link is in a declarative closed shadow root. No script can see that link. The middle button is stopped there too. The desktop app opens nothing (the sandbox of Electron).
 - A click that a script makes opens no tab and sends no request (measured in Chrome 159 and Electron 44: 45 cases, with and without a click of the learner, also for a link outside the document or in a shadow root). The sandbox has no `allow-popups`, and the outer page stops the navigation. Thus the script needs no guard for it. Only a real middle click or a real click with a key passes the sandbox of Chrome.
 - A demo that the learner downloads has no block when the learner opens the file.
 - Firefox and Safari were not tested.

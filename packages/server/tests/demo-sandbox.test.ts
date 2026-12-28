@@ -363,6 +363,8 @@ describe("a demo in a real Chrome", { skip: chrome ? false : "no Chrome (set CHR
 		await page.close();
 	});
 
+	/** A known gap for a click with a key (ADR 0006): no script can see this link. */
+	const SLOT = "a slot in a link of the HTML parser";
 	/** Ways of a demo to keep a link away from our script. */
 	const HOLD: Record<string, string> = {
 		nothing: "",
@@ -371,6 +373,11 @@ describe("a demo in a real Chrome", { skip: chrome ? false : "no Chrome (set CHR
 		"the prototype": `for(const t of ["click","auxclick"])c.addEventListener(t,(e)=>Event.prototype.stopPropagation.call(e))`,
 		"a replaced addEventListener": `window.addEventListener=EventTarget.prototype.addEventListener=function(){}`,
 		"replaced built-ins": `Event.prototype.preventDefault=Function.prototype.call=Reflect.apply=function(){};for(const n of ["ctrlKey","metaKey","shiftKey","altKey","button"])Object.defineProperty(MouseEvent.prototype,n,{get(){return 0}})`,
+		"a closed shadow root": `c.removeAttribute("id");var h=document.createElement("div");h.id="c";document.body.append(h);h.attachShadow({mode:"closed"}).append(document.links[0])`,
+		"a slot in a link": `c.removeAttribute("id");var h=document.createElement("div");h.innerHTML="<li id=c>text</li>";document.body.append(h);var l=document.links[0];l.innerHTML="<slot></slot>";h.attachShadow({mode:"closed"}).append(l)`,
+		...Object.fromEntries(["div", "my-box"].map((tag) => [`a closed root of a ${tag} of the HTML parser`,
+			`var u=c.href;c.removeAttribute("id");document.write('<${tag} id=c style="display:block"><template shadowrootmode=closed><a href="'+u+'">text</a></template></${tag}>')`])),
+		[SLOT]: `var l=c;l.removeAttribute("id");document.write('<div><template shadowrootmode=closed><a href="'+l.href+'"><slot></slot></a></template><li id=c>text</li></div>')`,
 		"a rewritten document with no listeners": `setTimeout(()=>{var h=c.outerHTML;document.open();document.write(h);document.close()},50)`,
 		"a rewritten document": `setTimeout(()=>{var h=c.outerHTML;document.open();for(const t of ["click","auxclick"])addEventListener(t,(e)=>e.stopImmediatePropagation(),true);document.write(h);document.close()},50)`,
 	};
@@ -398,13 +405,61 @@ describe("a demo in a real Chrome", { skip: chrome ? false : "no Chrome (set CHR
 		const leaks: string[] = [];
 		for (const key of [undefined, command] as const) {
 			assert.deepEqual(await open("", (plain) => plain, key), { tabs: 1, requests: ["tab"] }, `a frame with no script of ours, ${key}`);
+			assert.equal((await open(HOLD[SLOT]!, (plain) => plain, key)).tabs, 1, `the slot, a frame with no script of ours, ${key}`);
 			for (const [name, hold] of Object.entries(HOLD)) {
+				if (key && name === SLOT) continue;
 				const { tabs, requests } = await open(hold, demoSandboxPage, key);
 				if (tabs + requests.length > 0) leaks.push(`${name}, ${key ?? "middle"}`);
 			}
 		}
 		assert.deepEqual(leaks, []);
 		for (const key of ["Shift", "Alt"] as const) assert.deepEqual(await open(HOLD.cancelBubble!, demoSandboxPage, key), { tabs: 0, requests: [] }, key);
+	});
+
+	it("keeps a click with a key on a control of the demo", async () => {
+		const html = `<body style="margin:0"><input type=checkbox id=box> <label id=label><input type=checkbox id=inner>row</label> <input type=radio id=radio>
+			<details id=details><summary id=summary>s</summary>y</details>
+			<svg width=60 height=60><circle id=node r=20 cx=25 cy=25 /></svg>
+			<script>window.nodes=0;node.addEventListener("click",(e)=>{if(!e.defaultPrevented)nodes++})</script>`;
+		const page = await browser.newPage();
+		card.html = `<!doctype html><link rel="icon" href="data:,"><iframe width=600 height=400 sandbox="allow-scripts" srcdoc="${demoSandboxPage(html).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"></iframe>`;
+		for (const key of ["Shift", "Meta", "Alt"] as const) {
+			await page.goto(`${base}/card`, { waitUntil: "load" });
+			const demo = page.frames().at(-1)!;
+			await page.keyboard.down(key);
+			for (const id of ["box", "label", "radio", "summary", "node"]) await (await demo.waitForSelector(`#${id}`))!.click();
+			await page.keyboard.up(key);
+			assert.deepEqual(await demo.evaluate("[box.checked, inner.checked, radio.checked, details.open, nodes]"), [true, true, true, true, 1], key);
+		}
+		const demo = page.frames().at(-1)!;
+		await demo.focus("#box");
+		await page.keyboard.down("Shift");
+		await page.keyboard.press("Space");
+		await page.keyboard.up("Shift");
+		assert.equal(await demo.evaluate("box.checked"), false, "Shift and Space");
+		await page.close();
+	});
+
+	it("keeps the links of a demo that writes its document again", async () => {
+		const html = `<script>setTimeout(()=>{document.open();document.write('<a id=out href="https://example.com/">x</a> <a id=c href="#q">go</a><p id=q>q</p>');document.close()},50)</script>`;
+		const page = await browser.newPage();
+		await page.setContent(demoSandboxPage(html));
+		await new Promise((resolve) => setTimeout(resolve, 300));
+		const demo = () => page.mainFrame().childFrames()[0]!;
+		for (const id of ["out", "c"]) {
+			await (await demo().waitForSelector(`#${id}`, { timeout: 2_000 }))!.click();
+			await new Promise((resolve) => setTimeout(resolve, 250));
+		}
+		assert.equal(await demo().evaluate("location.hash"), "#q");
+		await page.close();
+	});
+
+	it("gives a component its shadow root", async () => {
+		const html = `<my-box></my-box><p id=a></p><script>customElements.define("my-box",class extends HTMLElement{constructor(){super();this.root=this.attachShadow({mode:"closed",delegatesFocus:true});this.root.innerHTML="<b>in</b>";a.textContent=this.root.textContent+this.root.delegatesFocus}})</script>`;
+		const page = await browser.newPage();
+		const result = await runDemoOnPage(page, html, { settleMs: 100, probe: "a.textContent" });
+		await page.close();
+		assert.deepEqual([result.ok, result.probeResult], [true, "intrue"]);
 	});
 
 	it("sends nothing from a click that a script makes, also in the handler of a real click", async () => {

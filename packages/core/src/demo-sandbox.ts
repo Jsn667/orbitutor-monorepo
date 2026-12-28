@@ -60,7 +60,11 @@ export function isDemoRequestAllowed(url: string): boolean {
  * with a key: on a link, the browser opens a new tab, and no sandbox rule
  * stops that request. It runs first, because a demo can stop the event later.
  * `document.open()` removes all listeners, so the observer sets them again,
- * and `stopImmediatePropagation` calls `tab` too.
+ * and `stopImmediatePropagation` calls `tab` too. It stops each click with
+ * another button. It permits a primary click with a key only when it is `safe`:
+ * the path has no link, and its first element cannot hide one in a shadow
+ * root. A checkbox and a node of a drawing are safe. Shadow roots are always
+ * open, because the path does not show a link in a closed one.
  *
  * `dropped()` tells the bridge below about a removed frame. It runs after the
  * removal and can throw: the demo can change what it uses.
@@ -81,11 +85,21 @@ var list=apply(find,n,FRAMES),count=apply(size,list,NONE);
 for(var i=0;i<count;i++)drop(list[i])
 };
 var event=Event.prototype,prevent=event.preventDefault,stop=event.stopImmediatePropagation,on=w.addEventListener;
-var keys=[],names=["ctrlKey","metaKey","shiftKey","altKey","button"];
+var keys=[],names=["button","ctrlKey","metaKey","shiftKey","altKey"];
 for(var j=0;j<5;j++)keys[j]=getter(MouseEvent,names[j]);
-var tab=function(e){try{for(var i=0;i<5;i++)if(apply(keys[i],e,NONE))return apply(prevent,e,NONE)}catch(x){}};
+var path=event.composedPath,LINK=["a,area"],HOST=["article,aside,blockquote,body,div,footer,h1,h2,h3,h4,h5,h6,header,main,nav,p,section,span"],local=getter(Element,"localName"),index=String.prototype.indexOf;
+var safe=function(e){
+var p=apply(path,e,NONE);
+if(apply(matches,p[0],HOST)||apply(index,apply(local,p[0],NONE),["-"])>=0)return false;
+for(var i=0;i<p.length;i++){
+if(p[i]===d)return true;
+if(apply(nodeType,p[i],NONE)===1&&apply(matches,p[i],LINK))return false
+}};
+var tab=function(e){
+try{if(!apply(keys[0],e,NONE)&&safe(e))return}catch(x){}
+try{for(var i=0;i<5;i++)if(apply(keys[i],e,NONE))return apply(prevent,e,NONE)}catch(x){}};
 define(event,"stopImmediatePropagation",{writable:false,configurable:false,value:function(){tab(this);apply(stop,this,NONE)}});
-var arm=function(){apply(on,w,["click",tab,true]);apply(on,w,["auxclick",tab,true])};
+var arm=function(){apply(on,w,["click",tab,true]);apply(on,w,["auxclick",tab,true]);apply(on,w,["click",link,true])};
 arm();
 var observer=new MutationObserver(function(records){
 arm();
@@ -96,7 +110,7 @@ for(var k=0;k<count;k++)clean(list[k])
 var observe=MutationObserver.prototype.observe,attach=E.attachShadow,ALL={__proto__:null,subtree:true,childList:true};
 var watch=function(root){apply(observe,observer,[root,ALL])};
 watch(d);
-define(E,"attachShadow",{writable:false,configurable:false,value:function(init){var root=apply(attach,this,[init]);watch(root);return root}});`;
+define(E,"attachShadow",{writable:false,configurable:false,value:function(init){var root=apply(attach,this,[{__proto__:init,mode:"open"}]);watch(root);return root}});`;
 
 /**
  * The bridge to the card. It sends `demo-resize` (the card sets the frame
@@ -189,7 +203,6 @@ document.documentElement.prepend(top);
 top.scrollIntoView({block:"nearest"});
 top.remove()
 };
-window.addEventListener("click",link,true);
 setTimeout(post,50);
 setTimeout(post,400);`;
 
