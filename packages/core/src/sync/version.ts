@@ -113,7 +113,7 @@ export function planFrom(raw: unknown): PlanTree | null {
 }
 
 /** A message as it travels: no raw provider text, no bytes of pictures and no invert switch. */
-export function wireMessage(message: LhMessage, images?: Map<string, ImageBytes>): LhMessage {
+function wireMessage(message: LhMessage, images?: Map<string, ImageBytes>): LhMessage {
 	const copy = detachImages(message, images);
 	cleanStoredErrors({ messages: [copy] });
 	if (copy.role !== "custom" || copy.customType !== "subagent-steer" || !copy.details) return copy;

@@ -1,0 +1,69 @@
+/**
+ * The public interface of the sync rules (ADR 0005). The desktop stores, the
+ * phone stores and the sync routes use only these names. The other exports of
+ * this folder are for its own files and tests.
+ *
+ * Do not export this file from `@orbitutor/core`: the web client does not sync.
+ */
+export { SYNC_LIMITS } from "./limits.ts";
+export { SyncRefusal } from "./types.ts";
+export type { DeleteRecord, DeviceKind, Numbered, RefusalCode, SyncClock, SyncFamily, SyncVersion, TrashedVersion, WireDelete, WireFamily } from "./types.ts";
+
+// Ids and pictures.
+export { acceptsFamilyId, handoffIdOf, isCopyId, sameFileId } from "./ids.ts";
+export { attachImages, imageIdOf, type ImageBytes } from "./images.ts";
+
+// The parser: each received record goes through it first.
+export { parseDeletes, parseFamily, parseGraph, parseOrganization, parseVersion } from "./parse.ts";
+export { teacherTexts, type TeacherText } from "./teacher-text.ts";
+
+// Lessons, deletes and the Trash.
+export { messagesHash, versionOfRecord, wireVersion } from "./version.ts";
+export {
+	correctNumbers,
+	deleteVersion,
+	familyHash,
+	mergeFamily,
+	moveVersion,
+	nameHash,
+	newFamily,
+	recordsOf,
+	renameVersion,
+	restoreVersion,
+	settleFamily,
+	type MergeResult,
+	type VersionRecord,
+} from "./lesson.ts";
+export { emptyTrash, isNewTrashDay, passTrashDay, startTrashDays, wireDelete } from "./deletes.ts";
+
+// The knowledge graph and the imported notes.
+export {
+	eraseHidden,
+	familyEvidence,
+	graphHash,
+	graphStateAfter,
+	graphStateAfterErase,
+	graphToSend,
+	graphView,
+	hiddenEvidence,
+	mergeGraph,
+	mustGetGraph,
+	wireGraph,
+	withFamilyIds,
+	type FamilyEvidence,
+	type GraphAnswer,
+	type GraphLines,
+	type GraphMergeContext,
+	type GraphMergeResult,
+	type GraphSyncState,
+	type GraphView,
+	type Need,
+	type RemovalList,
+	type SkippedLine,
+	type WireGraph,
+	type WireNote,
+} from "./graph.ts";
+
+// Folders and practice results.
+export { emptyOrganization, mergeOrganization, organizationHash, shownOrganization, wireOrganization, type SyncFolder, type SyncOrganization, type SyncPlacement } from "./organization.ts";
+export { countedEvents, newCompletedLines, newLedgerLines, newReviewLines, parseLedger, type PracticeContext } from "./practice.ts";

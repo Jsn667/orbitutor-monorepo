@@ -19,6 +19,7 @@
 	},
 	"scripts": {
 		"test": "NODE_ENV=test tsx --test --import ./tests/helpers/app-info.ts ${TEST_SHARD:+--test-shard=$TEST_SHARD} tests/*.test.ts",
+		"test:sync": "NODE_ENV=test SYNC_RUNS=${SYNC_RUNS:-5000} SYNC_FAULT_RUNS=${SYNC_FAULT_RUNS:-300} tsx --test --import ./tests/helpers/app-info.ts tests/sync-lesson-model.test.ts tests/sync-graph-model.test.ts",
 		"lint": "eslint .",
 		"typecheck": "tsc --noEmit",
 		"plugins:setup": "node scripts/setup-plugins.mjs",

@@ -63,7 +63,7 @@ export function graphHash(graph: WireGraph): string {
 
 /** The last part of a path of macOS, Linux or Windows. */
 const fileNameOf = (path: string): string => path.split(/[\\/]/).filter(Boolean).at(-1) ?? "note";
-export const wireNote = ({ id, filePath, importedAt }: NotesSource): WireNote => ({ id, filePath: fileNameOf(filePath), importedAt });
+const wireNote = ({ id, filePath, importedAt }: NotesSource): WireNote => ({ id, filePath: fileNameOf(filePath), importedAt });
 
 const withoutCarrier = <T extends object>({ carrier: _carrier, ...line }: Carried<T>): T => line as unknown as T;
 

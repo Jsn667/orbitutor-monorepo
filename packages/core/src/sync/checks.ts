@@ -30,7 +30,7 @@ export const shortText = (max: number) => when((value) => typeof value === "stri
 /** A time in milliseconds, up to the year 9999. */
 export const time = when((value) => Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= SYNC_LIMITS.lastTime, "time");
 /** A time as text, for example "2026-12-27T10:00:00.000Z". */
-export const isTimeText = (value: unknown): value is string => {
+const isTimeText = (value: unknown): value is string => {
 	if (typeof value !== "string" || value.length > 40) return false;
 	const at = Date.parse(value);
 	return at >= 0 && at <= SYNC_LIMITS.lastTime;
