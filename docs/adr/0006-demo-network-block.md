@@ -14,7 +14,7 @@ A demo is HTML and JavaScript that a model wrote. It can contain text of the les
    - The browser enforces: the desktop shell sets the WebRTC policy `disable_non_proxied_udp` for all its pages, and the hidden test starts Chromium with `--webrtc-ip-handling-policy=disable_non_proxied_udp`. This stops UDP.
    - Only our script does this: it removes WebRTC from the demo and removes each child frame. The script is in the same page as the hostile code. Thus it is a second layer. It calls only built-ins that it captured before the demo runs.
 4. The hidden test of a new demo runs the same page, in the same sandbox. Thus a demo that the block breaks fails its test before the learner sees it. The web app's test browser stays stricter: it has no network at all, thus also no CDN.
-5. The card has two levels. When the block breaks a demo, the error row says that the demo does not work here. When the demo runs and a part is missing, a small line says that some content is blocked. A blocked style, font, prefetch, beacon or pixel shows nothing. The rules are in the comment of `BRIDGE` in `demo-sandbox.ts`.
+5. The card has two levels. When the block breaks a demo, the error row says that the demo does not work here. When the demo runs and a part is missing, a small line says that some parts are blocked. A blocked style, font, prefetch, beacon or pixel shows nothing. The rules are in the comment of `BRIDGE` in `demo-sandbox.ts`.
 6. A stopped navigation destroys the demo. Thus our script handles each click on a link: it goes to a `#place` in the demo and stops all other links.
 
 ## Consequences

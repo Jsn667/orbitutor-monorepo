@@ -92,7 +92,8 @@ define(E,"attachShadow",{writable:false,configurable:false,value:function(init){
  *   the demo made a worker, or there is nothing to see.
  * - `demo-partial`: the demo runs, and a part is missing: a request, a
  *   script, a sound, a video, a frame, or an image that has a size on the
- *   page. A rejected request is not an error of the demo's own code.
+ *   page. A rejected request is not an error of the demo's own code. The same
+ *   is true for a worker in a promise: MathJax 4 shows its formulas without it.
  *
  * It sends nothing for a blocked style, font, prefetch, beacon or pixel, and
  * nothing for "ResizeObserver loop", which is not an error of the demo. The
@@ -147,7 +148,7 @@ else send({type:"demo-error",message:text})
 },true);
 window.addEventListener("unhandledrejection",function(e){
 var r=e.reason,text=String(r&&r.message||r);
-setTimeout(function(){if(broken(text)){if(/fetch|load failed|network ?error/i.test(text))part();else tell("blocked",text)}},100)
+setTimeout(function(){if(broken(text)){if(!near(at)||/fetch|load failed|network ?error/i.test(text))part();else tell("blocked",text)}},100)
 });
 var link=function(e){
 var path=e.composedPath(),i=0,h;

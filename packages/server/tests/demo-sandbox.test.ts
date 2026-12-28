@@ -232,7 +232,7 @@ describe("a demo in a real Chrome", { skip: chrome ? false : "no Chrome (set CHR
 			["an error after missing data", `<p>x</p><script>(async()=>{var r=await fetch("https://example.com/data.json").catch(()=>null);r.json()})()</script>`, "Cannot read properties of null (reading 'json')"],
 			["a module from another host", `<p>x</p><script type="module">import x from "https://esm.sh/three";x()</script>`],
 			["its own worker", `<p>x</p><script>new Worker(URL.createObjectURL(new Blob(["1"])))</script>`, "Uncaught TypeError: Worker is not a constructor"],
-			["its own shared worker", `<p>x</p><script>(async()=>{new SharedWorker("data:,")})()</script>`, "SharedWorker is not a constructor"],
+			["its own shared worker", `<p>x</p><script>new SharedWorker("data:,")</script>`, "Uncaught TypeError: SharedWorker is not a constructor"],
 			["nothing to see", `<img src="https://example.com/map.png">`],
 			["a navigation", `<p>x</p><script>location.href="https://example.com/"</script>`],
 		] as const) assert.deepEqual((await signs(html)).filter((m) => m.type !== "demo-partial"), blocked(message), why);
@@ -247,6 +247,7 @@ describe("a demo in a real Chrome", { skip: chrome ? false : "no Chrome (set CHR
 			"an image": `<p>x</p><img src="https://example.com/a.png">`,
 			"an image in a drawing": `<p>x</p><svg width=90 height=90><image width=80 height=80 href="https://example.com/a.png"/></svg>`,
 			"a video": `<p>x</p><video src="https://example.com/a.mp4"></video>`,
+			"a worker that a library starts later, as MathJax 4 does": `<p>x</p><script>(async()=>{new Worker("data:,")})()</script>`,
 			"a frame": `<p>x</p><iframe src="https://example.com/"></iframe>`,
 		})) assert.deepEqual(await signs(html), partial, why);
 	});

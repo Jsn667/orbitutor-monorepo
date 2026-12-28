@@ -76,7 +76,7 @@ it("gives the teacher no error text when a blocked demo has none", async () => {
 it("shows a small line for a missing part, and only the message when the demo is broken", async () => {
 	const { post, chip, line } = await card();
 	await post({ type: "demo-partial" });
-	assert.equal(line(), "Some content from the internet is blocked in this demo.");
+	assert.equal(line(), "Some parts of this demo are blocked, for example content from the internet.");
 	assert.equal(chip(), null);
 	await post({ type: "demo-blocked" });
 	assert.equal(line(), null);

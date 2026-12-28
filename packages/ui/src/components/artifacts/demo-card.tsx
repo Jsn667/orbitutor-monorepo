@@ -201,7 +201,7 @@ function DemoFrame({
 			)}
 			{state.partial && !state.blocked && !state.error && (
 				<p className="mt-2 text-xs text-muted-foreground" data-testid="demo-partial">
-					Some content from the internet is blocked in this demo.
+					Some parts of this demo are blocked, for example content from the internet.
 				</p>
 			)}
 			<iframe
