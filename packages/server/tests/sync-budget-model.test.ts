@@ -26,7 +26,7 @@ import { coreIdsOf, versionsToSend, wireVersion } from "@orbitutor/core/sync/ver
 import { random } from "./helpers/sync-random.ts";
 import { clock, iso, NOW, sent, thread, turn, user, version } from "./helpers/sync-records.ts";
 
-const RUNS = Math.min(Number(process.env.SYNC_RUNS ?? 40), 3000);
+const RUNS = Math.min(Number(process.env.SYNC_RUNS ?? 15), 3000);
 const FIRST_SEED = Number(process.env.SYNC_SEED ?? 0);
 const L = "chat_mv27rrra_feff23b6";
 

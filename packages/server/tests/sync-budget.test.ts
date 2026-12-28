@@ -4,7 +4,7 @@
  * full list stops no other item. See also `sync-budget-model.test.ts`.
  */
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { after, before, describe, it } from "node:test";
 import type { GraphNode } from "@orbitutor/core/contracts/graph";
 import { asOwn, cutToBudget, mustSync, type Marked } from "@orbitutor/core/sync/budget";
 import { isStrange, wireDeletes } from "@orbitutor/core/sync/deletes";
@@ -23,6 +23,14 @@ import { clock, extraction, idsOf, iso, NOW, sent, thread, turn, user, version }
 const L = "chat_mv27rrra_feff23b6";
 const list = <T>(n: number, make: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => make(i));
 const arrival = (carrier: string, from: DeviceKind): Arrival => ({ carrier, from, now: NOW });
+
+/** Short lists, so that the tests are fast. "The fullest lists" below uses the real numbers. */
+const short = (name: keyof typeof BUDGETS, items: number) => {
+	const real = BUDGETS[name] as { items: number };
+	before(() => void ((BUDGETS as Record<string, object>)[name] = { ...real, items }));
+	after(() => void ((BUDGETS as Record<string, object>)[name] = real));
+	return items;
+};
 
 describe("the one rule for a list", () => {
 	const item = (n: number, carrier?: string, relayed?: true): Marked<{ n: number }> => ({ n, ...(carrier ? { carrier } : {}), ...(relayed ? { relayed } : {}) });
@@ -55,7 +63,8 @@ describe("the folders", () => {
 	const folder = (i: number, extra: Partial<SyncFolder> = {}): SyncFolder => ({ id: `folder_00000000-0000-0000-0000-${i.toString(16).padStart(12, "0")}`, createdAt: iso(1), value: { name: "x", parentId: null, deleted: false }, change: 1, by: "phone", ...extra });
 	const of = (folders: SyncFolder[]): SyncOrganization => ({ folders, placements: [] });
 	const give = (from: SyncOrganization, to: SyncOrganization, carrier: string, kind: DeviceKind) => mergeOrganization(to, parseOrganization(sent(wireOrganization(from))), new Set(), arrival(carrier, kind));
-	const max = SYNC_LIMITS.folders;
+	const max = short("folders", 500);
+	const places = short("places", 500);
 	it("a new folder of the learner arrives after a full list, again and again", () => {
 		let sender = of(list(3 * max, (i) => folder(i, { carrier: "bad" })));
 		let receiver = give(sender, emptyOrganization(), "p", "phone").organization;
@@ -83,9 +92,9 @@ describe("the folders", () => {
 	});
 	it("the places of the notes have the same rule", () => {
 		const place = (i: number, carrier?: string) => ({ id: `src_${i.toString(16).padStart(12, "0")}`, value: { folderId: null }, change: 1, by: "phone" as const, ...(carrier ? { carrier } : {}) });
-		const phone = { folders: [], placements: [...list(SYNC_LIMITS.places, (i) => place(i, "bad")), place(900_000)] };
+		const phone = { folders: [], placements: [...list(places, (i) => place(i, "bad")), place(900_000)] };
 		const { organization } = give(phone, emptyOrganization(), "p", "phone");
-		assert.deepEqual([organization.placements.length, organization.placements.at(-1)!.id], [SYNC_LIMITS.places, place(900_000).id]);
+		assert.deepEqual([organization.placements.length, organization.placements.at(-1)!.id], [places, place(900_000).id]);
 	});
 });
 
@@ -257,6 +266,7 @@ describe("the side chats and the usage lines", () => {
 // ─── The graph ───────────────────────────────────────────────────────────────
 
 describe("the graph", () => {
+	const max = short("graph", 5000);
 	const id = (n: number) => `n_${n.toString(16).padStart(12, "0")}`;
 	const node = (n: number, extra: Partial<Marked<GraphNode>> = {}): Marked<GraphNode> => ({ id: id(n), name: "n", statement: "s", aliases: [], createdAt: iso(1), provenance: [{ chatId: L, messageId: "m" }], ...extra });
 	const lines = (nodes: Marked<GraphNode>[]): GraphLines => ({ nodes, chains: [], coverage: [], checkpoints: [] });
@@ -272,10 +282,10 @@ describe("the graph", () => {
 		assert.equal(phone.skipped.length, 0);
 	});
 	it("a line that had no place is not lost, and it never counts as a line of the learner", () => {
-		const bad = list(SYNC_LIMITS.graphLines, (i) => node(i, { carrier: "bad" }));
+		const bad = list(max, (i) => node(i, { carrier: "bad" }));
 		const phone = receive(wireGraph(lines(bad), []), lines([])).lines;
 		// Now a second device needs one half of the place.
-		const wire = wireGraph(lines([...bad, ...list(SYNC_LIMITS.graphLines, (i) => node(200_000 + i, { carrier: "worse" }))]), []);
+		const wire = wireGraph(lines([...bad, ...list(max, (i) => node(200_000 + i, { carrier: "worse" }))]), []);
 		const next = receive(wire, phone).lines;
 		assert.equal(next.nodes.every((line) => line.carrier === "mac" && line.relayed && !line.sendBack), true);
 		assert.equal(wireGraph(next, [], undefined, "mac").nodes.length, 0);
@@ -292,7 +302,7 @@ describe("the graph", () => {
 	});
 	it("a line over the limit of its device has the reason `full`, and the others pass", () => {
 		let mine = lines([]);
-		for (let body = 1; body <= 2; body++) mine = receive({ ...wireGraph(lines(list(SYNC_LIMITS.graphLines, (i) => node(200_000 * body + i))), []) }, mine, "bad").lines;
+		for (let body = 1; body <= 2; body++) mine = receive({ ...wireGraph(lines(list(max, (i) => node(200_000 * body + i))), []) }, mine, "bad").lines;
 		const over = receive(wireGraph(lines([node(200_001), node(9)]), []), mine, "bad");
 		assert.deepEqual(over.skipped.map((line) => line.reason), ["full"]);
 		assert.equal(receive(wireGraph(lines([node(9)]), []), mine, "good").skipped.length, 0);
@@ -324,12 +334,15 @@ it("the fullest lists of a hostile device fit in one body", () => {
 	}
 });
 
+describe("the ledger", () => {
+const max = short("ledger", 1000);
 it("the ledger of a computer with too many lines from a phone still brings the results of the learner", () => {
 	const line = (i: number, device?: string) => ({ type: "completed" as const, lessonChatId: L, stepId: `s${i}`, at: iso(1), ...(device ? { device } : {}) });
-	const events = [...list(BUDGETS.ledger.items + 10, (i) => line(i, "bad")), line(900_000)];
+	const events = [...list(max + 10, (i) => line(i, "bad")), line(900_000)];
 	const wire = parseLedger(sent(wireLedger(events)), NOW);
-	assert.deepEqual([wire.length, wire.at(-1)], [BUDGETS.ledger.items, line(900_000)]);
-	let mine = newLedgerLines([], list(BUDGETS.ledger.items, (i) => line(i)), "mac");
-	mine = [...mine, ...newLedgerLines(mine, list(BUDGETS.ledger.items, (i) => line(200_000 + i)), "mac")];
+	assert.deepEqual([wire.length, wire.at(-1)], [max, line(900_000)]);
+	let mine = newLedgerLines([], list(max, (i) => line(i)), "mac");
+	mine = [...mine, ...newLedgerLines(mine, list(max, (i) => line(200_000 + i)), "mac")];
 	assert.deepEqual([newLedgerLines(mine, [line(1), line(900_000)], "mac").length, newLedgerLines(mine, [line(900_000)], "other").length, newLedgerLines(mine, [line(900_000, "phone")], "mac").length], [0, 1, 1]);
+});
 });
