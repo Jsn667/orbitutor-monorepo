@@ -33,3 +33,6 @@ export const hashOf = (value: unknown): string => sha256Hex(canonicalJson(value)
 
 /** The hash of a set of texts. The order and the doubles do not matter. */
 export const hashOfSet = (items: Iterable<string>): string => hashOf([...new Set(items)].sort());
+
+/** A deep copy of a JSON value. The phone engine (Hermes) has no `structuredClone`. */
+export const copyJson = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;

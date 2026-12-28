@@ -12,6 +12,7 @@ import { parsePracticeSource } from "../practice-source.ts";
 import { cleanStoredErrors } from "../saved-errors.ts";
 import { checkJson, fields, flag, idForm, isObject, json, list, number, object, oneOf, refuse, shortText, text, timeText, time, type Check, type Json } from "./checks.ts";
 import { lineHash, type LineKind, type RemovalList, type SkippedLine, type WireGraph, type WireNote } from "./graph.ts";
+import { copyJson } from "./hash.ts";
 import { isArgumentId, isFolderId, isIdeaId, isImageId, isMessageId, isNoteId } from "./ids.ts";
 import { SYNC_LIMITS } from "./limits.ts";
 import type { SyncFolder, SyncOrganization, SyncPlacement } from "./organization.ts";
@@ -119,7 +120,7 @@ const optional = <T>(value: unknown, parse: (value: unknown) => T, other: T): T 
 export function parseVersion(input: unknown, from: DeviceKind): SyncVersion {
 	if (!isObject(input)) refuse("shape");
 	checkJson(input);
-	const raw = cleanStoredErrors(structuredClone(input) as Json);
+	const raw = cleanStoredErrors(copyJson(input) as Json);
 	const kind = own(raw, "kind");
 	if (kind !== undefined) oneOf("teach", "practice")(kind);
 	const source = own(raw, "practiceSource");
@@ -162,7 +163,7 @@ export function parseDeletes(raw: unknown, family: string): WireDelete[] {
 	const records = raw as WireDelete[];
 	noDoubles(records.map((record) => record.id));
 	if (records.some((record) => record.family !== family)) refuse("id");
-	return structuredClone(records);
+	return copyJson(records);
 }
 
 /** The body of a lesson request. The route checks the family id with `acceptsFamilyId`. */

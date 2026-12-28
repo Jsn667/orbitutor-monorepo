@@ -7,7 +7,7 @@ import { createTree } from "../plan-tree.ts";
 import type { PlanTree } from "../contracts/plan.ts";
 import { userFacingTextOf, type LhMarkerMessage, type LhMessage } from "../native-messages.ts";
 import { cleanStoredErrors } from "../saved-errors.ts";
-import { canonicalJson, hashOf } from "./hash.ts";
+import { canonicalJson, copyJson, hashOf } from "./hash.ts";
 import { detachImages, type ImageBytes } from "./images.ts";
 import { SYNC_LIMITS } from "./limits.ts";
 import type { DeviceKind, Numbered, SyncVersion } from "./types.ts";
@@ -140,7 +140,7 @@ export function wireVersion(version: SyncVersion, from: DeviceKind, images?: Map
 	return cleanStoredErrors({
 		...rest,
 		messages: version.messages.filter((m) => !isCompaction(m)).map((m) => wireMessage(m, images)),
-		sideChats: structuredClone(version.sideChats),
+		sideChats: copyJson(version.sideChats),
 		...(snapshots.length > 0 ? { imageSnapshots: Object.fromEntries(snapshots) } : {}),
 		...(tree && from === "computer" ? { tree } : {}),
 	});
