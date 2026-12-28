@@ -27,8 +27,9 @@ beforeEach(resetWebviews);
 const made: ReturnType<typeof createHiddenPages>[] = [];
 afterEach(async () => {
 	await act(async () => {
+		// A limit, because a page that does not end must fail the test and not hold it.
 		for (const pages of made.splice(0))
-			for (let page = pages.current(); page; page = pages.current()) pages.stopped(page.id);
+			for (let left = 5; left > 0 && pages.current(); left--) pages.stopped(pages.current()!.id);
 	});
 	jest.useRealTimers();
 });
