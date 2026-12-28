@@ -13,6 +13,7 @@ import { after, before, describe, it } from "node:test";
 import { build } from "esbuild";
 import puppeteer, { type Browser, type Page } from "puppeteer-core";
 import { resolveChromeExecutablePath } from "@orbitutor/server/agent/subagents/headless.ts";
+import { demoSandboxPage } from "@orbitutor/core/demo-sandbox";
 import { pageCsp } from "@orbitutor/server/server/page-csp.ts";
 import nextConfig from "../next.config.ts";
 
@@ -239,6 +240,19 @@ describe("a diagram in a real Chrome", { skip: chrome || process.env.CI ? false 
 			document.body.append(frame);
 		}), demo), ["rgb(255, 0, 0)", 1, 0]);
 		assert.deepEqual(requested, ["https://pictures.example/a/me.png?s=96", "https://cdn.jsdelivr.net/x.css"]);
+
+		// The real page of a demo (ADR 0006): two frames that inherit the policy of the app's page.
+		await page.evaluate((srcdoc) => {
+			const frame = document.createElement("iframe");
+			frame.setAttribute("sandbox", "allow-scripts");
+			frame.srcdoc = srcdoc;
+			document.body.append(frame);
+		}, demoSandboxPage(`<link rel=stylesheet href="https://unpkg.com/y.css"><p id=p>x</p><img src="${data}"><img src="https://other.example/demo.png"><script>onload=()=>{p.id="done"}</script>`));
+		const card = await (await page.$$("iframe")).at(-1)!.contentFrame();
+		const inner = await (await card.waitForSelector("iframe"))!.contentFrame();
+		await inner.waitForSelector("#done", { timeout: 5_000 });
+		assert.deepEqual(await inner.evaluate(() => [getComputedStyle(document.querySelector("p")!).color, ...[...document.images].map((image) => image.naturalWidth)]), ["rgb(255, 0, 0)", 1, 0]);
+		assert.deepEqual(requested.slice(2), ["https://unpkg.com/y.css"]);
 		await page.close();
 	});
 });

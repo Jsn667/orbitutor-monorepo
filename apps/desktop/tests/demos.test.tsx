@@ -3,8 +3,8 @@
  * Demo + visual artifact tests (W6) — deterministic, zero network, no real
  * Chrome:
  *
- *   1. bridge-script injection (buildDemoSrcDoc) + the pure bridge-message
- *      reducer (reduceDemoBridgeState)
+ *   1. the pure bridge-message reducer (reduceDemoBridgeState); the page of
+ *      the frame: packages/server/tests/demo-sandbox.test.ts
  *   2. card rendering (static markup): sandboxed iframe attrs, error chip,
  *      failure notes, SVG image documents
  *   3. the demo-builder loop with a FAKE model + FAKE headless (success with
@@ -34,10 +34,7 @@ import { createFauxCore, fauxAssistantMessage, fauxToolCall, type FauxResponseSt
 import { renderToStaticMarkup } from "react-dom/server";
 import { PATHS } from "@orbitutor/server/config.ts";
 import {
-	buildDemoSrcDoc,
-	DEMO_BRIDGE_SCRIPT,
 	DemoCard,
-	DemoErrorChip,
 	INITIAL_DEMO_BRIDGE_STATE,
 	reduceDemoBridgeState,
 } from "@orbitutor/ui/components/artifacts/demo-card.tsx";
@@ -49,6 +46,7 @@ import { DispatchCard } from "@orbitutor/ui/components/artifacts/dispatch-card.t
 import { JobCard, PdfJobCard } from "@orbitutor/ui/components/artifacts/job-card.tsx";
 import { ToolCallCard } from "@orbitutor/ui/components/artifacts/tool-call-card.tsx";
 import { JobsContext } from "@orbitutor/ui/components/jobs-context.ts";
+import { DEMO_FRAME_SCRIPT } from "@orbitutor/core/demo-sandbox";
 import { demoInputSchema, jobTools, pdfInputSchema, visualInputSchema } from "@orbitutor/server/agent/tools/jobs.ts";
 import { runDemoBuilder } from "@orbitutor/server/agent/subagents/demo-builder.ts";
 import { headlessOverride, realHeadless, type DemoRunResult, type HeadlessApi } from "@orbitutor/server/agent/subagents/headless.ts";
@@ -201,24 +199,6 @@ function noChromeHeadless(): HeadlessApi {
 // ─── 1. bridge injection + reducer ───────────────────────────────────────────
 
 describe("demo bridge", () => {
-	it("injects the resize + error hooks before </body>", () => {
-		const srcDoc = buildDemoSrcDoc("<!doctype html><html><body><canvas id=\"c\"></canvas></body></html>");
-		assert.match(srcDoc, /demo-resize/);
-		assert.match(srcDoc, /demo-error/);
-		assert.match(srcDoc, /ResizeObserver/);
-		assert.match(srcDoc, /window\.addEventListener\("error"/);
-		// the bridge lands inside the document, and the original content survives
-		assert.ok(srcDoc.indexOf("ResizeObserver") < srcDoc.indexOf("</body>"));
-		assert.match(srcDoc, /<canvas id="c">/);
-	});
-
-	it("appends the bridge when the document has no </body>", () => {
-		const srcDoc = buildDemoSrcDoc("<div>fragment demo</div>");
-		assert.match(srcDoc, /demo-resize/);
-		assert.ok(srcDoc.endsWith("</script>"));
-		assert.match(srcDoc, /fragment demo/);
-	});
-
 	it("reduceDemoBridgeState handles resize, error, and garbage", () => {
 		let state = INITIAL_DEMO_BRIDGE_STATE;
 		state = reduceDemoBridgeState(state, { type: "demo-resize", height: 421.7 });
@@ -238,6 +218,10 @@ describe("demo bridge", () => {
 		assert.equal(state.height, 80, "error does not clobber height");
 		state = reduceDemoBridgeState(state, { type: "demo-error" });
 		assert.equal(state.error, "unknown error");
+		assert.equal(state.blocked, false);
+		state = reduceDemoBridgeState(state, { type: "demo-blocked" });
+		assert.deepEqual(state, { height: 80, error: "unknown error", blocked: true, partial: false });
+		assert.equal(reduceDemoBridgeState(state, { type: "demo-blocked" }), state);
 		// unknown types and non-objects ignored
 		assert.deepEqual(reduceDemoBridgeState(state, { type: "something-else" }), state);
 		assert.deepEqual(reduceDemoBridgeState(state, "demo-resize"), state);
@@ -374,7 +358,8 @@ describe("steer card rendering (the delivered artifact)", () => {
 			{ title: "T", html: "", tested: true, notes: "FAILED: never passed verification" },
 		);
 		const html = renderToStaticMarkup(<SubagentSteerCard message={projectNative([steer])[0] as never} />);
-		assert.match(html, /FAILED: never passed verification/);
+		assert.match(html, /The demo could not be built\./);
+		assert.doesNotMatch(html, /never passed verification/, "the notes are for the teacher");
 		assert.ok(!html.includes("<iframe"), "no iframe for a failed build");
 	});
 
@@ -559,13 +544,13 @@ describe("artifact chrome — scrollbar, invert toggles, downloads (release poli
 });
 
 describe("bridge height: the body-based measure (ratchet fix, 2026-10-07)", () => {
-	it("DEMO_BRIDGE_SCRIPT measures the BODY (scrollHeight + rect + margins), not the viewport-clamped documentElement", () => {
+	it("DEMO_FRAME_SCRIPT measures the BODY (scrollHeight + rect + margins), not the viewport-clamped documentElement", () => {
 		// documentElement.scrollHeight = max(content, viewport) latches at
 		// the parent's own height — a demo could grow but never shrink on
 		// window resize (owner-reported). The body metrics are pure content.
-		assert.ok(DEMO_BRIDGE_SCRIPT.includes("Math.max(b.scrollHeight,b.getBoundingClientRect().height)"));
-		assert.ok(DEMO_BRIDGE_SCRIPT.includes("getComputedStyle(b)"));
-		assert.ok(!/post=function\(\)\{send\(\{type:"demo-resize",height:document\.documentElement\.scrollHeight\}\)\};/.test(DEMO_BRIDGE_SCRIPT));
+		assert.ok(DEMO_FRAME_SCRIPT.includes("Math.max(b.scrollHeight,b.getBoundingClientRect().height)"));
+		assert.ok(DEMO_FRAME_SCRIPT.includes("getComputedStyle(b)"));
+		assert.ok(!/post=function\(\)\{send\(\{type:"demo-resize",height:document\.documentElement\.scrollHeight\}\)\};/.test(DEMO_FRAME_SCRIPT));
 	});
 });
 

@@ -12,7 +12,7 @@ The teacher model writes Mermaid diagrams, and the app puts the SVG into the pag
 2. The policy limits images, media, fonts and style sheets. It has no rule for scripts, frames or `fetch`, so plugins and the app code do not change.
    - Images and media: the app itself, `data:` and `blob:`.
    - Fonts: the app itself, `data:` and the three CDN hosts of the demos.
-   - Style sheets: the app itself, inline styles and the same three CDN hosts. A demo is a `srcdoc` frame, and it inherits the policy of the page.
+   - Style sheets: the app itself, inline styles and the same three CDN hosts. A demo is a `srcdoc` frame, and it inherits the policy of the page. The list of hosts is `DEMO_CDN_HOSTS` in `packages/core/src/demo-sandbox.ts`, and the demo policy (ADR 0006) uses the same list.
 3. The web app shows the profile picture of the sign-in provider. `apps/web/proxy.ts` adds the exact address of that one picture to the policy of its owner's pages. It does not add the host, and it refuses a picture address whose host is not a plain host name or has a wildcard.
 4. The renderer (`packages/ui/src/components/mermaid-render.ts`) is a second layer. It removes image and media elements from labels, refuses `themeCSS`, the font keys and filter settings from a diagram, and shows each image node that is not `data:` as a plain box with its label. Thus the diagram still shows.
 5. `htmlLabels` stays on. With `htmlLabels: false`, 12 of 25 normal test diagrams changed, and labels showed `<sub>` or `<span>` as text. The policy does not need it.

@@ -6,12 +6,7 @@
  * It has no script, connect or frame rule, so those do not change.
  */
 
-/**
- * A demo is a `srcdoc` frame, and it inherits this policy. Demos can load
- * style sheets and fonts from these hosts (rule 8 of the threat model), so the
- * page must permit them too.
- */
-const DEMO_CDN = "https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com";
+import { DEMO_CDN_SOURCES } from "@orbitutor/core/demo-sandbox";
 
 /**
  * One exact https image as a CSP source, or null. A CSP source has no query,
@@ -26,13 +21,18 @@ function exactImage(url: string): string | null {
 	return origin + pathname.replace(/[;,]/g, (character) => encodeURIComponent(character));
 }
 
-/** The policy. `picture` is the signed-in user's profile picture (web app). */
+/**
+ * The policy. `picture` is the signed-in user's profile picture (web app).
+ * A demo is a `srcdoc` frame, and it inherits this policy. Demos can load
+ * style sheets and fonts from the CDN hosts (rule 8 of the threat model), so
+ * the page must permit them too.
+ */
 export function pageCsp(picture?: string | null): string {
 	const image = picture ? exactImage(picture) : null;
 	return [
 		`img-src 'self' data: blob:${image ? ` ${image}` : ""}`,
 		"media-src 'self' data: blob:",
-		`font-src 'self' data: ${DEMO_CDN}`,
-		`style-src 'self' 'unsafe-inline' ${DEMO_CDN}`,
+		`font-src 'self' data: ${DEMO_CDN_SOURCES}`,
+		`style-src 'self' 'unsafe-inline' ${DEMO_CDN_SOURCES}`,
 	].join("; ");
 }

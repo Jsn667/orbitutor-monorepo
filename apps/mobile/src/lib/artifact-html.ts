@@ -14,25 +14,10 @@
  *   add limits) and the lock script, before the first byte of the model
  *   HTML.
  */
-import { ARTIFACT_CDN_HOSTS } from "./artifacts";
-import { svgImageSource } from "./shared";
+import { DEMO_CSP, svgImageSource } from "./shared";
 
-const CDN = ARTIFACT_CDN_HOSTS.map((host) => `https://${host}`).join(" ");
-
-export const DEMO_CSP = [
-	"default-src 'none'",
-	`script-src 'unsafe-inline' 'unsafe-eval' ${CDN}`,
-	`style-src 'unsafe-inline' ${CDN}`,
-	`font-src data: ${CDN}`,
-	"img-src data: blob:",
-	"media-src data: blob:",
-	"connect-src 'none'",
-	"frame-src 'none'",
-	"child-src 'none'",
-	"worker-src 'none'",
-	"base-uri 'none'",
-	"form-action 'none'",
-].join("; ");
+/** The policy that the desktop and the web app use too (packages/core/src/demo-sandbox.ts). */
+export { DEMO_CSP };
 
 export const FIGURE_CSP = [
 	"default-src 'none'",

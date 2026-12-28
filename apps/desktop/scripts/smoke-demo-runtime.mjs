@@ -203,15 +203,21 @@ async function browserProbe(puppeteer) {
 		assert.equal(await page.$("#increment"), null, "page state was not cleared");
 		assert.deepEqual(failures, [], "page reset console/page/network errors");
 		const listeners = ["request", "console", "pageerror", "requestfailed"].map(event => page.listenerCount(event));
-		const cdn = http.createServer((_request, response) => { response.setHeader("content-type", "text/javascript"); response.end("window.ownedDependency = 42;"); });
-		await new Promise(resolve => cdn.listen(0, "127.0.0.1", resolve));
+		let reached = 0;
+		const local = http.createServer((_request, response) => { reached++; response.end(""); });
+		await new Promise(resolve => local.listen(0, "127.0.0.1", resolve));
 		try {
-			const url = `http://127.0.0.1:${cdn.address().port}/owned.js`;
-			const good = () => runDemoOnPage(page, `<script src="${url}"></script><button id="owned">owned</button>`, {
-				settleMs: 20, probe: '({ origin: location.origin, dependency: window.ownedDependency, button: !!document.querySelector("#owned"), previous: typeof window.previous })',
+			const good = () => runDemoOnPage(page, '<script>window.owned = 42;</script><button id="owned">owned</button>', {
+				settleMs: 20, probe: '({ origin: location.origin, value: window.owned, button: !!document.querySelector("button#owned"), previous: typeof window.previous })',
 			});
 			assert.deepEqual(await good(), { consoleErrors: [], pageErrors: [], failedRequests: [], ok: true,
-				probeResult: { origin: "null", dependency: 42, button: true, previous: "undefined" } });
+				probeResult: { origin: "null", value: 42, button: true, previous: "undefined" } });
+			// The network block of the lesson card is on in the packaged helper too.
+			const url = `http://127.0.0.1:${local.address().port}/owned.js`;
+			const blocked = await runDemoOnPage(page, `<script src="${url}"></script><img src="${url}"><script>fetch("${url}").catch(() => {}); location.href = "${url}"</script>`, { settleMs: 300 });
+			assert.equal(blocked.ok, false);
+			assert.ok(blocked.consoleErrors.some(value => value.includes("Content Security Policy")));
+			assert.equal(reached, 0, "a demo reached the local network");
 			const broken = await runDemoOnPage(page, '<script>window.previous = 1; console.error("owned console failure"); throw new Error("owned page failure")</script>', { settleMs: 20, probe: '(() => { throw new Error("owned probe failure") })()' });
 			assert.equal(broken.ok, false);
 			assert.ok(broken.consoleErrors.some(value => value.includes("owned console failure")));
@@ -225,8 +231,8 @@ async function browserProbe(puppeteer) {
 			assert.equal(page.url(), "about:blank");
 			assert.equal((await good()).ok, true, "clean reuse after load/page/probe failure");
 			assert.deepEqual(["request", "console", "pageerror", "requestfailed"].map(event => page.listenerCount(event)), listeners, "no production listeners survive retirement");
-		} finally { await new Promise(resolve => cdn.close(resolve)); }
-		console.log("[smoke-demo-runtime] actual production loader/demo: opaque origin, active file refusal, inline/CDN/probe/error behavior, guarded reset and failure/reuse passed (no Chrome fallback)");
+		} finally { await new Promise(resolve => local.close(resolve)); }
+		console.log("[smoke-demo-runtime] actual production loader/demo: opaque origin, active file refusal, inline/network block/probe/error behavior, guarded reset and failure/reuse passed (no Chrome fallback)");
 	} catch (err) {
 		failed = true;
 		throw new Error(`browser-service probe failed at local CDP/browser interaction\n--- browser-service output ---\n${output}\n${errors}`, { cause: err });

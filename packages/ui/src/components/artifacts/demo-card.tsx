@@ -7,7 +7,7 @@ import { InvertDiscIcon } from "#ui/components/artifacts/invert-disc.tsx";
 import { ChatActionsContext } from "#ui/components/chat.tsx";
 import { downloadFile, slugFilename } from "#ui/components/artifacts/download.ts";
 import { DispatchCard } from "#ui/components/artifacts/dispatch-card.tsx";
-import type { ArtifactPartProps, DemoResult } from "@orbitutor/core";
+import { demoSandboxPage, type ArtifactPartProps, type DemoResult } from "@orbitutor/core";
 
 /**
  * Demo artifact card (W6): while the part is input-available, a job activity
@@ -15,54 +15,38 @@ import type { ArtifactPartProps, DemoResult } from "@orbitutor/core";
  * runs in a SANDBOXED iframe (sandbox="allow-scripts", no allow-same-origin →
  * no access to app storage/cookies/DOM).
  *
- * The bridge script (contracts.ts "Demo iframe bridge") is auto-injected into
- * every demo by buildDemoSrcDoc — never the model's job: ResizeObserver →
- * postMessage {type:"demo-resize",height} (parent sizes the iframe) and
- * window.onerror → {type:"demo-error",message} (error chip on the card, with
- * a "Send to teacher" button that feeds the error back into the lesson — the
- * fix loop).
+ * The frame shows the page of @orbitutor/core/demo-sandbox: it blocks the
+ * network and puts the bridge script before the demo's own code. The bridge
+ * sends {type:"demo-resize",height} (the card sizes the iframe),
+ * {type:"demo-error",message} (error chip on the card, with a "Send to
+ * teacher" button that feeds the error back into the lesson — the fix loop),
+ * {type:"demo-blocked",message?} (the same chip, with a plain explanation: the
+ * network block broke the demo) and {type:"demo-partial"} (a small line: the
+ * demo runs, and the block stopped a part of it, with the same button).
  *
  * Bridge message handling is a pure function (reduceDemoBridgeState) so
  * tests cover it without a DOM.
  */
 
-// ─── bridge injection + message handling (pure, testable) ───────────────────
-
-export const DEMO_BRIDGE_SCRIPT = `<script>(function(){
-var send=function(m){try{parent.postMessage(m,"*")}catch(e){}};
-var post=function(){
-var b=document.body;
-if(!b){send({type:"demo-resize",height:document.documentElement.scrollHeight});return}
-var h=Math.max(b.scrollHeight,b.getBoundingClientRect().height);
-var cs=getComputedStyle(b);
-h+=(parseFloat(cs.marginTop)||0)+(parseFloat(cs.marginBottom)||0);
-send({type:"demo-resize",height:Math.ceil(h)})
-};
-if(typeof ResizeObserver!=="undefined"){new ResizeObserver(post).observe(document.documentElement)}
-window.addEventListener("resize",post);
-window.addEventListener("load",post);
-window.addEventListener("error",function(e){send({type:"demo-error",message:e.message||String(e)})});
-setTimeout(post,50);
-setTimeout(post,400);
-})();</script>`;
-
-/** Inject the bridge before </body> (or at the end of a body-less document). */
-export function buildDemoSrcDoc(html: string): string {
-	if (/<\/body>/i.test(html)) return html.replace(/<\/body>/i, `${DEMO_BRIDGE_SCRIPT}</body>`);
-	return `${html}${DEMO_BRIDGE_SCRIPT}`;
-}
+// ─── message handling (pure, testable) ───────────────────
 
 export interface DemoBridgeState {
 	height: number | null;
 	error: string | null;
+	/** The network block broke the demo. */
+	blocked: boolean;
+	/** The network block stopped a part of a demo that runs. */
+	partial: boolean;
 }
 
-export const INITIAL_DEMO_BRIDGE_STATE: DemoBridgeState = { height: null, error: null };
+export const INITIAL_DEMO_BRIDGE_STATE: DemoBridgeState = { height: null, error: null, blocked: false, partial: false };
 
 const MIN_HEIGHT = 80;
 const MAX_HEIGHT = 2400;
+/** The demo writes this text, and the teacher reads it. The phone has the same limit. */
+const MAX_ERROR_CHARS = 500;
 
-/** Pure reducer over incoming postMessage data (contracts.ts DemoBridgeMessage). */
+/** Pure reducer over incoming postMessage data. */
 export function reduceDemoBridgeState(state: DemoBridgeState, data: unknown): DemoBridgeState {
 	if (typeof data !== "object" || data === null) return state;
 	const message = data as { type?: unknown; height?: unknown; message?: unknown };
@@ -71,10 +55,18 @@ export function reduceDemoBridgeState(state: DemoBridgeState, data: unknown): De
 		const height = Math.min(Math.max(Math.round(message.height), MIN_HEIGHT), MAX_HEIGHT);
 		return height === state.height ? state : { ...state, height };
 	}
+	if (message.type === "demo-partial") return state.partial ? state : { ...state, partial: true };
+	// The card shows the same text for a blocked demo, so its hidden text must not change.
+	if (state.blocked) return state;
+	// One line with no quotes and no control characters: the message to the teacher quotes it.
+	const text = typeof message.message === "string"
+		? message.message.replace(/[\s\p{C}]+/gu, " ").replace(/"/g, "'").trim().slice(0, MAX_ERROR_CHARS) || null
+		: null;
 	if (message.type === "demo-error") {
-		const text = typeof message.message === "string" && message.message.trim() ? message.message : "unknown error";
-		return text === state.error ? state : { ...state, error: text };
+		const error = text ?? "unknown error";
+		return error === state.error ? state : { ...state, error };
 	}
+	if (message.type === "demo-blocked") return { ...state, blocked: true, error: text ?? state.error };
 	return state;
 }
 
@@ -109,6 +101,7 @@ export function DemoOutputCard({
 		);
 	}
 	const failed = result.html.length === 0;
+	// The notes have technical text for the teacher and the job record.
 	if (failed) {
 		return (
 			<div className="rounded-xl border bg-card p-4 text-card-foreground" data-testid="demo-card-failed">
@@ -116,7 +109,7 @@ export function DemoOutputCard({
 					Interactive demo
 					<span className="rounded bg-error/15 px-1.5 py-0.5 text-error">failed</span>
 				</div>
-				<p className="mt-2 text-sm text-muted-foreground">{result.notes ?? "The demo could not be built."}</p>
+				<p className="mt-2 text-sm text-muted-foreground">The demo could not be built.</p>
 			</div>
 		);
 	}
@@ -156,7 +149,7 @@ function DemoFrame({
 			body: JSON.stringify({ input: { messageId, inverted: next } }),
 		}).catch(() => {});
 	};
-	const srcDoc = useMemo(() => buildDemoSrcDoc(html), [html]);
+	const srcDoc = useMemo(() => demoSandboxPage(html), [html]);
 
 	useEffect(() => {
 		const onMessage = (event: MessageEvent) => {
@@ -166,6 +159,8 @@ function DemoFrame({
 			setState((prev) => reduceDemoBridgeState(prev, event.data));
 		};
 		window.addEventListener("message", onMessage);
+		// The demo of a server-rendered page can run before this listener is on.
+		iframeRef.current?.contentWindow?.postMessage({ type: "demo-hello" }, "*");
 		return () => window.removeEventListener("message", onMessage);
 	}, []);
 
@@ -201,13 +196,7 @@ function DemoFrame({
 					</button>
 				</div>
 			</div>
-			{state.error && (
-				<DemoErrorChip
-					title={title}
-					message={state.error}
-					onSend={actions ? () => actions.sendText(`The demo "${title}" threw an error: ${state.error}`) : undefined}
-				/>
-			)}
+			<DemoProblem title={title} state={state} send={actions?.sendText} />
 			<iframe
 				ref={iframeRef}
 				title={title}
@@ -236,29 +225,42 @@ function DemoFrame({
 	);
 }
 
-export function DemoErrorChip({
-	title,
-	message,
-	onSend,
-}: {
-	title: string;
-	message: string;
-	onSend?: () => void;
-}) {
+/** The text of the card and the first words to the teacher, for each state of a demo that has a problem. */
+const PROBLEMS = {
+	blocked: [
+		"This demo does not work here. It uses something that OrbiTutor blocks for your safety, for example data from the internet.",
+		(title: string) => `The demo "${title}" does not work, because it uses`,
+	],
+	partial: [
+		"Some parts of this demo are blocked, for example content from the internet.",
+		(title: string) => `Some parts of the demo "${title}" do not work, because they use`,
+	],
+	error: ["This demo threw an error", (title: string) => `The demo "${title}" threw an error.`],
+} as const;
+
+/** The learner can read all text of the demo that the button sends: a blocked demo has it in the tooltip. */
+function DemoProblem({ title, state, send }: { title: string; state: DemoBridgeState; send?: (text: string) => void }) {
+	const kind = state.blocked ? "blocked" : state.error ? "error" : state.partial ? "partial" : null;
+	if (!kind) return null;
+	const [text, start] = PROBLEMS[kind];
+	const message =
+		start(title) +
+		(kind === "error" ? "" : " something that OrbiTutor blocks, for example data from the internet. Please build it again with all of its data inside the demo.") +
+		(state.error ? ` Text from the demo: "${state.error}"` : "");
 	return (
 		<div
-			className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-error/10 px-3 py-2 text-sm text-error"
+			className={`mt-2 flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 ${kind === "partial" ? "text-xs text-muted-foreground" : "bg-error/10 text-sm text-error"}`}
 			data-testid="demo-error-chip"
 		>
-			<span className="font-medium">This demo threw an error</span>
-			<span className="min-w-0 flex-1 truncate font-mono text-xs" title={message}>
-				{message}
+			<span className={kind === "error" ? "font-medium" : "min-w-0 flex-1"} title={state.error ?? undefined}>
+				{text}
 			</span>
-			{onSend && (
+			{kind === "error" && <span className="min-w-0 flex-1 truncate font-mono text-xs" title={state.error!}>{state.error}</span>}
+			{send && (
 				<button
 					type="button"
-					onClick={onSend}
-					className="rounded-md border border-error/40 px-2 py-1 text-xs font-medium hover:bg-error/15"
+					onClick={() => send(message)}
+					className="rounded-md border border-current/40 px-2 py-1 text-xs font-medium hover:bg-error/15"
 					data-testid="demo-error-send"
 				>
 					Send to teacher
