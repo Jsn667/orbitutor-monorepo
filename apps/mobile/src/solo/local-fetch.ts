@@ -112,17 +112,24 @@ function eventStream(): ReadableStream<Uint8Array> {
 }
 
 export function createLocalFetch(
-	store: Pick<LocalStore, "chats" | "graph" | "jobs" | "settings">,
+	store: Pick<LocalStore, "chats" | "graph" | "jobs" | "settings" | "sync">,
 	turns: LessonTurns,
 	dictationToken?: () => Promise<{ status: number; body: object }>,
 ): typeof globalThis.fetch {
 	const { chats, graph } = store;
-	const mine = (id: string) => chats.originOf(id) === "local";
+	const mine = chats.isPhoneLesson;
 	const myChats = () => chats.listChats().filter((c) => mine(c.id));
+
+	/** Without the ideas of the deleted lessons, and without the redundant arguments. */
+	function shownGraph(): typeof graph {
+		const view = store.sync.graph.view();
+		if (!view) return graph;
+		return { ...graph, readNodes: () => view.nodes, readChains: () => view.chains };
+	}
 
 	/** The graph reads of the desktop. Folders come with a later slice. */
 	const GRAPH: Record<string, () => unknown> = {
-		"/api/graph": () => graphSnapshot({ chatStore: chats, graphStore: graph }),
+		"/api/graph": () => graphSnapshot({ chatStore: chats, graphStore: shownGraph() }),
 		"/api/graph/sources": () => ({
 			organization: { version: 1, folders: [], placements: {} },
 			sources: myChats().map((c) => ({

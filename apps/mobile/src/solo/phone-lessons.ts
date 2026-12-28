@@ -11,13 +11,18 @@ import { pageFetch } from "@/lib/page-fetch";
 import { providerKeys } from "@/lib/provider-keys";
 import { providerFetch } from "@/lib/provider-network";
 import { resolveSettings } from "@/lib/shared";
+import { hashOldLines } from "@/store/graph-sync";
 import { openPhoneStore, type LocalStore } from "@/store/local-store";
+import { NewerSchemaError } from "@/store/schema";
+import { isDiskFull } from "@/store/sql";
+import { localDay } from "@/store/sync-store";
 
 import { deepgramGrant } from "./deepgram-token";
 import { createLessonTurns } from "./lesson-turns";
 import { createLocalFetch } from "./local-fetch";
 import { createPhoneModels } from "./phone-models";
 import { phoneSearch } from "./phone-search";
+import type { SoloCode } from "./solo-refusal";
 
 function createLessons(store: LocalStore) {
 	const phone = chatGPTPhone();
@@ -57,22 +62,54 @@ function createLessons(store: LocalStore) {
 }
 
 let lessons: ReturnType<typeof createLessons> | null = null;
+/** Why the store did not open the last time. */
+let refusal: SoloCode = "store";
+let lastDay = "";
+
+const codeOf = (reason: unknown): SoloCode =>
+	reason instanceof NewerSchemaError ? "newer" : isDiskFull(reason) ? "full" : "store";
+
+/** The Trash counts the days on which the learner uses the app (ADR 0005, section 4). */
+function countDay(store: LocalStore): void {
+	const today = localDay(new Date());
+	if (today === lastDay) return;
+	lastDay = today;
+	try {
+		store.sync.passTrashDay(today);
+	} catch (error) {
+		// The lessons work without it. The next start of the app counts the day.
+		console.warn("lessons: the day of the Trash is not counted", error);
+	}
+}
 
 /** The phone's store, models and lessons. Null when the store does not open. */
 export function phoneLessons() {
 	if (!lessons) {
-		const store = openPhoneStore((reason) => console.warn("lessons: no store", reason));
+		const store = openPhoneStore((reason) => {
+			refusal = codeOf(reason);
+			console.warn("lessons: no store", reason);
+		});
 		lessons = store && createLessons(store);
+		if (store)
+			// The first sync needs the hashes. When this stops, the next start continues.
+			void hashOldLines(store.sync.graph).catch((error: unknown) =>
+				console.warn("lessons: some hashes are missing", error),
+			);
 	}
+	if (lessons) countDay(lessons.store);
 	return lessons;
+}
+
+function refused(): Response {
+	const body = { error: `solo:${refusal}` };
+	return {
+		ok: false,
+		status: 503,
+		json: async () => body,
+		text: async () => JSON.stringify(body),
+	} as Response;
 }
 
 /** The fetch of this phone's lessons. Each request is refused when the store does not open. */
 export const phoneLessonFetch = (async (input: RequestInfo | URL, init?: RequestInit) =>
-	phoneLessons()?.fetch(input, init) ??
-	({
-		ok: false,
-		status: 503,
-		json: async () => ({ error: "solo:store" }),
-		text: async () => '{"error":"solo:store"}',
-	} as Response)) as typeof globalThis.fetch;
+	phoneLessons()?.fetch(input, init) ?? refused()) as typeof globalThis.fetch;

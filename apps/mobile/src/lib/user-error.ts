@@ -174,6 +174,12 @@ const SOLO_TEXTS: Record<string, UserMessage> = {
 	"solo:store": userMessage(
 		"The phone cannot open its saved lessons. Close the app and open it again.",
 	),
+	"solo:full": userMessage(
+		"This phone has no space for the lessons. Free some space, and then try again.",
+	),
+	"solo:newer": userMessage(
+		"A newer version of OrbiTutor saved these lessons. Update OrbiTutor on this phone.",
+	),
 	"solo:save": userMessage(
 		"The phone could not save this. Check the free space on the phone, and then try again.",
 	),

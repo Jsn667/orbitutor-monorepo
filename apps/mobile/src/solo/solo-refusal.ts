@@ -9,6 +9,8 @@ export type SoloCode =
 	| "keyMissing"
 	| "modelGone"
 	| "store"
+	| "full"
+	| "newer"
 	| "save"
 	| "notYet";
 
