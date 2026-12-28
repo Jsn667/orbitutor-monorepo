@@ -24,7 +24,7 @@ import { DesktopSlots } from "../components/desktop-slots.tsx";
 const GATED: Capabilities = {
 	claudeCode: "off", chatgptSubscription: "coming-soon", copilotSubscription: "off", xaiSubscription: "off",
 	communityPlugins: "off", phoneGateway: "off", autoUpdate: "off",
-	corePlugins: "on", customEndpoint: "on", demoBrowserChecks: "on", dictation: "on",
+	corePlugins: "on", customEndpoint: "on", demoBrowserChecks: "on", dictation: "on", trash: "off",
 };
 
 const dom = parseHTML("<html><body></body></html>");
