@@ -7,7 +7,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { deleteVersion, newFamily, restoreVersion } from "@orbitutor/core/sync/lesson";
+import { deleteVersion, newFamily, restoreVersion } from "@orbitutor/core/sync/index";
 import { emptyTrashOf, GRAPH_FAULTS, node, randomGraphRun, syncFamily, syncGraph, threeDevices, viewOf, type GraphFault } from "./helpers/sync-graph-world.ts";
 import { clock, reply, version } from "./helpers/sync-records.ts";
 
