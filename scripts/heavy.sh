@@ -23,7 +23,15 @@ fi
 exec 9>>"$lock"
 echo "[heavy] waiting for the lock: $*" >&2
 if command -v lockf >/dev/null 2>&1; then
-	lockf 9
+	# On macOS, `lockf 9` checks the lock again and again with no pause, and uses
+	# most of a processor core. Thus try once, then sleep. 75 means "locked".
+	while :; do
+		status=0
+		lockf -s -t 0 9 || status=$?
+		[ "$status" -ne 0 ] || break
+		[ "$status" -eq 75 ] || exit "$status"
+		sleep 1
+	done
 elif command -v flock >/dev/null 2>&1; then
 	flock 9
 else
