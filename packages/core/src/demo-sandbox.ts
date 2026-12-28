@@ -61,10 +61,12 @@ export function isDemoRequestAllowed(url: string): boolean {
  * `tab` stops the browser's own action for a click with another button or
  * with a key: on a link, the browser opens a new tab, and no sandbox rule
  * stops that request. It runs first, because a demo can stop the event later.
- * `document.open()` removes all listeners, so the observer sets them again.
- * `addEventListener` and `when` do this too, so that a listener of the demo is
- * never before ours, and `stopImmediatePropagation` calls `tab` too. It stops
- * each click with another button. It permits a primary click with a key only when it is `safe`:
+ * `document.open()` removes all listeners, and `write` can open the document
+ * too. Thus `again` sets ours again directly after them. An event with a secret
+ * name shows whether ours are gone. An open can run code of a custom element
+ * that it removes, so `again` opens until the document was empty before.
+ * `stopImmediatePropagation` calls `tab` too. It stops each click with another
+ * button. It permits a primary click with a key only when it is `safe`:
  * the path has no link, and its first element is on the list of controls,
  * shapes and common text elements. Other elements can hide a link, for example
  * a `<use>` or a custom element. Shadow roots are always open, because the path
@@ -104,11 +106,26 @@ var tab=function(e){
 try{if(!apply(keys[0],e,NONE)&&safe(e))return}catch(x){}
 try{for(var i=0;i<5;i++)if(apply(keys[i],e,NONE))return apply(prevent,e,NONE)}catch(x){}};
 define(event,"stopImmediatePropagation",{writable:false,configurable:false,value:function(){tab(this);apply(stop,this,NONE)}});
-var arm=function(){apply(on,w,["click",tab,true]);apply(on,w,["auxclick",tab,true]);apply(on,w,["click",link,true])};
+var Signal=Event,fire=w.dispatchEvent,text=String,name="demo"+Math.random(),alive,mark=function(){alive=1};
+var arm=function(){apply(on,w,[name,mark]);apply(on,w,["click",tab,true]);apply(on,w,["auxclick",tab,true]);apply(on,w,["click",link,true])};
 arm();
-["addEventListener","when"].forEach(function(n){
-var target=EventTarget.prototype,f=target[n];
-if(f)define(target,n,{value:function(){arm();return apply(f,this,arguments)}})});
+var page=Document.prototype,open=page.open,blank=page.write,first=getter(Node,"firstChild");
+var again=function(){
+alive=0;
+apply(fire,w,[new Signal(name)]);
+if(alive)return;
+do{var n=apply(first,d,NONE);apply(open,d,NONE)}while(n);
+arm()
+};
+define(page,"open",{writable:false,configurable:false,value:function(){var result=apply(open,this,arguments);again();return result}});
+["write","writeln"].forEach(function(n){
+var write=page[n];
+define(page,n,{writable:false,configurable:false,value:function(){
+for(var i=0;i<arguments.length;i++)arguments[i]=text(arguments[i]);
+apply(blank,this,[""]);
+again();
+return apply(write,this,arguments)
+}})});
 var observer=new MutationObserver(function(records){
 arm();
 for(var i=0;i<records.length;i++){

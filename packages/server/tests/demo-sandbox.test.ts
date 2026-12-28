@@ -155,7 +155,7 @@ const stun = (port: number) =>
 const SANDBOXED = new Set(["form", "new windows"]);
 
 const chrome = resolveChromeExecutablePath();
-describe("a demo in a real Chrome", { skip: chrome ? false : "no Chrome (set CHROME_PATH)", timeout: 180_000 }, () => {
+describe("a demo in a real Chrome", { skip: chrome ? false : "no Chrome (set CHROME_PATH)", timeout: 300_000 }, () => {
 	let browser: Browser;
 	const hits = new Set<string>();
 	const card = { html: "" };
@@ -437,6 +437,56 @@ describe("a demo in a real Chrome", { skip: chrome ? false : "no Chrome (set CHR
 		}
 	});
 
+	/** Ways of a demo to set a listener for `T` before ours, at a moment when `document.open()` removed ours. */
+	const FIRST: Record<string, string> = {
+		"an options getter": `document.open();addEventListener(T,again,{get capture(){document.open();return true}});document.write(h)`,
+		"a getter on Object.prototype": `document.open();Object.defineProperty(Object.prototype,"passive",{get(){document.open()},configurable:true});addEventListener(T,again,{capture:true});document.write(h)`,
+		"the text of the type": `document.open();addEventListener({toString(){document.open();return T}},again,true);document.write(h)`,
+		"when() with a late subscribe()": `var s=window.when?.(T,{capture:true});document.open();s?.subscribe(again);document.write(h)`,
+		"a custom element": `var s=window.when?.(T,{capture:true});customElements.define("x-a",class extends HTMLElement{disconnectedCallback(){s?.subscribe(again);addEventListener(T,again,true)}});document.body.append(document.createElement("x-a"));document.open();document.write(h)`,
+		"a custom element that comes back": `var n=0,s=window.when?.(T,{capture:true});customElements.define("x-a",class extends HTMLElement{disconnectedCallback(){s?.subscribe(again);if(n++<9)document.append(this)}});document.body.append(document.createElement("x-a"));document.write(h)`,
+		"a document with no write": `var p=document.documentElement,s=window.when?.(T,{capture:true});document.open();s?.subscribe(again);document.append(p)`,
+		"a late write": `window.T=T;window.again=again;window.s=window.when?.(T,{capture:true});document.write("<script>s?.subscribe(again)<"+"/script>"+h)`,
+		"a late writeln": `window.T=T;window.again=again;window.s=window.when?.(T,{capture:true});document.writeln("<script>s?.subscribe(again)<"+"/script>"+h)`,
+		"a text that closes the document": `var s=window.when?.(T,{capture:true});window.go=()=>s?.subscribe(again);document.write({toString(){document.close();return "<script>go()<"+"/script>"+h}})`,
+	};
+
+	it("opens no tab when a demo opens its document again to be first", async () => {
+		const leaks: string[] = [];
+		for (const [how, type] of [["middle", "auxclick"], [command, "click"]] as const) {
+			for (const [name, code] of Object.entries(FIRST)) {
+				const hold = `setTimeout(()=>{var T="${type}",h=c.outerHTML,again=()=>{document.open()};${code};document.close()},50)`;
+				assert.deepEqual(await openTab(hold, (plain) => plain, how), { tabs: 1, requests: ["tab"] }, `no script of ours: ${name}, ${how}`);
+				const { tabs, requests } = await openTab(hold, demoSandboxPage, how);
+				if (tabs + requests.length > 0) leaks.push(`${name}, ${how}`);
+			}
+		}
+		assert.deepEqual(leaks, []);
+	});
+
+	it("writes a document as the browser does", async () => {
+		const read = async (html: string, build: (html: string) => string) => {
+			card.html = `<!doctype html><link rel="icon" href="data:,"><iframe sandbox="allow-scripts" srcdoc="${build(html).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"></iframe>`;
+			const page = await browser.newPage();
+			await page.goto(`${base}/card`, { waitUntil: "load" });
+			await new Promise((resolve) => setTimeout(resolve, 300));
+			const text = await page.frames().at(-1)!.evaluate(() => `${document.body.innerHTML.replace(/<script[^]*?<\/script>/g, "").trim()} ${(window as { note?: string }).note}`);
+			await page.close();
+			return text;
+		};
+		const expected: Record<string, string> = {
+			"<p>a</p><script>document.write('<b>b</b>','<i>c</i>');note=document.write(1)</script><p>d</p>": "<p>a</p><b>b</b><i>c</i>1<p>d</p> undefined",
+			"<p>a</p><script>note=document.open()===document;document.write('<b>b</b>')</script><p>d</p>": "<p>a</p><b>b</b><p>d</p> true",
+			"<p>a</p><script type=module>document.write('<b>b</b>')</script>": "<p>a</p> undefined",
+			"<p>a</p><script>setTimeout(()=>{note=document.open()===document;document.write('<b>b</b>');document.write('<i>c','</i>');document.close()},50)</script>": "<b>b</b><i>c</i> true",
+			"<p>a</p><script>setTimeout(()=>{document.write('<b>b</b><script>document.write(\"<u>u</u>\")<'+'/script>');document.write('<i>c</i>');document.close()},50)</script>": "<b>b</b><u>u</u><i>c</i> undefined",
+		};
+		for (const [html, text] of Object.entries(expected)) {
+			assert.equal(await read(html, (plain) => plain), text, `no script of ours: ${html}`);
+			assert.equal(await read(html, demoSandboxPage), text, html);
+		}
+	});
+
 	it("has one known gap: a click with a key on a link that the page hides from scripts", async () => {
 		for (const name of GAPS) {
 			for (const how of ["middle", "right", "back", "forward"] as const) assert.deepEqual(await openTab(HOLD[name]!, demoSandboxPage, how), nothing, `${name}, ${how}`);
@@ -485,20 +535,6 @@ describe("a demo in a real Chrome", { skip: chrome ? false : "no Chrome (set CHR
 		}
 		assert.equal(await demo().evaluate("location.hash"), "#q");
 		await page.close();
-	});
-
-	it("keeps the event listeners of a demo as the browser has them", async () => {
-		const html = `<b id=b>x</b><p id=a></p><script>
-			var out=[],stop=new AbortController(),gone=()=>out.push("removed"),self=function(){out.push(this===b)};
-			addEventListener("click",()=>out.push(1),true);b.addEventListener("click",self);b.addEventListener("click",self);
-			b.addEventListener("click",()=>out.push("once"),{once:true});b.addEventListener("click",()=>out.push("signal"),{signal:stop.signal});
-			b.addEventListener("click",gone);b.removeEventListener("click",gone);
-			b.addEventListener("click",{handleEvent(){out.push("object")}});window.addEventListener("click",()=>out.push(2));
-			b.click();stop.abort();b.click();a.textContent=out.join()</script>`;
-		const page = await browser.newPage();
-		const result = await runDemoOnPage(page, html, { settleMs: 100, probe: "a.textContent" });
-		await page.close();
-		assert.deepEqual([result.ok, result.probeResult], [true, "1,true,once,signal,object,2,1,true,object,2"]);
 	});
 
 	it("gives a component its shadow root", async () => {
