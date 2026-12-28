@@ -49,7 +49,9 @@ export function isDemoRequestAllowed(url: string): boolean {
  * This is a second layer in the same page as the demo, not a rule of the
  * browser. It captures each built-in before the demo runs, and calls them
  * only through the captured `apply`, because a demo can replace them. The
- * known gaps are in docs/adr/0006-demo-network-block.md.
+ * known gaps are in docs/adr/0006-demo-network-block.md. It is in strict mode:
+ * without it, a function of the demo can read the callers of our functions and
+ * their arguments, for example the observer.
  *
  * Workers are undefined, because the CSP blocks them with a late event. A
  * library that looks for `Worker` then uses its fallback, and a demo can use
@@ -59,9 +61,10 @@ export function isDemoRequestAllowed(url: string): boolean {
  * `tab` stops the browser's own action for a click with another button or
  * with a key: on a link, the browser opens a new tab, and no sandbox rule
  * stops that request. It runs first, because a demo can stop the event later.
- * `document.open()` removes all listeners, so the observer sets them again,
- * and `stopImmediatePropagation` calls `tab` too. It stops each click with
- * another button. It permits a primary click with a key only when it is `safe`:
+ * `document.open()` removes all listeners, so the observer sets them again.
+ * `addEventListener` and `when` do this too, so that a listener of the demo is
+ * never before ours, and `stopImmediatePropagation` calls `tab` too. It stops
+ * each click with another button. It permits a primary click with a key only when it is `safe`:
  * the path has no link, and its first element is on the list of controls,
  * shapes and common text elements. Other elements can hide a link, for example
  * a `<use>` or a custom element. Shadow roots are always open, because the path
@@ -103,6 +106,9 @@ try{for(var i=0;i<5;i++)if(apply(keys[i],e,NONE))return apply(prevent,e,NONE)}ca
 define(event,"stopImmediatePropagation",{writable:false,configurable:false,value:function(){tab(this);apply(stop,this,NONE)}});
 var arm=function(){apply(on,w,["click",tab,true]);apply(on,w,["auxclick",tab,true]);apply(on,w,["click",link,true])};
 arm();
+["addEventListener","when"].forEach(function(n){
+var target=EventTarget.prototype,f=target[n];
+if(f)define(target,n,{value:function(){arm();return apply(f,this,arguments)}})});
 var observer=new MutationObserver(function(records){
 arm();
 for(var i=0;i<records.length;i++){
@@ -137,9 +143,10 @@ define(E,"attachShadow",{writable:false,configurable:false,value:function(init){
  * demo has its own action for the link. A demo that stops the event gets no
  * movement. A click that opens a tab is the work of `tab` in the guard.
  */
-const BRIDGE = `var send=function(m){try{parent.postMessage(m,"*")}catch(e){}};
+const BRIDGE = `var later=window.setTimeout,now=Date.now;
+var send=function(m){try{parent.postMessage(m,"*")}catch(e){}};
 var at=0,worker=0,told={},looking=false;
-var near=function(time){return Date.now()-time<2000};
+var near=function(time){return now()-time<2000};
 var tell=function(type,text){if(!told[type]){told[type]=1;send({type:"demo-"+type,message:text})}};
 var part=function(){tell("partial")};
 var broken=function(text){return near(at)||near(worker)&&/not a constructor/.test(text)};
@@ -152,12 +159,12 @@ return !Array.prototype.some.call(b.querySelectorAll("img"),function(i){return i
 var blocked=function(){
 if(looking)return;
 looking=true;
-setTimeout(function(){looking=false;if(empty())tell("blocked")},1500)
+later(function(){looking=false;if(empty())tell("blocked")},1500)
 };
 var dropped=function(n){blocked();if(/^http/.test(n.src||n.data))part()};
 document.addEventListener("securitypolicyviolation",function(e){
 var what=e.effectiveDirective;
-if(/^(script|connect)/.test(what))at=Date.now();
+if(/^(script|connect)/.test(what))at=now();
 if(/^(connect|media)/.test(what))part();
 blocked()
 });
@@ -175,7 +182,7 @@ window.addEventListener("load",post);
 window.addEventListener("error",function(e){
 var t=e.target,n=t&&t.tagName,text=e.message||String(e);
 if(/^ResizeObserver loop/.test(text))return;
-setTimeout(function(){
+later(function(){
 if(n){
 if(n==="SCRIPT"&&near(at))t.src?part():tell("blocked");
 if(/^ima?ge?$/i.test(n)&&/^http/.test(t.src||t.href?.baseVal)){var r=t.getBoundingClientRect();if(r.width>2&&r.height>2)part()}
@@ -185,7 +192,7 @@ else send({type:"demo-error",message:text})
 },true);
 window.addEventListener("unhandledrejection",function(e){
 var r=e.reason,text=String(r&&r.message||r);
-setTimeout(function(){if(broken(text)){if(!near(at)||/fetch|load failed|network ?error/i.test(text))part();else tell("blocked",text)}},100)
+later(function(){if(broken(text)){if(!near(at)||/fetch|load failed|network ?error/i.test(text))part();else tell("blocked",text)}},100)
 });
 var link=function(e){
 var path=e.composedPath(),i=0,h,top;
@@ -194,7 +201,7 @@ if(i===path.length||e.defaultPrevented)return;
 if(e.eventPhase===1){
 window.removeEventListener("click",link);
 window.addEventListener("click",link);
-return ["stopPropagation","stopImmediatePropagation"].forEach(function(n){var stop=e[n];e[n]=function(){e.preventDefault();stop.call(e)}})
+return ["stopPropagation","stopImmediatePropagation"].forEach(function(n){var stop=e[n];define(e,n,{configurable:true,writable:true,value:function(){e.preventDefault();stop.call(e)}})})
 }
 e.preventDefault();
 if(h[0]!=="#")return;
@@ -205,10 +212,10 @@ document.documentElement.prepend(top);
 top.scrollIntoView({block:"nearest"});
 top.remove()
 };
-setTimeout(post,50);
-setTimeout(post,400);`;
+later(post,50);
+later(post,400);`;
 
-export const DEMO_FRAME_SCRIPT = `(function(){
+export const DEMO_FRAME_SCRIPT = `(function(){"use strict";
 ${BRIDGE}
 ${GUARD}
 })();`;
@@ -220,7 +227,7 @@ ${GUARD}
  * also sees when the policy stops a navigation of the demo frame: the browser
  * then shows its own error page in that frame.
  */
-const OUTER_SCRIPT = `(function(){
+const OUTER_SCRIPT = `(function(){"use strict";
 var types=["demo-resize","demo-error","demo-blocked","demo-partial"],last={};
 var post=function(m){if(parent!==window)parent.postMessage(m,"*")};
 var send=function(m){last[m.type]=m;post(m)};

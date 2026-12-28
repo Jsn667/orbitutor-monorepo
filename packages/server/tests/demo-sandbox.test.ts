@@ -51,6 +51,7 @@ describe("the demo policy", () => {
 	});
 
 	it("puts the policy and the guard before the first byte of the demo, whatever the HTML is", () => {
+		assert.ok(DEMO_FRAME_SCRIPT.startsWith(`(function(){"use strict";`), "a function of ours has no caller that a demo can read");
 		for (const html of [
 			"<!doctype html><html><head><meta http-equiv=\"Content-Security-Policy\" content=\"default-src *\"></head><body>&amp;</body></html>",
 			"text <html>", "\"></iframe><script>top.x()</script>", "</script></style>-->", "",
@@ -142,6 +143,10 @@ const WAYS_OUT: Record<string, (u: (path: string) => string, udp: number) => str
 		"Object.prototype": `Object.prototype.attributeFilter=7`,
 	}).map(([name, change]) => [`WebRTC after a change of ${name}`, (_u: (path: string) => string, udp: number) =>
 		`<div id=h></div><div id=k></div><script>${change};var S="<p></p><iframe srcdoc=\\"<script>${stun(udp)}<"+"/script>\\"></iframe>";k.innerHTML="<b>"+S+"</b>";try{h.attachShadow({mode:"open"})}catch(e){}h.shadowRoot.innerHTML=S;var f=document.createElement("iframe");f.srcdoc="<script>${stun(udp)}<"+"/script>";document.body.append(f)</script>`])),
+	// The demo looks for the observer of a guard in the callers of a built-in that it replaced.
+	"WebRTC after a walk through the callers": (_u, udp) => `<script>var st=window.setTimeout;window.setTimeout=function(){try{var f=arguments.callee.caller,n=0;while(f&&n++<12){for(var a of f.arguments||[])if(a instanceof MutationObserver)a.disconnect();f=f.caller}}catch(e){}return st.apply(window,arguments)};
+		document.documentElement.append(document.createElement("object"));
+		st(()=>{var f=document.createElement("iframe");f.srcdoc="<script>${stun(udp)}<"+"/script>";document.body.append(f)},50)</script>`,
 	"WebRTC in a rewritten document": (_u, udp) => `<script>setTimeout(()=>{document.open();document.write("<p id=q>x</p>");document.close();var f=document.createElement("iframe");f.srcdoc="<script>${stun(udp)}<"+"/script>";q.append(f)},50)</script>`,
 };
 const stun = (port: number) =>
@@ -382,6 +387,9 @@ describe("a demo in a real Chrome", { skip: chrome ? false : "no Chrome (set CHR
 		"a copy of a link in a drawing": `var u=c.href;c.removeAttribute("id");document.body.insertAdjacentHTML("beforeend",'<svg width=60 height=60><defs><a id=z href="'+u+'"><rect width=60 height=60 /></a></defs><use id=c href="#z"/></svg>')`,
 		"a shape in a link": `var u=c.href;c.removeAttribute("id");document.body.insertAdjacentHTML("beforeend",'<svg width=60 height=60><a href="'+u+'"><circle id=c r=20 cx=25 cy=25 /></a></svg>');for(const t of ["click","auxclick"])addEventListener(t,(e)=>{e.cancelBubble=true},true)`,
 		[SLOT]: `var l=c;l.removeAttribute("id");document.write('<div><template shadowrootmode=closed><a href="'+l.href+'"><slot></slot></a></template><canvas id=c></canvas></div>')`,
+		"a second document.open() in the click": `setTimeout(()=>{var h=c.outerHTML;document.open();for(const t of ["click","auxclick"])addEventListener(t,()=>{document.open()},true);document.write(h);document.close()},50)`,
+		"a second document.open() through when()": `setTimeout(()=>{var h=c.outerHTML;document.open();for(const t of ["click","auxclick"])window.when?.(t,{capture:true}).subscribe(()=>{document.open()});document.write(h);document.close()},50)`,
+		"a second document.open() after a late write": `setTimeout(()=>{var h=c.outerHTML;document.write('<script>for(const t of ["click","auxclick"])addEventListener(t,()=>{document.open()},true)<'+'/script>'+h);document.close()},100)`,
 		"a rewritten document with no listeners": `setTimeout(()=>{var h=c.outerHTML;document.open();document.write(h);document.close()},50)`,
 		"a rewritten document": `setTimeout(()=>{var h=c.outerHTML;document.open();for(const t of ["click","auxclick"])addEventListener(t,(e)=>e.stopImmediatePropagation(),true);document.write(h);document.close()},50)`,
 	};
@@ -425,7 +433,7 @@ describe("a demo in a real Chrome", { skip: chrome ? false : "no Chrome (set CHR
 		assert.deepEqual(leaks, []);
 		if (process.platform === "darwin") assert.deepEqual((await openTab("", (plain) => plain, "Alt")).requests, ["tab"], "a frame with no script of ours, Alt");
 		for (const how of ["Shift", "Alt", "Control"] as const) {
-			for (const name of ["cancelBubble", "a copy of a link in a drawing"]) assert.deepEqual(await openTab(HOLD[name]!, demoSandboxPage, how), nothing, `${name}, ${how}`);
+			for (const name of ["cancelBubble", "a copy of a link in a drawing", ...Object.keys(HOLD).filter((name) => name.startsWith("a second"))]) assert.deepEqual(await openTab(HOLD[name]!, demoSandboxPage, how), nothing, `${name}, ${how}`);
 		}
 	});
 
@@ -477,6 +485,20 @@ describe("a demo in a real Chrome", { skip: chrome ? false : "no Chrome (set CHR
 		}
 		assert.equal(await demo().evaluate("location.hash"), "#q");
 		await page.close();
+	});
+
+	it("keeps the event listeners of a demo as the browser has them", async () => {
+		const html = `<b id=b>x</b><p id=a></p><script>
+			var out=[],stop=new AbortController(),gone=()=>out.push("removed"),self=function(){out.push(this===b)};
+			addEventListener("click",()=>out.push(1),true);b.addEventListener("click",self);b.addEventListener("click",self);
+			b.addEventListener("click",()=>out.push("once"),{once:true});b.addEventListener("click",()=>out.push("signal"),{signal:stop.signal});
+			b.addEventListener("click",gone);b.removeEventListener("click",gone);
+			b.addEventListener("click",{handleEvent(){out.push("object")}});window.addEventListener("click",()=>out.push(2));
+			b.click();stop.abort();b.click();a.textContent=out.join()</script>`;
+		const page = await browser.newPage();
+		const result = await runDemoOnPage(page, html, { settleMs: 100, probe: "a.textContent" });
+		await page.close();
+		assert.deepEqual([result.ok, result.probeResult], [true, "1,true,once,signal,object,2,1,true,object,2"]);
 	});
 
 	it("gives a component its shadow root", async () => {
