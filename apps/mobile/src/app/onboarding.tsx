@@ -14,9 +14,10 @@
  */
 import { router, useLocalSearchParams } from "expo-router";
 import { useRef, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { RevealScroll } from "@/components/keyboard-reveal";
 import { ONBOARDING_COPY, OnboardingPageBody, pageCopy } from "@/components/onboarding-pages";
 import { SPACE } from "@/components/spacing";
 import { Body, Button, ErrorText, FONT, Title, TYPE, usePalette } from "@/components/ui";
@@ -93,11 +94,7 @@ export default function OnboardingScreen() {
 			: ONBOARDING_COPY.lesson.finish;
 	return (
 		<SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]} testID="onboarding-wizard">
-			<ScrollView
-				contentContainerStyle={styles.scroll}
-				keyboardShouldPersistTaps="handled"
-				automaticallyAdjustKeyboardInsets
-			>
+			<RevealScroll contentContainerStyle={styles.scroll}>
 				<View style={styles.header}>
 					<Text style={[styles.step, { color: c.muted }]} testID="onboarding-step">
 						{ONBOARDING_COPY.step(index, PAGES.length)}
@@ -122,7 +119,7 @@ export default function OnboardingScreen() {
 						onPairingError={setPairError}
 					/>
 				</View>
-			</ScrollView>
+			</RevealScroll>
 			<View style={[styles.footer, { borderColor: c.line }]}>
 				{error ? <ErrorText testID="onboarding-error">{error}</ErrorText> : null}
 				{pairError && page === "phone" ? (

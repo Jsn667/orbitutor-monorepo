@@ -7,13 +7,14 @@
 import { router } from "expo-router";
 import {
 	createContext,
+	useCallback,
 	useContext,
 	useEffect,
 	useState,
 	type ComponentProps,
 	type ReactNode,
 } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 
 import {
 	ASSISTANT_NAMES,
@@ -25,13 +26,16 @@ import {
 import { useMode } from "@/lib/flags-context";
 import { useEventHub } from "@/lib/server-events-context";
 import type { JobRecord } from "@/lib/shared";
+import { userMessage } from "@/lib/user-error";
 
 import { ArtifactActionsProvider } from "./artifact-card";
 import { Markdown } from "./markdown";
 import { SPACE } from "./spacing";
-import { Button, FONT, Icon, Spinner, TYPE, usePalette } from "./ui";
+import { Button, ErrorText, FONT, Icon, Spinner, TYPE, usePalette } from "./ui";
 
 const JobsContext = createContext<readonly JobRecord[]>([]);
+/** Ends the work of an assistant. False when it did not. */
+const EndContext = createContext<(jobId: string) => Promise<boolean>>(async () => false);
 /** The desktop's wait before it reads the jobs again. */
 const READ_AFTER_MS = 100;
 
@@ -75,9 +79,28 @@ export function LessonProvider({
 	children,
 }: ComponentProps<typeof ArtifactActionsProvider> & { children: ReactNode }) {
 	const jobs = useJobs(value.chatId, value.fetch);
+	const { fetch: doFetch } = value;
+	const end = useCallback(
+		async (id: string) => {
+			try {
+				const res = await doFetch("/api/activity/abort", {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ kind: "job", id }),
+				});
+				// 404 and 409: the work ended already. The next read of the jobs shows it.
+				return res.ok || res.status === 404 || res.status === 409;
+			} catch {
+				return false;
+			}
+		},
+		[doFetch],
+	);
 	return (
 		<JobsContext value={jobs}>
-			<ArtifactActionsProvider value={value}>{children}</ArtifactActionsProvider>
+			<EndContext value={end}>
+				<ArtifactActionsProvider value={value}>{children}</ArtifactActionsProvider>
+			</EndContext>
 		</JobsContext>
 	);
 }
@@ -92,6 +115,9 @@ function Seconds({ since }: { since: string }) {
 	return ` · ${Math.max(0, Math.round((now - Date.parse(since)) / 1000))}s`;
 }
 
+const NOT_ENDED = userMessage("Abort failed. Try again.");
+/** The width of the text of a setup row, for each step of the text size. With less space, the button goes under it. */
+const SETUP_TEXT = 170;
 const END_TEXT: Record<Exclude<AssistantState, "running">, string> = {
 	finished: "finished",
 	failed: "failed",
@@ -101,6 +127,7 @@ const END_ICON = { finished: "checkmark", failed: "xmark", setup: "gearshape" } 
 
 export function AssistantCard({ row }: { row: Extract<AssistantRows, { kind: "assistant" }> }) {
 	const c = usePalette();
+	const { fontScale } = useWindowDimensions();
 	const onPhone = useMode() === "onPhone";
 	const jobs = useContext(JobsContext);
 	const job = row.toolCallId ? jobs.find((j) => j.toolCallId === row.toolCallId) : undefined;
@@ -116,21 +143,30 @@ export function AssistantCard({ row }: { row: Extract<AssistantRows, { kind: "as
 			>
 				<View style={styles.line}>
 					<Spinner color={c.muted} />
-					<Text style={text}>
+					<Text style={[...text, styles.fill]}>
 						{name}
 						{job ? <Seconds since={job.createdAt} /> : null}
 					</Text>
+					{job ? <EndButton id={job.id} name={name} /> : null}
 				</View>
 				<Text style={text} numberOfLines={1}>
 					{job?.activity || "Dispatched…"}
 				</Text>
 			</View>
 		);
+	const setup = state === "setup" && onPhone;
 	return (
-		<View style={styles.line} testID={testID}>
-			<Icon name={END_ICON[state]} size={12} color={c.muted} />
-			<Text style={[...text, styles.shrink]}>{`${name} ${END_TEXT[state]}`}</Text>
-			{state === "setup" && onPhone ? (
+		<View style={[styles.line, setup && styles.wrap]} testID={testID}>
+			<View
+				style={[
+					styles.line,
+					setup ? { ...styles.fill, flexBasis: SETUP_TEXT * fontScale } : styles.shrink,
+				]}
+			>
+				<Icon name={END_ICON[state]} size={12} color={c.muted} />
+				<Text style={[...text, styles.shrink]}>{`${name} ${END_TEXT[state]}`}</Text>
+			</View>
+			{setup ? (
 				<Button
 					title="Set up models"
 					kind="plain"
@@ -140,6 +176,32 @@ export function AssistantCard({ row }: { row: Extract<AssistantRows, { kind: "as
 				/>
 			) : null}
 		</View>
+	);
+}
+
+/** The desktop's END control of a background process (packages/ui activity-dock.tsx). */
+function EndButton({ id, name }: { id: string; name: string }) {
+	const c = usePalette();
+	const end = useContext(EndContext);
+	const [state, setState] = useState<"stopping" | "failed" | null>(null);
+	return (
+		<>
+			{state === "failed" ? <ErrorText testID={`end-${id}-error`}>{NOT_ENDED}</ErrorText> : null}
+			<Pressable
+				onPress={() => {
+					setState("stopping");
+					void end(id).then((ok) => setState(ok ? "stopping" : "failed"));
+				}}
+				disabled={state === "stopping"}
+				hitSlop={SPACE.lg}
+				accessibilityRole="button"
+				accessibilityLabel={`End ${name}`}
+				accessibilityState={{ disabled: state === "stopping", busy: state === "stopping" }}
+				testID={`end-${id}`}
+			>
+				<Icon name="square.fill" size={12} color={state === "stopping" ? c.line : c.muted} />
+			</Pressable>
+		</>
 	);
 }
 
@@ -205,5 +267,7 @@ const styles = StyleSheet.create({
 	brief: { gap: SPACE.sm },
 	text: { ...TYPE.sm, fontFamily: FONT.ui },
 	shrink: { flexShrink: 1 },
+	fill: { flexGrow: 1, flexShrink: 1 },
+	wrap: { flexWrap: "wrap" },
 	prose: { ...TYPE.base, fontFamily: FONT.prose },
 });

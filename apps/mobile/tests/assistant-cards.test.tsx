@@ -1,6 +1,7 @@
 /** The cards of the assistants in the lesson (issue 12 F1), from the record and the jobs of a session. */
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { router } from "expo-router";
+import { Dimensions, StyleSheet } from "react-native";
 
 import { AssistantRow, LessonProvider } from "@/components/assistant-cards";
 import type { JobRecord, LhViewMessage } from "@/lib/shared";
@@ -20,6 +21,7 @@ const mockMode = { value: "onPhone" };
 jest.mock("@/lib/flags-context", () => ({ useMode: () => mockMode.value }));
 jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
 
+const mockEnd = jest.fn(async () => new Response("{}"));
 const NOW = Date.parse("2026-12-27T10:00:24.000Z");
 const RAW = "401 Incorrect API key sk-secret";
 beforeEach(() => {
@@ -59,7 +61,8 @@ const job = (patch: Partial<JobRecord>) =>
 
 async function draw(messages: LhViewMessage[], jobs: JobRecord[] | Error = []) {
 	const state = { jobs };
-	const doFetch = jest.fn(async () => {
+	const doFetch = jest.fn(async (path: string) => {
+		if (path === "/api/activity/abort") return mockEnd();
 		if (state.jobs instanceof Error) throw state.jobs;
 		return new Response(JSON.stringify({ jobs: state.jobs }));
 	});
@@ -134,6 +137,67 @@ it("with no jobs, the lesson itself says how the assistant ended", async () => {
 	await screen.unmount();
 	await draw([start("visual")]);
 	expect(screen.getByText("Dispatched…")).toBeTruthy();
+});
+
+describe("the button that ends an assistant", () => {
+	const button = () => screen.getByRole("button", { name: "End Demo agent" });
+	beforeEach(() => mockEnd.mockReset().mockImplementation(async () => new Response("{}")));
+
+	it("ends the work of this assistant, one time", async () => {
+		const { state, doFetch } = await draw([start("demo")], [job({})]);
+		await fireEvent.press(button());
+		await fireEvent.press(button());
+		const asked = doFetch.mock.calls.filter(([path]) => path === "/api/activity/abort");
+		expect(asked).toHaveLength(1);
+		const [, init] = asked[0] as unknown as [string, RequestInit];
+		expect(init.method).toBe("POST");
+		expect(JSON.parse(String(init.body))).toEqual({ kind: "job", id: "j" });
+		expect(button().props.accessibilityState).toMatchObject({ busy: true });
+		state.jobs = [job({ status: "error", activity: "aborted", error: "Aborted by learner" })];
+		await act(async () => {
+			mockListeners.get("jobs-changed")!({ chatId: "c" });
+			await jest.advanceTimersByTimeAsync(500);
+		});
+		expect(screen.queryByRole("button")).toBeNull();
+	});
+
+	it.each([
+		["the request fails", () => Promise.reject(new TypeError(RAW))],
+		["the answer is an error", async () => new Response(RAW, { status: 500 })],
+	])("says that it did not work when %s", async (_, answer) => {
+		mockEnd.mockImplementationOnce(answer);
+		await draw([start("demo")], [job({})]);
+		await fireEvent.press(button());
+		expect(screen.getByText("Abort failed. Try again.")).toBeTruthy();
+		await fireEvent.press(button());
+		expect(screen.queryByText("Abort failed. Try again.")).toBeNull();
+		expect(mockEnd).toHaveBeenCalledTimes(2);
+	});
+
+	it("shows no error when the work ended already", async () => {
+		mockEnd.mockImplementationOnce(async () => new Response("{}", { status: 409 }));
+		await draw([start("demo")], [job({})]);
+		await fireEvent.press(button());
+		expect(screen.queryByText("Abort failed. Try again.")).toBeNull();
+	});
+
+	it("is not there before the job is known", async () => {
+		await draw([start("demo")]);
+		expect(screen.queryByRole("button")).toBeNull();
+	});
+});
+
+it("puts the setup button under the text when the text is large", async () => {
+	const jobs = [job({ status: "error", error: "No model configured — set up your models first" })];
+	await draw([start("visual")], jobs);
+	const row = screen.getByTestId(/^assistant-.*(?<!-setup)$/);
+	expect(StyleSheet.flatten(row.props.style).flexWrap).toBe("wrap");
+	const line = row.children[0] as typeof row;
+	const { flexGrow, flexBasis } = StyleSheet.flatten(line.props.style);
+	const { fontScale } = Dimensions.get("window");
+	expect(flexGrow).toBe(1);
+	// The text keeps this width, so the button goes to the next line.
+	expect(flexBasis).toBe(170 * fontScale);
 });
 
 it("a start that the tool refused stays the quiet tool line", () => {
