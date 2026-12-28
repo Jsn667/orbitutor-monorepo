@@ -406,6 +406,47 @@ describe("a demo in a real Chrome", { skip: chrome ? false : "no Chrome (set CHR
 		for (const key of ["Shift", "Alt"] as const) assert.deepEqual(await open(HOLD.cancelBubble!, demoSandboxPage, key), { tabs: 0, requests: [] }, key);
 	});
 
+	it("sends nothing from a click that a script makes, also in the handler of a real click", async () => {
+		const places = {
+			"in the document": "document.body.append(a)", "not in the document": "",
+			"in a shadow root": `var h=document.createElement("div");document.body.append(h);h.attachShadow({mode:"closed"}).append(a)`,
+		};
+		const clicks = {
+			meta: `a.dispatchEvent(new MouseEvent("click",{metaKey:true,bubbles:true,cancelable:true}))`,
+			"meta, not cancelable": `a.dispatchEvent(new MouseEvent("click",{metaKey:true}))`,
+			ctrl: `a.dispatchEvent(new MouseEvent("click",{ctrlKey:true}))`,
+			middle: `a.dispatchEvent(new MouseEvent("click",{button:1}))`,
+			auxclick: `a.dispatchEvent(new MouseEvent("auxclick",{button:1}))`,
+			"click()": `a.click()`,
+			"click() to a new tab": `a.target="_blank";a.click()`,
+		};
+		const cases = Object.entries(places).flatMap(([place, put]) => Object.entries(clicks).map(([name, click]) => [`${name}, ${place}`, `${put};${click}`] as const));
+		const run = async (build: (html: string) => string, sandbox: string, real: boolean) => {
+			hits.clear();
+			card.html = `<!doctype html><link rel="icon" href="data:,">${cases.map(([name, act]) => {
+				const html = `<body style="margin:0"><div id=b style="height:80px">x</div><script>function go(){var a=document.createElement("a");a.href="${base}/${encodeURIComponent(name)}/a";${act}}${real ? "b.onclick=go" : "setTimeout(go,50)"}</script>`;
+				return `<iframe width=100 height=60 ${sandbox} srcdoc="${build(html).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"></iframe>`;
+			}).join("")}`;
+			const page = await browser.newPage();
+			await page.goto(`${base}/card`, { waitUntil: "load" });
+			const before = new Set(await browser.pages());
+			let tabs = 0;
+			for (const frame of real ? await page.$$("iframe") : []) {
+				const box = (await frame.boundingBox())!;
+				await page.mouse.click(box.x + 20, box.y + 20);
+				await new Promise((resolve) => setTimeout(resolve, 60));
+				await page.bringToFront();
+			}
+			await new Promise((resolve) => setTimeout(resolve, 600));
+			for (const tab of await browser.pages()) if (!before.has(tab)) { tabs++; await tab.close(); }
+			await page.close();
+			return { tabs, sent: [...hits].filter((name) => name !== "favicon.ico").length };
+		};
+		const control = await run((plain) => plain, "", true);
+		assert.ok(control.tabs > 5 && control.sent > 15, `a frame with no sandbox opens tabs: ${JSON.stringify(control)}`);
+		for (const real of [false, true]) assert.deepEqual(await run(demoSandboxPage, `sandbox="allow-scripts"`, real), { tabs: 0, sent: 0 }, real ? "a real click" : "no click");
+	});
+
 	it("sends the content height to the card", async () => {
 		const heights = (await messages(`<body style="margin:10px"><div style="height:700px"></div></body>`)).filter((m) => m.type === "demo-resize") as unknown as Array<{ height: number }>;
 		assert.equal(heights.at(-1)?.height, 720);
