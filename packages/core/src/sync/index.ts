@@ -6,7 +6,7 @@
  * Do not export this file from `@orbitutor/core`: the web client does not sync.
  */
 export { SYNC_LIMITS } from "./limits.ts";
-export { asOwn, type Mark, type Marked } from "./budget.ts";
+export { asOwn, isOwn, type Mark, type Marked } from "./budget.ts";
 export { mustSync, settledHashes, type SettledHashes } from "./settled.ts";
 export { SyncRefusal } from "./types.ts";
 export type { Arrival, DeleteRecord, DeviceKind, Numbered, OtherText, RefusalCode, SyncClock, SyncFamily, SyncSideChat, SyncVersion, TrashedVersion, WireDelete, WireFamily } from "./types.ts";
@@ -20,7 +20,7 @@ export { parseFamily, parseOrganization, parseSkipped } from "./parse.ts";
 export { teacherTexts, type TeacherText } from "./teacher-text.ts";
 
 // Lessons, deletes and the Trash.
-export { messagesHash, versionOfRecord, versionsToSend, wireVersion } from "./version.ts";
+export { comparedOf, isStartOf, messagesHash, versionOfRecord, versionsToSend, wireVersion, type Compared } from "./version.ts";
 export {
 	continueVersion,
 	correctNumbers,
@@ -31,6 +31,7 @@ export {
 	moveVersion,
 	nameHash,
 	newFamily,
+	nextChange,
 	recordsOf,
 	renameVersion,
 	restoreVersion,
@@ -64,5 +65,5 @@ export { graphStateAfter, graphToSend, mustGetGraph, skippedCounts, type AgreedF
 export { eraseAfterTrash, graphView, type GraphView } from "./graph-view.ts";
 
 // Folders and practice results.
-export { emptyOrganization, mergeOrganization, organizationHash, placesLeftOut, shownOrganization, wireOrganization, type OrganizationMergeResult, type SyncFolder, type SyncOrganization, type SyncPlacement } from "./organization.ts";
+export { emptyOrganization, mergeOrganization, organizationHash, placesLeftOut, shownOrganization, wireOrganization, type FolderState, type OrganizationMergeResult, type SyncFolder, type SyncOrganization, type SyncPlacement } from "./organization.ts";
 export { countedEvents, newCompletedLines, newLedgerLines, newReviewLines, parseLedger, wireLedger, type PracticeContext } from "./practice.ts";
