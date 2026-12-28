@@ -109,6 +109,18 @@ describe("the limit of the lines that one computer can put in the Trash", () => 
 		expect(names()).toEqual(["Idea 9"]);
 	});
 
+	it("accepts one removal over the limit when nothing of the computer waits", () => {
+		fill({ lines: 2, chars: 10 });
+		// The lines of another computer do not count.
+		receive(removal(idea(4).id), MAC_2);
+		receive(removal(idea(1).id, idea(2).id, idea(3).id));
+		expect(names()).toEqual([]);
+		expect(store.sync.graph.trash()).toHaveLength(4);
+		store.graph.appendNode(idea(5));
+		expect(() => receive(removal(idea(5).id))).toThrow(GraphTrashFullError);
+		expect(names()).toEqual(["Idea 5"]);
+	});
+
 	it("has the limit of one graph when no test changes it", () => {
 		const add = store.db;
 		add.run(

@@ -184,6 +184,26 @@ describe("the check of the pictures", () => {
 		expect(store.files.names()).toEqual([`${PICTURE}.png`]);
 	});
 
+	it("reads the versions in the Trash one at a time, because each can be large", () => {
+		for (let i = 0; i < 5; i++) {
+			const id = `chat_abcdef12_${String(i).padStart(8, "0")}`;
+			receive(body([version([user("a", { content: [block(PICTURE)] })])]), id);
+			store.chats.deleteChat(id);
+		}
+		receive(body([version([user("a", { content: [block("d".repeat(64))] })])]));
+		store.chats.deleteChat(FAMILY);
+		store.db.run("UPDATE lesson_trash SET days_left = 1 WHERE family_id = ?", FAMILY);
+		let largest = 0;
+		const all = store.db.all.bind(store.db);
+		jest.spyOn(store.db, "all").mockImplementation(((source: string, ...params: never[]) => {
+			const rows = all(source, ...params);
+			if (/FROM lesson_trash[^=]*instr/.test(source)) largest = Math.max(largest, rows.length);
+			return rows;
+		}) as never);
+		store.sync.passTrashDay("2026-11-24");
+		expect(largest).toBe(1);
+	});
+
 	it("keeps a picture that comes back into a lesson in the same transaction", () => {
 		receive(body([version([user("a", { content: [block(PICTURE)] })])]));
 		store.sync.pictures.save(PICTURE, "image/png", PNG);

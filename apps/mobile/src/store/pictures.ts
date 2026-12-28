@@ -24,8 +24,8 @@ export interface Pictures {
 const isImageType = (type: string): type is ImageType =>
 	(IMAGE_TYPES as readonly string[]).includes(type);
 
-/** The rows of one read. */
-const PART = 20;
+/** The rows of one read. A row of the Trash is a complete version, which can have many megabytes. */
+const PARTS = { messages: 20, lesson_trash: 1, other_texts: 20 };
 
 export function createPictures(db: SqlDatabase, files: ImageFiles): Pictures {
 	/**
@@ -39,19 +39,19 @@ export function createPictures(db: SqlDatabase, files: ImageFiles): Pictures {
 				.all<{ id: string }>("SELECT DISTINCT snapshot_id AS id FROM image_snapshots")
 				.map(({ id }) => id),
 		);
-		for (const table of ["messages", "lesson_trash", "other_texts"]) {
+		for (const [table, part] of Object.entries(PARTS)) {
 			let last = 0;
 			// Some rows at a time: all texts together can be too large for the memory.
 			for (;;) {
 				const found = db.all<{ id: number; json: string }>(
 					`SELECT rowid AS id, json FROM ${table} WHERE rowid > ?
 					 AND (instr(json, '"sha256"') > 0 OR instr(json, '"imageSnapshots"') > 0)
-					 ORDER BY rowid LIMIT ${PART}`,
+					 ORDER BY rowid LIMIT ${part}`,
 					last,
 				);
 				for (const { json } of found)
 					for (const [, id] of json.matchAll(/"([a-f0-9]{64})"/g)) used.add(id!);
-				if (found.length < PART) break;
+				if (found.length < part) break;
 				last = Number(found.at(-1)!.id);
 			}
 		}

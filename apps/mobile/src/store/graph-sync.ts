@@ -40,15 +40,17 @@ export interface GraphTrashLimit {
 	/** The characters of the lines. */
 	chars: number;
 }
-/** The limit of one graph: a computer can remove a complete graph one time before the learner looks at the Trash. */
+/** The limit of one graph. */
 const defaultLimit = (): GraphTrashLimit => {
 	const { graphLines, graphBytes } = syncRules().SYNC_LIMITS;
 	return { lines: graphLines, chars: graphBytes };
 };
 /**
- * The Trash has no place for what this computer removes. The phone refuses its
- * complete graph and changes nothing. It never erases a line to make space. The
- * graph arrives again after the learner restores the lines or empties the Trash.
+ * The Trash has no place for what this computer removes, because its earlier
+ * lines wait there. The phone refuses its complete graph and changes nothing. It
+ * never erases a line to make space. The graph arrives again after the learner
+ * restores these lines or empties the Trash. When no line of the computer waits,
+ * the phone accepts each removal, because the learner has nothing to free.
  */
 export class GraphTrashFullError extends Error {
 	readonly code = "graph-trash-full";
@@ -146,8 +148,9 @@ export function createGraphSync(
 		const texts = moved.map(({ line }) => JSON.stringify(line));
 		const limit = trashLimit();
 		if (
-			Number(waiting.lines) + texts.length > limit.lines ||
-			texts.reduce((sum, text) => sum + text.length, Number(waiting.chars ?? 0)) > limit.chars
+			Number(waiting.lines) > 0 &&
+			(Number(waiting.lines) + texts.length > limit.lines ||
+				texts.reduce((sum, text) => sum + text.length, Number(waiting.chars)) > limit.chars)
 		)
 			throw new GraphTrashFullError(computer);
 		moved.forEach(({ kind }, i) =>

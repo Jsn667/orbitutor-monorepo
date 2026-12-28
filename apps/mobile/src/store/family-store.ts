@@ -20,9 +20,10 @@ import type {
 import type { LhMessage } from "@/lib/shared";
 
 import { infoOfRow, type ChatRows } from "./chat-rows";
-import { createFamilyRows, isEmpty, trashJobsId, type Loaded } from "./family-rows";
+import { createFamilyRows, isDeleteRecord, isEmpty, trashJobsId, type Loaded } from "./family-rows";
 import type { OutboxWriter } from "./outbox";
 import type { Pictures } from "./pictures";
+import { savedOrNull } from "./saved-json";
 import type { SqlDatabase } from "./sql";
 import { phoneClock, syncRules } from "./sync-rules";
 
@@ -67,7 +68,7 @@ export type FamilyStore = ReturnType<typeof createFamilyStore>;
 /** Why a lesson of the Trash did not change. Its row stays as it is. */
 export interface SkippedFamily {
 	family: string;
-	/** `missing`: it is not in the Trash any more. */
+	/** `missing`: it, or a version that the learner selected, is not in the Trash any more. */
 	reason: "unreadable" | "newer" | "missing";
 }
 
@@ -78,6 +79,18 @@ export class LessonUnavailableError extends Error {
 		this.name = "LessonUnavailableError";
 	}
 }
+
+/**
+ * True when the data of one lesson is the cause. Another error, for example of a
+ * full disk, must stop the full step.
+ */
+const isOfLesson = (error: unknown): boolean => {
+	const { name, message } = error as Error;
+	return (
+		["BrokenRowError", "TypeError", "RangeError", "SyntaxError"].includes(name) ||
+		/constraint failed/i.test(message)
+	);
+};
 
 /** What left the Trash, and the families that stay in it because this app cannot read them. */
 export interface TrashStep {
@@ -134,16 +147,30 @@ export function createFamilyStore(deps: FamilyStoreDeps) {
 		});
 	}
 
-	/** Does a step for each family, one at a time. A family that cannot be read stays as it is. */
+	/**
+	 * Does a step for each family, one at a time. A family that cannot be read
+	 * stays as it is. A step can say why it did not do all its work.
+	 */
 	function forEachFamily(
 		ids: Iterable<string>,
-		step: (id: string, loaded: Loaded) => void,
+		step: (id: string, loaded: Loaded) => SkippedFamily["reason"] | void,
 	): SkippedFamily[] {
+		const attempt = (id: string): SkippedFamily["reason"] | void => {
+			try {
+				// A savepoint: a step that stops changes nothing in its family.
+				return db.transaction(() => {
+					const found = load(id);
+					return found.state === "ok" ? step(id, found.loaded) : found.state;
+				});
+			} catch (error) {
+				if (isOfLesson(error)) return "unreadable";
+				throw error;
+			}
+		};
 		const skipped: SkippedFamily[] = [];
 		for (const id of ids) {
-			const found = load(id);
-			if (found.state === "ok") step(id, found.loaded);
-			else skipped.push({ family: id, reason: found.state });
+			const reason = attempt(id);
+			if (reason) skipped.push({ family: id, reason });
 		}
 		return skipped;
 	}
@@ -274,19 +301,24 @@ export function createFamilyStore(deps: FamilyStoreDeps) {
 			);
 		},
 
-		/** The learner restores exactly these versions. It gives the families that did not change. */
+		/** The learner restores exactly these versions. It gives the families with a version that did not come back. */
 		restore(shown: TrashKeys): SkippedFamily[] {
 			const { restoreVersion, trashKey } = syncRules();
 			const keysOf = byFamily(shown);
 			return db.transaction(() =>
 				forEachFamily(keysOf.keys(), (id, loaded) => {
 					let next = loaded.family;
+					let isGone = false;
 					for (const key of keysOf.get(id)!) {
 						const entry = next.trash.find(({ version }) => trashKey(version) === key);
 						if (entry) next = restoreVersion(next, entry.version, phoneClock(now()));
+						else isGone = true;
 					}
-					write(next, loaded);
-					outbox.add("chat", id, next.versions.length > 0 ? "put" : "delete");
+					if (next !== loaded.family) {
+						write(next, loaded);
+						outbox.add("chat", id, next.versions.length > 0 ? "put" : "delete");
+					}
+					return isGone ? "missing" : undefined;
 				}),
 			);
 		},
@@ -335,11 +367,11 @@ export function createFamilyStore(deps: FamilyStoreDeps) {
 				seq: number;
 				json: string;
 			}>(
-				"SELECT family_id, seq, json FROM delete_records WHERE json_valid(json) AND instr(json, ?) > 0",
+				"SELECT family_id, seq, json FROM delete_records WHERE instr(json, ?) > 0",
 				JSON.stringify(carrier),
 			)) {
-				const record = JSON.parse(json) as DeleteRecord;
-				if (record.carrier === carrier && !record.cancelled && record.heldIds.length === 0)
+				const record = savedOrNull<DeleteRecord>(json, isDeleteRecord);
+				if (record?.carrier === carrier && !record.cancelled && record.heldIds.length === 0)
 					db.run("DELETE FROM delete_records WHERE family_id = ? AND seq = ?", family_id, seq);
 			}
 		},

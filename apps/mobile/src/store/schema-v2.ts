@@ -186,5 +186,12 @@ export function eraseOldPages(db: SqlDatabase): void {
 		} catch {
 			/* the next start has one try less */
 		}
+	} finally {
+		// A step that stopped can leave a WAL file with the size of the store.
+		try {
+			db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+		} catch {
+			/* SQLite does it again at a later write */
+		}
 	}
 }

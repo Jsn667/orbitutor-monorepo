@@ -115,6 +115,51 @@ describe.each(BROKEN)("a lesson with a row that has the text %s", (text) => {
 	});
 });
 
+describe.each([
+	["a wrong part in a list", (v: object) => ({ ...v, turns: [null], extractions: [null] })],
+	["no time", ({ createdAt: _made, ...v }: { createdAt?: string }) => v],
+])("a version in the Trash with %s", (_name, damage) => {
+	it("stops no other lesson", () => {
+		const [bad, good] = [lesson("a"), lesson("b")];
+		for (const id of [bad, good]) store.chats.deleteChat(id);
+		const badRow = () =>
+			store.db.first<{ json: string }>("SELECT * FROM lesson_trash WHERE family_id = ?", bad)!;
+		store.db.run(
+			"UPDATE lesson_trash SET json = ? WHERE family_id = ?",
+			JSON.stringify(damage(JSON.parse(badRow().json))),
+			bad,
+		);
+		const before = badRow();
+		expect(store.sync.families.restore(store.sync.families.trash())).toEqual([
+			{ family: bad, reason: "unreadable" },
+		]);
+		expect(badRow()).toEqual(before);
+		expect(store.chats.getChat(bad)).toBeNull();
+		expect(store.chats.getChat(good)!.messages).toHaveLength(1);
+	});
+});
+
+it("a restore says which versions are gone, and brings the others back", () => {
+	const id = lesson("a");
+	store.chats.deleteChat(id);
+	const [here] = store.sync.families.trash();
+	const old = { family: id, key: "old" };
+	const before = dump(store);
+	expect(store.sync.families.restore([old])).toEqual([{ family: id, reason: "missing" }]);
+	expect(dump(store)).toEqual(before);
+	expect(store.sync.families.restore([old, here!])).toEqual([{ family: id, reason: "missing" }]);
+	expect(store.chats.getChat(id)!.messages).toHaveLength(1);
+});
+
+it("a broken delete record does not stop the removal of its computer", () => {
+	store.sync.families.receive(OTHER, body([], [deleteOf(OTHER, ["z"])]), MAC);
+	store.sync.families.receive(FAMILY, body([], [deleteOf(FAMILY, ["y"])]), MAC);
+	const text = JSON.stringify({ carrier: MAC.carrier });
+	store.db.run("UPDATE delete_records SET json = ? WHERE family_id = ?", text, OTHER);
+	store.sync.removeComputer(MAC.carrier);
+	expect(store.db.all("SELECT json FROM delete_records")).toEqual([{ json: text }]);
+});
+
 it("a restore says which lessons are not in the Trash any more", () => {
 	expect(store.sync.families.restore([{ family: OTHER, key: "k" }])).toEqual([
 		{ family: OTHER, reason: "missing" },

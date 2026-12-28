@@ -258,6 +258,27 @@ describe("the change from version 1 to version 2", () => {
 		expect(["a", "b", "c", "d"].map(open)).toEqual(["2", "1", "0", "0"]);
 	});
 
+	it("a failed write of the file leaves no large WAL file", () => {
+		const db = openNodeDatabase(file);
+		migrate(db);
+		db.run("INSERT INTO settings (key, json) VALUES ('big', ?)", "x".repeat(2_000_000));
+		const sql = withTransactions({
+			exec(source) {
+				db.exec(source);
+				// At its end, the new file is complete in the WAL.
+				if (source === "VACUUM") throw new Error("database or disk is full");
+			},
+			run: (source, params) => db.run(source, ...params),
+			all: (source, params) => db.all(source, ...params),
+		});
+		eraseOldPages(sql);
+		expect(fs.statSync(`${file}-wal`).size).toBe(0);
+		expect(db.first("SELECT value FROM meta WHERE key = 'old_pages_tries'")).toEqual({
+			value: "3",
+		});
+		db.close();
+	});
+
 	describe("the copy from before the change", () => {
 		/** The files as the phone has them, with a stop or a full disk at one step. */
 		const storeFiles = (fault: Partial<StoreFiles> = {}): StoreFiles => ({
