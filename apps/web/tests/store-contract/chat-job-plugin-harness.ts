@@ -86,6 +86,7 @@ export async function fsContractAdapter(): Promise<ContractAdapter> {
 export async function pgContractAdapter(): Promise<ContractAdapter & { db: TestDb }> {
 	const { startTestDb } = await import("../helpers/hosted-pg.ts");
 	const { createPgUserDataLoader } = await import("../../server/pg/user-data-loader.ts");
+	const { pgSyncModule } = await import("../../server/pg/sync.ts");
 	const { pgChatModule } = await import("../../server/pg/chats.ts");
 	const { pgJobModule } = await import("../../server/pg/jobs.ts");
 	const { pgPluginRecordModule } = await import("../../server/pg/plugin-records.ts");
@@ -94,7 +95,7 @@ export async function pgContractAdapter(): Promise<ContractAdapter & { db: TestD
 	const roots: string[] = [];
 	let users = 0;
 	const modules = [
-		pgChatModule, pgJobModule, pgPluginRecordModule,
+		pgChatModule, pgJobModule, pgPluginRecordModule, pgSyncModule,
 		unavailableModule(["graphStore", "sourceOrganizationStore", "settingsStore", "themeStore", "authStore", "promptOverrideStore", "practiceReviewStore",
 			"customAuthStore", "fileAccessSettingsStore", "renderSettingsStore", "graphFormatStore"], "not under contract here"),
 	] as never;
