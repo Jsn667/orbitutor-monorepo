@@ -94,7 +94,7 @@ export function eraseAfterTrash(lines: GraphLines, left: readonly LeftTrash[], s
 /** What of a family leaves the files. */
 function erasedOf({ family, left }: LeftTrash): { ids: ReadonlySet<string>; withoutMessage: boolean; complete: boolean } {
 	const trashed = new Set(family.trash.flatMap(({ version }) => version.messages.map((m) => m.id)));
-	const complete = family.versions.length === 0 && family.trash.length === 0 && family.deletes.some((record) => !record.cancelled && record.heldIds.length > 0);
+	const complete = family.versions.length === 0 && family.trash.length === 0;
 	// Another device can send a false version and its delete record. Only a delete or a lesson of the learner here proves the rest.
 	const isOwn = left.some((version) => version.carrier === undefined) || heldRecords(family, "delete-nodes").some((record) => record.carrier === undefined);
 	return { ids: new Set(left.flatMap((version) => version.messages.map((m) => m.id)).filter((id) => !trashed.has(id))), withoutMessage: complete && isOwn, complete };

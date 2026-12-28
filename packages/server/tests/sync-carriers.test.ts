@@ -232,6 +232,11 @@ describe("false records and the ideas of the learner", () => {
 		const family = newFamily(L, [lesson("x1")]);
 		assert.deepEqual(left(graph([idea(3, from(""))]), emptyTrash(deleteVersion(family, family.versions[0]!, "delete-nodes", "mine", clock()))), []);
 	});
+	it("evidence with no message id stays visible when the learner kept the ideas of one version", () => {
+		let family = newFamily(L, [lesson("m1"), lesson("m2")]);
+		for (const [i, v] of family.versions.entries()) family = deleteVersion(family, v, i === 0 ? "preserve-graph" : "delete-nodes", `d${i}`, clock());
+		assert.deepEqual(shown(graph([idea(3, from(""))]), family), ["idea 3"]);
+	});
 	it("a message in a lesson that is still here stays evidence", () => {
 		const family = newFamily(L, [lesson("m1 m2"), lesson("m1 m3")]);
 		const gone = emptyTrash(deleteVersion(family, family.versions[0]!, "delete-nodes", "mine", clock()));

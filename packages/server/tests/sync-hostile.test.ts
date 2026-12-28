@@ -101,6 +101,9 @@ describe("the arguments that the app shows", () => {
 		const lines = [argument(1, [1], 2), argument(2, [1, 3], 2)];
 		assert.equal(shownArguments(lines).length, 1);
 		assert.equal(shownArguments(lines, 2), lines);
+		// Also when an earlier conclusion had time for its check.
+		const more = [...lines, argument(3, [1], 5), argument(4, [1, 3], 5)];
+		assert.deepEqual([shownArguments(more).length, shownArguments(more, 4)], [2, more]);
 	});
 	it("one conclusion with 10,000 arguments, and a path of 100,000, take little time and no deep call", () => {
 		const wide: GraphChain[] = [];
