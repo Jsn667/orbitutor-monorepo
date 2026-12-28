@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ChatRecord } from "@orbitutor/core/contracts";
 import type { Mark } from "@orbitutor/core/sync/budget";
-import { emptyTrash, isStrange, passTrashDay, startTrashDays, trashKey, wireDeletes } from "@orbitutor/core/sync/deletes";
+import { emptyTrash, isStrange, keepsIdeas, passTrashDay, startTrashDays, trashKey, wireDeletes } from "@orbitutor/core/sync/deletes";
 import type { GraphLines } from "@orbitutor/core/sync/graph-lines";
 import { eraseAfterTrash, graphView } from "@orbitutor/core/sync/graph-view";
 import { continueVersion, deleteVersion, mergeFamily, newFamily, restoreVersion, type MergeResult } from "@orbitutor/core/sync/lesson";
@@ -82,6 +82,51 @@ describe("the learner kept the ideas, and another device sends a delete with the
 	});
 });
 
+describe("two versions of one lesson, deleted here with different choices", () => {
+	it("the ideas of the shared messages stay, in both orders", () => {
+		const [keep, gone] = [lesson("m1 b"), lesson("m1 c")];
+		const plain = { ...lines, nodes: [lines.nodes[0]!] };
+		for (const order of [[keep, gone], [gone, keep]]) {
+			let family = newFamily(L, [keep, gone]);
+			for (const one of order) {
+				const version = family.versions.find((v) => idsOf(v) === idsOf(one))!;
+				family = deleteVersion(family, version, one === keep ? "preserve-graph" : "delete-nodes", idsOf(one).replace(" ", "-"), clock());
+				assert.equal(visible(family, plain), 1);
+			}
+			assert.equal(eraseAfterTrash(plain, [emptyTrash(family)], []).lines.nodes.length, 1);
+			// Another device cancels the "keep", and no version is here for a notice.
+			const later = receive(emptyTrash(family).family, [], [record("m1-b", "m1 b", "preserve-graph", true)]);
+			assert.deepEqual([visible(later.family, plain), later.movedToTrash.length], [1, 0]);
+		}
+	});
+});
+
+describe("another device deleted the ideas, and the Trash is empty here", () => {
+	const at = (ids: string): GraphLines => ({ ...lines, nodes: ids.split(" ").map((messageId, n) => node(idea(n), [{ chatId: L, messageId }])) });
+	it("a false `keep` for another lesson and its cancel bring no idea back", () => {
+		const hidden = emptyTrash(receive(newFamily(L, [lesson("m5 m6")]), [], [record("true", "m5 m6")], "q").family).family;
+		const one = receive(hidden, [lesson("z")], [], "bad").family;
+		const two = receive(one, [], [record("bad", "z", "preserve-graph")], "bad").family;
+		const { family } = receive(emptyTrash(two).family, [], [record("bad", "z", "preserve-graph", true)], "bad");
+		assert.deepEqual([hidden, one, two, family].map((f) => visible(f, at("m5 m6"))), [0, 0, 0, 0]);
+	});
+	it("a cancel of the learner's `keep` brings back only what the learner kept", () => {
+		const mine = receive(deleted("preserve-graph"), [lesson("m1 m2 m3")], [], "q").family;
+		const hidden = emptyTrash(receive(mine, [], [record("true", "m1 m2 m3")], "q").family).family;
+		const { family } = receive(hidden, [], [record("mine", "m1 m2", "preserve-graph", true)], "bad");
+		assert.deepEqual([hidden, family].map((f) => ["m1", "m2", "m3"].map((id) => visible(f, at(id)))), [[1, 1, 0], [1, 1, 0]]);
+	});
+	it("a cancel of the learner's `keep` hides no idea with an empty message id", () => {
+		const mine = receive(deleted("preserve-graph"), [lesson("m1 m2 m3")], [], "q").family;
+		const hidden = emptyTrash(receive(mine, [], [record("true", "m1 m2 m3")], "q").family).family;
+		const { family, movedToTrash } = receive(hidden, [], [record("mine", "m1 m2", "preserve-graph", true)], "bad");
+		const plain = { ...lines, nodes: [lines.nodes[2]!] };
+		assert.deepEqual([visible(hidden, plain), visible(family, plain), movedToTrash.length], [1, 1, 0]);
+		// This fact stays on this device.
+		assert.deepEqual([family.deletes.some((r) => r.keepsRest), wireDeletes(family).some((r) => "keepsRest" in r), keepsIdeas([])], [true, false, false]);
+	});
+});
+
 describe("two honest devices with different choices", () => {
 	const both = (first: Mode, second: Mode | null) => {
 		const mine = second ? deleted(second) : newFamily(L, [lesson("m1 m2")]);
@@ -138,6 +183,9 @@ describe("the mark of a lesson that the learner continues", () => {
 		assert.equal(old.carrier, "bad");
 		const next = continueVersion(family, old, { messages: [...old.messages, user("b")] }, clock());
 		assert.deepEqual(next.versions.map((v) => [idsOf(v), v.carrier]), [["a b", undefined]]);
+		// Also when the caller gives the full version with its old mark.
+		const full = continueVersion(family, old, { ...old, messages: [...old.messages, user("b")] }, clock());
+		assert.deepEqual(full.versions.map((v) => v.carrier), [undefined]);
 		assert.throws(() => continueVersion(next, old, { messages: [] }, clock()));
 	});
 });

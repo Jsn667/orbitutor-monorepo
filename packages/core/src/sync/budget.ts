@@ -85,7 +85,7 @@ export function sizeOf(value: unknown): Size {
  * These fields are not in the cost. Only this device has the first ones, and the
  * messages of a side chat are items of their own. Thus the cost is the same on each device, and it never changes.
  */
-const LOCAL = { carrier: undefined, relayed: undefined, sendBack: undefined, heldIds: undefined, applied: undefined, messages: undefined };
+const LOCAL = { carrier: undefined, relayed: undefined, sendBack: undefined, heldIds: undefined, applied: undefined, keepsRest: undefined, messages: undefined };
 /** The costs of the objects in memory. No code changes an item in place, as for the hashes of the lines. */
 const costs = new WeakMap<Budget, WeakMap<object, number>>();
 /**

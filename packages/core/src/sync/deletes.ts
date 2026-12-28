@@ -71,28 +71,36 @@ export const heldRecords = (deletes: readonly DeleteRecord[], mode: ChatDeleteMo
 	deletes.filter((record) => record.mode === mode && !record.cancelled && record.heldIds.length > 0);
 
 /**
- * The messages whose ideas are hidden. The choice of the learner on this device
- * wins. With no choice here, a record that keeps the ideas wins: a wrong "keep"
- * loses nothing, but a wrong "delete" erases. The calculation runs at each
- * read, so the order of arrival does not matter.
+ * The one order of the choices about ideas. The lowest number wins: "keep" of
+ * the learner on this device, "delete" of the learner here, "keep" of another
+ * device, "delete" of another device. A wrong "keep" loses nothing, but a wrong
+ * "delete" erases.
  */
+const rankOf = (record: DeleteRecord): number => (isOwn(record) ? 0 : 2) + (record.mode === "preserve-graph" ? 0 : 1);
+/** Lower than each choice. It does not keep, and it hides nothing. */
+const NO_CHOICE = 5;
+const isKeep = (rank: number): boolean => rank % 2 === 0;
+const bothModes = (deletes: readonly DeleteRecord[]): DeleteRecord[] => [...heldRecords(deletes, "preserve-graph"), ...heldRecords(deletes, "delete-nodes")];
+
+/** The messages whose ideas are hidden. The calculation runs at each read, so the order of arrival does not matter. */
 export function hiddenIds(deletes: readonly DeleteRecord[]): Set<string> {
-	const records = heldRecords(deletes, "delete-nodes");
-	const own = new Set(records.filter(isOwn).flatMap((record) => record.heldIds));
-	const kept = new Set(heldRecords(deletes, "preserve-graph").flatMap((record) => record.heldIds));
-	return new Set(records.flatMap((record) => record.heldIds).filter((id) => own.has(id) || !kept.has(id)));
+	const ranks = new Map<string, number>();
+	for (const record of bothModes(deletes)) for (const id of record.heldIds) ranks.set(id, Math.min(ranks.get(id) ?? NO_CHOICE, rankOf(record)));
+	return new Set([...ranks].filter(([, rank]) => !isKeep(rank)).map(([id]) => id));
 }
-/** The same choice for the evidence with no message id. */
+/**
+ * The same choice for the evidence with no message id. It counts all records of
+ * the family together, and also a cancelled "keep" with `keepsRest`.
+ */
 export function keepsIdeas(deletes: readonly DeleteRecord[]): boolean {
-	const kept = heldRecords(deletes, "preserve-graph");
-	return kept.some(isOwn) || (kept.length > 0 && !heldRecords(deletes, "delete-nodes").some(isOwn));
+	return isKeep([...bothModes(deletes), ...deletes.filter((record) => record.keepsRest)].reduce((best, record) => Math.min(best, rankOf(record)), NO_CHOICE));
 }
 
 /**
  * A request hides more ideas only with a notice. A version that is in the Trash
  * already needs a new notice, and its days start again. When no version of this
  * device has the messages any more, a notice can offer no "Restore". Then the
- * ideas stay visible.
+ * ideas of these messages stay visible. All other hidden ideas stay hidden.
  */
 export function withNotice(before: SyncFamily, after: SyncFamily): { family: SyncFamily; moved: SyncVersion[] } {
 	const old = hiddenIds(before.deletes);
@@ -103,8 +111,12 @@ export function withNotice(before: SyncFamily, after: SyncFamily): { family: Syn
 	const known = new Set(before.trash.map((entry) => trashKey(entry.version)));
 	const moved = trash.filter((entry) => entry.daysLeft === null && (isWorse(entry) || !known.has(trashKey(entry.version)))).map((entry) => entry.version);
 	const here = new Set([...after.versions, ...trash.map((entry) => entry.version)].flatMap((version) => version.messages.map((m) => m.id)));
-	const isLost = (record: DeleteRecord) => !isOwn(record) && record.mode === "delete-nodes" && (isLessKept || record.heldIds.some((id) => more.has(id) && !here.has(id)));
-	const deletes = after.deletes.map((record): DeleteRecord => (isLost(record) ? { ...record, heldIds: record.heldIds.filter((id) => here.has(id)), applied: true } : record));
+	const isLost = (id: string) => more.has(id) && !here.has(id);
+	const wasKeep = new Set(isLessKept && here.size === 0 ? heldRecords(before.deletes, "preserve-graph").map(deleteKey) : []);
+	const deletes = after.deletes.map((record): DeleteRecord => {
+		if (record.mode === "preserve-graph") return wasKeep.has(deleteKey(record)) ? { ...record, keepsRest: true } : record;
+		return record.heldIds.some(isLost) ? { ...record, heldIds: record.heldIds.filter((id) => !isLost(id)), applied: true } : record;
+	});
 	return { family: { ...after, trash, deletes }, moved };
 }
 
@@ -148,7 +160,7 @@ export function cutDeletes({ deletes }: Pick<SyncFamily, "deletes">): Cut<Delete
 /** The records as they travel. The hash of a family has the same ones. */
 export const wireDeletes = (family: Pick<SyncFamily, "deletes">): WireDelete[] =>
 	cutDeletes(family).items.map((record) => {
-		const { heldIds: _held, applied: _applied, ...wire } = onWire<DeleteRecord>(record);
+		const { heldIds: _held, applied: _applied, keepsRest: _keepsRest, ...wire } = onWire<DeleteRecord>(record);
 		return wire;
 	});
 

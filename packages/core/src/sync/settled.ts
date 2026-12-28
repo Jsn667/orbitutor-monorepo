@@ -9,15 +9,30 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  */
 export const dayOf = (now: number): number => Math.floor(now / DAY_MS);
 
-/** The hashes of the two devices after a complete sync of one record. The phone saves them for each computer. */
+/** The hashes of the last complete sync of one record. The phone saves them for each computer. */
 export interface SettledHashes {
+	/** The hash of what the phone sent. */
 	mine: string;
+	/** The hash of what the phone received. */
 	theirs: string;
 	/** The day of the sync. It is there only when one device refused a time. */
 	triedOn?: number;
 }
-/** `early` is true when the merge on one of the two devices gave `early`. `now` is the clock of the phone. */
-export const settledHashes = (mine: string, theirs: string, early: boolean, now: number): SettledHashes => ({ mine, theirs, ...(early ? { triedOn: dayOf(now) } : {}) });
+export interface CompleteSync {
+	/**
+	 * The hash of the body that the phone sent, from BEFORE it merged the answer.
+	 * The answer can change what the phone sends: a side chat from the Trash can
+	 * go into a received lesson. With the hash from after the merge, this change never travels.
+	 */
+	sent: string;
+	/** The hash of the body that the phone received, from after the merge on the computer. */
+	received: string;
+	/** True when the merge on one of the two devices gave `early`. */
+	early: boolean;
+	/** The clock of the phone. */
+	now: number;
+}
+export const settledHashes = ({ sent, received, early, now }: CompleteSync): SettledHashes => ({ mine: sent, theirs: received, ...(early ? { triedOn: dayOf(now) } : {}) });
 
 /** True when a refusal because of the time was on another day. */
 export const canTryAgain = (saved: { triedOn?: number } | null, now: number): boolean => saved?.triedOn !== undefined && saved.triedOn !== dayOf(now);

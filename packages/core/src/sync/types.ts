@@ -61,6 +61,11 @@ export interface DeleteRecord extends WireDelete, Mark {
 	heldIds: string[];
 	/** The record deleted a version on its arrival, or a restore cancelled it here. The other devices must get it. */
 	applied?: true;
+	/**
+	 * Another device cancelled this "keep" when no version was here for a notice.
+	 * Thus the ideas with no message id stay visible on this device.
+	 */
+	keepsRest?: true;
 }
 
 /** A different text for a message that this device has. */

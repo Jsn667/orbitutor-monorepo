@@ -5,14 +5,15 @@ import type { NotesSource } from "@orbitutor/core/contracts/graph";
 import { graphHash, wireGraph, type Carried, type GraphLines, type RemovalList } from "@orbitutor/core/sync/graph-lines";
 import { receiveGraph } from "@orbitutor/core/sync/graph-merge";
 import { graphStateAfter, graphToSend, mustGetGraph, type GraphSyncState } from "@orbitutor/core/sync/graph-transfer";
-import { correctNumbers, mergeFamily, nameHash, newFamily, renameVersion } from "@orbitutor/core/sync/lesson";
+import { wireDeletes } from "@orbitutor/core/sync/deletes";
+import { correctNumbers, deleteVersion, familyHash, mergeFamily, nameHash, newFamily, renameVersion } from "@orbitutor/core/sync/lesson";
 import { emptyOrganization, mergeOrganization, organizationHash, type SyncOrganization } from "@orbitutor/core/sync/organization";
 import { parseFamily } from "@orbitutor/core/sync/parse";
 import { mustSync, settledHashes, type SettledHashes } from "@orbitutor/core/sync/settled";
 import type { DeviceKind, SyncFamily } from "@orbitutor/core/sync/types";
-import { wireVersion } from "@orbitutor/core/sync/version";
+import { versionsToSend, wireVersion } from "@orbitutor/core/sync/version";
 import { node } from "./helpers/sync-graph-world.ts";
-import { DAY_MS, iso, NOW, sent, user, version } from "./helpers/sync-records.ts";
+import { clock, DAY_MS, iso, NOW, sent, thread, user, version } from "./helpers/sync-records.ts";
 
 const L = "chat_mv27rrra_feff23b6";
 const NOTE = "src_000000000001";
@@ -82,6 +83,36 @@ describe("a note with a time in the future", () => {
 	});
 });
 
+it("a time in the future in the list of another computer starts no download from this one", () => {
+	const lists = { ids: [], notes: [{ id: NOTE, importedAt: iso(NOW + 9 * DAY_MS) }] };
+	const early = (sentList: RemovalList, others: RemovalList) => take(side(), wireGraph(side().lines, [], sentList), "computer", NOW, others).early;
+	assert.deepEqual([early(none, lists), early(lists, none)], [false, true]);
+});
+
+it("a change that arrives in the download travels up in the next sync", () => {
+	// The computer continues the lesson. On the phone, the learner writes a side chat and then deletes the lesson.
+	const base = newFamily(L, [version([user("a")])]);
+	let computer = { ...base, versions: [version([user("a"), user("b")])] };
+	let phone = { ...base, versions: [{ ...base.versions[0]!, sideChats: [thread("t1", "a", ["q1"])] }] };
+	phone = deleteVersion(phone, phone.versions[0]!, "preserve-graph", "d1", clock("phone"));
+	const hash = (family: SyncFamily) => `${familyHash(family)} ${nameHash(family)}`;
+	const give = (from: SyncFamily, to: SyncFamily, kind: DeviceKind) =>
+		mergeFamily(L, to, parseFamily(sent({ versions: versionsToSend(from).map((v) => wireVersion(v, kind)), deletes: wireDeletes(from) }), L, kind), { from: kind, carrier: kind, now: NOW }, () => []);
+	let saved: SettledHashes | null = null;
+	let transfers = 0;
+	for (let i = 0; i < 5; i++) {
+		if (!mustSync(hash(phone), hash(computer), saved, NOW)) continue;
+		transfers++;
+		const sentHash = hash(phone);
+		const up = give(phone, computer, "phone");
+		computer = up.family;
+		const down = give(computer, phone, "computer");
+		phone = down.family;
+		saved = settledHashes({ sent: sentHash, received: hash(computer), early: up.early || down.early, now: NOW });
+	}
+	assert.deepEqual([transfers, computer.versions.map((v) => v.sideChats.map((chat) => chat.id)), hash(phone) === hash(computer)], [2, [["t1"]], true]);
+});
+
 describe("a name with a number in the future", () => {
 	/** The apps correct their own numbers before each sync. */
 	const step = (families: SyncFamily[], saved: SettledHashes | null, now: number, phoneNow = now): { saved: SettledHashes | null; ran: boolean } => {
@@ -89,6 +120,7 @@ describe("a name with a number in the future", () => {
 		families[1] = correctNumbers(families[1]!, now);
 		const hashes = () => families.map(nameHash) as [string, string];
 		if (!mustSync(...hashes(), saved, phoneNow)) return { saved, ran: false };
+		const [sentHash] = hashes();
 		let early = false;
 		for (const [from, to, kind, at] of [[0, 1, "phone", now], [1, 0, "computer", phoneNow]] as const) {
 			const body = sent({ versions: families[from]!.versions.map((v) => wireVersion(v, kind)), deletes: [] });
@@ -96,7 +128,7 @@ describe("a name with a number in the future", () => {
 			families[to] = result.family;
 			early ||= result.early;
 		}
-		return { saved: settledHashes(...hashes(), early, phoneNow), ran: true };
+		return { saved: settledHashes({ sent: sentHash, received: hashes()[1], early, now: phoneNow }), ran: true };
 	};
 	it("arrives when the clock of the computer is there, with at most one try on each day", () => {
 		const base = newFamily(L, [version([user("a")])]);
@@ -110,10 +142,10 @@ describe("a name with a number in the future", () => {
 		assert.equal(step(families, later.saved, NOW + 30 * DAY_MS).ran, false);
 	});
 	it("only a refusal because of the time tries again", () => {
-		const full = settledHashes("a", "b", false, NOW);
+		const full = settledHashes({ sent: "a", received: "b", early: false, now: NOW });
 		assert.deepEqual(full, { mine: "a", theirs: "b" });
 		assert.equal(mustSync("a", "b", full, NOW + DAY_MS), false);
-		const early = settledHashes("a", "b", true, NOW);
+		const early = settledHashes({ sent: "a", received: "b", early: true, now: NOW });
 		assert.deepEqual([mustSync("a", "b", early, NOW), mustSync("a", "b", early, NOW + DAY_MS), mustSync("a", "b", early, NOW - DAY_MS), mustSync("a", "a", early, NOW + DAY_MS)], [false, true, true, false]);
 	});
 	it("a folder also says that its time was refused", () => {

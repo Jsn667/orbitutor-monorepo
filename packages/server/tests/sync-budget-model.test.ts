@@ -31,7 +31,7 @@ import type { LhMessage } from "@orbitutor/core/native-messages";
 import { graphHash, lineHash, wireGraph, type Carried, type GraphLines } from "@orbitutor/core/sync/graph-lines";
 import { receiveGraph } from "@orbitutor/core/sync/graph-merge";
 import { graphStateAfter, graphToSend, mustGetGraph, type GraphSyncState } from "@orbitutor/core/sync/graph-transfer";
-import { eraseAfterTrash, graphView } from "@orbitutor/core/sync/graph-view";
+import { eraseAfterTrash, graphView, hiddenEvidence } from "@orbitutor/core/sync/graph-view";
 import { continueVersion, correctNumbers, deleteVersion, familyHash, leftOut, mergeFamily, nameHash, newFamily, nextChange, renameVersion, restoreVersion } from "@orbitutor/core/sync/lesson";
 import { BUDGETS } from "@orbitutor/core/sync/limits";
 import { emptyOrganization, mergeOrganization, organizationHash, placesLeftOut, wireOrganization, type SyncFolder, type SyncOrganization } from "@orbitutor/core/sync/organization";
@@ -107,12 +107,15 @@ const familyOf = (d: Device) => (id: string) => (id === L ? d.family : d.strange
 const visible = (d: Device, lines: GraphLines = d.lines) => new Set(graphView(lines, familyOf(d)).nodes.map((line) => line.id));
 /** True when an idea with evidence only from this message is hidden. */
 const hides = (d: Device, messageId: string) => visible(d, { nodes: [node(1, [], messageId)], chains: [], coverage: [], checkpoints: [] }).size === 0;
+/** True when a line with no message id is hidden, with all lines of this device. */
+const hidesRest = (d: Device): boolean => hiddenEvidence(d.lines, familyOf(d))({ chatId: L, messageId: "" });
 const evidenceOf = (d: Device, id: string) => d.lines.nodes.filter((line) => line.id === id).flatMap((line) => line.provenance.map((point) => point.messageId));
 const inFiles = (d: Device) => new Set([...d.lines.nodes.map((line) => lineHash("nodes", line)), ...d.lines.chains.map((line) => lineHash("chains", line)), ...d.notes.map((item) => item.id)]);
-/** The learner deleted the lesson of this message on this device and kept its ideas. */
+/** The learner kept the ideas of this message, and perhaps another device cancelled this. With no version here, the ideas then stay visible. */
+const wasKept = ({ family }: Device, messageId: string) => family.deletes.some((record) => isOwn(record) && record.mode === "preserve-graph" && record.messageIds.includes(messageId));
+/** The learner deleted the lesson of this message on this device and kept its ideas. This choice wins over each other one. */
 const isKept = ({ family }: Device, messageId: string) => {
-	const has = (mode: WireDelete["mode"]) => family.deletes.some((record) => isOwn(record) && !record.cancelled && record.mode === mode && record.messageIds.includes(messageId));
-	return has("preserve-graph") && !has("delete-nodes");
+	return family.deletes.some((record) => isOwn(record) && !record.cancelled && record.mode === "preserve-graph" && (messageId === "" || record.messageIds.includes(messageId)));
 };
 
 const familyHashes = (d: Device) => `${familyHash(d.family)} ${nameHash(d.family)}`;
@@ -188,7 +191,7 @@ function badShare(d: Device): string | null {
 	return null;
 }
 /** Without the fields that only this device has. */
-const wireOf = (item: object): object => ({ ...item, carrier: undefined, heldIds: undefined, applied: undefined });
+const wireOf = (item: object): object => ({ ...item, carrier: undefined, heldIds: undefined, applied: undefined, keepsRest: undefined });
 
 /** Counts what stayed out or had no place, so a run knows when it was over a limit. */
 class World {
@@ -215,8 +218,17 @@ class World {
 			if (!inNotice) this.wrong ??= `${to.name} hides an idea with no notice`;
 		}
 		const live = new Set(to.family.versions.flatMap((v) => v.messages.map((m) => m.id)));
-		const lost = new Set(to.family.deletes.filter((record) => isOwn(record) && !record.cancelled && record.mode === "delete-nodes").flatMap((record) => record.messageIds));
+		const lost = new Set(to.family.deletes.filter((record) => isOwn(record) && !record.cancelled && record.mode === "delete-nodes").flatMap((record) => record.messageIds).filter((id) => !wasKept(to, id)));
 		if ([...after].some((id) => evidenceOf(to, id).every((messageId) => lost.has(messageId) && !live.has(messageId)))) this.wrong ??= `${to.name} shows an idea that the learner deleted`;
+		/** A hidden idea comes back only with a live lesson, a "keep" or a restore. */
+		const isBack = (messageId: string): boolean => {
+			const active = (mode: WireDelete["mode"]) => to.family.deletes.some((record) => !record.cancelled && record.mode === mode && (messageId === "" || record.messageIds.includes(messageId)));
+			if (live.has(messageId) || active("preserve-graph") || !active("delete-nodes")) return true;
+			// An idea with no message id also comes back with the lesson, or with another line of it.
+			const lines = [...to.lines.nodes, ...to.lines.chains].flatMap((line) => line.provenance.map((point) => point.messageId));
+			return messageId === "" && (live.size > 0 || lines.some((id) => id !== "" && !hides(to, id)));
+		};
+		if ([...after].some((id) => !before.has(id) && !evidenceOf(to, id).some(isBack))) this.wrong ??= `${to.name} shows an idea that another device deleted`;
 		const pending = new Set(to.family.trash.filter((entry) => entry.daysLeft === null).map((entry) => trashKey(entry.version)));
 		if (result.movedToTrash.some((v) => !pending.has(trashKey(v)))) this.wrong ??= `${to.name} counts the days before the notice`;
 		return result.early;
@@ -250,11 +262,14 @@ class World {
 		const names = [...d.states.keys()];
 		const { lines, states } = eraseAfterTrash(d.lines, [gone], [...d.states.values()]);
 		const left = new Set(lines.nodes.map((line) => line.id));
-		for (const line of before.nodes) {
-			if (left.has(line.id)) continue;
-			const evidence = line.provenance.map((point) => point.messageId).filter((id) => id !== "");
-			if (evidence.some((id) => isKept(d, id))) this.wrong ??= `${d.name} erases an idea that the learner kept`;
-			if (!evidence.every(isAgreed)) this.wrong ??= `${d.name} erases an idea with no notice`;
+		const nameOf = (line: GraphChain) => [line.id, ...line.premises, line.conclusion].join(" ");
+		const leftChains = new Set(lines.chains.map(nameOf));
+		// An argument also leaves with one of its ideas.
+		const erased = [...before.nodes.filter((line) => !left.has(line.id)), ...before.chains.filter((line) => !leftChains.has(nameOf(line)) && [...line.premises, line.conclusion].every((id) => left.has(id)))];
+		for (const line of erased) {
+			const evidence = line.provenance.map((point) => point.messageId);
+			if (evidence.some((id) => isKept(d, id))) this.wrong ??= `${d.name} erases a line that the learner kept`;
+			if (!evidence.every(isAgreed)) this.wrong ??= `${d.name} erases a line with no notice`;
 		}
 		d.family = gone.family;
 		d.lines = lines;
@@ -269,9 +284,10 @@ class World {
 			if (!mustSync(hash(phone), hash(computer), saved, this.now(phone))) return;
 			transfers++;
 			const before = this.over;
+			const sentHash = hash(phone);
 			const early = [give(phone, computer), give(computer, phone)].includes(true);
 			phone.full.set(`${kind} ${computer.name}`, this.over - before);
-			phone.settled.set(`${kind} ${computer.name}`, settledHashes(hash(phone), hash(computer), early, this.now(phone)));
+			phone.settled.set(`${kind} ${computer.name}`, settledHashes({ sent: sentHash, received: hash(computer), early, now: this.now(phone) }));
 		};
 		both("family", familyHashes, (from, to) => this.takeFamily(to, familyBody(from), from.name, from.kind));
 		both("folders", (d) => organizationHash(d.folders), (from, to) => this.takeFolders(to, wireOrganization(from.folders), from.name, from.kind));
@@ -298,7 +314,8 @@ class World {
 	}
 }
 
-function run(seed: number, small: boolean): string | null {
+/** With `isTrash`, half of the steps are short attacks on the ideas of deleted lessons. Random steps make these too rarely. */
+function run(seed: number, small: boolean, isTrash = false): string | null {
 	const { below, pick, chance } = random(seed);
 	const world = new World();
 	let count = 0;
@@ -355,12 +372,12 @@ function run(seed: number, small: boolean): string | null {
 			// "OK" on the notice. The learner sees which ideas are hidden.
 			const shown = d.family.trash.filter((entry) => entry.daysLeft === null);
 			for (const { version: v } of shown) for (const m of v.messages) if (hides(d, m.id)) d.agreed.add(m.id);
+			if (shown.length > 0 && hidesRest(d)) d.agreed.add("");
 			d.family = startTrashDays(d.family, new Set(shown.map((entry) => trashKey(entry.version))));
 		} else if (what === 12) {
 			for (let day = 0; day < 30; day++) leave(d, passTrashDay(d.family), (id) => d.agreed.has(id));
 		} else if (what === 13) {
-			const hidden = new Set(allVersions(d.family).flatMap((v) => v.messages.map((m) => m.id)).filter((id) => hides(d, id)));
-			leave(d, emptyTrash(d.family), (id) => hidden.has(id));
+			learnEmptyTrash(d);
 		} else if (what === 3) {
 			const id = `m${next()}`;
 			const made = version([...base.messages, user(id)]);
@@ -400,7 +417,8 @@ function run(seed: number, small: boolean): string | null {
 	const deleteLesson = (d: Device, old: SyncVersion, mode: WireDelete["mode"]) => {
 		const id = `d${next()}`;
 		d.family = deleteVersion(d.family, old, mode, id, clockOf(d));
-		if (mode === "delete-nodes") for (const m of old.messages) d.agreed.add(m.id);
+		// The learner also agrees to lose the ideas of this lesson that have no message id.
+		if (mode === "delete-nodes") for (const id of [...old.messages.map((m) => m.id), ""]) d.agreed.add(id);
 		own.deletes.set(id, d);
 	};
 	const mergeOwn = (d: Device, made: SyncVersion): SyncFamily => {
@@ -412,11 +430,12 @@ function run(seed: number, small: boolean): string | null {
 	/** Versions leave the Trash. The test forgets the items of the learner that left with them. */
 	const leave = (d: Device, gone: LeftTrash, isAgreed: (messageId: string) => boolean) => {
 		world.erase(d, gone, isAgreed);
+		const leftIds = new Set(gone.left.filter(isOwn).flatMap((v) => v.messages.map((m) => m.id)));
 		const files = inFiles(d);
 		// A message can stay in a version of another device, but the lesson of the learner left.
 		const lessons = new Set(allVersions(d.family).filter(isOwn).flatMap((v) => v.messages.map((m) => m.id)));
 		const messages = new Set(allVersions(d.family).flatMap((v) => [...v.messages.map((m) => m.id), ...v.sideChats.flatMap((chat) => chat.messages.map((m) => m.id))]));
-		for (const [items, here] of [[own.nodes, files], [own.chains, files], [own.versions, lessons], [own.chats, messages]] as const) for (const [id, maker] of items) if (maker === d && !here.has(id)) items.delete(id);
+		for (const [items, here] of [[own.nodes, files], [own.chains, files], [own.versions, lessons], [own.chats, messages]] as const) for (const [id, maker] of items) if (maker === d && !here.has(id) && (items !== own.versions || leftIds.has(id))) items.delete(id);
 	};
 	/** One request of a hostile device, with a mix of all that it can send. It gives a problem of rule (d). */
 	const attack = (d: Device): string | null => {
@@ -505,6 +524,52 @@ function run(seed: number, small: boolean): string | null {
 		if (last && isRoom && !isDead && !allVersions(d.family).some((v) => v.messages.some((m) => m.id === last))) return "the next message of a known lesson did not pass";
 		return null;
 	};
+	/** Two lessons with one shared message and an idea for it, which the learner deletes with two choices. */
+	const learnTwo = (d: Device) => {
+		const [shared, ...ends] = [`m${next()}`, `m${next()}`, `m${next()}`] as const;
+		for (const end of ends) {
+			d.family = mergeOwn(d, version([...base.messages, user(shared), user(end)]));
+			own.versions.set(end, d);
+		}
+		own.versions.set(shared, d);
+		learnIdea(d, shared);
+		for (const end of ends) {
+			const old = d.family.versions.find((v) => v.messages.some((m) => m.id === end));
+			if (old) deleteLesson(d, old, chance(0.5) ? "preserve-graph" : "delete-nodes");
+		}
+	};
+	const learnIdea = (d: Device, messageId: string) => {
+		const idea = node(next(), [], messageId);
+		d.lines = { ...d.lines, nodes: [...d.lines.nodes, idea] };
+		own.nodes.set(lineHash("nodes", idea), d);
+	};
+	const learnEmptyTrash = (d: Device) => {
+		const hidden = new Set(allVersions(d.family).flatMap((v) => v.messages.map((m) => m.id)).filter((id) => hides(d, id)).concat(hidesRest(d) ? [""] : []));
+		leave(d, emptyTrash(d.family), (id) => hidden.has(id));
+	};
+	/** A small attack: one false lesson, one delete record for a known lesson, or one cancel. */
+	const trick = (d: Device) => {
+		const from = d.kind === "phone" ? "computer" : "phone";
+		const known = allVersions(d.family).filter((v) => v.messages.length > 1);
+		const what = below(4);
+		const versions = what === 0 ? [version([user(`z${next()}`)])] : [];
+		const deletes: WireDelete[] = [];
+		if (what > 0 && what < 3 && known.length > 0) deletes.push({ id: `r${next()}`, family: L, messageIds: coreIdsOf(pick(known).messages), mode: what === 1 ? "delete-nodes" : "preserve-graph", cancelled: false });
+		const keeps = d.family.deletes.filter((record) => record.mode === "preserve-graph" && !record.cancelled);
+		if (what === 3 && keeps.length > 0) {
+			const { id, messageIds, mode } = pick(keeps);
+			deletes.push({ id, family: L, messageIds, mode, cancelled: true });
+		}
+		if (versions.length + deletes.length > 0) world.takeFamily(d, { versions, deletes }, `bad ${from}`, from);
+	};
+	const trashStep = (d: Device) => {
+		const what = below(8);
+		const known = allVersions(d.family).flatMap((v) => coreIdsOf(v.messages));
+		if (what === 0) learnTwo(d);
+		else if (what === 1) learnEmptyTrash(d);
+		else if (what === 2) learnIdea(d, pick([...known, ""]));
+		else trick(d);
+	};
 	/** One device gets most attacks, so its lists are full in many runs. */
 	const target = pick(devices);
 	let step = 0;
@@ -526,6 +591,8 @@ function run(seed: number, small: boolean): string | null {
 			const seen = checked.get(d);
 			if (seen?.family === d.family && seen.folders === d.folders && seen.lines === d.lines && seen.notes === d.notes) continue;
 			checked.set(d, { ...d });
+			const shown = visible(d);
+			if (d.lines.nodes.some((line) => !shown.has(line.id) && line.provenance.some((point) => isKept(d, point.messageId)))) return `${when}: ${d.name} hides an idea that the learner kept`;
 			const problem = badBody(d) ?? badShare(d) ?? falseMark(d);
 			if (problem) return `${when}: ${d.name}: ${problem}`;
 		}
@@ -567,7 +634,8 @@ function run(seed: number, small: boolean): string | null {
 	for (; step < 35; step++) {
 		let wrong: string | null = null;
 		if (chance(0.3)) world.time += pick([0.01, 0.4, 1.2]) * DAY_MS;
-		if (chance(0.25)) chance(0.2) ? learnAndDelete(pick(devices)) : learn(pick(devices));
+		if (isTrash && chance(0.5)) trashStep(target);
+		else if (chance(0.25)) chance(0.2) ? learnAndDelete(pick(devices)) : learn(pick(devices));
 		else if (chance(0.5)) wrong = attack(chance(0.7) ? target : pick(devices));
 		else world.sync(...(pick(pairs) as [Device, Device]));
 		const problem = wrong ?? (world.wrong ? `step ${step}: ${world.wrong}` : check(`step ${step}`));
@@ -613,7 +681,7 @@ function run(seed: number, small: boolean): string | null {
 	/** A record of a hostile device deletes the lesson on the other device, and it has no place in the body. The app shows it. */
 	const blocked = (id: string, d: Device, other: Device) => {
 		const travels = new Set(wireDeletes(other.family).map(deleteKey));
-		const stays = other.family.deletes.filter((record) => !isOwn(record) && !travels.has(deleteKey(record)));
+		const stays = other.family.deletes.filter((record) => /^(bad|worse) /.test(record.carrier ?? "") && !travels.has(deleteKey(record)));
 		return leftOut(other.family).tooMany > 0 && d.family.versions.filter((v) => v.messages.some((m) => m.id === id)).every((v) => isDeleted(coreIdsOf(v.messages), stays));
 	};
 	for (const [id, d] of own.versions) {
@@ -652,11 +720,11 @@ function run(seed: number, small: boolean): string | null {
 }
 
 /** Each run with a problem, and its seed. */
-function problems(small: boolean): string[] {
+function problems(small: boolean, isTrash = false): string[] {
 	const found: string[] = [];
 	for (let seed = FIRST_SEED; seed < FIRST_SEED + RUNS && found.length < 5; seed++) {
 		try {
-			const problem = run(seed, small);
+			const problem = run(seed, small, isTrash);
 			if (problem) found.push(`seed ${seed}: ${problem}`);
 		} catch (error) {
 			found.push(`seed ${seed}: ${(error as Error).stack}`);
@@ -673,5 +741,9 @@ describe("the limits with hostile devices", () => {
 	it("large lists: nothing stays out, and all hashes agree", () => {
 		setLimits(false);
 		assert.deepEqual(problems(false), []);
+	});
+	it("attacks on the ideas of deleted lessons", () => {
+		setLimits(false);
+		assert.deepEqual(problems(false, true), []);
 	});
 });

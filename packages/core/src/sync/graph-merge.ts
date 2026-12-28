@@ -95,8 +95,9 @@ function mergeGraph(own: GraphLines, ownNotes: readonly Carried<NotesSource>[], 
 
 	const lines = { ...mine };
 	for (const kind of LINE_KINDS) (lines[kind] as object[]) = [...mine[kind], ...added[kind]];
+	// Only what this device sent now. A false time in the list of another computer must not start a download from this one.
 	const last = ctx.now + SYNC_LIMITS.clockAheadMs;
-	return { lines, notes, skipped, moved, early: [...received.notes, ...ctx.removed.notes].some((note) => Date.parse(note.importedAt) > last) };
+	return { lines, notes, skipped, moved, early: [...received.notes, ...received.removed.notes].some((note) => Date.parse(note.importedAt) > last) };
 }
 
 /**

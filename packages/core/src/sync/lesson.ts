@@ -327,7 +327,7 @@ export const settleFamily = (family: SyncFamily, clock: SyncClock): SyncFamily =
  */
 export function continueVersion(family: SyncFamily, version: SyncVersion, changes: Partial<SyncVersion> & Pick<SyncVersion, "messages">, clock: SyncClock): SyncFamily {
 	if (!family.versions.includes(version)) throw new Error("This version is not in the family");
-	const next = { ...asOwn<SyncVersion>(version), ...changes };
+	const next = asOwn<SyncVersion>({ ...version, ...changes });
 	return settleFamily({ ...family, versions: family.versions.map((v) => (v === version ? next : v)) }, clock);
 }
 
