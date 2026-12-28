@@ -1144,11 +1144,11 @@ Error states (each gets a test):
 | A PDF is damaged or has a password (F2)             | The PDF reader fails, and the teacher says it               | PDF reader failed                                           |
 | An attached file is gone (F2)                       | The teacher gets the failure                                | None                                                        |
 
-State of F1 (2026-12-27): built in `feat/phone-assistants`. Jest and the test of the native page reader pass. Not run on the Simulator or the iPhone yet. It needs a new native build (`modules/page-reader`).
+State of F1 (2026-12-27): built in `feat/phone-assistants`. Jest and the tests of the native modules pass. The first Simulator check found faults, and they are corrected. A second Simulator check is necessary. It needs a new native build (`modules/page-reader` and `modules/app-guards`).
 
 Where the code is:
 
-- `src/solo/assistants.ts`: the jobs, the results into the lesson, the pause in the background. `src/solo/phone-search.ts`: the web search. `src/store/job-store.ts`: the saved jobs.
+- `src/solo/assistant-work.ts`: the runs, their limits and the new starts. `src/solo/assistants.ts`: the results into the lesson, the pause in the background. `src/solo/phone-search.ts`: the web search. `src/store/job-store.ts`: the saved jobs.
 - `src/lib/hidden-pages.ts` and `src/components/hidden-page.tsx`: the hidden page (D-031). `src/components/assistants-host.tsx` starts it while lessons run on this phone.
 - `src/lib/page-fetch.ts` and `modules/page-reader`: the pages of research (D-030).
 - `src/lib/assistants.ts` and `src/components/assistant-cards.tsx`: the cards. They also show the assistants of a lesson on the computer. `src/components/search-settings.tsx`: the search keys and Search engine.
@@ -1163,7 +1163,13 @@ Tests of the F1 error states (in the order of the table):
 - No search key, or no key of the chosen engine: `tests/solo/phone-search.test.ts`, `tests/solo/phone-settings.test.tsx`.
 - A page that is not public, not HTTPS or too large: `tests/page-fetch.test.ts`, `npm run test:native-page-reader`.
 
-Not in F1: a control to stop one assistant. The desktop has it in its activity list, and the phone has no such list. A deleted session stops its assistants.
+- The model gives no answer, an assistant repeats without end, or the app loses its connection many times: `tests/solo/assistant-limits.test.ts`.
+- The learner ends an assistant, and the end does not work: `tests/assistant-cards.test.tsx`, `tests/solo/assistant-limits.test.ts`.
+- A phone with iOS 16 cannot test a demo: `tests/solo/app-solo.test.tsx`.
+
+Not in F1:
+
+- The setting "Concurrent worker requests" of the desktop. The phone has no limit for the number of assistants that work at one time.
 
 ### Slice A: built (2026-12-04), waits for the user's real lesson
 

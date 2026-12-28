@@ -5,6 +5,7 @@
 import { configureAssistants, configureChatGPT } from "lh-solo-engine";
 
 import { chatGPTPhone } from "@/lib/chatgpt-native";
+import { pagesLimited } from "@/lib/app-guards";
 import { hiddenPages } from "@/lib/hidden-pages";
 import { pageFetch } from "@/lib/page-fetch";
 import { providerKeys } from "@/lib/provider-keys";
@@ -34,6 +35,9 @@ function createLessons(store: LocalStore) {
 		openCheapEngine: models.cheap,
 		assistants: {
 			openEngine: models.forSlot,
+			// The test of a demo runs model code with no tap (D-031).
+			refuse: (kind) =>
+				kind === "demo" && !pagesLimited() ? "Demos need iOS 17 or later on this iPhone." : null,
 			search: async () =>
 				phoneSearch(
 					resolveSettings(store.settings.readSettings()).agent.search?.engine,

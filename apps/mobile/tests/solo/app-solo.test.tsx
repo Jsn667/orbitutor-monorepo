@@ -2,10 +2,11 @@
  * A lesson on this phone in the real screens (issue 12, slice A): no Mac, no
  * pairing, scripted replies, and the desktop's lesson engine.
  */
-import { fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
+import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 import path from "node:path";
 
 import { makeTestStore } from "../helpers/local-store";
+import { resetWebviews, sendFromPage, webviews } from "../helpers/fake-webview";
 import { call, QUESTION, say, scriptedEngine, type Scripted } from "../helpers/scripted-engine";
 
 const mockKeychain = new Map<string, string>([
@@ -36,6 +37,8 @@ jest.mock("@/lib/reveal-gate", () => {
 const mockPhone = {
 	signedIn: true,
 	engine: null as ReturnType<typeof scriptedEngine>["engine"] | null,
+	/** The engine of the assistants (the model gpt-5.4). */
+	helper: null as ReturnType<typeof scriptedEngine>["engine"] | null,
 	store: null as ReturnType<typeof makeTestStore> | null,
 };
 jest.mock("@/store/local-store", () => ({
@@ -53,13 +56,16 @@ jest.mock("@/lib/chatgpt-native", () => ({
 		},
 		fetch: async () => ({
 			ok: true,
-			json: async () => ({ models: [{ slug: "gpt-5.5", visibility: "list" }] }),
+			json: async () => ({
+				models: ["gpt-5.5", "gpt-5.4"].map((slug) => ({ slug, visibility: "list" })),
+			}),
 		}),
 	}),
 }));
 jest.mock("lh-solo-engine", () => ({
 	...jest.requireActual("lh-solo-engine"),
-	chatGPTEngine: () => mockPhone.engine,
+	chatGPTEngine: ({ id }: { id: string }) =>
+		id === "gpt-5.4" ? mockPhone.helper : mockPhone.engine,
 }));
 
 const APP = path.resolve(__dirname, "../../src/app");
@@ -105,6 +111,57 @@ it("an assistant with no model: the lesson goes on, and the card opens the setup
 	expect(await screen.findByText("In words, then.")).toBeTruthy();
 	await fireEvent.press(screen.getByText("Set up models"));
 	await waitFor(() => expect(screen).toHavePathname("/setup-models"));
+});
+
+/** Sets the models of the assistants, and starts a lesson that uses one tool. */
+async function startWith(tool: ReturnType<typeof call>, helper: Scripted[]) {
+	const model = { provider: "chatgpt", id: "gpt-5.4" };
+	mockPhone.store!.settings.writeSettings({
+		models: { vision: { model }, cheap: { model } },
+	} as never);
+	mockPhone.helper = scriptedEngine(helper).engine;
+	replies([
+		[call("probe_done", { assessment: { strands: [{ strand: "Tides", assessment: "New." }] } })],
+		[say("I have a plan.")],
+		[tool],
+		[say("Wait a moment.")],
+		[say("Look at the Moon.")],
+	]);
+	resetWebviews();
+	await start("Show me the tides.");
+}
+
+it("draws a figure with the real lessons of the phone and the hidden page", async () => {
+	await startWith(call("visual", { brief: "The Earth and the Moon." }), [
+		[call("write_svg", { svg: "<svg><title>one</title></svg>" })],
+		[call("render_svg", {})],
+		[call("write_svg", { svg: "<svg><title>two</title></svg>" })],
+		[call("render_svg", {})],
+		[say("Two circles.")],
+	]);
+	const hidden = () =>
+		webviews().find((w) => String(w.props.injectedJavaScript).includes("figure-png"));
+	// The page stops (each island loads one more time): the assistant tries again.
+	await waitFor(() => expect(hidden()).toBeDefined());
+	const first = hidden()!;
+	expect((first.props.source as { html: string }).html).toContain("one");
+	await act(async () => (first.props.onError as () => void)());
+	await waitFor(() => expect(hidden()).not.toBe(undefined));
+	await waitFor(() => expect((hidden()!.props.source as { html: string }).html).toContain("two"));
+	await act(async () => sendFromPage(hidden()!, { type: "figure-png", data: "iVBORw0KGgo=" }));
+	expect(await screen.findByText("Figure agent finished")).toBeTruthy();
+	expect(await screen.findByText("Look at the Moon.")).toBeTruthy();
+	expect(hidden()).toBeUndefined();
+});
+
+it("does not build a demo when the phone cannot limit the network of its test", async () => {
+	await startWith(call("demo", { title: "Tides", brief: "Show the tides." }), [
+		[call("write_demo", { html: "<p>x</p>" })],
+	]);
+	expect(await screen.findByText("Demo agent failed")).toBeTruthy();
+	expect(mockPhone.store!.jobs.listJobs(mockPhone.store!.chats.listChats()[0]!.id)[0]!.error).toBe(
+		"Demos need iOS 17 or later on this iPhone.",
+	);
 });
 
 it("without a ChatGPT sign-in, the text goes back to the composer", async () => {

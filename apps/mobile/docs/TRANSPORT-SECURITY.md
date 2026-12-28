@@ -67,15 +67,24 @@ The research assistant reads web pages. This is the only path to an address that
 - What leaves the phone: a `GET` with the host and the path, and fixed headers. No key, no token, no cookie. JS cannot add a header.
 - The URL checks (JS, before each step): `https` only, port 443, no user name or password, no IP address, no local name.
 - The address checks (`modules/page-reader/ios/PublicAddress.swift`, before each connection): each address of the name must be public, and not in one of the phone's own networks. On an IPv6-only mobile network, a NAT64 address (`64:ff9b::/96`) counts as the IPv4 address inside it.
-- The connection (`PageReader.swift`) goes to the checked address itself. There is no second lookup, so a name that changes its address (DNS rebinding) does not help an attacker. It uses no proxy.
-- Trust: the system's certificate check for the host name, before the request leaves the phone. ATS is off, so the module does this check itself.
+- The connection (`PageReader.swift`) goes to the checked address itself. There is no second lookup, so a name that changes its address (DNS rebinding) does not help an attacker. It asks iOS for no proxy (`preferNoProxies`). iOS can still use one that a device profile requires.
+- Trust: the system's certificate check for the host name, before the request leaves the phone. ATS is off, so the module does this check itself. The check loads no missing issuer from the network, because a certificate can name an address at home for it.
 - Redirects: the module follows none. `page-fetch.ts` follows at most 5, and each one gets all the checks again before a request.
+- If iOS does not give the list of the phone's own networks, the module refuses each read.
 - Limits: 5 MB for each page, 30 s for all the steps together. Only text types.
 - What comes back: the status, the content type, the `Location` and the text. No cookie reaches the app, and the module stores nothing.
 - The text of a page is untrusted. It goes to the research assistant, which has only `web_search` and `web_fetch`. It cannot read a key, a file or a setting.
 - The search keys use the provider rule above: `provider-hosts.ts` has the addresses of each search service.
-- Known limits: the phone does not know the public address of the learner's router. A page can name that address, but the router needs a valid certificate for the name, or the connection stops. A page can make research open another public address, with words of the research question in it.
+- Known limits: the phone does not know the public address of the learner's router. A page can name that address, but the router needs a valid certificate for the name, or the connection stops. A page can make research open another public address, with words of the research question in it. The teacher writes this question, so it can hold words of the lesson. The path and the query have at most 500 characters.
 - Guards: `npm run test:native-page-reader`, `tests/page-fetch.test.ts`, `tests/transport-security.test.ts`.
+
+## No saved requests, and the network of the pages (issue 12 F1, D-028 and D-031, 2026-12-27)
+
+`modules/app-guards` works at each app start, before the first request. It opens no connection.
+
+- The URL cache: iOS saved requests of `expo/fetch` with their `Authorization` header in `Cache.db`. The module deletes the old files, sets the shared cache to zero, and gives `expo/fetch` a session with no cache and no cookies.
+- The WebViews: each data store gets a proxy that does not exist (`127.0.0.1:9`) and no way around it, except for the three CDN hosts of D-018. It needs iOS 17. The gaps are in D-031.
+- Guards: `npm run test:native-guards`, `tests/transport-security.test.ts`.
 
 ## Other policies
 

@@ -255,6 +255,7 @@ Status values: `proposed`, `accepted`, `done`, `reverted`, `replaced by D-NNN`.
 - Validation: the error states of issue 19, each with a test; the Simulator canary test of the review (section 8); the WebView count during a scroll.
 - Impact and trade-offs: a demo with a CDN library needs the internet, and the CDN operator sees the phone's IP address. A demo does not run until the learner taps it.
 - Canary result and decision (user, 2026-11-23): the canary test passed on the SE and the Pro Max with one known channel. A script `click()` on a `target="_blank"` link makes WebKit connect to the link's host before the app refuses the new window (TCP hits from that try only, no request data). A hostile demo can send a host name (at most 253 characters) and the phone's IP address. The user accepts this channel for now, because a demo holds no token and no other lesson data. Follow-up: a native block of the new-window navigation in react-native-webview.
+- Follow-up done (2026-12-27, D-031): on iOS 17 and later, the native limit of `modules/app-guards` stops this connection for a demo in the lesson and in the hidden page. On iOS 16.4 to 16.7 the limit does not exist. There, only the click guard of the lock script helps a demo that the learner starts.
 - Links: `docs/ISSUES.md` issue 19, `docs/TRANSPORT-SECURITY.md`, D-010, D-014.
 
 ## D-019 Use the OrbiTutor palette "Grove" in both apps (2026-11-23) `accepted`
@@ -393,9 +394,13 @@ Status values: `proposed`, `accepted`, `done`, `reverted`, `replaced by D-NNN`.
 - Rules for new work:
   - Sync (slice D) must never send a key, also not in a settings record or a log.
   - A research page (slice F) and a demo never get a key, a token or a cookie.
-  - Never log a key or a provider error body that can hold one (the phone saves only a fixed text, `providerStreamError`).
+  - Never log a key or a provider error body that can hold one (the phone saves only the fixed texts of `packages/core/src/provider-error-text.ts`).
   - The desktop keeps the keys as plain text in `auth.json` (mode 600), as upstream does. Moving them to the macOS Keychain is a separate change (not planned yet).
-- Validation: `tests/provider-network.test.ts` (no address of another provider). A test for sync comes with slice D.
+- Correction (2026-12-27): the keys were not only in the Keychain. `expo/fetch` uses the shared URL cache of iOS. This cache saves a request with its `Authorization` header in `Library/Caches/com.orbitutor.app/Cache.db`, in clear text. A test on macOS over HTTPS showed it for a POST and a GET with the status 200, unless the reply had `Cache-Control: no-store`. The file stays on the phone, in the folder of the app. The native module `modules/app-guards` now corrects this at each app start, before the first request:
+  - It deletes the old cache files.
+  - It sets the shared cache to a size of zero.
+  - It gives `expo/fetch` a session with no cache and no cookie storage.
+- Validation: `tests/provider-network.test.ts` (no address of another provider), `npm run test:native-guards` (a key is in the cache file without the guard, and not with it). A test for sync comes with slice D.
 - Scope (2026-12-21): the monorepo's ADR 0001 (`docs/adr/0001-who-can-read-learner-keys.md`) keeps this rule for the phone and the desktop. The web app has a different rule there: it stores keys encrypted on the server and tells users so.
 - Links: D-024, D-026, issue 12, ADR 0001.
 
@@ -426,14 +431,15 @@ Status values: `proposed`, `accepted`, `done`, `reverted`, `replaced by D-NNN`.
   3. A small native module that finds the address, checks it, and connects to that exact address.
 - Decision: option 3, `modules/page-reader`. One call reads one address and follows no redirect:
   - It takes only a host name, a path and a time limit. It makes the request itself: `GET`, port 443, no other header from JS. It gives back only the status, the content type, the `Location` header and the text. It drops `Set-Cookie`.
-  - It finds all the addresses of the name one time. If one of them is not public, it refuses. It also refuses an address in the phone's own networks, because a device at home can have a public IPv6 address.
-  - It connects to a checked address, with no second lookup and with no proxy. iOS checks the certificate for the name before the request leaves the phone.
+  - It finds all the addresses of the name one time. If one of them is not public, it refuses. It also refuses an address in the phone's own networks, because a device at home can have a public IPv6 address. If iOS does not give the list of these networks, it refuses each read. An IPv4 address inside the NAT64 prefix of the network gets the same check.
+  - It connects to a checked address, with no second lookup. It asks iOS for no proxy (`preferNoProxies`), but iOS can still use one that a device profile requires. iOS checks the certificate for the name before the request leaves the phone.
+  - The certificate check loads nothing from the network. Without this rule, iOS loads a missing issuer from an address in the certificate ("CA Issuers"), and a hostile page can use it to reach a device at home. The rule must come after `SecTrustSetPolicies`, because that call turns the load on again. A server that does not send its issuer is refused.
   - It reads at most 5 MB (the desktop's limit) and stops after 30 s.
-- `src/lib/page-fetch.ts` checks each URL before each step: `https`, port 443, no user name or password, no IP address in any form, no local name (`localhost`, a name with no dot, `.local`, `.home.arpa` and the like). It follows at most 5 redirects, and each redirect gets all the checks again. One time limit of 30 s covers all the steps.
+- `src/lib/page-fetch.ts` checks each URL before each step: `https`, port 443, no user name or password, no IP address in any form, no local name (`localhost`, a name with no dot, `.local`, `.home.arpa` and the like). It follows at most 5 redirects, and each redirect gets all the checks again. One time limit of 30 s covers all the steps. The path and the query of the address that the assistant asks for have at most 500 characters.
 - Not on the phone: the desktop's second try with `r.jina.ai` for a page that needs JavaScript (option 2), and PDF pages (slice F2 or later). Research gets a refusal and reads another page.
 - The search keys use the rule of D-026: each search service has its own addresses in `provider-hosts.ts`, and a key goes only to its own service.
-- Validation: `npm run test:native-page-reader` (address rules, a real TLS server, a wrong certificate, size, time, no cookie), `tests/page-fetch.test.ts` (names, redirects, limits), `tests/transport-security.test.ts` (the audited files).
-- Impact and trade-offs: a new native build is necessary. On a network that allows the web only through a proxy, research cannot read pages. A page can still make research open another public HTTPS address, with words of its own question in it, as on the desktop.
+- Validation: `npm run test:native-page-reader` (address rules, a real TLS server, a wrong certificate, a missing issuer with a counter on its address, size, time, no cookie), `tests/page-fetch.test.ts` (names, redirects, limits), `tests/transport-security.test.ts` (the audited files).
+- Impact and trade-offs: a new native build is necessary. On a network that allows the web only through a proxy, research cannot read pages. A page can still make research open another public HTTPS address, as on the desktop. The address can hold words of the research question, and the teacher can put words of the lesson in this question. So words of the lesson can leave the phone. The limit of 500 characters makes this smaller, but it does not stop it.
 - Links: D-018, D-024, D-026, issue 12 slice F1, `docs/TRANSPORT-SECURITY.md`.
 
 ## D-031 The phone tests demos and draws figures in a hidden page with the lesson's own rules (2026-12-27) `accepted`
@@ -443,6 +449,20 @@ Status values: `proposed`, `accepted`, `done`, `reverted`, `replaced by D-NNN`.
 - Options: (a) no test on the phone; (b) a hidden WebView with looser rules; (c) a hidden WebView with the page rules of D-018.
 - Decision and why: (c). The assistant must see what the learner will see. A demo that needs a blocked file fails its test, so the assistant repairs it. No looser page exists in the app.
 - How: `src/lib/hidden-pages.ts` and `src/components/hidden-page.tsx` show one page at a time, with `incognito`, the lock script and the CSP of the lesson. A figure has no script and no network: a page of our own draws the SVG as a picture and gives a PNG. A page that does not answer in time, or whose process stops, fails the test, and the assistant can try again.
-- Impact: a demo test runs its CDN requests (D-018: three fixed hosts) with no tap from the learner. The CSP is the same, so a demo can reach no other host.
-- Validation: `tests/hidden-page.test.tsx`, `tests/solo/assistants.test.ts`.
+- Correction (2026-12-27): the CSP alone does not keep a demo from other hosts. In the Simulator, a script `click()` on a `target="_blank"` link opened a TCP connection and sent the host name in the TLS start, with no tap. So a demo could send data in a host name.
+- The native limit: `modules/app-guards` gives the data store of each WebView a proxy that does not exist, with no way around it. Only the three CDN hosts go around the proxy. WebKit then cannot connect to another host, for each kind of navigation. One change covers the hidden page and the lesson. The click guard in the lock script is the second layer.
+- Known limits of the native limit:
+  - It needs iOS 17. On iOS 16.4 to 16.7 the phone does not test a demo, and the demo assistant fails with "Demos need iOS 17 or later on this iPhone."
+  - WebKit does not use a proxy for the phone's own addresses (for example `127.0.0.1`). A demo can still open a connection to the phone itself.
+  - We did not check if WebKit still looks up a host name (DNS) before it uses the proxy.
+- The size of a message from the page has a limit in the app: 200,000 characters for a demo and 11,000,000 for a figure. The result of a probe is a string of at most 2,000 characters. The word PASSED in a test result is a quality check. It is not a security check.
+- The limits of an assistant (`WORK_LIMITS` in `src/solo/assistant-work.ts`). The desktop has none:
+  - `quietMs`, 5 minutes: a run with no part of a reply and no step stops. `expo/fetch` has no time limit of its own.
+  - `requests`, 60: the most model requests in one run.
+  - `restarts`, 3: the most new starts of one job. The job record keeps the count (`restarts`) and the tokens of the earlier runs.
+  - `nearMs`, 10 seconds: only a lost connection while the app is away, or at most this time before or after, starts the job again. Each other failure is a result.
+- The learner can end a running assistant on its card. The rules are those of the desktop (`POST /api/activity/abort`): the lesson shows "aborted by the learner", and the teacher gets this fact in the running turn or in a new one.
+- No turn starts by itself after Stop, or after a reply that ended with the app. The results wait for the next message of the learner.
+- Impact: a demo test runs its CDN requests (D-018: three fixed hosts) with no tap from the learner.
+- Validation: `tests/hidden-page.test.tsx`, `tests/solo/assistants.test.ts`, `tests/solo/assistant-limits.test.ts`, `tests/solo/app-solo.test.tsx`, `npm run test:native-guards` (a real WebView on macOS with a counter).
 - Links: D-018, D-025, `docs/reviews/2026-11-23-artifact-sandbox.md`.

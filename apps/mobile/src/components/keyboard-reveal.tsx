@@ -8,6 +8,7 @@ import {
 	useContext,
 	useEffect,
 	useRef,
+	useState,
 	type ComponentProps,
 	type ComponentRef,
 	type ReactNode,
@@ -22,7 +23,7 @@ const RevealContext = createContext<(group: Group) => void>(() => {});
 export function RevealScroll(props: ComponentProps<typeof ScrollView>) {
 	const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
 	const offset = useRef(0);
-	const reveal = useRef((group: Group) => {
+	const [reveal] = useState(() => (group: Group) => {
 		const keyboard = Keyboard.metrics();
 		if (!keyboard) return;
 		group.measureInWindow((_x, y, _width, height) => {
@@ -31,7 +32,7 @@ export function RevealScroll(props: ComponentProps<typeof ScrollView>) {
 		});
 	});
 	return (
-		<RevealContext value={reveal.current}>
+		<RevealContext value={reveal}>
 			<ScrollView
 				ref={scroll}
 				automaticallyAdjustKeyboardInsets
