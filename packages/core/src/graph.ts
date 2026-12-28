@@ -109,7 +109,7 @@ export interface MergeSource {
 	 *  extracted batch — undefined (notes path / coverage-less callers) →
 	 *  the legacy whole-chat checkpoint is written instead. */
 	coverage?: CoverageEntry[];
-	keepRedundantChains?: boolean; // after the first sync (ADR 0005, section 6): the simplification erases no line
+	keepRedundantChains: boolean; // true after the first sync (ADR 0005, section 6): the simplification erases no line
 }
 
 /** The run's provenance point. Chat-level by default (submit-schema slim,
