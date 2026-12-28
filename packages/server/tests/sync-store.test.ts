@@ -206,6 +206,19 @@ describe("the ids of the records", () => {
 		assert.throws(() => updateFamily(other, () => newFamily(other, [version(messages("z"))])), SyncStoreError);
 		assert.deepEqual([fs.readFileSync(familyFile(L)), fs.existsSync(PATHS.chats) ? fs.readdirSync(PATHS.chats) : []], [file, []]);
 	});
+	it("a second version never takes the file of another lesson", () => {
+		const twoVersions = () => updateFamily(L, () => newFamily(L, [version(messages("a b")), version(messages("a c"))]));
+		twoVersions();
+		const copy = recordIdsOf(L).find((id) => id !== L)!;
+		// The same name, and a name that is different only in its case.
+		for (const other of [copy, copy.toUpperCase()]) {
+			clean();
+			oldLesson(other, "z");
+			const before = fs.readFileSync(chatFile(other));
+			assert.throws(twoVersions, { code: "id" });
+			assert.deepEqual([fs.readFileSync(chatFile(other)), fs.readdirSync(PATHS.chats)], [before, [`${other}.json`]]);
+		}
+	});
 	it("a file with another id inside is unreadable, and nothing writes to it", () => {
 		oldLesson(L, "a b", { id: "chat_other" });
 		assert.deepEqual(readFamily(L), { state: "unreadable" });

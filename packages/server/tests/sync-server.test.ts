@@ -31,7 +31,7 @@ const { commitPositions } = await import("../src/server/commit-positions.ts");
 const { beginTurn, endTurn } = await import("../src/server/turn-liveness.ts");
 const { createExtractionPipeline } = await import("../src/agent/subagents/extraction.ts");
 const { coverageSlots } = await import("@orbitutor/core/coverage");
-const { startTrash } = await import("../src/server/trash.ts");
+const { moveChatsToTrash, startTrash } = await import("../src/server/trash.ts");
 const { createFauxCore, fauxAssistantMessage, fauxToolCall } = await import("@earendil-works/pi-ai");
 const { GET: getChatRoute, DELETE: deleteChatRoute } = await import("#server/routes/chats/[id].ts");
 const { GET: getSideChats } = await import("#server/routes/chats/[id]/side-chats.ts");
@@ -78,6 +78,14 @@ describe("one lesson with two versions", () => {
 		assert.deepEqual([...new Set(due.steps.map((step) => step.stepId))].sort(), ["a", "b"]);
 		assert.equal(due.steps.length, new Set(due.steps.map((step) => `${step.lessonChatId} ${step.stepId}`)).size, "a step shows one time");
 	});
+	for (const first of [0, 1]) {
+		it(`the due list finds the steps when only version ${first + 1} has a plan`, () => {
+			const lists = [[quiz("m1", "a", T0), quiz("m2", "b", T0 + 1000)], [quiz("m1", "a", T0), quiz("x1", "b", T0 + 2000)]];
+			syncStore.updateFamily(L, () => newFamily(L, lists.map((messages, at) => version(messages, at === first ? { tree } : {}))));
+			assert.equal(syncStore.lessonFinder()(L).length, 2);
+			assert.deepEqual(duePracticeSteps(practiceReviewStore, chatStore, NOW, syncStore).steps.map((step) => step.stepId), ["a"]);
+		});
+	}
 	it("a practice from the copy saves the family id, and gets the ideas of the lesson", () => {
 		const { copy } = twoVersions();
 		graphStore.appendNode(node("n_1", [[L, "x1"]]));
@@ -197,17 +205,19 @@ describe("the deletes", () => {
 		assert.equal(syncStore.listTrash().length, 0);
 	});
 	it("one unreadable lesson in a selection stops the delete before the first change", () => {
-		const [good, bad] = [lesson("Good"), lesson("Bad")];
+		const [good, bad, last] = [lesson("Good"), lesson("Bad"), lesson("Last")];
 		fs.mkdirSync(path.join(root, "sync", "families"), { recursive: true });
 		fs.writeFileSync(path.join(root, "sync", "families", `${bad}.jsonl`), "{");
 		const { error } = console;
 		console.error = () => undefined;
 		try {
 			assert.throws(() => deleteSources({ sourceIds: [good, bad], folderIds: [], deleteSessions: true }), { code: "lesson_unreadable", status: 409 });
+			// The damaged lesson is in the middle, so each sequence has a good lesson before it.
+			for (const ids of [[good, bad, last], [last, bad, good]]) assert.throws(() => moveChatsToTrash(ids, "delete-nodes"), { code: "lesson_unreadable" });
 		} finally {
 			console.error = error;
 		}
-		assert.ok(chatStore.getChat(good) && chatStore.getChat(bad));
+		assert.ok(chatStore.getChat(good) && chatStore.getChat(bad) && chatStore.getChat(last));
 	});
 	it("two versions of one lesson in one selection both go to the Trash", () => {
 		const { copy } = twoVersions();
