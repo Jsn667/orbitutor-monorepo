@@ -599,6 +599,7 @@ Decisions of S2 (2026-12-28):
 22. **The other texts** go away with the last version that has their message. Thus no text of a lesson stays after its last version leaves the Trash.
 23. **Titles and step ids in a practice** cannot give instructions. Each title is in quotes on one line. Only the quote mark changes, so a formula stays as it is. A plain step id shows as it is, and a strange one of an old lesson shows as JSON text. The tools accept both forms.
 24. **The delete dialogs** use the capability `trash`. On the desktop they name the 30 days. The web app keeps its text, because its delete is final.
+25. **The speed of a large delete** depends on the disk. A delete of 100 lessons with 400 jobs needs 17 s on the Mac of the owner (Intel, macOS 26), and 16 of these seconds are 800 waits for the disk. The store reads the jobs one time for the full selection. It keeps the waits, because each one protects a lesson from a power loss. One write for many lessons can make it faster later.
 
 **An older app on the same data folder** loses no lesson. It ignores the folder `sync/`: deleted lessons do not show, and it cannot restore them. Hidden ideas show again. Its delete is final. After the first sync it refuses the graph with a message ("The app is older than its data"), and it can fail to open a lesson, because the coverage is a part of the graph.
 
