@@ -1,4 +1,4 @@
-# 0005. One network block for the demos of all apps
+# 0006. One network block for the demos of all apps
 
 - Status: accepted (2026-12-27; the owner approved the block and its cost: a demo that loads data from the internet stops working)
 

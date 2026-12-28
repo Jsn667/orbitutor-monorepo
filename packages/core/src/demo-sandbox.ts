@@ -49,7 +49,7 @@ export function isDemoRequestAllowed(url: string): boolean {
  * This is a second layer in the same page as the demo, not a rule of the
  * browser. It captures each built-in before the demo runs, and calls them
  * only through the captured `apply`, because a demo can replace them. The
- * known gaps are in docs/adr/0005-demo-network-block.md.
+ * known gaps are in docs/adr/0006-demo-network-block.md.
  *
  * `blocked()` tells the bridge below that the block stopped something. It
  * runs after the removal and can throw: the demo can change what it uses.
