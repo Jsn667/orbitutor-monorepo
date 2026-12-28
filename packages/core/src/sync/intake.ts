@@ -4,8 +4,9 @@
  * a new one counts. Pure functions.
  */
 import type { LhMessage } from "../native-messages.ts";
-import { asOwn, fits, Intake, isOwn, markOf, type Budget, type Marked } from "./budget.ts";
+import { asOwn, Intake, isOwn, markOf, type Budget, type Marked } from "./budget.ts";
 import { BUDGETS } from "./limits.ts";
+import { isLessonSize } from "./message.ts";
 import type { SyncFamily, SyncSideChat, SyncVersion } from "./types.ts";
 import { comparedOf, isStartOf, unionThreads, type Compared } from "./version.ts";
 
@@ -26,8 +27,8 @@ export function admitted(family: SyncFamily, own: ReadonlyMap<string, LhMessage>
 	const tops = mine.map((version) => ({ ...comparedOf(version.messages), version }));
 	const versions = received.flatMap((wire): SyncVersion[] => {
 		const messages = wire.messages.map((m) => texts.get(m.id) ?? m);
-		// The parser saw only the texts of this version. With the texts of this device, it can be larger.
-		if (messages.some((m, i) => m !== wire.messages[i]) && !fits({ list: messages, practiceSource: wire.practiceSource }, BUDGETS.lesson)) {
+		// This device saves its own text of a known message, so the size can be another one than in the parser.
+		if (!isLessonSize(messages)) {
 			tooLarge++;
 			return [];
 		}

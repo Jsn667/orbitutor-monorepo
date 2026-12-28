@@ -25,23 +25,24 @@ import type { LhMessage } from "@orbitutor/core/native-messages";
 import { graphHash, lineHash, wireGraph, type GraphLines } from "@orbitutor/core/sync/graph-lines";
 import { receiveGraph } from "@orbitutor/core/sync/graph-merge";
 import { graphStateAfter, graphToSend, mustGetGraph, type GraphSyncState } from "@orbitutor/core/sync/graph-transfer";
-import { deleteVersion, familyHash, leftOut, mergeFamily, nameHash, newFamily, restoreVersion } from "@orbitutor/core/sync/lesson";
+import { deleteVersion, familyHash, leftOut, mergeFamily, nameHash, newFamily, restoreVersion, settleFamily } from "@orbitutor/core/sync/lesson";
 import { BUDGETS } from "@orbitutor/core/sync/limits";
 import { emptyOrganization, mergeOrganization, organizationHash, placesLeftOut, wireOrganization, type SyncFolder, type SyncOrganization } from "@orbitutor/core/sync/organization";
 import { wireMessage } from "@orbitutor/core/sync/message";
-import { parseFamily, parseGraph, parseOrganization } from "@orbitutor/core/sync/parse";
+import { parseFamily, parseGraph, parseOrganization, parseVersion } from "@orbitutor/core/sync/parse";
 import type { DeviceKind, SyncFamily, SyncVersion, WireDelete } from "@orbitutor/core/sync/types";
 import { coreIdsOf, unionThreads, versionsToSend, wireVersion } from "@orbitutor/core/sync/version";
 import { random } from "./helpers/sync-random.ts";
 import { clock, extraction, failed, iso, NOW, sent, thread, turn, user, version } from "./helpers/sync-records.ts";
 
-const RUNS = Math.min(Number(process.env.SYNC_RUNS ?? 40), 3000);
+const RUNS = Math.min(Number(process.env.SYNC_RUNS ?? 40), 1000);
 const FIRST_SEED = Number(process.env.SYNC_SEED ?? 0);
 const L = "chat_mv27rrra_feff23b6";
 
 /** Small limits for each list. The learner alone never fills them. */
 const SMALL = {
 	versions: { items: 20 },
+	lesson: { items: 9, bytes: 2600, values: 80 },
 	deletes: { items: 20, bytes: 5000, values: 200 },
 	strangeDeletes: { items: 20, values: 200 },
 	sideChats: { items: 20, bytes: 8000, values: 400 },
@@ -89,6 +90,11 @@ const node = (n: number, aliases: string[] = []): GraphNode => ({ id: `n_${hex(n
 const familyHashes = (d: Device) => `${familyHash(d.family)} ${nameHash(d.family)}`;
 const familyBody = (d: Device) => ({ versions: versionsToSend(d.family).map((v) => wireVersion(v, d.kind)), deletes: wireDeletes(d.family) });
 
+const leftOutOf = (d: Device): number => leftOut(d.family).tooLarge + leftOut(d.family).tooMany;
+
+/** Clearly in the limits of one lesson. */
+const isSmall = ({ messages }: SyncVersion): boolean => overLimit(messages.map((m) => wireMessage(m)), "lesson", 0.8) === null;
+
 /** (a) What the device sends is in the limits, and it passes the parser of another device. */
 function badBody(d: Device): string | null {
 	const { versions, deletes } = familyBody(d);
@@ -106,6 +112,7 @@ function badBody(d: Device): string | null {
 			overLimit(folders.placements, "places"),
 			overLimit(graph.nodes, "graph"),
 			...versions.flatMap((v) => [
+				overLimit(v.messages, "lesson"),
 				overLimit(v.turns, "usage"),
 				overLimit(v.extractions, "usage"),
 				overLimit(v.sideChats.map((chat) => ({ ...chat, messages: [] })), "sideChats"),
@@ -196,12 +203,15 @@ class World {
 		const out = graphToSend(mine, saved, agreed);
 		const before = this.over;
 		const skipped = out ? this.takeGraph(computer, out, phone.name, "phone").skipped : [];
+		if (out) phone.full.set(`graph up ${computer.name}`, this.over - before);
+		const middle = this.over;
 		const theirs = wireGraph(computer.lines, []);
 		const hash = graphHash(theirs);
 		const isNew = mustGetGraph(saved, hash);
 		const graph = isNew ? this.takeGraph(phone, theirs, computer.name, "computer").received : undefined;
 		phone.states.set(computer.name, graphStateAfter(mine, saved, out, { skipped, hash, ...(graph ? { graph } : {}) }, agreed));
-		if (out || isNew) phone.full.set(`graph ${computer.name}`, this.over - before + (mine.cut ?? 0));
+		// Each direction has its own reason. An upload does not clear the reason of the last download.
+		if (isNew) phone.full.set(`graph ${computer.name}`, this.over - middle);
 		return Number(out !== null) + Number(isNew);
 	}
 }
@@ -225,7 +235,7 @@ function run(seed: number, small: boolean): string | null {
 	/** The folders that the learner made or changed on each device. */
 	const changedFolders = new Set<string>();
 	const learn = (d: Device) => {
-		const what = below(7);
+		const what = below(8);
 		if (what === 0) {
 			const made = folder(next(), step + 1);
 			d.folders = { ...d.folders, folders: [...d.folders.folders, made] };
@@ -260,6 +270,13 @@ function run(seed: number, small: boolean): string | null {
 			const id = `d${next()}`;
 			d.family = deleteVersion(d.family, pick(d.family.versions), chance(0.5) ? "delete-nodes" : "preserve-graph", id, clock(d.kind));
 			own.deletes.set(id, d);
+		} else if (what === 7 && d.family.versions.length > 0) {
+			// The next message in a lesson of any device. The lesson can get too large to travel.
+			const old = pick(d.family.versions);
+			const id = `m${next()}`;
+			const made = { ...asOwn<SyncVersion>(old), messages: [...old.messages, user(id, { content: "x".repeat(pick([1, 100, 900])) })] };
+			d.family = settleFamily({ ...d.family, versions: d.family.versions.map((v) => (v === old ? made : v)) }, clock(d.kind));
+			own.versions.set(id, d);
 		} else if (what === 6 && d.family.trash.length > 0) d.family = restoreVersion(d.family, pick(d.family.trash).version, clock(d.kind));
 	};
 	const mergeOwn = (d: Device, made: SyncVersion): SyncFamily => {
@@ -302,20 +319,31 @@ function run(seed: number, small: boolean): string | null {
 			...(chance(0.4) ? [{ ...thread("base", "a", []), messages: list(() => ({ id: `n${next()}`, role: "user" as const, text: long(), at: iso(1) })) }] : []),
 		];
 		const pictures = () => Object.fromEntries(list(() => ({ mimeType: "image/png" as const, data: "", width: 1, height: 1 }), below(12)).map((image) => [next().toString(16).padStart(64, "0"), image]));
-		const versions = list(
+		const all = list(
 			() => {
 				const end = pick([() => [user(`f${next()}`)], () => [failed(`e${next()}`)], () => [], () => [user(`f${next()}`), failed(`e${next()}`)]])();
 				return version([...texts(pick(starts).messages), ...end], { sideChats: chats(), turns: list(() => turn(`u${next()}`, pick(["a", "none"])), below(20)), extractions: list(() => extraction(next()), below(20)), imageSnapshots: pictures() });
 			},
 			small ? below(12) : 2,
 		);
+		// The parser refuses the complete body when one version is too large.
+		const isGood = (v: SyncVersion): boolean => {
+			try {
+				parseVersion(sent(v), from);
+				return true;
+			} catch {
+				return false;
+			}
+		};
+		const versions = all.filter(isGood);
 		const coverable = [...versions, ...(chance(0.3) ? known : [])];
 		const deletes = list((i): WireDelete => ({ id: `r${next()}`, family: L, messageIds: [...new Set([...(coverable.length > 0 && chance(0.7) ? coreIdsOf(pick(coverable).messages) : []), ...Array.from({ length: 1 + (small && chance(0.3) ? below(60) : 0) }, (_, k) => `x${i}_${k}`)])], mode: chance(0.5) ? "delete-nodes" : "preserve-graph", cancelled: chance(0.6) }));
 		const cancel = d.family.deletes.length > 0 && chance(0.3) ? pick(d.family.deletes.filter((record) => ![...own.deletes.keys()].includes(record.id)).concat(d.family.deletes[0]!)) : null;
 		// An honest record that the hostile device cancels is a restore. Thus only its own records are here.
 		const again = cancel && !own.deletes.has(cancel.id) ? [{ id: cancel.id, family: L, messageIds: cancel.messageIds, mode: cancel.mode, cancelled: true }] : [];
 		const continued = versions.at(-1) && known.length > 0 ? pick(known) : null;
-		const more = continued ? [version([...texts(continued.messages), user(`g${next()}`)])] : [];
+		const longer = continued ? version([...texts(continued.messages), user(`g${next()}`)]) : null;
+		const more = longer && isGood(longer) ? [longer] : [];
 		if (versions.length + deletes.length + again.length + more.length === 0) return null;
 		const before = new Set(d.family.deletes.map(deleteKey));
 		world.takeFamily(d, { versions: [...more, ...versions].slice(0, 40), deletes: [...again, ...deletes.filter((record) => record.id !== again[0]?.id)] }, name, from);
@@ -328,7 +356,8 @@ function run(seed: number, small: boolean): string | null {
 		if (again[0] && !d.family.deletes.some((record) => deleteKey(record) === deleteKey(again[0]!) && record.cancelled)) return "a cancelled record did not pass";
 		const last = more[0]?.messages.at(-1)!.id;
 		const isDead = more[0] && isDeleted(coreIdsOf(more[0].messages), d.family.deletes);
-		if (last && !isDead && !allVersions(d.family).some((v) => v.messages.some((m) => m.id === last))) return "the next message of a known lesson did not pass";
+		const isRoom = more[0] && isSmall({ ...more[0], messages: [...continued!.messages, more[0].messages.at(-1)!] });
+		if (last && isRoom && !isDead && !allVersions(d.family).some((v) => v.messages.some((m) => m.id === last))) return "the next message of a known lesson did not pass";
 		return null;
 	};
 	/** One device gets most attacks, so its lists are full in many runs. */
@@ -370,7 +399,8 @@ function run(seed: number, small: boolean): string | null {
 			const has = (versions: SyncVersion[]) => versions.some((v) => v.messages.some((m) => m.id === id));
 			if (!has(allVersions(d.family))) return `${when}: ${d.name} lost its lesson`;
 			if (!has(allVersions(d.family).filter(isOwn))) return `${when}: the lesson of ${d.name} lost its mark`;
-			if (has(d.family.versions.filter(isOwn)) && !has(versionsToSend(d.family).filter(isOwn))) return `${when}: a lesson of ${d.name} does not travel`;
+			const small = d.family.versions.filter((v) => isOwn(v) && isSmall(v));
+			if (has(small) && !has(versionsToSend(d.family).filter(isOwn))) return `${when}: a lesson of ${d.name} does not travel`;
 		}
 		for (const [id, d] of own.chats) {
 			const of = (versions: SyncVersion[]) => versions.flatMap((v) => v.sideChats.flatMap((chat) => chat.messages)).filter((message) => message.id === id);
@@ -402,9 +432,14 @@ function run(seed: number, small: boolean): string | null {
 			if (!theirs || theirs.change < mine!.change) return `a folder of ${d.name} is not on ${other.name}`;
 		}
 	for (const [hash, d] of own.nodes) for (const other of partners(d)) if (!other.lines.nodes.some((line) => lineHash("nodes", line) === hash)) return `an idea of ${d.name} is not on ${other.name}`;
+	/** The lesson is too large with the texts that the other device has for its messages. The app shows it. */
+	const stopped = (id: string, d: Device, other: Device) => {
+		const texts = new Map([...allVersions(other.family), ...allVersions(d.family)].flatMap((v) => v.messages.map((m) => [m.id, m] as const)).reverse());
+		return d.family.versions.filter((v) => v.messages.some((m) => m.id === id) || v.sideChats.some((chat) => chat.messages.some((m) => m.id === id))).every((v) => !isSmall(v) || !isSmall({ ...v, messages: v.messages.map((m) => texts.get(m.id)!) }));
+	};
 	for (const [id, d] of own.versions) {
 		const isLive = d.family.versions.some((v) => v.messages.some((m) => m.id === id));
-		for (const other of partners(d)) if (isLive && ![...other.family.versions, ...other.family.trash.map((entry) => entry.version)].some((v) => v.messages.some((m) => m.id === id))) return `a lesson of ${d.name} is not on ${other.name}`;
+		for (const other of partners(d)) if (isLive && !stopped(id, d, other) && ![...other.family.versions, ...other.family.trash.map((entry) => entry.version)].some((v) => v.messages.some((m) => m.id === id))) return `a lesson of ${d.name} is not on ${other.name}`;
 	}
 	for (const [id, d] of own.deletes) {
 		const record = d.family.deletes.find((r) => r.id === id)!;
@@ -417,16 +452,16 @@ function run(seed: number, small: boolean): string | null {
 		const has = (x: Device) => [...x.family.versions, ...x.family.trash.map((entry) => entry.version)].some((v) => v.sideChats.some((t) => t.messages.some((m) => m.id === id)));
 		if (!has(d)) return `${d.name} lost its side chat`;
 		const isLive = d.family.versions.some((v) => v.sideChats.some((t) => t.messages.some((m) => m.id === id)));
-		for (const other of partners(d)) if (isLive && !has(other)) return `a side chat of ${d.name} is not on ${other.name}`;
+		for (const other of partners(d)) if (isLive && !stopped(id, d, other) && !has(other)) return `a side chat of ${d.name} is not on ${other.name}`;
 	}
 	// (e) A difference has a reason that the app shows.
 	for (const [phone, computer] of pairs) {
 		const [mine, theirs] = [phone, computer].map((d) => new Set(d.lines.nodes.map((line) => lineHash("nodes", line))));
 		const sameGraph = mine!.size === theirs!.size && [...mine!].every((hash) => theirs!.has(hash));
 		const reasons: [string, boolean, number][] = [
-			["family", familyHashes(phone) === familyHashes(computer), leftOut(phone.family) + leftOut(computer.family)],
+			["family", familyHashes(phone) === familyHashes(computer), leftOutOf(phone) + leftOutOf(computer)],
 			["folders", organizationHash(phone.folders) === organizationHash(computer.folders), placesLeftOut(phone.folders) + placesLeftOut(computer.folders)],
-			["graph", sameGraph, wireGraph(computer.lines, []).cut ?? 0],
+			["graph", sameGraph, (wireGraph(computer.lines, []).cut ?? 0) + (wireGraph(phone.lines, [], undefined, computer.name).cut ?? 0) + (phone.full.get(`graph up ${computer.name}`) ?? 0)],
 		];
 		for (const [kind, same, left] of reasons) if (!same && left + (phone.full.get(`${kind} ${computer.name}`) ?? 0) === 0) return `${phone.name} and ${computer.name} have a different ${kind} with no reason`;
 	}

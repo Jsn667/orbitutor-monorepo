@@ -14,6 +14,7 @@ import { graphStateAfter, graphToSend } from "@orbitutor/core/sync/graph-transfe
 import { deleteVersion, familyHash, leftOut, mergeFamily, newFamily, renameVersion, restoreVersion } from "@orbitutor/core/sync/lesson";
 import { BUDGETS, SYNC_LIMITS } from "@orbitutor/core/sync/limits";
 import { emptyOrganization, mergeOrganization, organizationHash, wireOrganization, type SyncFolder, type SyncOrganization } from "@orbitutor/core/sync/organization";
+import { isLessonSize } from "@orbitutor/core/sync/message";
 import { parseDeletes, parseFamily, parseOrganization } from "@orbitutor/core/sync/parse";
 import { newLedgerLines, parseLedger, wireLedger } from "@orbitutor/core/sync/practice";
 import type { Arrival, DeviceKind, SyncFamily, SyncVersion, WireDelete } from "@orbitutor/core/sync/types";
@@ -190,7 +191,7 @@ describe("the delete records", () => {
 			).family;
 		assert.equal(mine.versions.length, 0);
 		const wire = parseDeletes(sent(wireDeletes(mine)), L);
-		assert.ok(wire.length < 120 && leftOut(mine) === 120 - wire.length);
+		assert.ok(wire.length < 120 && leftOut(mine).tooMany === 120 - wire.length);
 		assert.deepEqual(
 			["bad", "worse"].map((name) => wire.filter((r) => r.id.startsWith(name)).length),
 			[Math.floor(wire.length / 2), Math.ceil(wire.length / 2)],
@@ -220,7 +221,7 @@ describe("the delete records", () => {
 				},
 			],
 		};
-		assert.deepEqual([wireDeletes(mine), leftOut(mine)], [[], 1]);
+		assert.deepEqual([wireDeletes(mine), leftOut(mine).tooMany], [[], 1]);
 	});
 	it("the message ids count too", () => {
 		const ids = list(SYNC_LIMITS.messages, (i) => `x${i}`);
@@ -308,6 +309,10 @@ describe("the versions of a lesson", () => {
 		const foreign = merge(merge(null, "good", [lesson("a b")]).family, "bad", [version([user("a"), user("b"), failed("c")])]).family;
 		assert.equal(foreign.versions[0]!.carrier, "good");
 	});
+	it("a lesson of the learner keeps its mark when a request deletes the version that continues it", () => {
+		const next = merge(newFamily(L, [lesson("a own")]), "bad", [lesson("a own x"), lesson("a own y")], [record("r", ["a", "own", "x"], { mode: "preserve-graph" })]).family;
+		assert.deepEqual(next.versions.map((v) => [idsOf(v), v.carrier]), [["a own y", undefined]]);
+	});
 	it("two versions that continue one known version: the second one is new", () => {
 		let mine = newFamily(L, []);
 		for (const prefix of ["x", "y"]) mine = merge(mine, "bad", forks(max, prefix)).family;
@@ -387,6 +392,25 @@ describe("the side chats and the usage lines", () => {
 		const next = merge(mine, "bad", [version([user("a"), ...small, ...large("c")])]);
 		assert.deepEqual([next.full, next.family.versions.length], [1, 1]);
 		parseFamily(sent({ versions: [wireVersion(next.family.versions[0]!, "computer")], deletes: [] }), L, "computer");
+	});
+	it("a lesson that is too large for the other devices stays here, and the others travel", () => {
+		const large = list(19, (i) => user(`b${i}`, { content: "x".repeat(990_000) }));
+		const long = user("c", { content: "x".repeat(SYNC_LIMITS.textChars + 1) });
+		const mine = newFamily(L, [lesson("a own"), version([user("a"), ...large]), version([user("a"), long]), version(list(SYNC_LIMITS.messages + 1, (i) => user(`m${i}`)))]);
+		assert.deepEqual([versionsToSend(mine).map(idsOf), leftOut(mine)], [["a own"], { tooLarge: 3, tooMany: 0 }]);
+		assert.deepEqual(give(mine, null, "p", "phone").family.versions.map(idsOf), ["a own"]);
+	});
+	it("a practice source does not make a lesson too large", () => {
+		// The lesson is one byte below the limit without its source.
+		const source = { lessonChatId: L, stepIds: list(5, (i) => `${i}${"s".repeat(199)}`) };
+		const text = (size: number) => [...list(17, (i) => user(`b${i}`, { content: "x".repeat(999_000) })), user("c", { content: "x".repeat(size) })];
+		let size = 900_000;
+		for (let part = 450_000; part >= 1; part = Math.floor(part / 2)) size += isLessonSize(text(size + part)) ? part : -part;
+		while (!isLessonSize(text(size))) size--;
+		const first = merge(null, "bad", [version([user("b0")], { kind: "practice", practiceSource: source })]).family;
+		const next = merge(first, "bad", [version(text(size))]).family;
+		assert.deepEqual([next.versions[0]!.messages.length, next.versions[0]!.practiceSource], [18, source]);
+		assert.equal(give(next, null, "mac", "computer").family.versions.length, 1);
 	});
 	it("a device has a limit for its other texts", () => {
 		const messages = (text: string) => list(12, (i) => user(`m${i}`, { content: text }));

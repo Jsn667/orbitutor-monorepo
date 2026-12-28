@@ -16,6 +16,7 @@
  * A new item over the limit stays out and stops no other item. Nothing goes
  * away because of a limit. `sync-budget-model.test.ts` checks these rules.
  */
+import { SYNC_LIMITS } from "./limits.ts";
 
 /**
  * Where an item came from. A sync never changes the mark. An item that the
@@ -58,38 +59,52 @@ export function onWire<T extends object>(item: Marked<T>): T {
 	return (carrier === undefined ? rest : { ...rest, relayed: true }) as unknown as T;
 }
 
-function valuesIn(value: unknown): number {
-	if (typeof value !== "object" || value === null) return 1;
-	let count = 1;
-	for (const item of Array.isArray(value) ? value : Object.values(value)) count += valuesIn(item);
-	return count;
+/** The size of a value in a body. */
+export interface Size {
+	bytes: number;
+	values: number;
+	/** The characters of the longest text. */
+	text: number;
+}
+/** The bytes, or a little more: a comma, and the mark. */
+export function sizeOf(value: unknown): Size {
+	const size: Size = { bytes: 40, values: 0, text: 0 };
+	const see = (item: unknown): void => {
+		size.values++;
+		if (typeof item === "string") size.text = Math.max(size.text, item.length);
+		else if (typeof item === "object" && item !== null) for (const part of Array.isArray(item) ? item : Object.values(item)) see(part);
+	};
+	see(value);
+	const json = JSON.stringify(value);
+	size.bytes += /[^\u0000-\u007f]/.test(json) ? json.length * 3 : json.length;
+	return size;
 }
 /**
  * These fields are not in the cost. Only this device has the first ones, and the
  * messages of a side chat are items of their own. Thus the cost is the same on each device, and it never changes.
  */
 const LOCAL = { carrier: undefined, relayed: undefined, sendBack: undefined, heldIds: undefined, applied: undefined, messages: undefined };
-/** The bytes in a body, or a little more: a comma, and the mark. */
-function bytesIn(item: object): number {
-	const json = JSON.stringify(item);
-	return (/[^\u0000-\u007f]/.test(json) ? json.length * 3 : json.length) + 40;
-}
 /** The costs of the objects in memory. No code changes an item in place, as for the hashes of the lines. */
 const costs = new WeakMap<Budget, WeakMap<object, number>>();
-/** The part of a full list that the item needs: its count, its bytes or its values, whatever is largest. */
+/**
+ * The part of a full list that the item needs: its count, its bytes or its
+ * values, whatever is largest. An item with a text that the parser refuses has no place in any list.
+ */
 export function costOf(item: object, budget: Budget): number {
 	let known = costs.get(budget);
 	if (!known) costs.set(budget, (known = new WeakMap()));
 	let cost = known.get(item);
 	if (cost !== undefined) return cost;
 	const { items, bytes, values } = budget;
-	const wire = bytes === undefined && values === undefined ? item : { ...item, ...LOCAL };
-	const part = (size: number, limit: number) => Math.ceil((size / limit) * FULL);
-	cost = Math.max(Math.floor(FULL / items), bytes === undefined ? 0 : part(bytesIn(wire), bytes), values === undefined ? 0 : part(valuesIn(wire), values));
+	cost = Math.floor(FULL / items);
+	if (bytes !== undefined || values !== undefined) {
+		const size = sizeOf({ ...item, ...LOCAL });
+		const part = (count: number, limit = Number.POSITIVE_INFINITY) => Math.ceil((count / limit) * FULL);
+		cost = size.text > SYNC_LIMITS.textChars ? Number.POSITIVE_INFINITY : Math.max(cost, part(size.bytes, bytes), part(size.values, values));
+	}
 	known.set(item, cost);
 	return cost;
 }
-
 /** True when one item alone is not larger than the budget. */
 export const fits = (item: object, budget: Budget): boolean => costOf(item, budget) <= FULL;
 

@@ -33,6 +33,7 @@ export {
 	renameVersion,
 	restoreVersion,
 	settleFamily,
+	type LeftOut,
 	type MergeResult,
 	type VersionRecord,
 } from "./lesson.ts";

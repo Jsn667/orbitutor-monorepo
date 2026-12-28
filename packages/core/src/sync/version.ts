@@ -6,11 +6,11 @@ import type { ChatRecord, ImageSnapshot, SideChatMessage } from "../contracts/ch
 import { userFacingTextOf, type LhMarkerMessage, type LhMessage } from "../native-messages.ts";
 import { cleanStoredErrors } from "../saved-errors.ts";
 import { syncName } from "../lesson-name.ts";
-import { asOwn, cutToBudget, fits, isOwn, onWire, type Marked } from "./budget.ts";
+import { asOwn, cutToBudget, fits, isOwn, onWire, type Cut, type Marked } from "./budget.ts";
 import { copyJson, hashOf } from "./hash.ts";
 import type { ImageBytes } from "./images.ts";
 import { BUDGETS } from "./limits.ts";
-import { contentOf, wireMessage } from "./message.ts";
+import { contentOf, isLessonSize, wireMessage } from "./message.ts";
 import type { DeviceKind, Numbered, SyncFamily, SyncSideChat, SyncVersion } from "./types.ts";
 
 export const isCompaction = (m: LhMessage): m is LhMarkerMessage => m.role === "custom" && m.customType === "compaction";
@@ -92,8 +92,14 @@ export const messagesHash = (messages: readonly LhMessage[]): string => hashOf(m
 /** A name as it travels. Older app versions had no limit, and a long name must not stop a lesson. */
 export const wireName = (name: Numbered<string>): Numbered<string> => ({ ...name, value: syncName(name.value) });
 
-/** The versions that travel. The first ones are the versions of the learner on this device. */
-export const versionsToSend = ({ versions }: Pick<SyncFamily, "versions">): SyncVersion[] => cutToBudget<SyncVersion>(versions, BUDGETS.versions).items;
+/** True when the parser of another device takes the version. A lesson that the learner made has no limit on this device. */
+const canTravel = ({ messages }: SyncVersion): boolean => isLessonSize(messages.filter((m) => !isCompaction(m)));
+/** The versions that travel, with the versions of the learner first. A lesson that is too large stays here, and it does not stop the others. */
+export function cutVersions({ versions }: Pick<SyncFamily, "versions">): Cut<SyncVersion> & { tooLarge: number } {
+	const good = versions.filter(canTravel);
+	return { ...cutToBudget<SyncVersion>(good, BUDGETS.versions), tooLarge: versions.length - good.length };
+}
+export const versionsToSend = (family: Pick<SyncFamily, "versions">): SyncVersion[] => cutVersions(family).items;
 
 /** The lists of a version that travel. The hash of the family has the same ones. */
 export interface ItemsToSend extends Pick<SyncVersion, "turns" | "extractions" | "sideChats"> {

@@ -93,8 +93,8 @@ export const BUDGETS = {
 	versions: { items: SYNC_LIMITS.versions },
 	deletes: { items: SYNC_LIMITS.deletes, bytes: SYNC_LIMITS.deleteBytes, values: SYNC_LIMITS.deleteIds },
 	strangeDeletes: { items: SYNC_LIMITS.strangeDeletes, values: SYNC_LIMITS.strangeDeleteIds },
-	/** One lesson without its lists. */
-	lesson: { items: 1, bytes: SYNC_LIMITS.lessonBytes, values: SYNC_LIMITS.lessonValues },
+	/** The messages of one lesson. A practice source is small, and it is not in the limit. */
+	lesson: { items: SYNC_LIMITS.messages, bytes: SYNC_LIMITS.lessonBytes, values: SYNC_LIMITS.lessonValues },
 	plan: { items: 1, bytes: SYNC_LIMITS.planBytes, values: SYNC_LIMITS.itemValues },
 	sideChats: { items: SYNC_LIMITS.sideChats, bytes: SYNC_LIMITS.sideChatBytes, values: SYNC_LIMITS.itemValues },
 	sideMessages: { items: SYNC_LIMITS.messages, bytes: SYNC_LIMITS.sideMessageBytes, values: SYNC_LIMITS.itemValues },

@@ -12,14 +12,14 @@ import { parsePracticeSource } from "../practice-source.ts";
 import { cleanStoredErrors } from "../saved-errors.ts";
 import { syncName } from "../lesson-name.ts";
 import { checkJson, fields, flag, idForm, isObject, json, list, number, object, oneOf, refuse, shortText, text, timeText, time, byField, type Check, type Json } from "./checks.ts";
-import { fits, type Mark } from "./budget.ts";
+import { type Mark } from "./budget.ts";
 import { deleteKey } from "./deletes.ts";
 import { LINE_KINDS, lineHash, type LineKind, type RemovalList, type SkippedLine, type SkipReason, type WireGraph, type WireNote } from "./graph-lines.ts";
 import { copyJson } from "./hash.ts";
 import { hasImageBytes } from "./images.ts";
 import { isArgumentId, isFolderId, isIdeaId, isImageId, isMessageId, isNoteId } from "./ids.ts";
-import { BUDGETS, SYNC_LIMITS } from "./limits.ts";
-import { withoutSignatures } from "./message.ts";
+import { SYNC_LIMITS } from "./limits.ts";
+import { isLessonSize, withoutSignatures } from "./message.ts";
 import type { SyncFolder, SyncOrganization, SyncPlacement } from "./organization.ts";
 import { checkMessage } from "./parse-message.ts";
 import { planFrom } from "./plan.ts";
@@ -156,7 +156,7 @@ export function parseVersion(input: unknown, from: DeviceKind): SyncVersion {
 	noDoubles(turns.map((item) => item.id));
 	noDoubles(extractions.map((item) => item.startedAt));
 	const messages = parseMessages(own(raw, "messages"));
-	if (!fits({ list: messages, practiceSource }, BUDGETS.lesson)) refuse("too-large");
+	if (!isLessonSize(messages)) refuse("too-large");
 	return {
 		messages,
 		name: numbered(own(raw, "name"), shortName),

@@ -5,8 +5,10 @@
  */
 import type { LhMessage } from "../native-messages.ts";
 import { cleanStoredErrors } from "../saved-errors.ts";
+import { sizeOf, type Size } from "./budget.ts";
 import { canonicalJson } from "./hash.ts";
 import { detachImages, type ImageBytes } from "./images.ts";
+import { BUDGETS, SYNC_LIMITS } from "./limits.ts";
 
 type Json = Record<string, unknown>;
 const isObject = (value: unknown): value is Json => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -62,3 +64,24 @@ export const asReceived = (message: LhMessage): LhMessage => (message.role === "
 
 /** The same text for two equal messages, on each device. */
 export const contentOf = (message: LhMessage): string => canonicalJson(wireMessage(message));
+
+/** The sizes of the messages in memory, as they travel. */
+const sizes = new WeakMap<LhMessage, Size>();
+/**
+ * True when the messages of a lesson are in the limits. The parser, the merge
+ * and the sender use this one rule, for the messages that they give, save or
+ * send. Thus a lesson that a device saved or sent passes the parser of each
+ * other device. The list has no summaries, because they do not travel.
+ */
+export function isLessonSize(messages: readonly LhMessage[]): boolean {
+	const { items, bytes, values } = BUDGETS.lesson;
+	const sum = { bytes: 0, values: 0 };
+	for (const message of messages) {
+		let size = sizes.get(message);
+		if (!size) sizes.set(message, (size = sizeOf(wireMessage(message))));
+		if (size.text > SYNC_LIMITS.textChars) return false;
+		sum.bytes += size.bytes;
+		sum.values += size.values;
+	}
+	return messages.length <= items && sum.bytes <= bytes && sum.values <= values;
+}

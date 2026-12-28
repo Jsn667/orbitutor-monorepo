@@ -5,7 +5,7 @@
  */
 import type { ChatDeleteMode } from "../graph-deletion.ts";
 import type { LhMarkerMessage, LhMessage } from "../native-messages.ts";
-import { asOwn, Intake, markOf } from "./budget.ts";
+import { asOwn, Intake, isOwn, markOf } from "./budget.ts";
 import { deleteKey, isDeleted, isStrange, cutDeletes, markApplied, markHeld, newDelete, recordHas, strangeDeletes, trashKey, unionDeletes, wireDeletes } from "./deletes.ts";
 import { canonicalJson, hashOf, hashOfSet } from "./hash.ts";
 import { copyId } from "./ids.ts";
@@ -14,7 +14,7 @@ import { BUDGETS, SYNC_LIMITS } from "./limits.ts";
 import { asReceived, contentOf } from "./message.ts";
 import { planOf } from "./plan.ts";
 import type { Arrival, DeleteRecord, Numbered, OtherText, SyncClock, SyncFamily, SyncVersion, TrashedVersion, WireFamily } from "./types.ts";
-import { comparedOf, coreIdsOf, isCompaction, isStartOf, itemsToSend, unionInOrder, unionThreads, versionsToSend, wireName, type Compared } from "./version.ts";
+import { comparedOf, coreIdsOf, cutVersions, isCompaction, isStartOf, itemsToSend, unionInOrder, unionThreads, versionsToSend, wireName, type Compared } from "./version.ts";
 
 export const newFamily = (id: string, versions: SyncVersion[] = []): SyncFamily => ({ id, versions, trash: [], deletes: [], otherTexts: [] });
 
@@ -105,6 +105,8 @@ interface Known {
 	/** How many of the entries this device had before. */
 	mine: number;
 	messages: ReadonlyMap<string, LhMessage>;
+	/** The kept versions of the learner. */
+	ownEntries: ReadonlySet<Entry>;
 	clock: SyncClock;
 }
 
@@ -157,6 +159,21 @@ function trashedItems(entry: Entry, entries: readonly Entry[], all: Items): Item
 	return itemsOf(all, (key) => had.has(key));
 }
 
+/**
+ * The kept versions that are versions of the learner. For each version of the
+ * learner before, one kept version that continues it is always one too, whatever
+ * another device sent or deleted.
+ */
+function ownAfter(before: readonly Entry[], kept: readonly Entry[]): Set<Entry> {
+	const out = new Set(kept.filter((entry) => isOwn(entry.version)));
+	for (const entry of before) {
+		if (!isOwn(entry.version)) continue;
+		const next = kept.filter((other) => isStartOf(entry, other));
+		if (next.length > 0 && !next.some((other) => out.has(other))) out.add(next[0]!);
+	}
+	return out;
+}
+
 /** A kept version with the newest name and all other parts of the versions that it continues. */
 function complete(entry: Entry, items: Items, known: Known): SyncVersion {
 	const { entries, mine, clock } = known;
@@ -179,7 +196,7 @@ function complete(entry: Entry, items: Items, known: Known): SyncVersion {
 		...(practiceSource ? { practiceSource } : {}),
 		...(tree ? { tree } : {}),
 		...(Object.keys(snapshots).length > 0 ? { imageSnapshots: snapshots } : {}),
-		...markOf(entry.version),
+		...(known.ownEntries.has(entry) ? {} : markOf(entry.version)),
 		...items,
 	};
 }
@@ -203,8 +220,6 @@ function settle(family: SyncFamily, received: readonly SyncVersion[], clock: Syn
 	for (const version of [...own, ...received]) for (const m of version.messages) if (!messages.has(m.id)) messages.set(m.id, m);
 	// This comes before the comparison: a false text cannot make a message of a failed reply.
 	const entries = [...own, ...received].map((version, at): Entry => ({ version, at, ...comparedOf(version.messages.map((m) => messages.get(m.id)!)) }));
-	const known: Known = { entries, mine: own.length, messages, clock };
-
 	const deletes = markHeld(family.deletes, own);
 	const dead = new Set(entries.filter((entry) => isDeleted(entry.ids.slice(0, entry.core), deletes)));
 	const live = longest(entries.filter((entry) => !dead.has(entry))).sort((a, b) => compareAtFork(a, b, messages));
@@ -212,6 +227,7 @@ function settle(family: SyncFamily, received: readonly SyncVersion[], clock: Syn
 	const kept = longest(entries.filter((entry) => dead.has(entry) && entry.at < own.length)).filter((entry) => !live.some((other) => isStartOf(entry, other)));
 	const daysLeft = (entry: Entry) => family.trash[entry.at - family.versions.length]?.daysLeft ?? null;
 	const all = allItems(entries);
+	const known: Known = { entries, mine: own.length, messages, ownEntries: ownAfter(entries.slice(0, own.length), [...live, ...kept]), clock };
 	const itemsFor = liveItems(live, entries, all);
 	return {
 		...family,
@@ -360,14 +376,17 @@ export function familyHash(family: Pick<SyncFamily, "versions" | "deletes">): st
 	});
 }
 
-/**
- * How many items of the family do not travel, because a list is too long. When
- * it is not 0, or when a merge gives `full`, two devices can stay different.
- */
-export const leftOut = (family: Pick<SyncFamily, "versions" | "deletes">): number => {
-	const versions = versionsToSend(family);
-	return family.versions.length - versions.length + cutDeletes(family).cut + versions.reduce((sum, version) => sum + itemsToSend(version).cut, 0);
-};
+/** What does not travel. When one number is not 0, or a merge gives `full`, two devices can stay different. */
+export interface LeftOut {
+	/** The lessons over the size of one lesson (error state 16). */
+	tooLarge: number;
+	/** The items over the limit of a list. */
+	tooMany: number;
+}
+export function leftOut(family: Pick<SyncFamily, "versions" | "deletes">): LeftOut {
+	const { items, cut, tooLarge } = cutVersions(family);
+	return { tooLarge, tooMany: cut + cutDeletes(family).cut + items.reduce((sum, version) => sum + itemsToSend(version).cut, 0) };
+}
 
 /** The hash of the names and folders. They can stay different while a clock is wrong. */
 export function nameHash(family: Pick<SyncFamily, "versions">): string {
