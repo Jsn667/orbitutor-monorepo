@@ -66,7 +66,7 @@ describe("ids from the other device", () => {
 			[isFolderId, uuid, [uuid.toUpperCase(), uuid.slice(0, -1), "folder_1", `x${uuid}`]],
 			[isNoteId, "src_0123456789ab", ["xsrc_0123456789ab", "src_0123456789a", "src_0123456789abc", "src_0123456789AB"]],
 			[isIdeaId, "n_0123456789ab", ["xn_0123456789ab", "n_0123456789a", "n_0123456789abc", "arg_0123456789ab"]],
-			[isArgumentId, "arg_0123456789ab", ["xarg_0123456789ab", "arg_0123456789a", "arg_0123456789abc", "n_0123456789ab"]],
+			[isArgumentId, "arg_0123456789ab", [`arg_${"a".repeat(63)}`, `arg_${"a".repeat(65)}`, "xarg_0123456789ab", "arg_0123456789a", "arg_0123456789abc", "n_0123456789ab"]],
 			[isImageId, "0".repeat(64), ["__proto__", "0".repeat(63), "0".repeat(65), "g".repeat(64)]],
 			[isNewFamilyId, "chat_mv27rrra_feff23b6", ["chat_mv27rrra"]],
 		];
@@ -138,18 +138,17 @@ describe("pictures", () => {
 	});
 });
 
-it("the limits are the numbers of section 9 of the ADR", () => {
+it("the limits of the parser and the merge are the numbers of section 9 of the ADR", () => {
 	const MB = 1024 * 1024;
 	assert.deepEqual(
 		{ ...SYNC_LIMITS },
 		{
-			versionBytes: 26 * MB, messages: 5000, textChars: 1_000_000, planSteps: 500, planEdges: 2000, sideChats: 1000, sideChatBytes: 3 * MB, sideMessageBytes: 2 * MB, itemValues: 150_000, lessonBytes: 17 * MB, lessonValues: 1_000_000, planBytes: MB / 2, usageLines: 10_000, usageBytes: MB,
-			versions: 40, deletes: 1000, deleteIds: 500_000, deleteBytes: 24 * MB, familyBytes: 200 * MB,
+			messages: 5000, textChars: 1_000_000, planSteps: 500, planEdges: 2000, sideChats: 1000, sideChatBytes: 3 * MB, sideMessageBytes: 2 * MB, itemValues: 150_000, lessonBytes: 17 * MB, lessonValues: 1_000_000, planBytes: MB / 2, usageLines: 10_000, usageBytes: MB,
+			versions: 40, deletes: 1000, deleteIds: 500_000, deleteBytes: 24 * MB,
 			strangeDeletes: 10_000, strangeDeleteIds: 1_000_000, jsonDepth: 40, jsonValues: 2_000_000,
 			graphBytes: 26 * MB, graphLines: 100_000, removedNotes: 20_000, aliases: 1000, points: 5000, premises: 20, graphTextChars: 5000, viewSteps: 2_000_000,
-			organizationBytes: 26 * MB, folders: 10_000, places: 20_000, folderLevels: 20, nameChars: 200, fileNameChars: 255,
-			practiceBytes: 26 * MB, imageBytes: 2 * MB, stagingBytes: 200 * MB,
-			requestsPerMinute: 600, bodyMs: 120_000, newBytesPerDay: 2048 * MB, newBytesTotal: 10_240 * MB, newLessonsTotal: 10_000, freeDiskBytes: 1024 * MB,
+			folders: 10_000, places: 20_000, folderLevels: 20, nameChars: 200, fileNameChars: 255,
+			practiceBytes: 26 * MB,
 			trashDays: 30, clockAheadMs: 86_400_000, lastTime: Date.UTC(9999, 11, 31, 23, 59, 59, 999),
 		},
 	);

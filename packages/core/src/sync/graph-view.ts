@@ -4,18 +4,15 @@
  */
 import type { ProvenancePoint } from "../contracts/graph.ts";
 import { withoutEvidence } from "../graph-deletion.ts";
-import type { LeftTrash } from "./deletes.ts";
+import { isOwn } from "./budget.ts";
+import { heldRecords, hiddenIds, keepsIdeas, type LeftTrash } from "./deletes.ts";
 import { shownArguments } from "./graph-arguments.ts";
 import type { Carried, GraphLines } from "./graph-lines.ts";
 import type { GraphSyncState } from "./graph-transfer.ts";
-import type { DeleteRecord, SyncFamily } from "./types.ts";
+import type { SyncFamily } from "./types.ts";
 
 type FamilyOf = (id: string) => SyncFamily | undefined;
 type Evidence = Pick<GraphLines, "nodes" | "chains">;
-
-/** The active records that moved a version of this device. */
-const heldRecords = (family: SyncFamily, mode: DeleteRecord["mode"]): DeleteRecord[] =>
-	family.deletes.filter((record) => record.mode === mode && !record.cancelled && record.heldIds.length > 0);
 
 /** What a family hides. Null: nothing. */
 interface Hidden {
@@ -24,10 +21,9 @@ interface Hidden {
 	ids: ReadonlySet<string>;
 }
 function hiddenOf(family: SyncFamily | undefined): Hidden | null {
-	const records = family ? heldRecords(family, "delete-nodes") : [];
-	if (!family || records.length === 0) return null;
+	if (!family || heldRecords(family.deletes, "delete-nodes").length === 0) return null;
 	const live = new Set(family.versions.flatMap((version) => version.messages.map((m) => m.id)));
-	return { family, ids: new Set(records.flatMap((record) => record.heldIds).filter((id) => !live.has(id))) };
+	return { family, ids: new Set([...hiddenIds(family.deletes)].filter((id) => !live.has(id))) };
 }
 
 /**
@@ -50,7 +46,7 @@ export function hiddenEvidence(lines: Evidence, familyOf: FamilyOf): (point: Pro
 		const hidden = read(chatId);
 		if (!hidden) return false;
 		if (messageId !== "") return hidden.ids.has(messageId);
-		return hidden.family.versions.length === 0 && heldRecords(hidden.family, "preserve-graph").length === 0 && !withOthers.has(chatId);
+		return hidden.family.versions.length === 0 && !keepsIdeas(hidden.family.deletes) && !withOthers.has(chatId);
 	};
 }
 
@@ -96,6 +92,6 @@ function erasedOf({ family, left }: LeftTrash): { ids: ReadonlySet<string>; with
 	const trashed = new Set(family.trash.flatMap(({ version }) => version.messages.map((m) => m.id)));
 	const complete = family.versions.length === 0 && family.trash.length === 0;
 	// Another device can send a false version and its delete record. Only a delete or a lesson of the learner here proves the rest.
-	const isOwn = left.some((version) => version.carrier === undefined) || heldRecords(family, "delete-nodes").some((record) => record.carrier === undefined);
-	return { ids: new Set(left.flatMap((version) => version.messages.map((m) => m.id)).filter((id) => !trashed.has(id))), withoutMessage: complete && isOwn, complete };
+	const isOfLearner = left.some(isOwn) || heldRecords(family.deletes, "delete-nodes").some(isOwn);
+	return { ids: new Set(left.flatMap((version) => version.messages.map((m) => m.id)).filter((id) => !trashed.has(id))), withoutMessage: complete && isOfLearner, complete };
 }

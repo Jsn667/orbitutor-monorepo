@@ -9,7 +9,7 @@ import type { SourceFolder, SourceOrganization, SourcePlacement } from "../sourc
 import { syncName } from "../lesson-name.ts";
 import { cutToBudget, Intake, onWire, type Budget, type Mark } from "./budget.ts";
 import { hashOf } from "./hash.ts";
-import { compareNumbered, correctNumber, nextChange, receivedNumber } from "./lesson.ts";
+import { compareNumbered, correctNumber, isEarly, nextChange, receivedNumber } from "./lesson.ts";
 import { BUDGETS, SYNC_LIMITS } from "./limits.ts";
 import { type Arrival, type Numbered, type SyncClock } from "./types.ts";
 
@@ -57,7 +57,7 @@ export function organizationHash(organization: SyncOrganization): string {
 }
 
 /** The union. A new item can be over the limit of its device. An update always passes. */
-function mergeById<T, R extends Numbered<T> & Mark & { id: string }>(own: readonly R[], received: readonly R[], { now, carrier }: Arrival, budget: Budget): { items: Map<string, R>; full: number } {
+function mergeById<T, R extends Numbered<T> & Mark & { id: string }>(own: readonly R[], received: readonly R[], { now, carrier }: Arrival, budget: Budget): { items: Map<string, R>; full: number; early: boolean } {
 	const items = new Map(own.map((item) => [item.id, { ...item, ...correctNumber<T>(item, now) }]));
 	const intake = new Intake(() => own, budget, carrier);
 	for (const item of received) {
@@ -67,13 +67,15 @@ function mergeById<T, R extends Numbered<T> & Mark & { id: string }>(own: readon
 			if (compareNumbered(checked, known) > 0) items.set(item.id, { ...known, value: checked.value, change: checked.change, by: checked.by });
 		} else if (intake.take(item)) items.set(item.id, { ...checked, carrier });
 	}
-	return { items, full: intake.full };
+	return { items, full: intake.full, early: received.some((item) => isEarly(item, now)) };
 }
 
 export interface OrganizationMergeResult {
 	organization: SyncOrganization;
 	/** The new items that this device did not take, because the other device sent too many. */
 	full: number;
+	/** This device refused a change because of its time. Give it to `settledHashes`. */
+	early: boolean;
 }
 
 /**
@@ -83,7 +85,7 @@ export interface OrganizationMergeResult {
 export function mergeOrganization(own: SyncOrganization, received: SyncOrganization, usedIds: ReadonlySet<string>, arrival: Arrival): OrganizationMergeResult {
 	const { from, now } = arrival;
 	const device: SyncClock["device"] = from === "phone" ? "computer" : "phone";
-	const { items: folders, full } = mergeById<FolderState, SyncFolder>(own.folders, received.folders, arrival, BUDGETS.folders);
+	const { items: folders, full, early } = mergeById<FolderState, SyncFolder>(own.folders, received.folders, arrival, BUDGETS.folders);
 	const places = mergeById<SyncPlacement["value"], SyncPlacement>(own.placements, received.placements, arrival, BUDGETS.places);
 	const placements = [...places.items.values()];
 
@@ -97,7 +99,7 @@ export function mergeOrganization(own: SyncOrganization, received: SyncOrganizat
 		folders.set(id, { ...folder, value: { ...folder.value, deleted: false }, change: nextChange(folder.change, now), by: device });
 		if (folder.value.parentId !== null) waiting.push(folder.value.parentId);
 	}
-	return { organization: { folders: [...folders.values()], placements }, full: full + places.full };
+	return { organization: { folders: [...folders.values()], placements }, full: full + places.full, early: early || places.early };
 }
 
 /**

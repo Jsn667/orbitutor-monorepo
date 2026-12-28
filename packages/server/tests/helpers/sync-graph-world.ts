@@ -8,11 +8,11 @@ import { simplifyChains } from "@orbitutor/core/graph";
 import type { LhMessage } from "@orbitutor/core/native-messages";
 import { emptyTrash, wireDeletes } from "@orbitutor/core/sync/deletes";
 import { familyEvidence, graphHash, lineHash as realLineHash, wireGraph, type GraphLines, type LineKind, type RemovalList, type WireGraph } from "@orbitutor/core/sync/graph-lines";
-import { mergeGraph, receiveGraph, type GraphMergeContext } from "@orbitutor/core/sync/graph-merge";
+import { receiveGraph, type GraphMergeContext, type ReceivedGraph } from "@orbitutor/core/sync/graph-merge";
 import { graphStateAfter, graphToSend, mustGetGraph, type GraphSyncState } from "@orbitutor/core/sync/graph-transfer";
 import { eraseAfterTrash, graphView } from "@orbitutor/core/sync/graph-view";
 import { deleteVersion, familyHash, mergeFamily, nameHash, newFamily, restoreVersion } from "@orbitutor/core/sync/lesson";
-import { parseFamily, parseGraph } from "@orbitutor/core/sync/parse";
+import { parseFamily } from "@orbitutor/core/sync/parse";
 import type { DeviceKind, SyncFamily } from "@orbitutor/core/sync/types";
 import { wireVersion } from "@orbitutor/core/sync/version";
 import { random } from "./sync-random.ts";
@@ -86,7 +86,7 @@ export function syncGraph(phone: GraphDevice, computer: GraphDevice, extra: Part
 	const mine = wireGraph(phone.lines, [], undefined, computer.name);
 	const isFalse = Object.keys(extra).length > 0;
 	const agreed = fault === "skip-forever" ? () => undefined : agreedWith(phone, computer);
-	let out = graphToSend(mine, saved, agreed) ?? (fault === "endless" && saved!.skipped.length > 0 ? mine : null);
+	let out = graphToSend(mine, saved, agreed, NOW) ?? (fault === "endless" && saved!.skipped.length > 0 ? mine : null);
 	if (isFalse) out ??= { ...mine, nodes: [], chains: [], coverage: [], checkpoints: [] };
 	let skipped: GraphSyncState["skipped"] = [];
 	let transfers = 0;
@@ -103,13 +103,13 @@ export function syncGraph(phone: GraphDevice, computer: GraphDevice, extra: Part
 	}
 	const theirs = wireGraph(computer.lines, [], computer.removed);
 	const hash = graphHash(theirs);
-	let graph: WireGraph | undefined;
-	if (mustGetGraph(saved, hash)) {
+	let got: ReceivedGraph | undefined;
+	if (mustGetGraph(saved, hash, NOW)) {
 		transfers++;
 		const others = [...phone.lists].filter(([name]) => name !== computer.name).flatMap(([, list]) => list.ids);
 		const result = receiveGraph(sent(theirs), { lines: phone.lines, notes: [] }, { from: "computer", carrier: computer.name, now: NOW, removed: { ids: others, notes: [] }, familyOf: familyOf(phone) });
-		graph = result.received;
-		phone.lists.set(computer.name, graph.removed);
+		got = result;
+		phone.lists.set(computer.name, got.received.removed);
 		const next = result.lines;
 		if (fault === "no-send-back") {
 			for (const kind of KINDS) (next[kind] as object[]) = (next[kind] as { sendBack?: true }[]).map(({ sendBack: _back, ...line }) => line);
@@ -117,17 +117,16 @@ export function syncGraph(phone: GraphDevice, computer: GraphDevice, extra: Part
 		phone.lines = next;
 	}
 	if (fault === "erase") phone.lines.chains = simplifyChains(phone.lines.chains);
-	phone.states.set(computer.name, graphStateAfter(mine, saved, out, { skipped, hash, ...(graph ? { graph } : {}) }, agreed));
+	phone.states.set(computer.name, graphStateAfter(mine, saved, out, { skipped, hash, ...(got ? { got } : {}) }, agreed, NOW));
 	return transfers;
 }
 /** The merge on the computer with a rule that is wrong. */
 function wrongMerge(computer: GraphDevice, body: unknown, ctx: GraphMergeContext, fault: GraphFault) {
-	const parsed = parseGraph(body, fault === "phone-removes" ? "computer" : "phone");
+	const raw = { ...(body as WireGraph) };
 	const from = fault === "false-words" || fault === "phone-removes" ? "computer" : "phone";
-	if (fault === "no-empty-id") parsed.graph.chains = parsed.graph.chains.filter((line) => line.provenance.every((point) => point.messageId !== ""));
-	const removed = { ids: [...ctx.removed.ids, ...parsed.graph.removed.ids], notes: [] };
-	const result = mergeGraph(computer.lines, [], parsed.graph, { ...ctx, from, removed });
-	return { ...result, skipped: [...parsed.skipped, ...result.skipped] };
+	if (fault === "no-empty-id") raw.chains = raw.chains.filter((line) => line.provenance.every((point) => point.messageId !== ""));
+	if (fault !== "phone-removes") raw.removed = { ids: [], notes: [] };
+	return receiveGraph(raw, { lines: computer.lines, notes: [] }, { ...ctx, from });
 }
 
 /** The learner empties the Trash of a device. */

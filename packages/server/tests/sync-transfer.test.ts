@@ -39,7 +39,7 @@ class Computer {
 	/** One graph sync. It gives the hashes that the phone sent, or null for no transfer. */
 	sync(mine: WireGraph, notes: WireGraph["notes"] = []): string[] | null {
 		const agreed = only(...this.families);
-		const out = graphToSend(mine, this.state, agreed);
+		const out = graphToSend(mine, this.state, agreed, NOW);
 		let skipped: SkippedLine[] = [];
 		if (out) {
 			const ctx: GraphMergeContext = { from: "phone", carrier: "p", now: NOW, removed: { ids: this.removed, notes: [] }, familyOf: agreed };
@@ -47,7 +47,7 @@ class Computer {
 			this.lines = result.lines;
 			skipped = result.skipped;
 		}
-		this.state = sent(graphStateAfter(mine, this.state, out, { skipped, hash: "h" }, agreed));
+		this.state = sent(graphStateAfter(mine, this.state, out, { skipped, hash: "h" }, agreed, NOW));
 		return out && [...out.nodes, ...out.chains, ...out.coverage, ...out.checkpoints, ...out.notes].map((line) => ("id" in line ? line.id : (line as unknown as { fp: string }).fp));
 	}
 }
@@ -122,36 +122,36 @@ describe("a line that waits", () => {
 		const mine = wire({ nodes: [node(id(1), from("a"))] });
 		const agreed = only(lesson(L, "a"));
 		const skipped: SkippedLine[] = [{ kind: "nodes", hash: lineHash("nodes", mine.nodes[0]!), reason: "waiting", needs: [{ kind: "message", family: L, id: "a" }] }];
-		const first = graphStateAfter(mine, null, mine, { skipped, hash: "h" }, agreed);
-		assert.equal(graphToSend(mine, first, agreed), null);
+		const first = graphStateAfter(mine, null, mine, { skipped, hash: "h" }, agreed, NOW);
+		assert.equal(graphToSend(mine, first, agreed, NOW), null);
 		// After a change of the lesson, it tries one time more.
 		const changed = only(lesson(L, "a", "b"));
-		const again = graphToSend(mine, first, changed)!;
+		const again = graphToSend(mine, first, changed, NOW)!;
 		assert.equal(again.nodes.length, 1);
-		assert.equal(graphToSend(mine, graphStateAfter(mine, first, again, { skipped, hash: "h" }, changed), changed), null);
+		assert.equal(graphToSend(mine, graphStateAfter(mine, first, again, { skipped, hash: "h" }, changed, NOW), changed, NOW), null);
 	});
 });
 
 describe("the state of the phone", () => {
 	const mine = wire({ nodes: [node(id(1), from("a")), node(id(2), from("a"))] });
-	const computerHas = (...nodes: GraphNode[]) => graphStateAfter(mine, null, mine, { skipped: [], hash: "h", graph: wire({ nodes }) }, only());
+	const computerHas = (...nodes: GraphNode[]) => graphStateAfter(mine, null, mine, { skipped: [], hash: "h", got: { received: wire({ nodes }), early: false } }, only(), NOW);
 	it("a line that the computer lost travels again", () => {
-		assert.equal(graphToSend(mine, computerHas(...mine.nodes), only()), null);
-		assert.deepEqual(graphToSend(mine, computerHas(mine.nodes[0]!), only())!.nodes.length, 2);
+		assert.equal(graphToSend(mine, computerHas(...mine.nodes), only(), NOW), null);
+		assert.deepEqual(graphToSend(mine, computerHas(mine.nodes[0]!), only(), NOW)!.nodes.length, 2);
 	});
 	it("a new own line sends all lines without the ones that wait", () => {
 		const waiting: SkippedLine = { kind: "nodes", hash: lineHash("nodes", mine.nodes[0]!), reason: "waiting", needs: [{ kind: "family", id: L }] };
-		const state = graphStateAfter(mine, null, mine, { skipped: [waiting], hash: "h" }, only());
+		const state = graphStateAfter(mine, null, mine, { skipped: [waiting], hash: "h" }, only(), NOW);
 		const more = wire({ nodes: [...mine.nodes, node(id(3), from("a"))] });
-		assert.deepEqual(graphToSend(more, state, only())!.nodes.map((line) => line.id), [id(2), id(3)]);
+		assert.deepEqual(graphToSend(more, state, only(), NOW)!.nodes.map((line) => line.id), [id(2), id(3)]);
 	});
 	it("forgets a skipped line that the phone does not have any more", () => {
 		const gone: SkippedLine = { kind: "nodes", hash: "f".repeat(64), reason: "removed" };
-		assert.deepEqual(graphStateAfter(mine, null, mine, { skipped: [gone], hash: "h" }, only()).skipped, []);
+		assert.deepEqual(graphStateAfter(mine, null, mine, { skipped: [gone], hash: "h" }, only(), NOW).skipped, []);
 	});
 	it("gets the graph of the computer only after a change", () => {
 		const state = computerHas(...mine.nodes);
-		assert.deepEqual([mustGetGraph(null, "h"), mustGetGraph(state, "h"), mustGetGraph(state, "other")], [true, false, true]);
+		assert.deepEqual([mustGetGraph(null, "h", NOW), mustGetGraph(state, "h", NOW), mustGetGraph(state, "other", NOW)], [true, false, true]);
 	});
 	it("the message for the learner counts only real problems", () => {
 		const line = (kind: SkippedLine["kind"], reason: SkippedLine["reason"]): SkippedLine => ({ kind, reason, hash: "x" });
@@ -176,6 +176,15 @@ describe("a false argument with the id of a real one", () => {
 		// The delete of the false one does not touch the real one.
 		assert.deepEqual(give(both.lines, [real], "good").lines.chains.length, 2);
 		assert.deepEqual(give({ ...first.lines, chains: [] }, [lie, real], "good", [arg(9)]).lines.chains, []);
+	});
+	it("no other argument can take the new id", () => {
+		const renamed = give(give({ ...none, nodes }, [lie], "bad").lines, [real], "good").lines.chains[1]!.id;
+		assert.match(renamed, /^arg_[0-9a-f]{64}$/);
+		const taken = give({ ...none, nodes }, [lie, { ...lie, id: renamed }], "bad");
+		assert.deepEqual([taken.lines.chains.length, taken.skipped.map((line) => line.reason)], [1, ["shape"]]);
+		assert.equal(give(taken.lines, [real], "good").lines.chains[1]!.id, renamed);
+		// The true argument travels with this id to the next device.
+		assert.equal(give({ ...none, nodes }, [{ ...real, id: renamed }], "next").lines.chains.length, 1);
 	});
 	it("a removed new id does not come back", () => {
 		const first = give({ ...none, nodes }, [lie], "bad").lines;

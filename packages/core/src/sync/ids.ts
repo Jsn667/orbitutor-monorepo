@@ -11,7 +11,8 @@ const MESSAGE = /^[A-Za-z0-9_-]{1,128}$/;
 const FOLDER = /^folder_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const NOTE = /^src_[0-9a-f]{12}$/;
 const IDEA = /^n_[0-9a-f]{12}$/;
-const ARGUMENT = /^arg_[0-9a-f]{12}$/;
+const ARGUMENT = /^arg_(?:[0-9a-f]{12}|[0-9a-f]{64})$/;
+const CONTENT = /^arg_[0-9a-f]{64}$/;
 const IMAGE = /^[0-9a-f]{64}$/;
 
 const matches = (form: RegExp) => (id: unknown): id is string => typeof id === "string" && form.test(id);
@@ -24,6 +25,8 @@ export const isFolderId = matches(FOLDER);
 export const isNoteId = matches(NOTE);
 export const isIdeaId = matches(IDEA);
 export const isArgumentId = matches(ARGUMENT);
+/** An argument id that the merge made from the content. */
+export const isContentId = matches(CONTENT);
 export const isImageId = matches(IMAGE);
 
 /** The prefix of the copies. A family can never have it. */

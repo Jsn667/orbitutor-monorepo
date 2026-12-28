@@ -6,7 +6,7 @@
 import type { ChatDeleteMode } from "../graph-deletion.ts";
 import type { LhMarkerMessage, LhMessage } from "../native-messages.ts";
 import { asOwn, Intake, isOwn, markOf } from "./budget.ts";
-import { deleteKey, isDeleted, isStrange, cutDeletes, markApplied, markHeld, newDelete, recordHas, strangeDeletes, trashKey, unionDeletes, wireDeletes } from "./deletes.ts";
+import { deleteKey, isDeleted, isStrange, cutDeletes, markApplied, newDelete, markHeld, recordHas, strangeDeletes, trashKey, unionDeletes, wireDeletes, withNotice } from "./deletes.ts";
 import { canonicalJson, hashOf, hashOfSet } from "./hash.ts";
 import { copyId } from "./ids.ts";
 import { admitted } from "./intake.ts";
@@ -34,6 +34,12 @@ export function compareNumbered<T>(a: Numbered<T>, b: Numbered<T>): number {
 	return x === y ? 0 : x > y ? 1 : -1;
 }
 const newest = <T>(values: readonly Numbered<T>[]): Numbered<T> => values.reduce((best, value) => (compareNumbered(value, best) > 0 ? value : best));
+
+/**
+ * True for a time that is too far in the future here. One of the two clocks is
+ * wrong. The refusal is not final: a merge gives `early`, and the sync tries again on another day.
+ */
+export const isEarly = ({ change }: Numbered<unknown>, now: number): boolean => change > now + SYNC_LIMITS.clockAheadMs;
 
 /** A received number that is wrong counts as 0. Thus each other name wins. */
 export const receivedNumber = <T>(value: Numbered<T>, now: number): Numbered<T> => (isGoodNumber(value.change, now) ? value : { ...value, change: 0 });
@@ -244,10 +250,12 @@ export interface MergeResult {
 	family: SyncFamily;
 	/** The received messages that this device had already. The content hash does not cover them. */
 	knownIds: string[];
-	/** The versions that this merge moved to the Trash, for the notice. */
+	/** The versions that this merge moved to the Trash, and the ones there whose ideas it hides now. For the notice. */
 	movedToTrash: SyncVersion[];
 	/** The new parts that this device did not take, because the other device sent too many. The rest is complete. */
 	full: number;
+	/** This device refused a name or a folder because of its time. Give it to `settledHashes`. */
+	early: boolean;
 }
 
 /**
@@ -273,13 +281,19 @@ export function mergeFamily(id: string, mine: SyncFamily | null, received: WireF
 	const texts = new Intake(() => family.otherTexts, BUDGETS.otherTexts, carrier);
 	intakes.push(texts);
 	const settled = settle({ ...family, deletes, otherTexts: otherTextsOf(family, own, versions, texts, carrier) }, versions, clock);
-	const next = { ...settled, deletes: markApplied(settled.deletes, versions) };
-	const before = new Set(family.trash.map((entry) => trashKey(entry.version)));
+	const marked = { ...settled, deletes: markApplied(settled.deletes, versions) };
+	// The versions of the request were deleted already, so the lesson stays unknown and its limit applies.
+	if (received.versions.length > 0 && isStrange(marked)) {
+		const again = mergeFamily(id, mine, { versions: [], deletes: received.deletes }, arrival, others);
+		return { ...again, family: { ...again.family, deletes: markApplied(again.family.deletes, versions) } };
+	}
+	const { family: next, moved } = withNotice(family, marked);
 	return {
 		family: next,
 		knownIds: [...new Set(versions.flatMap((v) => v.messages.map((m) => m.id)))].filter((messageId) => own.has(messageId)),
-		movedToTrash: next.trash.filter((entry) => entry.daysLeft === null && !before.has(trashKey(entry.version))).map((entry) => entry.version),
+		movedToTrash: moved,
 		full: taken.full + intakes.reduce((sum, intake) => sum + intake.full, 0),
+		early: received.versions.some((v) => isEarly(v.name, now) || isEarly(v.folder, now)),
 	};
 }
 
@@ -305,6 +319,17 @@ function otherTextsOf(family: SyncFamily, own: ReadonlyMap<string, LhMessage>, r
 
 /** Sorts the versions again, for example after a new message in a copy. */
 export const settleFamily = (family: SyncFamily, clock: SyncClock): SyncFamily => settle(family, [], clock);
+
+/**
+ * The learner continued a lesson on this device, for example with a new message.
+ * `changes` has all messages of the version. The version is now a version of the
+ * learner, also when another device made it. A new side chat message is not such a change.
+ */
+export function continueVersion(family: SyncFamily, version: SyncVersion, changes: Partial<SyncVersion> & Pick<SyncVersion, "messages">, clock: SyncClock): SyncFamily {
+	if (!family.versions.includes(version)) throw new Error("This version is not in the family");
+	const next = { ...asOwn<SyncVersion>(version), ...changes };
+	return settleFamily({ ...family, versions: family.versions.map((v) => (v === version ? next : v)) }, clock);
+}
 
 /** Moves a version to the Trash. The learner knows it, so its days start at once. `deleteId` is random. */
 export function deleteVersion(family: SyncFamily, version: SyncVersion, mode: ChatDeleteMode, deleteId: string, clock: SyncClock): SyncFamily {

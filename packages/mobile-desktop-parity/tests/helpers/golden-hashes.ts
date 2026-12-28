@@ -27,6 +27,7 @@ export function goldenHashes(sync: Sync, server: string): Record<string, string>
 			lesson,
 			{ ...none, value: lesson.title },
 			{ ...none, value: null },
+			{},
 		);
 		const copy = { ...version, messages: version.messages.slice(0, -2) };
 		copy.messages.push({ ...lesson.messages[0], id: "other" });

@@ -6,7 +6,8 @@
  * Do not export this file from `@orbitutor/core`: the web client does not sync.
  */
 export { SYNC_LIMITS } from "./limits.ts";
-export { asOwn, mustSync, type Mark, type Marked, type SettledHashes } from "./budget.ts";
+export { asOwn, type Mark, type Marked } from "./budget.ts";
+export { mustSync, settledHashes, type SettledHashes } from "./settled.ts";
 export { SyncRefusal } from "./types.ts";
 export type { Arrival, DeleteRecord, DeviceKind, Numbered, OtherText, RefusalCode, SyncClock, SyncFamily, SyncSideChat, SyncVersion, TrashedVersion, WireDelete, WireFamily } from "./types.ts";
 
@@ -21,6 +22,7 @@ export { teacherTexts, type TeacherText } from "./teacher-text.ts";
 // Lessons, deletes and the Trash.
 export { messagesHash, versionOfRecord, versionsToSend, wireVersion } from "./version.ts";
 export {
+	continueVersion,
 	correctNumbers,
 	deleteVersion,
 	familyHash,

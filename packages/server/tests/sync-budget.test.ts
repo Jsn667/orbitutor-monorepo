@@ -6,7 +6,8 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import type { GraphNode } from "@orbitutor/core/contracts/graph";
-import { asOwn, cutToBudget, Intake, mustSync, type Marked } from "@orbitutor/core/sync/budget";
+import { asOwn, cutToBudget, Intake, type Marked } from "@orbitutor/core/sync/budget";
+import { mustSync, settledHashes } from "@orbitutor/core/sync/settled";
 import { isStrange, unionDeletes, wireDeletes } from "@orbitutor/core/sync/deletes";
 import { graphHash, wireGraph, type GraphLines } from "@orbitutor/core/sync/graph-lines";
 import { receiveGraph } from "@orbitutor/core/sync/graph-merge";
@@ -52,9 +53,9 @@ describe("the one rule for a list", () => {
 		assert.deepEqual(cut([...items, item(30, "bad")]), cut(items));
 	});
 	it("two full devices do not sync again when nothing changed", () => {
-		assert.deepEqual([mustSync("a", "a", null), mustSync("a", "b", null)], [false, true]);
+		assert.deepEqual([mustSync("a", "a", null, NOW), mustSync("a", "b", null, NOW)], [false, true]);
 		const saved = { mine: "a", theirs: "b" };
-		assert.deepEqual([mustSync("a", "b", saved), mustSync("c", "b", saved), mustSync("a", "c", saved)], [false, true, true]);
+		assert.deepEqual([mustSync("a", "b", saved, NOW), mustSync("c", "b", saved, NOW), mustSync("a", "c", saved, NOW)], [false, true, true]);
 	});
 });
 
@@ -476,9 +477,9 @@ describe("the graph", () => {
 		assert.equal(wireGraph(next, [], undefined, "mac").nodes.length, 0);
 		// The computer did not have a place for a line of the phone. This starts no new transfer.
 		const own = wireGraph(lines([node(500_000)]), []);
-		const state = graphStateAfter(own, null, own, { skipped: [], hash: "h", graph: receive(wire, phone).received }, () => undefined);
+		const state = graphStateAfter(own, null, own, { skipped: [], hash: "h", got: receive(wire, phone) }, () => undefined, NOW);
 		assert.equal(
-			graphToSend(own, state, () => undefined),
+			graphToSend(own, state, () => undefined, NOW),
 			null,
 		);
 	});
@@ -520,7 +521,7 @@ it("the fullest lists of a hostile device fit in one body", () => {
 	const folders = list(SYNC_LIMITS.folders, (i): SyncFolder => ({ id: `folder_00000000-0000-0000-0000-${hex(i)}`, createdAt: iso(1), value: { name: wide, parentId: null, deleted: false }, change: 1, by: "phone", carrier: "bad" }));
 	const placements = list(SYNC_LIMITS.places, (i) => ({ id: `src_${hex(i)}`, value: { folderId: folders[0]!.id, name: wide }, change: 1, by: "phone" as const, carrier: "bad" }));
 	const organization = JSON.stringify(wireOrganization({ folders, placements }));
-	assert.ok(Buffer.byteLength(organization) <= SYNC_LIMITS.organizationBytes);
+	assert.ok(Buffer.byteLength(organization) <= 26 * MB);
 	parseOrganization(JSON.parse(organization));
 	for (const aliases of [[], list(900, () => ""), ["字".repeat(5000)]]) {
 		const nodes = list(aliases.length === 0 ? SYNC_LIMITS.graphLines : 4000, (i) => ({ id: `n_${hex(i)}`, name: "n", statement: "s", aliases, createdAt: iso(1), provenance: [{ chatId: L, messageId: "m" }], carrier: "bad" }));

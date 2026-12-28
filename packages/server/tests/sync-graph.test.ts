@@ -7,7 +7,7 @@ import { mergeFindings, type GraphDeps } from "@orbitutor/core/graph";
 import type { LhMessage } from "@orbitutor/core/native-messages";
 import { emptyTrash, passTrashDay } from "@orbitutor/core/sync/deletes";
 import { graphHash, lineHash, wireGraph, withFamilyIds, type GraphLines, type WireGraph } from "@orbitutor/core/sync/graph-lines";
-import { mergeGraph, type GraphMergeContext } from "@orbitutor/core/sync/graph-merge";
+import { receiveGraph, type GraphMergeContext } from "@orbitutor/core/sync/graph-merge";
 import { eraseAfterTrash, graphView } from "@orbitutor/core/sync/graph-view";
 import { deleteVersion, newFamily, restoreVersion } from "@orbitutor/core/sync/lesson";
 import { SYNC_LIMITS } from "@orbitutor/core/sync/limits";
@@ -38,6 +38,8 @@ const ctx = (extra: Partial<GraphMergeContext> = {}): GraphMergeContext => ({
 });
 const [A, B, C, D] = [1, 2, 3, 4].map((n) => node(id(n), at("computer"))) as [GraphNode, GraphNode, GraphNode, GraphNode];
 const base = own({ nodes: [A, B, C, D] });
+/** All lines go through the parser, as in the app. */
+const mergeGraph = (lines: GraphLines, notes: NotesSource[], received: WireGraph, context: GraphMergeContext) => receiveGraph(sent(received), { lines, notes }, context);
 const merge = (received: Partial<WireGraph>, mine = base, extra: Partial<GraphMergeContext> = {}, notes: NotesSource[] = []) => mergeGraph(mine, notes, wire(received), ctx(extra));
 const bare = <T extends object>(lines: T[]) => lines.map(({ carrier: _c, ...line }: T & { carrier?: string }) => line);
 
@@ -139,7 +141,7 @@ describe("the lines from a phone", () => {
 		assert.deepEqual([bare(lines.nodes).at(-1), skipped.length], [good, 2]);
 	});
 	it("the phone takes the old lines of a computer that have unknown evidence", () => {
-		assert.deepEqual(taken({ nodes: [node(id(5), at("x", M)), node(id(1), [])], coverage: [coverage(M, "a")], checkpoints: [{ chatId: M, foldedAt: iso(1) }] }, { from: "computer" }), []);
+		assert.deepEqual(taken({ nodes: [node(id(5), at("x", M)), node(id(1), [])], coverage: [coverage(M, "a".repeat(64))], checkpoints: [{ chatId: M, foldedAt: iso(1) }] }, { from: "computer" }), []);
 	});
 });
 

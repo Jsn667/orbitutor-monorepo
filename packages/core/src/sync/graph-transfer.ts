@@ -4,8 +4,10 @@
  * line waited for, and it tries the line again only after a change of that.
  */
 import { familyEvidence, graphHash, LINE_KINDS, lineHash, type FamilyEvidence, type GraphLines, type LineKind, type Need, type SkippedLine, type WireGraph } from "./graph-lines.ts";
+import type { ReceivedGraph } from "./graph-merge.ts";
 import { hashOf } from "./hash.ts";
 import { familyHash } from "./lesson.ts";
+import { canTryAgain, dayOf } from "./settled.ts";
 import type { SyncFamily } from "./types.ts";
 
 /** A skipped line as the phone saves it. */
@@ -21,6 +23,8 @@ export interface GraphSyncState {
 	/** The graph hash of the computer. */
 	theirs: string;
 	skipped: WaitingLine[];
+	/** The day of the last download. It is there only when the phone refused a time in it. */
+	triedOn?: number;
 }
 
 /**
@@ -33,7 +37,7 @@ export type AgreedFamilies = (id: string) => SyncFamily | undefined;
  * Says what the computer has now for each waiting line, or null when it does not
  * have the thing. It uses only the families that are equal on the two devices.
  */
-function availability(mine: WireGraph, saved: readonly WaitingLine[], agreed: AgreedFamilies): { thingFor: (line: WaitingLine) => string | null; linesFor: (line: WaitingLine) => string[] } {
+function availability(mine: WireGraph, saved: readonly WaitingLine[], agreed: AgreedFamilies, time: number): { thingFor: (line: WaitingLine) => string | null; linesFor: (line: WaitingLine) => string[] } {
 	const families = new Map<string, { hash: string; evidence: FamilyEvidence } | null>();
 	const familyOf = (id: string) => {
 		let known = families.get(id);
@@ -72,7 +76,9 @@ function availability(mine: WireGraph, saved: readonly WaitingLine[], agreed: Ag
 		const has = need.kind === "message" ? family?.evidence.messageIds : family?.evidence.phoneFingerprints;
 		return has?.has(need.id) ? family!.hash : null;
 	};
-	function thingFor({ needs = [] }: WaitingLine): string | null {
+	function thingFor({ reason, needs = [] }: WaitingLine): string | null {
+		// A clock was wrong. No device can say when it is correct, so the phone tries one time on each day.
+		if (reason === "future") return `day ${dayOf(time)}`;
 		const states = needs.map(stateOf);
 		return states.some((state) => state !== null) ? hashOf(states) : null;
 	}
@@ -83,12 +89,12 @@ function availability(mine: WireGraph, saved: readonly WaitingLine[], agreed: Ag
 const hashesOf = (graph: WireGraph): Set<string> => new Set([...LINE_KINDS.flatMap((kind) => graph[kind].map((line) => lineHash(kind, line))), ...graph.notes.map((note) => lineHash("notes", note))]);
 
 /**
- * The lines that the phone sends now, or null. When the own lines did not change,
+ * The lines that the phone sends now, or null. `time` is the clock of the phone. When the own lines did not change,
  * it sends only the skipped lines that can pass now.
  */
-export function graphToSend(mine: WireGraph, saved: GraphSyncState | null, agreed: AgreedFamilies): WireGraph | null {
+export function graphToSend(mine: WireGraph, saved: GraphSyncState | null, agreed: AgreedFamilies, time: number): WireGraph | null {
 	if (!saved) return mine;
-	const { thingFor } = availability(mine, saved.skipped, agreed);
+	const { thingFor } = availability(mine, saved.skipped, agreed, time);
 	const passes = (line: WaitingLine) => {
 		const now = thingFor(line);
 		return now !== null && now !== line.tried;
@@ -107,8 +113,8 @@ export function graphToSend(mine: WireGraph, saved: GraphSyncState | null, agree
 export interface GraphAnswer {
 	skipped: readonly SkippedLine[];
 	hash: string;
-	/** `received` of `receiveGraph`, when the phone got the graph of the computer. */
-	graph?: WireGraph;
+	/** The result of `receiveGraph`, when the phone got the graph of the computer. */
+	got?: Pick<ReceivedGraph, "received" | "early">;
 }
 /**
  * The state after a complete sync. `sent` is the result of `graphToSend`. When
@@ -118,7 +124,7 @@ export interface GraphAnswer {
  * argument for an idea that the phone did not send in this request. That is no
  * try: the next sync sends the idea and the argument together.
  */
-export function graphStateAfter(mine: WireGraph, saved: GraphSyncState | null, sent: WireGraph | null, { skipped, hash, graph }: GraphAnswer, agreed: AgreedFamilies): GraphSyncState {
+export function graphStateAfter(mine: WireGraph, saved: GraphSyncState | null, sent: WireGraph | null, { skipped, hash, got }: GraphAnswer, agreed: AgreedFamilies, time: number): GraphSyncState {
 	const again = sent ? hashesOf(sent) : new Set<string>();
 	// A line that the phone does not have any more waits for nothing. A file can have the same line two times.
 	const own = hashesOf(mine);
@@ -127,7 +133,7 @@ export function graphStateAfter(mine: WireGraph, saved: GraphSyncState | null, s
 	// An argument waits for an idea, and an idea waits for a note. Thus the notes come first.
 	let isLost = false;
 	for (const kinds of [["notes"], ["nodes"], ["chains", "coverage", "checkpoints"]]) {
-		const { thingFor, linesFor } = availability(mine, waiting, agreed);
+		const { thingFor, linesFor } = availability(mine, waiting, agreed, time);
 		waiting = waiting.map((line) => {
 			if (!again.has(line.hash) || !kinds.includes(line.kind)) return line;
 			if (linesFor(line).some((hash) => !again.has(hash))) {
@@ -138,13 +144,15 @@ export function graphStateAfter(mine: WireGraph, saved: GraphSyncState | null, s
 			return now === null ? line : { ...line, tried: now };
 		});
 	}
+	const graph = got?.received;
 	const theirs = graph && new Set([...hashesOf(graph), ...waiting.map((line) => line.hash)]);
 	const isComplete = !isLost && (!theirs || (graph?.cut ?? 0) > 0 || [...hashesOf({ ...mine, notes: [] })].every((line) => theirs.has(line)));
-	return { mine: isComplete ? graphHash(mine) : "", theirs: hash, skipped: waiting };
+	const triedOn = got ? (got.early ? dayOf(time) : undefined) : saved?.triedOn;
+	return { mine: isComplete ? graphHash(mine) : "", theirs: hash, skipped: waiting, ...(triedOn === undefined ? {} : { triedOn }) };
 }
 
-/** The phone gets the graph only when the hash of the computer changed. */
-export const mustGetGraph = (saved: GraphSyncState | null, theirs: string): boolean => saved?.theirs !== theirs;
+/** The phone gets the graph when the hash of the computer changed, or on the next day when it refused a time. */
+export const mustGetGraph = (saved: GraphSyncState | null, theirs: string, time: number): boolean => saved?.theirs !== theirs || canTryAgain(saved, time);
 
 /** For error state 28: the lines that the other device did not take. A removed or a renamed line is not an error. */
 export function skippedCounts(skipped: readonly SkippedLine[]): { ideas: number; arguments: number; notes: number } {

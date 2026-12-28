@@ -6,7 +6,7 @@ import type { ChatRecord, ImageSnapshot, SideChatMessage } from "../contracts/ch
 import { userFacingTextOf, type LhMarkerMessage, type LhMessage } from "../native-messages.ts";
 import { cleanStoredErrors } from "../saved-errors.ts";
 import { syncName } from "../lesson-name.ts";
-import { cutToBudget, fits, isOwn, onWire, type Cut, type Marked } from "./budget.ts";
+import { cutToBudget, fits, isOwn, markOf, onWire, type Cut, type Mark, type Marked } from "./budget.ts";
 import { copyJson, hashOf } from "./hash.ts";
 import type { ImageBytes } from "./images.ts";
 import { BUDGETS } from "./limits.ts";
@@ -148,8 +148,11 @@ export function wireVersion(version: SyncVersion, from: DeviceKind, images?: Map
 	});
 }
 
-/** The version of a lesson record. A store gives the numbers of the name and the folder. */
-export function versionOfRecord(record: ChatRecord, name: Numbered<string>, folder: Numbered<string | null>): SyncVersion {
+/**
+ * The version of a lesson record. A store gives the numbers of the name and the
+ * folder, and the mark that it saved. A lesson that the learner made has the mark `{}`.
+ */
+export function versionOfRecord(record: ChatRecord, name: Numbered<string>, folder: Numbered<string | null>, mark: Mark): SyncVersion {
 	const { messages, createdAt, updatedAt, kind, practiceSource, tree, imageSnapshots } = record;
 	return {
 		messages,
@@ -164,5 +167,6 @@ export function versionOfRecord(record: ChatRecord, name: Numbered<string>, fold
 		turns: record.turns ?? [],
 		extractions: record.extractions ?? [],
 		sideChats: record.sideChats ?? [],
+		...markOf(mark),
 	};
 }

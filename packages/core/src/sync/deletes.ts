@@ -66,6 +66,48 @@ export function markHeld(deletes: readonly DeleteRecord[], versions: readonly Sy
 	});
 }
 
+/** The active records of a mode that moved a version of this device. */
+export const heldRecords = (deletes: readonly DeleteRecord[], mode: ChatDeleteMode): DeleteRecord[] =>
+	deletes.filter((record) => record.mode === mode && !record.cancelled && record.heldIds.length > 0);
+
+/**
+ * The messages whose ideas are hidden. The choice of the learner on this device
+ * wins. With no choice here, a record that keeps the ideas wins: a wrong "keep"
+ * loses nothing, but a wrong "delete" erases. The calculation runs at each
+ * read, so the order of arrival does not matter.
+ */
+export function hiddenIds(deletes: readonly DeleteRecord[]): Set<string> {
+	const records = heldRecords(deletes, "delete-nodes");
+	const own = new Set(records.filter(isOwn).flatMap((record) => record.heldIds));
+	const kept = new Set(heldRecords(deletes, "preserve-graph").flatMap((record) => record.heldIds));
+	return new Set(records.flatMap((record) => record.heldIds).filter((id) => own.has(id) || !kept.has(id)));
+}
+/** The same choice for the evidence with no message id. */
+export function keepsIdeas(deletes: readonly DeleteRecord[]): boolean {
+	const kept = heldRecords(deletes, "preserve-graph");
+	return kept.some(isOwn) || (kept.length > 0 && !heldRecords(deletes, "delete-nodes").some(isOwn));
+}
+
+/**
+ * A request hides more ideas only with a notice. A version that is in the Trash
+ * already needs a new notice, and its days start again. When no version of this
+ * device has the messages any more, a notice can offer no "Restore". Then the
+ * ideas stay visible.
+ */
+export function withNotice(before: SyncFamily, after: SyncFamily): { family: SyncFamily; moved: SyncVersion[] } {
+	const old = hiddenIds(before.deletes);
+	const more = new Set([...hiddenIds(after.deletes)].filter((id) => !old.has(id)));
+	const isLessKept = keepsIdeas(before.deletes) && !keepsIdeas(after.deletes);
+	const isWorse = ({ version }: TrashedVersion) => isLessKept || version.messages.some((m) => more.has(m.id));
+	const trash = after.trash.map((entry) => (isWorse(entry) ? { ...entry, daysLeft: null } : entry));
+	const known = new Set(before.trash.map((entry) => trashKey(entry.version)));
+	const moved = trash.filter((entry) => entry.daysLeft === null && (isWorse(entry) || !known.has(trashKey(entry.version)))).map((entry) => entry.version);
+	const here = new Set([...after.versions, ...trash.map((entry) => entry.version)].flatMap((version) => version.messages.map((m) => m.id)));
+	const isLost = (record: DeleteRecord) => !isOwn(record) && record.mode === "delete-nodes" && (isLessKept || record.heldIds.some((id) => more.has(id) && !here.has(id)));
+	const deletes = after.deletes.map((record): DeleteRecord => (isLost(record) ? { ...record, heldIds: record.heldIds.filter((id) => here.has(id)), applied: true } : record));
+	return { family: { ...after, trash, deletes }, moved };
+}
+
 /**
  * Marks the record that deletes a version on its arrival. Without it, a full
  * list could keep this record here, and the lesson stays alone on its device.

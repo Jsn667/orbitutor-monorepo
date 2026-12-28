@@ -10,7 +10,7 @@ import { Intake, type Marked } from "./budget.ts";
 import { familyEvidence, hasHash, LINE_KINDS, lineHash, lineText, withHashOf } from "./graph-lines.ts";
 import type { Carried, FamilyEvidence, GraphLines, LineKind, Need, RemovalList, SkippedLine, SkipReason, WireGraph, WireNote } from "./graph-lines.ts";
 import { sha256Hex } from "./hash.ts";
-import { isNoteId } from "./ids.ts";
+import { isContentId, isNoteId } from "./ids.ts";
 import { BUDGETS, SYNC_LIMITS } from "./limits.ts";
 import { parseGraph } from "./parse.ts";
 import { type Arrival, type SyncFamily } from "./types.ts";
@@ -34,6 +34,8 @@ export interface GraphMergeResult {
 	skipped: SkippedLine[];
 	/** What a phone puts in its Trash, because a computer removed it. */
 	moved: { lines: GraphLines; notes: Carried<NotesSource>[] };
+	/** This device refused a note, or the removal of a note, because of its time. */
+	early: boolean;
 }
 
 /** Why a line cannot come in now, or null. */
@@ -56,7 +58,7 @@ export function receiveGraph(raw: unknown, own: { lines: GraphLines; notes: read
 }
 
 /** Adds the received lines after the own lines. A line over the limit of its device stays out. */
-export function mergeGraph(own: GraphLines, ownNotes: readonly Carried<NotesSource>[], received: WireGraph, ctx: GraphMergeContext): GraphMergeResult {
+function mergeGraph(own: GraphLines, ownNotes: readonly Carried<NotesSource>[], received: WireGraph, ctx: GraphMergeContext): GraphMergeResult {
 	const moved = { lines: emptyLines(), notes: [] as Carried<NotesSource>[] };
 	const restored = new Set(ctx.restored?.ids);
 	const removedIds = new Set(ctx.removed.ids.filter((id) => !restored.has(id)));
@@ -93,7 +95,8 @@ export function mergeGraph(own: GraphLines, ownNotes: readonly Carried<NotesSour
 
 	const lines = { ...mine };
 	for (const kind of LINE_KINDS) (lines[kind] as object[]) = [...mine[kind], ...added[kind]];
-	return { lines, notes, skipped, moved };
+	const last = ctx.now + SYNC_LIMITS.clockAheadMs;
+	return { lines, notes, skipped, moved, early: [...received.notes, ...ctx.removed.notes].some((note) => Date.parse(note.importedAt) > last) };
 }
 
 /**
@@ -110,8 +113,8 @@ function findHashes(own: readonly object[], received: readonly object[]): void {
 	}
 }
 
-/** How many new ids an argument can try. More tries can only be the work of a hostile device. */
-const RENAME_TRIES = 20;
+/** The id that only one argument can have. */
+const contentId = ({ premises, conclusion }: GraphChain): string => `arg_${sha256Hex(chainKey(premises, conclusion))}`;
 
 /** The checks of one received line. A good node line makes its idea known for the next lines. */
 class LineChecks {
@@ -146,29 +149,25 @@ class LineChecks {
 		if (missing !== undefined) return waitsFor({ kind: "idea", id: missing });
 		const problem = this.evidence(line, true);
 		if (problem) return problem;
+		// A false long id could take the place of a true argument.
+		if (isContentId(line.id) && line.id !== contentId(line)) return never("shape");
 		const id = this.freeId(line);
-		if (id === null) return never("shape");
 		if (this.removed.has(id)) return never("removed");
 		this.arguments.set(id, chainKey(line.premises, line.conclusion));
 		return id === line.id ? null : never("renamed");
 	}
 
 	/** The line with its new id. */
-	renamed = (line: GraphChain): GraphChain => ({ ...line, id: this.freeId(line)! });
+	renamed = (line: GraphChain): GraphChain => ({ ...line, id: this.freeId(line) });
 
 	/**
 	 * Two arguments with one id: the delete of the false one would also delete the
-	 * real one. Thus the second one gets a new id, which is the same on each device.
+	 * real one. Thus the second one gets the hash of its content as its id. It is
+	 * the same on each device, and no other argument can have it.
 	 */
-	private freeId({ id, premises, conclusion }: GraphChain): string | null {
-		const key = chainKey(premises, conclusion);
-		const isFree = (candidate: string) => (this.arguments.get(candidate) ?? key) === key;
-		if (isFree(id)) return id;
-		for (let n = 1; n <= RENAME_TRIES; n++) {
-			const candidate = `arg_${sha256Hex([id, key, n].join(" ")).slice(0, 12)}`;
-			if (isFree(candidate)) return candidate;
-		}
-		return null;
+	private freeId(line: GraphChain): string {
+		const key = chainKey(line.premises, line.conclusion);
+		return (this.arguments.get(line.id) ?? key) === key ? line.id : contentId(line);
 	}
 
 	coverage(line: CoverageEntry): Problem {

@@ -464,7 +464,7 @@ describe("what travels", () => {
 	});
 	it("a golden lesson becomes a version and stays complete", () => {
 		for (const lesson of goldenLessons()) {
-			const v = versionOfRecord(lesson, { value: lesson.title, change: 0, by: "computer" }, { value: null, change: 0, by: "computer" });
+			const v = versionOfRecord(lesson, { value: lesson.title, change: 0, by: "computer" }, { value: null, change: 0, by: "computer" }, {});
 			const next = settleFamily(newFamily(lesson.id, [v]), clock()).versions[0]!;
 			assert.deepEqual(next.messages, lesson.messages);
 			assert.deepEqual([next.turns, next.createdAt, next.updatedAt, next.kind, next.practiceSource], [lesson.turns ?? [], lesson.createdAt, lesson.updatedAt, lesson.kind, lesson.practiceSource]);

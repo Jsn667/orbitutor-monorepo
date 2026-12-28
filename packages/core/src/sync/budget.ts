@@ -1,5 +1,7 @@
 /**
- * One rule for each limit of the sync (ADR 0005, section 9). Pure functions.
+ * One rule for each list that a device keeps from other devices and sends (ADR
+ * 0005, section 9). Pure functions. Two checks are at other places: the size of
+ * one lesson (`isLessonSize`), and the counts that `parse.ts` permits in one body.
  *
  * With any input from any device, these are always true:
  *
@@ -202,14 +204,3 @@ export class Intake {
 		return this.used.get(this.groupOf(item)) ?? 0;
 	}
 }
-
-/** The hashes of the two devices after a complete sync of one record. The phone saves them for each computer. */
-export interface SettledHashes {
-	mine: string;
-	theirs: string;
-}
-/**
- * True when a record must travel. Two full devices can have different hashes for
- * ever. When nothing changed after the last complete sync, nothing travels.
- */
-export const mustSync = (mine: string, theirs: string, saved: SettledHashes | null): boolean => mine !== theirs && (saved?.mine !== mine || saved.theirs !== theirs);

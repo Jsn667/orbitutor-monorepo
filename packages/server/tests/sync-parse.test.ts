@@ -46,7 +46,7 @@ describe("the saved form", () => {
 describe("real lessons", () => {
 	it("each golden lesson passes and does not change", () => {
 		for (const lesson of goldenLessons()) {
-			const wire = sent(wireVersion(versionOfRecord(lesson, { value: lesson.title, change: 5, by: "phone" }, { value: null, change: 0, by: "computer" }), "computer"));
+			const wire = sent(wireVersion(versionOfRecord(lesson, { value: lesson.title, change: 5, by: "phone" }, { value: null, change: 0, by: "computer" }, {}), "computer"));
 			assert.deepEqual(parseVersion(wire, "computer"), wire);
 		}
 	});
