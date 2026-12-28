@@ -6,9 +6,12 @@ import type { CoverageEntry, GraphChain, GraphNode } from "@orbitutor/core/contr
 import { messageFingerprint } from "@orbitutor/core/coverage";
 import { simplifyChains } from "@orbitutor/core/graph";
 import type { LhMessage } from "@orbitutor/core/native-messages";
-import { emptyTrash, wireDelete } from "@orbitutor/core/sync/deletes";
-import { eraseHidden, familyEvidence, graphHash, graphStateAfter, graphStateAfterErase, graphToSend, graphView, hiddenEvidence, lineHash as realLineHash, mergeGraph, mustGetGraph, wireGraph, type GraphLines, type GraphSyncState, type LineKind, type Need, type RemovalList, type WireGraph } from "@orbitutor/core/sync/graph";
-import { deleteVersion, mergeFamily, newFamily, restoreVersion } from "@orbitutor/core/sync/lesson";
+import { emptyTrash, wireDeletes } from "@orbitutor/core/sync/deletes";
+import { familyEvidence, graphHash, lineHash as realLineHash, wireGraph, type GraphLines, type LineKind, type RemovalList, type WireGraph } from "@orbitutor/core/sync/graph-lines";
+import { mergeGraph, receiveGraph, type GraphMergeContext } from "@orbitutor/core/sync/graph-merge";
+import { graphStateAfter, graphToSend, mustGetGraph, type GraphSyncState } from "@orbitutor/core/sync/graph-transfer";
+import { eraseAfterTrash, graphView } from "@orbitutor/core/sync/graph-view";
+import { deleteVersion, familyHash, mergeFamily, nameHash, newFamily, restoreVersion } from "@orbitutor/core/sync/lesson";
 import { parseFamily, parseGraph } from "@orbitutor/core/sync/parse";
 import type { DeviceKind, SyncFamily } from "@orbitutor/core/sync/types";
 import { wireVersion } from "@orbitutor/core/sync/version";
@@ -53,28 +56,28 @@ const lineHash = (kind: LineKind, line: object): string => {
 };
 const KINDS: readonly LineKind[] = ["nodes", "chains", "coverage", "checkpoints"];
 const familyOf = (d: GraphDevice) => (id: string) => d.families.get(id);
-export const viewOf = (d: GraphDevice) => graphView(d.lines, hiddenEvidence(familyOf(d)));
+export const viewOf = (d: GraphDevice) => graphView(d.lines, familyOf(d));
 
-export function syncFamily(phone: GraphDevice, computer: GraphDevice, id: string): void {
+/** One lesson sync, as the apps do it: equal hashes start no transfer. It gives the number of transfers. */
+export function syncFamily(phone: GraphDevice, computer: GraphDevice, id: string): number {
+	const [mine, theirs] = [phone.families.get(id), computer.families.get(id)];
+	if (mine && theirs && familyHash(mine) === familyHash(theirs) && nameHash(mine) === nameHash(theirs)) return 0;
 	const give = (from: GraphDevice, to: GraphDevice) => {
 		const family = from.families.get(id);
 		if (!family) return;
-		const body = sent({ versions: family.versions.map((v) => wireVersion(v, from.kind)), deletes: family.deletes.map(wireDelete) });
-		const next = mergeFamily(id, to.families.get(id) ?? null, parseFamily(body, id, from.kind), clock(to.kind)).family;
-		if (next) to.families.set(id, next);
+		const body = sent({ versions: family.versions.map((v) => wireVersion(v, from.kind)), deletes: wireDeletes(family) });
+		const arrival = { from: from.kind, carrier: from.name, now: NOW };
+		to.families.set(id, mergeFamily(id, to.families.get(id) ?? null, parseFamily(body, id, from.kind), arrival, () => to.families.values()).family);
 	};
 	give(phone, computer);
 	give(computer, phone);
+	return 1;
 }
 
-const isThere = (computer: GraphDevice) => (need: Need) => {
-	if (need.kind === "idea") return computer.lines.nodes.some((line) => line.id === need.id);
-	if (need.kind === "note") return false;
-	if (!("family" in need)) return computer.families.has(need.id);
-	const family = computer.families.get(need.family);
-	if (!family) return false;
-	const { messageIds, phoneFingerprints } = familyEvidence(family);
-	return (need.kind === "message" ? messageIds : phoneFingerprints).has(need.id);
+/** The families of the phone with the hash that the manifest of the computer has. */
+const agreedWith = (phone: GraphDevice, computer: GraphDevice) => (id: string) => {
+	const [mine, theirs] = [phone.families.get(id), computer.families.get(id)];
+	return mine && theirs && familyHash(mine) === familyHash(theirs) ? mine : undefined;
 };
 
 /** One graph sync. It gives the number of transfers. `extra` has false lines in the request. */
@@ -82,7 +85,8 @@ export function syncGraph(phone: GraphDevice, computer: GraphDevice, extra: Part
 	const saved = phone.states.get(computer.name) ?? null;
 	const mine = wireGraph(phone.lines, [], undefined, computer.name);
 	const isFalse = Object.keys(extra).length > 0;
-	let out = graphToSend(mine, saved, fault === "skip-forever" ? () => false : fault === "endless" ? () => true : isThere(computer));
+	const agreed = fault === "skip-forever" ? () => undefined : agreedWith(phone, computer);
+	let out = graphToSend(mine, saved, agreed) ?? (fault === "endless" && saved!.skipped.length > 0 ? mine : null);
 	if (isFalse) out ??= { ...mine, nodes: [], chains: [], coverage: [], checkpoints: [] };
 	let skipped: GraphSyncState["skipped"] = [];
 	let transfers = 0;
@@ -90,15 +94,9 @@ export function syncGraph(phone: GraphDevice, computer: GraphDevice, extra: Part
 		transfers++;
 		const body: Record<string, unknown> = sent({ ...out });
 		for (const [kind, lines] of Object.entries(extra)) body[kind] = Array.isArray(lines) ? [...lines, ...((body[kind] as unknown[] | undefined) ?? [])] : lines;
-		const parsed = parseGraph(body, fault === "phone-removes" ? "computer" : "phone");
-		const wrongRule = fault === "false-words" || fault === "phone-removes";
-		const removed = { ids: [...computer.removed.ids, ...(fault === "phone-removes" ? parsed.graph.removed.ids : [])], notes: [] };
-		if (fault === "no-empty-id") {
-			const good = (line: { provenance: GraphNode["provenance"] }) => line.provenance.every((point) => point.messageId !== "");
-			parsed.graph.chains = parsed.graph.chains.filter(good);
-		}
-		const result = mergeGraph(computer.lines, [], parsed.graph, { from: wrongRule ? "computer" : "phone", carrier: phone.name, now: NOW, removed, familyOf: (id) => (computer.families.has(id) ? familyEvidence(computer.families.get(id)!) : undefined) });
-		skipped = [...parsed.skipped, ...result.skipped];
+		const ctx: GraphMergeContext = { from: "phone", carrier: phone.name, now: NOW, removed: computer.removed, familyOf: familyOf(computer) };
+		const result = fault ? wrongMerge(computer, body, ctx, fault) : receiveGraph(body, { lines: computer.lines, notes: [] }, ctx);
+		skipped = result.skipped;
 		if (fault !== "stop-at-bad" || skipped.length === 0) computer.lines = result.lines;
 		if (fault === "erase") computer.lines.chains = simplifyChains(computer.lines.chains);
 		if (fault === "own-last") computer.lines.nodes = [...computer.lines.nodes].reverse();
@@ -108,10 +106,11 @@ export function syncGraph(phone: GraphDevice, computer: GraphDevice, extra: Part
 	let graph: WireGraph | undefined;
 	if (mustGetGraph(saved, hash)) {
 		transfers++;
-		graph = parseGraph(sent(theirs), "computer").graph;
+		const others = [...phone.lists].filter(([name]) => name !== computer.name).flatMap(([, list]) => list.ids);
+		const result = receiveGraph(sent(theirs), { lines: phone.lines, notes: [] }, { from: "computer", carrier: computer.name, now: NOW, removed: { ids: others, notes: [] }, familyOf: familyOf(phone) });
+		graph = result.received;
 		phone.lists.set(computer.name, graph.removed);
-		const removed = { ids: [...phone.lists.values()].flatMap((list) => list.ids), notes: [] };
-		const next = mergeGraph(phone.lines, [], graph, { from: "computer", carrier: computer.name, now: NOW, removed, familyOf: () => undefined }).lines;
+		const next = result.lines;
 		if (fault === "no-unmark") {
 			const marks = new Map(KINDS.flatMap((kind) => phone.lines[kind].map((line) => [lineHash(kind, line), line.carrier] as const)));
 			for (const kind of KINDS) (next[kind] as object[]) = (next[kind] as { carrier?: string }[]).map((line) => ({ ...line, carrier: marks.get(lineHash(kind, line)) ?? line.carrier }));
@@ -119,15 +118,26 @@ export function syncGraph(phone: GraphDevice, computer: GraphDevice, extra: Part
 		phone.lines = next;
 	}
 	if (fault === "erase") phone.lines.chains = simplifyChains(phone.lines.chains);
-	phone.states.set(computer.name, graphStateAfter(mine, saved, out, { skipped, hash, ...(graph ? { graph } : {}) }));
+	phone.states.set(computer.name, graphStateAfter(mine, saved, out, { skipped, hash, ...(graph ? { graph } : {}) }, agreed));
 	return transfers;
+}
+/** The merge on the computer with a rule that is wrong. */
+function wrongMerge(computer: GraphDevice, body: unknown, ctx: GraphMergeContext, fault: GraphFault) {
+	const parsed = parseGraph(body, fault === "phone-removes" ? "computer" : "phone");
+	const from = fault === "false-words" || fault === "phone-removes" ? "computer" : "phone";
+	if (fault === "no-empty-id") parsed.graph.chains = parsed.graph.chains.filter((line) => line.provenance.every((point) => point.messageId !== ""));
+	const removed = { ids: [...ctx.removed.ids, ...parsed.graph.removed.ids], notes: [] };
+	const result = mergeGraph(computer.lines, [], parsed.graph, { ...ctx, from, removed });
+	return { ...result, skipped: [...parsed.skipped, ...result.skipped] };
 }
 
 /** The learner empties the Trash of a device. */
 export function emptyTrashOf(d: GraphDevice, fault?: GraphFault): void {
-	for (const [id, family] of d.families) d.families.set(id, emptyTrash(family));
-	d.lines = eraseHidden(d.lines, familyOf(d));
-	if (fault !== "no-forget") for (const [name, state] of d.states) d.states.set(name, graphStateAfterErase(state));
+	const left = [...d.families.values()].map(emptyTrash);
+	for (const { family } of left) d.families.set(family.id, family);
+	const { lines, states } = eraseAfterTrash(d.lines, left, [...d.states.values()]);
+	d.lines = lines;
+	if (fault !== "no-forget") d.states = new Map([...d.states.keys()].map((name, i) => [name, states[i]!]));
 }
 
 export const threeDevices = () => [newGraphDevice("p", "phone"), newGraphDevice("a", "computer"), newGraphDevice("b", "computer")] as const;
@@ -143,7 +153,7 @@ export function randomGraphRun(seed: number, fault?: GraphFault): string | null 
 	let count = 0;
 	const next = () => ++count;
 	/** The lines that a learner made: they must not go away. */
-	const real = new Map<string, { kind: LineKind; ideas: string[]; at: GraphDevice; family: string }>();
+	const real = new Map<string, { kind: LineKind; ideas: string[]; at: GraphDevice }>();
 	const falseWords = new Set<string>();
 	const removedIds = new Set<string>();
 	const firstNames = new Map<string, string>();
@@ -161,7 +171,7 @@ export function randomGraphRun(seed: number, fault?: GraphFault): string | null 
 		const point = [{ chatId: id, messageId }];
 		const add = <K extends LineKind>(kind: K, line: GraphLines[K][number], ideas: string[]) => {
 			(d.lines[kind] as object[]) = [...d.lines[kind], line];
-			real.set(lineHash(kind, line), { kind, ideas, at: d, family: id });
+			real.set(lineHash(kind, line), { kind, ideas, at: d });
 		};
 		const known = d.lines.nodes.map((line) => line.id);
 		const idea = `n_${hex(next())}`;
@@ -250,16 +260,15 @@ export function randomGraphRun(seed: number, fault?: GraphFault): string | null 
 		const problem = check(`round ${round}`);
 		if (problem) return problem;
 	}
-	for (const computer of [a, b]) if (syncGraph(phone, computer, {}, fault) !== 0) return `the sync with ${computer.name} does not end`;
-	for (const [hash, { kind, ideas, family }] of real) {
+	for (const computer of [a, b]) {
+		const lessons = [...new Set([...phone.families.keys(), ...computer.families.keys()])].reduce((sum, id) => sum + syncFamily(phone, computer, id), 0);
+		if (lessons + syncGraph(phone, computer, {}, fault) !== 0) return `the sync with ${computer.name} does not end`;
+	}
+	for (const [hash, { kind, ideas }] of real) {
 		if (kind === "coverage" || ideas.some((x) => removedIds.has(x))) continue;
 		const has = (d: GraphDevice) => d.lines[kind].some((line) => lineHash(kind, line) === hash);
 		if (erased && !devices.some(has)) continue; // each device emptied its Trash
-		for (const d of devices) {
-			// A device that never had a deleted lesson does not take its ideas.
-			const waits = !d.families.has(family) || (kind === "chains" && ideas.some((x) => !d.lines.nodes.some((line) => line.id === x)));
-			if (!waits && !has(d)) return `a real line is not on ${d.name}`;
-		}
+		for (const d of devices) if (!has(d)) return `a real line is not on ${d.name}`;
 	}
 	return null;
 }

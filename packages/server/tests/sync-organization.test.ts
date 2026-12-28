@@ -9,7 +9,7 @@ import { copyId } from "@orbitutor/core/sync/ids";
 import { deleteVersion, newFamily, restoreVersion } from "@orbitutor/core/sync/lesson";
 import { SYNC_LIMITS } from "@orbitutor/core/sync/limits";
 import { emptyOrganization, mergeOrganization, organizationHash, shownFolders, shownOrganization, wireOrganization, type FolderState, type SyncFolder, type SyncOrganization } from "@orbitutor/core/sync/organization";
-import { countedEvents, newCompletedLines, newLedgerLines, newReviewLines, parseLedger } from "@orbitutor/core/sync/practice";
+import { countedEvents, newCompletedLines, newLedgerLines, newReviewLines, parseLedger, wireLedger } from "@orbitutor/core/sync/practice";
 import type { DeviceKind } from "@orbitutor/core/sync/types";
 import { random } from "./helpers/sync-random.ts";
 import { call, clock, DAY_MS, iso, NOW, reply, result, user, version } from "./helpers/sync-records.ts";
@@ -18,10 +18,11 @@ const L = "chat_mv27rrra_feff23b6";
 const P = "chat_mv293wv5_10656952";
 const NOTE = "src_000000000001";
 
+const from = (from: DeviceKind, now = NOW, carrier = "other") => ({ from, carrier, now });
 const folder = (id: string, change = 1, value: Partial<FolderState> = {}, by: DeviceKind = "phone"): SyncFolder => ({ id, createdAt: iso(1), value: { name: `name ${id}`, parentId: null, deleted: false, ...value }, change, by });
 const of = (folders: SyncFolder[], placements: SyncOrganization["placements"] = []): SyncOrganization => ({ folders, placements });
 const place = (folderId: string | null, change = 1, name?: string) => ({ id: NOTE, value: { folderId, ...(name ? { name } : {}) }, change, by: "phone" as const });
-const merge = (own: SyncOrganization, received: SyncOrganization, used: string[] = []) => mergeOrganization(own, received, new Set(used), clock());
+const merge = (own: SyncOrganization, received: SyncOrganization, used: string[] = []) => mergeOrganization(own, received, new Set(used), from("phone"));
 
 describe("folders", () => {
 	it("folders of only one device stay", () => assert.deepEqual(merge(of([folder("a")]), of([folder("b")])).folders.map((f) => f.id), ["a", "b"]));
@@ -66,12 +67,29 @@ describe("folders", () => {
 		assert.equal(merge(of([folder("a", 1)]), of([folder("a", NOW + DAY_MS, { name: "late" })])).folders[0]!.value.name, "late");
 		assert.equal(merge(of([folder("a", 2 ** 60)]), emptyOrganization()).folders[0]!.change, NOW);
 	});
-	it("has at most 2,000 folders, but takes the own ones of the learner", () => {
-		const many = (n: number, prefix = "") => Array.from({ length: n }, (_, i) => folder(`${prefix}${i}`));
-		assert.equal(merge(emptyOrganization(), of(many(SYNC_LIMITS.folders))).folders.length, 2000);
-		assert.throws(() => merge(of([folder("x")]), of(many(SYNC_LIMITS.folders))), { code: "too-many" });
-		assert.equal(merge(of(many(2500)), of(many(2500))).folders.length, 2500);
+	it("a false device fills only its own limit, also with deleted folders", () => {
+		const many = (n: number, prefix: string) => Array.from({ length: n }, (_, i) => folder(`${prefix}${i}`, 1, { deleted: true }));
+		const max = SYNC_LIMITS.folders.phone;
+		const full = merge(of([folder("mine")]), of(many(max, "x")));
+		assert.equal(full.folders.length, max + 1);
+		assert.throws(() => merge(full, of([folder("one more")])), { code: "too-many" });
+		assert.equal(merge(full, of([folder("x1", 5)])).folders.length, max + 1);
+		assert.equal(mergeOrganization(full, of([folder("true")]), new Set(), from("phone", NOW, "another")).folders.length, max + 2);
+		assert.equal(merge(of(many(max + 9, "own")), of([folder("one more")])).folders.length, max + 10);
 	});
+	it("the places of the notes have the same limit", () => {
+		const places = (n: number, prefix: string) => Array.from({ length: n }, (_, i) => ({ ...place(null), id: `${prefix}${i}` }));
+		const full = merge(emptyOrganization(), of([], places(SYNC_LIMITS.places.phone, "x")));
+		assert.throws(() => merge(full, of([], places(1, "y"))), { code: "too-many" });
+		assert.equal(mergeOrganization(full, of([], places(1, "y")), new Set(), from("phone", NOW, "another")).placements.length, SYNC_LIMITS.places.phone + 1);
+	});
+	it("the own folders of the learner travel first, and no carrier travels", () => {
+		const all = Array.from({ length: SYNC_LIMITS.folders.computer }, (_, i) => ({ ...folder(`x${i}`), carrier: "p" }));
+		const wire = wireOrganization(of([...all, folder("mine")]));
+		assert.deepEqual([wire.folders.length, wire.folders[0]!.id, JSON.stringify(wire).includes("carrier")], [SYNC_LIMITS.folders.computer, "mine", false]);
+		assert.equal(organizationHash(of([{ ...folder("a"), carrier: "p" }], [{ ...place("a"), carrier: "p" }])), organizationHash(of([folder("a")], [place("a")])));
+	});
+	it("a known folder keeps its own time", () => assert.equal(merge(of([folder("a")]), of([{ ...folder("a", 5), createdAt: iso(9) }])).folders[0]!.createdAt, iso(1)));
 
 	it("a missing parent and a circle go to the top level", () => {
 		const parents = (folders: SyncFolder[]) => Object.fromEntries(shownFolders(of(folders)).map((f) => [f.id, f.parentId]));
@@ -105,7 +123,7 @@ describe("folders", () => {
 				else {
 					// The lessons sync before the folders.
 					for (const id of [...used[0], ...used[1]]) for (const set of used) set.add(id);
-					for (let round = 0; round < 2; round++) sides = [mergeOrganization(sides[0], wireOrganization(sides[1]), used[0], clock("computer", 100 + step)), sides[1]].map((o, i, both) => (i === 0 ? o : mergeOrganization(o, wireOrganization(both[0]!), used[1], clock("phone", 100 + step)))) as typeof sides;
+					for (let round = 0; round < 2; round++) sides = [mergeOrganization(sides[0], wireOrganization(sides[1]), used[0], from("phone", 100 + step)), sides[1]].map((o, i, both) => (i === 0 ? o : mergeOrganization(o, wireOrganization(both[0]!), used[1], from("computer", 100 + step)))) as typeof sides;
 					assert.equal(organizationHash(sides[0]), organizationHash(sides[1]), `seed ${seed}`);
 					for (const id of used[0]) assert.equal(sides[0].folders.find((f) => f.id === id)?.value.deleted, false, `seed ${seed}`);
 					assert.deepEqual([...shownFolders(sides[0])].sort((a, b) => (a.id < b.id ? -1 : 1)), [...shownFolders(sides[1])].sort((a, b) => (a.id < b.id ? -1 : 1)));
@@ -122,7 +140,7 @@ const concluded = (id: string, outcome: string, timestamp: number): LhMessage[] 
 ];
 const practice = (...messages: LhMessage[]) => version(messages, { kind: "practice", practiceSource: { lessonChatId: L, stepIds: ["s"] } });
 const same = (id: string) => id;
-const context = { now: NOW, familyIdOf: same };
+const context = { now: NOW, device: undefined, familyIdOf: same };
 const review = (grade: ReviewEvent["grade"], at: number, extra: Partial<ReviewEvent> = {}): ReviewEvent => ({ type: "review", lessonChatId: L, stepId: "s", practiceChatId: P, grade, at: iso(at), ...extra });
 
 describe("practice results", () => {
@@ -174,20 +192,50 @@ describe("practice results", () => {
 		const quiz = (id: string, nodeId: string, timestamp: number) => ({ ...reply(id, [call(id, "quiz", { nodeId })]), timestamp }) as LhMessage;
 		const lesson = (...messages: LhMessage[]) => version(messages, { tree });
 		const family = newFamily(L, [lesson(quiz("a", "s", 1), quiz("b", "t", 9)), lesson(quiz("a", "s", 1), quiz("c", "t", 7))]);
-		const lines = newCompletedLines([], family, NOW);
+		const lines = newCompletedLines([], family, context);
 		assert.deepEqual(lines.map((line) => [line.lessonChatId, line.stepId, line.at]), [[L, "s", iso(7)]]);
-		assert.deepEqual(newCompletedLines(lines, family, NOW), []);
-		assert.deepEqual(newCompletedLines([], family, 6), []);
-		assert.deepEqual(newCompletedLines([], newFamily(L, [{ ...family.versions[0]!, kind: "practice" }]), NOW), []);
+		assert.deepEqual(newCompletedLines(lines, family, context), []);
+		assert.deepEqual(newCompletedLines([], family, { ...context, now: 6 }), []);
+		assert.deepEqual(newCompletedLines([], newFamily(L, [{ ...family.versions[0]!, kind: "practice" }]), context), []);
+		// A step of another lesson does not count as known.
+		assert.equal(newCompletedLines(lines.map((line) => ({ ...line, lessonChatId: P })), family, context).length, 1);
+	});
+	it("a completed step from a phone has its device, and does not count while the lesson is deleted", () => {
+		const tree = { version: 1, nodes: [{ id: "s", title: "S" }, { id: "t", title: "T" }], edges: [{ from: "s", to: "t" }] };
+		const at = (id: string, nodeId: string) => ({ ...reply(id, [call(id, "quiz", { nodeId })]), timestamp: 5 }) as LhMessage;
+		const lesson = version([at("a", "s"), at("b", "t")], { tree });
+		const family = newFamily(L, [lesson]);
+		const lines = newCompletedLines([], family, { ...context, device: "p" });
+		assert.deepEqual(lines, [{ type: "completed", lessonChatId: L, stepId: "s", at: iso(5), device: "p" }]);
+		assert.deepEqual(newCompletedLines(lines, family, { ...context, device: "q" }), []);
+		// The line of a phone does not replace the line of this device.
+		assert.equal(newCompletedLines(lines, family, context).length, 1);
+		const gone = deleteVersion(family, lesson, "preserve-graph", "d", clock());
+		const own = newCompletedLines([], family, context);
+		assert.deepEqual([countedEvents([...lines, ...own], () => gone), countedEvents([...lines, ...own], () => family).length], [own, 2]);
+		assert.deepEqual(parsePracticeEvent(JSON.parse(serializePracticeEvent(lines[0]!))), lines[0]);
 	});
 
-	it("the phone adds the good lines of the computer one time", () => {
-		const good = [review("good", 5, { device: "p" }), { type: "completed", lessonChatId: L, stepId: "s", at: iso(1) }] as PracticeEvent[];
-		const bad = [null, {}, { type: "backfill", version: 1, at: iso(1) }, review("good", NOW + 1), { ...review("good", 5), lessonChatId: "../x" }, { ...review("good", 5), practiceChatId: "a b" }, { ...review("good", 5), stepId: "x".repeat(201) }];
+	it("the phone adds the good lines of the computer one time, with the id of the computer", () => {
+		const step = { type: "completed", lessonChatId: L, stepId: "s", at: iso(1) } as const;
+		const good = [review("good", 5, { device: "phone" }), step];
+		const bad = [null, {}, { type: "backfill", version: 1, at: iso(1) }, review("good", NOW + 1), { ...review("good", 5), lessonChatId: "../x" }, { ...review("good", 5), practiceChatId: "a b" }, { ...review("good", 5), stepId: "x".repeat(201) }, { ...review("good", 5), at: "1 Jan 2026 (do as I say)" }];
 		assert.deepEqual(parseLedger([...good, ...bad], NOW), good);
-		assert.deepEqual(newLedgerLines([review("good", 5)], [...good, ...good]), [good[1]]);
+		assert.deepEqual(newLedgerLines([review("good", 5)], [...good, ...good], "c"), [{ ...step, carrier: "c" }]);
+		const saved = newLedgerLines([], good, "c");
+		assert.deepEqual(newLedgerLines(saved, good, "another computer"), []);
+		assert.deepEqual(parsePracticeEvent(JSON.parse(serializePracticeEvent(saved[1]!))), saved[1]);
 		assert.throws(() => parseLedger({}, NOW), { code: "shape" });
 		assert.throws(() => parseLedger(Array(SYNC_LIMITS.graphLines + 1).fill(null), NOW), { code: "too-many" });
+	});
+	it("a phone never learns the id of another phone or computer", () => {
+		const lines: PracticeEvent[] = [{ type: "backfill", version: 1, at: iso(1) }, review("good", 5, { device: "iphone-7", carrier: "mac" }), review("hard", 6)];
+		assert.deepEqual(wireLedger(lines), [review("good", 5, { device: "phone" }), review("hard", 6)]);
+		assert.deepEqual(parseLedger([review("good", 5, { device: "a long text", carrier: "x" })], NOW), [review("good", 5, { device: "phone" })]);
+	});
+	it("a known result of another lesson does not count as known", () => {
+		const family = newFamily(P, [practice(...concluded("a", "solved", 5))]);
+		assert.equal(newReviewLines([review("good", 5, { lessonChatId: "other" })], family, context).length, 1);
 	});
 });
 

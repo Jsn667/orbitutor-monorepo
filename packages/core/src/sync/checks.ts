@@ -29,11 +29,15 @@ export const idForm = (test: (value: unknown) => boolean) => when(test, "id");
 export const shortText = (max: number) => when((value) => typeof value === "string" && value.length <= max, "too-large");
 /** A time in milliseconds, up to the year 9999. */
 export const time = when((value) => Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= SYNC_LIMITS.lastTime, "time");
-/** A time as text, for example "2026-12-27T10:00:00.000Z". */
-const isTimeText = (value: unknown): value is string => {
-	if (typeof value !== "string" || value.length > 40) return false;
+const TIME_TEXT = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
+/**
+ * A time as text, only in the form of `toISOString`: "2026-12-27T10:00:00.000Z".
+ * `Date.parse` also takes words and local times, and two devices can read these differently.
+ */
+export const isTimeText = (value: unknown): value is string => {
+	if (typeof value !== "string" || !TIME_TEXT.test(value)) return false;
 	const at = Date.parse(value);
-	return at >= 0 && at <= SYNC_LIMITS.lastTime;
+	return at >= 0 && new Date(at).toISOString() === value;
 };
 export const timeText = when(isTimeText, "time");
 
@@ -66,18 +70,31 @@ export const byField =
 		(checks.get(value[name]) ?? (() => refuse(code)))(value);
 	};
 
-/** The depth and the texts of any JSON value. It uses no recursion, so a deep value cannot stop the app. */
+/**
+ * The depth, the texts and the number of values of any JSON value. It uses no
+ * recursion, so a deep value cannot stop the app. It keeps only one entry for
+ * each level, so a long list needs no more memory.
+ */
 export function checkJson(value: unknown, maxText: number = SYNC_LIMITS.textChars): void {
-	const waiting: [unknown, number][] = [[value, 1]];
-	for (let next = waiting.pop(); next; next = waiting.pop()) {
-		const [item, depth] = next;
+	const open: { item: Json | unknown[]; names: string[] | null; next: number }[] = [];
+	let count = 0;
+	const see = (item: unknown): void => {
+		if (++count > SYNC_LIMITS.jsonValues) refuse("too-many");
 		if (typeof item === "string" && item.length > maxText) refuse("too-large");
 		if (typeof item === "number" && !Number.isFinite(item)) refuse("shape");
-		if (typeof item !== "object" || item === null) continue;
-		if (depth > SYNC_LIMITS.jsonDepth) refuse("too-deep");
-		for (const [name, child] of Object.entries(item)) {
-			if (name.length > maxText) refuse("too-large");
-			waiting.push([child, depth + 1]);
+		if (typeof item !== "object" || item === null) return;
+		if (open.length >= SYNC_LIMITS.jsonDepth) refuse("too-deep");
+		open.push({ item: item as Json | unknown[], names: Array.isArray(item) ? null : Object.keys(item), next: 0 });
+	};
+	see(value);
+	for (let level = open.at(-1); level; level = open.at(-1)) {
+		const { item, names } = level;
+		const at = level.next++;
+		if (at >= (names ?? (item as unknown[])).length) open.pop();
+		else if (!names) see((item as unknown[])[at]);
+		else {
+			if (names[at]!.length > maxText) refuse("too-large");
+			see((item as Json)[names[at]!]);
 		}
 	}
 }

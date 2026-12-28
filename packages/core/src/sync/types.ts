@@ -28,6 +28,8 @@ export interface SyncVersion extends Pick<ChatRecord, "createdAt" | "updatedAt" 
 	turns: TurnUsage[];
 	extractions: ExtractionRunUsage[];
 	sideChats: SideChatThread[];
+	/** The device that sent the version. A lesson that started on this device has none. It does not travel. */
+	carrier?: string;
 }
 
 /** A version in the Trash of this device. The Trash does not travel. */
@@ -48,10 +50,19 @@ export interface WireDelete {
 	cancelled: boolean;
 }
 
-/** A delete record on this device. */
+/** A delete record on this device. The two more fields do not travel. */
 export interface DeleteRecord extends WireDelete {
-	/** The record covers a version that this device has or had. Only then it hides ideas. */
-	held: boolean;
+	/** The messages that were in a version of this device when the record moved it. Only these hide ideas. */
+	heldIds: string[];
+	/** The device that sent the record. A delete by the learner on this device has none. */
+	carrier?: string;
+}
+
+/** A different text for a message that this device has. */
+export interface OtherText {
+	/** The device that sent the text. Each device has at most one text for a message. */
+	carrier: string;
+	message: LhMessage;
 }
 
 /** All that a device knows of one lesson. */
@@ -62,8 +73,8 @@ export interface SyncFamily {
 	versions: SyncVersion[];
 	trash: TrashedVersion[];
 	deletes: DeleteRecord[];
-	/** Message id to the different message of the other device. This device keeps its own text. */
-	otherTexts: Map<string, LhMessage>;
+	/** What other devices have in place of the text of this device. The lesson shows it at the message. */
+	otherTexts: OtherText[];
 }
 
 /** What one device sends of a family. */
@@ -72,7 +83,17 @@ export interface WireFamily {
 	deletes: WireDelete[];
 }
 
-/** The clock of this device, in milliseconds. */
+/** The device that sent the data, and the time on this device. */
+export interface Arrival {
+	/** The strict rules apply to a phone. A phone gets data only from computers, and a computer only from phones. */
+	from: DeviceKind;
+	/** The id of the device that sent the data. */
+	carrier: string;
+	/** In milliseconds. */
+	now: number;
+}
+
+/** The clock of this device. */
 export interface SyncClock {
 	now: number;
 	device: DeviceKind;

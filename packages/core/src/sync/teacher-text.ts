@@ -56,8 +56,14 @@ function hiddenTexts(message: LhMessage, threads: ReadonlyMap<string, SideChatTh
 			return safely(() => showsResult(message)) ? [] : [textOf(message.content)];
 		case "custom":
 			return safely(() => showsCustom(message, threads)) ? [] : [message.content];
+		case "user": {
+			// The screen shows each text of the learner, but a citation is only a short chip there.
+			const text = typeof message.content === "string" ? message.content : textOf(message.content);
+			const full = expandCitationsForModel(text);
+			return full === text ? [] : [full];
+		}
 		default:
-			return []; // the screen shows each text of the learner
+			return []; // no other role comes in
 	}
 }
 /** A strange record can stop a rule. Then the row shows. */

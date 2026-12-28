@@ -385,9 +385,15 @@ export interface ArtifactPartProps {
 	};
 }
 
-/** Where a message was made. The phone's lesson code marks its messages. A message
- *  from a computer has no mark. The sync uses it (ADR 0005, section 3). A provider
- *  never gets it. */
+/** Where a message was made. The sync uses it (ADR 0005, sections 3 and 9). A
+ *  provider never gets it. */
 export interface MessageOrigin {
+	/** The phone's lesson code marks its messages. A message from a computer has no mark. */
 	madeOn?: "phone";
+	/** A reply that came from another device in a sync. It has no signature of its
+	 *  provider, and it stays marked only on this device. */
+	received?: true;
 }
+/** The model of a received reply in a request. Without its signature, a provider
+ *  can refuse the reply as its own. With another model, pi-ai sends only its text and tools. */
+export const RECEIVED_MODEL = "received";

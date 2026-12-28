@@ -6,6 +6,7 @@
  */
 import { GRADE_RANK, parsePracticeEvent, stepCompletions, stepKey, type CompletedEvent, type PracticeEvent, type ReviewEvent } from "../practice-ledger.ts";
 import { parsePracticeSource, sessionStepGrades } from "../practice-source.ts";
+import { isTimeText } from "./checks.ts";
 import { canonicalJson } from "./hash.ts";
 import { isMessageId } from "./ids.ts";
 import { SYNC_LIMITS } from "./limits.ts";
@@ -14,8 +15,8 @@ import { SyncRefusal, type SyncFamily } from "./types.ts";
 export interface PracticeContext {
 	/** This device's clock. A result in the future waits for a later sync. */
 	now: number;
-	/** The device that sent the session. Absent for a session of this device. */
-	device?: string;
+	/** The device that sent the lesson or the session. Undefined for one of this device. */
+	device: string | undefined;
 	/** The family of a lesson record id. A copy has the family of its lesson. */
 	familyIdOf: (recordId: string) => string;
 }
@@ -54,41 +55,62 @@ export function newReviewLines(ledger: readonly PracticeEvent[], family: SyncFam
 	return lines;
 }
 
-/** The lines for the completed steps of a synced lesson. Each step of a family is complete one time. */
-export function newCompletedLines(ledger: readonly PracticeEvent[], family: SyncFamily, now: number): CompletedEvent[] {
+/**
+ * The lines for the completed steps of a synced lesson. Each step of a family is
+ * complete one time. A line from another device does not replace one of this device.
+ */
+export function newCompletedLines(ledger: readonly PracticeEvent[], family: SyncFamily, { now, device }: Omit<PracticeContext, "familyIdOf">): CompletedEvent[] {
 	const first = new Map<string, number>();
 	for (const { kind, tree, messages } of family.versions) {
 		if (kind === "practice" || !tree) continue;
 		for (const { stepId, at } of stepCompletions(tree, messages)) if (isPast(at, now)) first.set(stepId, Math.min(first.get(stepId) ?? at, at));
 	}
-	const known = new Set(ledger.flatMap((e) => (e.type === "completed" && e.lessonChatId === family.id ? [e.stepId] : [])));
-	return [...first].filter(([stepId]) => !known.has(stepId)).map(([stepId, at]) => ({ type: "completed", lessonChatId: family.id, stepId, at: new Date(at).toISOString() }));
+	const known = new Set(ledger.flatMap((e) => (e.type === "completed" && e.lessonChatId === family.id && (device !== undefined || e.device === undefined) ? [e.stepId] : [])));
+	return [...first]
+		.filter(([stepId]) => !known.has(stepId))
+		.map(([stepId, at]) => ({ type: "completed", lessonChatId: family.id, stepId, at: new Date(at).toISOString(), ...(device ? { device } : {}) }));
 }
 
-/** Without the results of a deleted session that came from another device. After "Restore" they count again. */
+/** Without the lines from another device whose lesson or session is deleted here. After "Restore" they count again. */
 export function countedEvents(events: readonly PracticeEvent[], familyOf: (id: string) => Pick<SyncFamily, "versions"> | undefined): PracticeEvent[] {
-	return events.filter((e) => e.type !== "review" || e.device === undefined || familyOf(e.practiceChatId)?.versions.length !== 0);
+	return events.filter((e) => e.type === "backfill" || e.device === undefined || familyOf(e.type === "review" ? e.practiceChatId : e.lessonChatId)?.versions.length !== 0);
 }
+
+// ─── The ledger that a computer sends ────────────────────────────────────────
+
+/** The mark of a line from a phone, as it travels. A phone never learns the id of another phone. */
+const A_PHONE = "phone";
+type WireEvent = CompletedEvent | ReviewEvent;
+
+/** What a computer sends. */
+export const wireLedger = (events: readonly PracticeEvent[]): WireEvent[] =>
+	events.flatMap((event) => {
+		if (event.type === "backfill") return [];
+		const { device, carrier: _carrier, ...line } = event;
+		return [{ ...line, ...(device === undefined ? {} : { device: A_PHONE }) } as WireEvent];
+	});
 
 /** The ledger lines that a phone gets from a computer. A bad line and a line in the future do not count. */
-export function parseLedger(raw: unknown, now: number): PracticeEvent[] {
+export function parseLedger(raw: unknown, now: number): WireEvent[] {
 	if (!Array.isArray(raw)) throw new SyncRefusal("shape");
 	if (raw.length > SYNC_LIMITS.graphLines) throw new SyncRefusal("too-many");
 	return raw.flatMap((line) => {
 		const event = parsePracticeEvent(line);
 		// The mark of the backfill is only for the ledger that has it.
-		if (!event || event.type === "backfill" || !isPast(Date.parse(event.at), now)) return [];
+		if (!event || event.type === "backfill" || !isTimeText(event.at) || !isPast(Date.parse(event.at), now)) return [];
 		if (!isMessageId(event.lessonChatId) || event.stepId.length > SYNC_LIMITS.nameChars) return [];
-		return event.type === "review" && !isMessageId(event.practiceChatId) ? [] : [event];
+		return event.type === "review" && !isMessageId(event.practiceChatId) ? [] : wireLedger([event]);
 	});
 }
 
-/** The lines of the computer that the phone does not have. The phone adds them to its own ledger. */
-export function newLedgerLines(mine: readonly PracticeEvent[], theirs: readonly PracticeEvent[]): PracticeEvent[] {
-	const keyOf = (event: PracticeEvent) => canonicalJson({ ...event, device: undefined });
+/** The lines of the computer that the phone does not have. The phone adds them to its ledger. `carrier` is the id of the computer. */
+export function newLedgerLines(mine: readonly PracticeEvent[], theirs: readonly WireEvent[], carrier: string): PracticeEvent[] {
+	const keyOf = (event: PracticeEvent) => canonicalJson({ ...event, device: undefined, carrier: undefined });
 	const known = new Set(mine.map(keyOf));
-	return theirs.filter((event) => {
-		const key = keyOf(event);
-		return !known.has(key) && known.add(key);
-	});
+	return theirs
+		.filter((event) => {
+			const key = keyOf(event);
+			return !known.has(key) && known.add(key);
+		})
+		.map((event) => ({ ...event, carrier }));
 }

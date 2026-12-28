@@ -3,13 +3,12 @@
  * (ADR 0005, section 2). The comparison uses the message ids, never the texts.
  */
 import type { ChatRecord, SideChatMessage, SideChatThread } from "../contracts/chat.ts";
-import { createTree } from "../plan-tree.ts";
-import type { PlanTree } from "../contracts/plan.ts";
 import { userFacingTextOf, type LhMarkerMessage, type LhMessage } from "../native-messages.ts";
 import { cleanStoredErrors } from "../saved-errors.ts";
-import { canonicalJson, copyJson, hashOf } from "./hash.ts";
-import { detachImages, type ImageBytes } from "./images.ts";
-import { SYNC_LIMITS } from "./limits.ts";
+import { cutName } from "../lesson-name.ts";
+import { copyJson, hashOf } from "./hash.ts";
+import type { ImageBytes } from "./images.ts";
+import { contentOf, wireMessage } from "./message.ts";
 import type { DeviceKind, Numbered, SyncVersion } from "./types.ts";
 
 export const isCompaction = (m: LhMessage): m is LhMarkerMessage => m.role === "custom" && m.customType === "compaction";
@@ -85,60 +84,25 @@ export function unionThreads(versions: readonly SyncVersion[]): Map<string, Side
 	return out;
 }
 
-/** The plan of the last good `plan_init` result in the messages, or null. */
-export function planOf(messages: readonly LhMessage[]): PlanTree | null {
-	for (let i = messages.length - 1; i >= 0; i--) {
-		const m = messages[i]!;
-		if (m.role !== "toolResult" || m.toolName !== "plan_init" || m.isError) continue;
-		const tree = planFrom((m.details as { ok?: unknown; tree?: unknown } | null | undefined)?.tree);
-		if (tree) return tree;
-	}
-	return null;
-}
-
-/** A checked copy of a plan, or null. */
-export function planFrom(raw: unknown): PlanTree | null {
-	const { nodes, edges } = (raw ?? {}) as { nodes?: unknown; edges?: unknown };
-	if (!Array.isArray(nodes) || !Array.isArray(edges)) return null;
-	if (nodes.length > SYNC_LIMITS.planSteps || edges.length > SYNC_LIMITS.planEdges) return null;
-	if (nodes.some((node) => node?.summary !== undefined && typeof node.summary !== "string")) return null;
-	try {
-		return createTree(
-			nodes.map(({ id, title, summary }) => ({ id, title, ...(summary === undefined ? {} : { summary }) })),
-			edges.map(({ from, to }) => ({ from, to })),
-		);
-	} catch {
-		return null;
-	}
-}
-
-/** A message as it travels: no raw provider text, no bytes of pictures and no invert switch. */
-function wireMessage(message: LhMessage, images?: Map<string, ImageBytes>): LhMessage {
-	const copy = detachImages(message, images);
-	cleanStoredErrors({ messages: [copy] });
-	if (copy.role !== "custom" || copy.customType !== "subagent-steer" || !copy.details) return copy;
-	const { ui: _ui, ...details } = copy.details as Record<string, unknown>;
-	return { ...copy, details };
-}
-
-/** The same text for two equal messages, on each device. */
-export const contentOf = (message: LhMessage): string => canonicalJson(wireMessage(message));
-
 /** The hash that confirms the messages of a save. */
 export const messagesHash = (messages: readonly LhMessage[]): string => hashOf(messages.filter((m) => !isCompaction(m)).map(contentOf));
+
+/** A name as it travels. Older app versions had no limit, and a long name must not stop a lesson. */
+export const wireName = (name: Numbered<string>): Numbered<string> => ({ ...name, value: cutName(name.value) });
 
 /**
  * A version as it travels. `images` gets the bytes of each picture. A phone
  * sends no plan, because the computer makes it again from the messages.
  */
 export function wireVersion(version: SyncVersion, from: DeviceKind, images?: Map<string, ImageBytes>): SyncVersion {
-	const { tree, imageSnapshots, ...rest } = version;
+	const { tree, imageSnapshots, carrier: _carrier, ...rest } = version;
 	const snapshots = Object.entries(imageSnapshots ?? {}).map(([id, image]) => {
 		if (image.data) images?.set(id, { mimeType: image.mimeType, data: image.data });
 		return [id, { ...image, data: "" }] as const;
 	});
 	return cleanStoredErrors({
 		...rest,
+		name: wireName(version.name),
 		messages: version.messages.filter((m) => !isCompaction(m)).map((m) => wireMessage(m, images)),
 		sideChats: copyJson(version.sideChats),
 		...(snapshots.length > 0 ? { imageSnapshots: Object.fromEntries(snapshots) } : {}),

@@ -9,6 +9,7 @@
 import type { LhMarkerMessage } from "../native-messages.ts";
 import { byField, fields, flag, idForm, isObject, json, list, number, object, oneOf, refuse, shortText, text, time, type Check } from "./checks.ts";
 import { isImageId, isMessageId } from "./ids.ts";
+import { IMAGE_TYPES } from "./images.ts";
 
 const name = shortText(512);
 const messageId = idForm(isMessageId);
@@ -32,7 +33,7 @@ const usage = fields({ input: number, output: number, cacheRead: number, cacheWr
 const textBlock = fields({ type: text, text, "textSignature?": text });
 /** A picture travels with its SHA-256. A picture that is not available has no data. */
 const image: Check = (value) => {
-	fields({ type: text, mimeType: oneOf("image/png", "image/jpeg", "image/webp", "image/gif"), "sha256?": idForm(isImageId), "data?": oneOf("") })(value);
+	fields({ type: text, mimeType: oneOf(...IMAGE_TYPES), "sha256?": idForm(isImageId), "data?": oneOf("") })(value);
 	if (isObject(value) && value.sha256 === undefined && value.data === undefined) refuse("shape");
 };
 const thinking = fields({ type: text, thinking: text, "thinkingSignature?": text, "redacted?": flag });

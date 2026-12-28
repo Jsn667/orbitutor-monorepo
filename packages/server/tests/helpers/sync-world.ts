@@ -9,9 +9,9 @@
  */
 import type { LhMessage } from "@orbitutor/core/native-messages";
 import { replayLedger, stepKey, type PracticeEvent } from "@orbitutor/core/practice-ledger";
-import { emptyTrash, passTrashDay, recordHas, startTrashDays, wireDelete } from "@orbitutor/core/sync/deletes";
+import { emptyTrash, passTrashDay, recordHas, startTrashDays, trashKey, wireDeletes } from "@orbitutor/core/sync/deletes";
 import { compareNumbered, correctNumbers, deleteVersion, familyHash, mergeFamily, nameHash, newFamily, recordsOf, renameVersion, restoreVersion, settleFamily } from "@orbitutor/core/sync/lesson";
-import { newLedgerLines, newReviewLines } from "@orbitutor/core/sync/practice";
+import { newLedgerLines, newReviewLines, parseLedger, wireLedger } from "@orbitutor/core/sync/practice";
 import { parseFamily } from "@orbitutor/core/sync/parse";
 import type { DeleteRecord, DeviceKind, Numbered, SyncClock, SyncFamily, SyncVersion, TrashedVersion, WireFamily } from "@orbitutor/core/sync/types";
 import { coreIdsOf, isCompaction, isStartOf, comparedOf, wireVersion } from "@orbitutor/core/sync/version";
@@ -150,7 +150,7 @@ export class World {
 		disk.sync = { ...disk.sync, all: [] };
 	}
 	private review(d: Device, family: SyncFamily): void {
-		const lines = (part: SyncFamily) => newReviewLines(d.ledger, part, { now: this.now(d) + 1000 * DAY * UNIT, familyIdOf: (id) => id });
+		const lines = (part: SyncFamily) => newReviewLines(d.ledger, part, { now: this.now(d) + 1000 * DAY * UNIT, device: undefined, familyIdOf: (id) => id });
 		if (!this.faults.copyLedger) d.ledger.push(...lines(family));
 		else for (const { recordId, version } of recordsOf(family)) d.ledger.push(...lines({ ...family, id: recordId, versions: [version] }));
 	}
@@ -172,14 +172,15 @@ export class World {
 		let next = bluntDelete ? run({ ...family, deletes: this.blunt(family, received) }) : run(family);
 		if (bluntDelete) {
 			const real = new Map(family.deletes.map((r) => [r.id, r.messageIds]));
-			next = { ...next, deletes: next.deletes.map((r) => ({ ...r, messageIds: real.get(r.id) ?? r.messageIds.filter((id) => !id.startsWith("+")) })) };
+			const records = next.deletes.map((r) => ({ ...r, messageIds: real.get(r.id) ?? r.messageIds.filter((id) => !id.startsWith("+")) }));
+			next = { ...next, deletes: [...new Map(records.map((r) => [r.id, r])).values()] };
 		}
 		if (longerWins && next.versions.length > 1) {
 			const longest = [...next.versions].sort((a, b) => coreIdsOf(b.messages).length - coreIdsOf(a.messages).length || (coreIdsOf(a.messages).join() < coreIdsOf(b.messages).join() ? -1 : 1));
 			next = { ...next, versions: longest.slice(0, 1) };
 		}
-		if (noTrash) next = emptyTrash(next);
-		if (noNotice) next = startTrashDays(next);
+		if (noTrash) next = emptyTrash(next).family;
+		if (noNotice) next = acceptNotice(next);
 		return next;
 	}
 	/** The fault: a record covers each version that has one of its messages. */
@@ -213,7 +214,7 @@ export class World {
 		this.update(d, { ...family, versions: family.versions.map((v) => (v === version ? named : v)) });
 	}
 	notice(d: Device): void {
-		for (const family of [...d.lessons.values()]) if (family.trash.length > 0) this.save(d, startTrashDays(family));
+		for (const family of [...d.lessons.values()]) if (family.trash.length > 0) this.save(d, acceptNotice(family));
 	}
 	/** One day of use. Only days after the notice count. */
 	passDay(d: Device): void {
@@ -222,21 +223,25 @@ export class World {
 
 	// ─── One sync ──────────────────────────────────────────────────────────
 
-	sync(phone: Device, computer: Device): void {
+	/** It gives the number of lessons that travelled. */
+	sync(phone: Device, computer: Device): number {
 		const { hooks } = this;
+		let transfers = 0;
 		if (!this.faults.numbers) for (const d of [phone, computer]) this.correct(d);
 		for (const root of new Set([...computer.lessons.keys(), ...phone.lessons.keys()])) {
 			if (hooks.busy()) continue;
 			// Equal hashes: the apps send nothing.
 			const [mine, theirs] = [this.family(phone, root), this.family(computer, root)];
 			if (familyHash(mine) === familyHash(theirs) && nameHash(mine) === nameHash(theirs)) continue;
-			this.merge(computer, root, this.wire(phone, root), computer);
+			transfers++;
+			this.merge(computer, root, this.wire(phone, root), phone, computer);
 			hooks.cut();
 			hooks.during();
-			this.merge(phone, root, this.wire(computer, root), computer);
+			this.merge(phone, root, this.wire(computer, root), computer, computer);
 			hooks.cut();
 		}
-		phone.ledger.push(...newLedgerLines(phone.ledger, computer.ledger));
+		phone.ledger.push(...newLedgerLines(phone.ledger, parseLedger(JSON.parse(JSON.stringify(wireLedger(computer.ledger))), Number.MAX_SAFE_INTEGER), computer.name));
+		return transfers;
 	}
 	private correct(d: Device): void {
 		for (const family of [...d.lessons.values()]) {
@@ -246,12 +251,13 @@ export class World {
 	}
 	/** What the other device reads: JSON with no summary and no Trash, through the parser. */
 	wire(d: Device, root: string): WireFamily {
-		const { versions, deletes } = this.family(d, root);
-		const sent: unknown = JSON.parse(JSON.stringify({ versions: versions.map((v) => wireVersion(v, d.kind)), deletes: deletes.map(wireDelete) }));
-		return parseFamily(sent, root, d.kind);
+		const family = this.family(d, root);
+		const sent: unknown = JSON.parse(JSON.stringify({ versions: family.versions.map((v) => wireVersion(v, d.kind)), deletes: wireDeletes(family) }));
+		// An honest device sends no empty family. The parser refuses it.
+		return isEmpty(family) ? { versions: [], deletes: [] } : parseFamily(sent, root, d.kind);
 	}
 
-	private merge(d: Device, root: string, received: WireFamily, computer: Device): void {
+	private merge(d: Device, root: string, received: WireFamily, source: Device, computer: Device): void {
 		const { faults } = this;
 		let mine = d.lessons.get(root) ?? null;
 		const before = mine;
@@ -262,17 +268,12 @@ export class World {
 		if (mine && faults.replaceContent && d.kind === "phone") mine = withContentOf(received.versions, mine);
 		if (faults.numbers === "limit") received = { ...received, versions: received.versions.map((v) => ({ ...v, name: limited(v, before) })) };
 		const first = this.family(computer, root).versions[0];
-		let known = false;
 		let next = this.settled(
 			mine ?? newFamily(root),
-			(family) => {
-				const result = mergeFamily(root, mine ? family : null, received, this.clock(d)).family;
-				known = result !== null;
-				return result ?? newFamily(root);
-			},
+			(family) => mergeFamily(root, mine ? family : null, received, { from: source.kind, carrier: source.name, now: this.clock(d).now }, () => d.lessons.values()).family,
 			received.versions,
 		);
-		if (!known) return;
+		if (isEmpty(next)) return;
 		if (faults.computerKeepsId && first) {
 			const keeps = next.versions.find((v) => isStartOf(comparedOf(first.messages), comparedOf(v.messages)));
 			if (keeps) next = { ...next, versions: [keeps, ...next.versions.filter((v) => v !== keeps)] };
@@ -281,6 +282,10 @@ export class World {
 		this.save(d, next);
 	}
 }
+
+const isEmpty = ({ versions, trash, deletes }: SyncFamily): boolean => versions.length + trash.length + deletes.length === 0;
+/** The learner selects "OK" for all versions in the Trash. */
+export const acceptNotice = (family: SyncFamily): SyncFamily => startTrashDays(family, new Set(family.trash.map((entry) => trashKey(entry.version))));
 
 /** A reply of the teacher, with all fields that the app saves. */
 export function replyOf(said: LhMessage, content: unknown[], stopReason: string): LhMessage {

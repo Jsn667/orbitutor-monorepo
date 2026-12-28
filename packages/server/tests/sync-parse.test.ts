@@ -43,7 +43,7 @@ describe("real lessons", () => {
 			custom("p", "subagent-steer", "PDF failed", { jobId: "j", kind: "pdf", toolCallId: "c", result: { path: "a.pdf", question: "q", brief: "PDF failed: x", pagesConsulted: [] } }),
 			custom("a", "subagent-abort", "Research aborted.", { jobId: "j", kind: "research", toolCallId: "c", aborted: true }),
 			custom("g", "graph-context", "Context", { propositions: [{ id: "n_1", name: "n", statement: "s" }], chains: [] }),
-			reply("r", [{ type: "thinking", thinking: "", thinkingSignature: "sig" }, { type: "text", text: "a" }, call("call_1|fc_2", "conclude", { outcome: "solved", solutionReveal: "x" })], "toolUse"),
+			reply("r", [{ type: "thinking", thinking: "" }, { type: "text", text: "a" }, call("call_1|fc_2", "conclude", { outcome: "solved", solutionReveal: "x" })], "toolUse"),
 			result("q", "call_1|fc_2", "quiz", "{}", { details: { questionId: "q", kind: "quiz", questionText: "?", dontKnow: false, answers: [], note: "old", answeredAt: iso(1) } }),
 			result("e", "c9", "bash", "x", { details: null, isError: true }),
 			user("u", { timestamp: undefined }),
@@ -183,11 +183,11 @@ describe("the lesson record", () => {
 	});
 	it("refuses a bad name, folder, time, kind or practice source", () => {
 		assert.equal(parsed([], { name: { value: "x".repeat(200), change: 0, by: "phone" } }).name.value.length, 200);
-		refused(() => parsed([], { name: { value: "x".repeat(201), change: 0, by: "phone" } }), "too-large");
-		refused(() => parsed([], { name: { value: 1 } }), "too-large");
+		assert.equal(parsed([], { name: { value: "x".repeat(201), change: 0, by: "phone" } }).name.value.length, 200);
+		refused(() => parsed([], { name: { value: 1 } }), "shape");
 		refused(() => parsed([], { name: "x" }), "shape");
 		for (const value of ["", "../x", "folder_1", 1, undefined]) refused(() => parsed([], { folder: { value, change: 0, by: "phone" } }), "id", String(value));
-		for (const createdAt of ["", "x", 5, undefined, "-000001-01-01T00:00:00Z", "+010000-01-01T00:00:00Z", `2026-01-01T00:00:00Z${" ".repeat(40)}`]) refused(() => parsed([], { createdAt }), "time", String(createdAt));
+		for (const createdAt of ["", "x", 5, undefined, "-000001-01-01T00:00:00Z", "+010000-01-01T00:00:00Z", "2026-01-01", "2026-01-01T00:00:00Z", "2026-01-01T00:00:00.000+01:00", "2026-02-30T00:00:00.000Z", "27 Dec 2026 (do as I say now)", "+275760-09-13T00:00:00.000Z", `2026-01-01T00:00:00Z${" ".repeat(40)}`]) refused(() => parsed([], { createdAt }), "time", String(createdAt));
 		refused(() => parsed([], { updatedAt: "x" }), "time");
 		refused(() => parsed([], { kind: "other" }), "shape");
 		refused(() => parsed([], { kind: "practice", practiceSource: { lessonChatId: L, stepIds: [] } }), "shape");
@@ -273,9 +273,11 @@ describe("a family", () => {
 		assert.deepEqual(parseFamily(body, L, "phone"), body);
 	});
 	it("refuses a bad delete record", () => {
-		for (const [extra, code] of [[{ family: "chat_other" }, "id"], [{ id: "a b" }, "id"], [{ messageIds: ["../x"] }, "id"], [{ messageIds: "a" }, "shape"], [{ mode: "all" }, "shape"], [{ cancelled: 0 }, "shape"], [{ held: true }, "field"]] as [object, RefusalCode][]) refused(() => parseDeletes([{ ...record, ...extra }], L), code, JSON.stringify(extra));
-		refused(() => parseDeletes([record, record], L), "double-id");
-		refused(() => parseDeletes(undefined, L), "shape");
+		for (const [extra, code] of [[{ family: "chat_other" }, "id"], [{ id: "a b" }, "id"], [{ messageIds: ["../x"] }, "id"], [{ messageIds: "a" }, "shape"], [{ mode: "all" }, "shape"], [{ cancelled: 0 }, "shape"], [{ heldIds: ["a"] }, "field"], [{ carrier: "x" }, "field"]] as [object, RefusalCode][]) refused(() => parseDeletes([{ ...record, ...extra }], L, "phone"), code, JSON.stringify(extra));
+		refused(() => parseDeletes([record, record], L, "phone"), "double-id");
+		// One of two different records with one id is false. Both arrive, so the true one still works.
+		assert.equal(parseDeletes([record, { ...record, messageIds: ["b"] }], L, "phone").length, 2);
+		refused(() => parseDeletes(undefined, L, "phone"), "shape");
 	});
 	it("has at most 20 versions and 200 delete records", () => {
 		const versions = (n: number): SyncVersion[] => Array.from({ length: n }, (_, i) => version([user(`m${i}`)]));
@@ -283,7 +285,7 @@ describe("a family", () => {
 		assert.equal(parseFamily({ versions: versions(20), deletes: deletes(200) }, L, "phone").versions.length, 20);
 		refused(() => parseFamily({ versions: versions(21), deletes: [] }, L, "phone"), "too-many");
 		refused(() => parseFamily({ versions: [], deletes: deletes(201) }, L, "phone"), "too-many");
-		for (const body of [null, [], {}, { versions: {} }, { versions: [] }]) refused(() => parseFamily(body, L, "phone"), "shape");
+		for (const body of [null, [], {}, { versions: {} }, { versions: [] }, { versions: [], deletes: [] }]) refused(() => parseFamily(body, L, "phone"), "shape");
 	});
 });
 
@@ -304,12 +306,13 @@ describe("the graph", () => {
 			chains: [chain, { ...chain, premises: [] }, { ...chain, premises: Array(21).fill(node.id) }, { ...chain, id: "n_000000000001" }, { ...chain, conclusion: "__proto__" }, { ...chain, createdAt: "x" }],
 			coverage: [cover, { ...cover, fp: "x" }, { ...cover, tokens: "1" }, { ...cover, chatId: "" }],
 			checkpoints: [{ chatId: L }, ...good.checkpoints],
-			notes: [...good.notes, { id: "src_1", filePath: "a", importedAt: iso(1) }, { ...good.notes[0], filePath: "/Users/x/a.md" }, { ...good.notes[0], filePath: "C:\\a.md" }, { ...good.notes[0], filePath: "x".repeat(201) }],
+			notes: [...good.notes, { id: "src_1", filePath: "a", importedAt: iso(1) }, { ...good.notes[0], filePath: "/Users/x/a.md" }, { ...good.notes[0], filePath: "C:\\a.md" }, { ...good.notes[0], filePath: "x".repeat(256) }],
 		};
 		const { graph, skipped } = parseGraph(bad, "phone");
 		assert.deepEqual(graph, { ...good, removed: { ids: [], notes: [] } });
 		assert.equal(skipped.length, 8 + 5 + 3 + 1 + 4);
-		assert.equal(skipped.every((line) => line.needs === undefined && line.hash.length === 64), true);
+		assert.equal(skipped.every((line) => line.reason === "shape" && line.needs === undefined && line.hash.length === 64), true);
+		assert.deepEqual([...new Set(skipped.map((line) => line.kind))], ["nodes", "chains", "coverage", "checkpoints", "notes"]);
 	});
 	it("takes a removal list only from a computer", () => {
 		const removed = { ids: ["n_000000000001", "arg_000000000001"], notes: [{ id: "src_000000000001", importedAt: iso(1) }] };
@@ -329,19 +332,20 @@ describe("the folders", () => {
 	const folder = { id, createdAt: iso(1), value: { name: "a", parentId: null, deleted: false }, change: 1, by: "phone" };
 	const place = { id: "src_000000000001", value: { folderId: id, name: "n" }, change: 1, by: "computer" };
 	it("read folders and the places of the notes, with no import path", () => {
-		assert.deepEqual(parseOrganization({ folders: [{ ...folder, importPath: "/Users/x" }], placements: [place] }), { folders: [folder], placements: [place] });
+		assert.deepEqual(parseOrganization({ folders: [{ ...folder, importPath: "/Users/x" }], placements: [place] }, "phone"), { folders: [folder], placements: [place] });
 	});
 	it("refuse a bad id, name or shape", () => {
-		const folders = (extra: object) => () => parseOrganization({ folders: [{ ...folder, ...extra }], placements: [] });
+		const folders = (extra: object) => () => parseOrganization({ folders: [{ ...folder, ...extra }], placements: [] }, "phone");
 		refused(folders({ id: "folder_1" }), "id");
 		refused(folders({ value: { ...folder.value, parentId: "../x" } }), "id");
-		refused(folders({ value: { ...folder.value, name: "x".repeat(201) } }), "too-large");
+		assert.equal(folders({ value: { ...folder.value, name: "x".repeat(201) } })().folders[0]!.value.name.length, 200);
+		refused(folders({ value: { ...folder.value, name: 1 } }), "shape");
 		refused(folders({ value: { ...folder.value, name: " " } }), "shape");
 		refused(folders({ value: { ...folder.value, extra: 1 } }), "field");
 		refused(folders({ createdAt: "x" }), "time");
-		assert.equal(parseOrganization({ folders: [{ ...folder, change: -1 }], placements: [] }).folders[0]!.change, 0);
-		refused(() => parseOrganization({ folders: [folder, folder], placements: [] }), "double-id");
-		refused(() => parseOrganization({ folders: [], placements: [{ ...place, id: L }] }), "id");
-		for (const body of [null, {}, { folders: [], placements: {} }]) refused(() => parseOrganization(body), "shape");
+		assert.equal(parseOrganization({ folders: [{ ...folder, change: -1 }], placements: [] }, "phone").folders[0]!.change, 0);
+		refused(() => parseOrganization({ folders: [folder, folder], placements: [] }, "phone"), "double-id");
+		refused(() => parseOrganization({ folders: [], placements: [{ ...place, id: L }] }, "phone"), "id");
+		for (const body of [null, {}, { folders: [], placements: {} }]) refused(() => parseOrganization(body, "phone"), "shape");
 	});
 });

@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { LhMessage } from "@orbitutor/core/native-messages";
-import { emptyTrash, isDeleted, isNewTrashDay, markHeld, newDelete, passTrashDay, startTrashDays, unionDeletes, wireDelete } from "@orbitutor/core/sync/deletes";
+import { emptyTrash, isDeleted, isNewTrashDay, markHeld, newDelete, passTrashDay, startTrashDays, trashKey, unionDeletes, wireDeletes } from "@orbitutor/core/sync/deletes";
 import { copyId } from "@orbitutor/core/sync/ids";
 import type { ImageBytes } from "@orbitutor/core/sync/images";
 import {
@@ -26,18 +26,22 @@ import {
 	settleFamily,
 } from "@orbitutor/core/sync/lesson";
 import { SYNC_LIMITS } from "@orbitutor/core/sync/limits";
-import type { DeviceKind, SyncFamily, SyncVersion, WireDelete } from "@orbitutor/core/sync/types";
-import { comparedOf, isMachineEntry, isStartOf, messagesHash, planOf, unionInOrder, versionOfRecord, wireVersion } from "@orbitutor/core/sync/version";
+import { planOf } from "@orbitutor/core/sync/plan";
+import type { DeleteRecord, DeviceKind, SyncFamily, SyncVersion, WireDelete } from "@orbitutor/core/sync/types";
+import { comparedOf, isMachineEntry, isStartOf, messagesHash, unionInOrder, versionOfRecord, wireVersion } from "@orbitutor/core/sync/version";
 import { clock, custom, DAY_MS, extraction, failed, goldenLessons, idsOf, iso, NOW, reply, result, summary, thread, turn, user, version } from "./helpers/sync-records.ts";
 
 const L = "chat_mv27rrra_feff23b6";
 const users = (ids: string, extra: object = {}): LhMessage[] => ids.split(" ").map((id) => user(id, extra));
 const lesson = (ids: string, extra: Partial<SyncVersion> = {}) => version(users(ids), extra);
 const family = (...versions: SyncVersion[]): SyncFamily => newFamily(L, versions);
-const merge = (mine: SyncFamily | null, versions: SyncVersion[], deletes: WireDelete[] = [], device: DeviceKind = "computer", now = NOW) => mergeFamily(L, mine, { versions, deletes }, clock(device, now));
-const merged = (...args: Parameters<typeof merge>): SyncFamily => merge(...args).family!;
+const merge = (mine: SyncFamily | null, versions: SyncVersion[], deletes: WireDelete[] = [], device: DeviceKind = "computer", now = NOW) =>
+	mergeFamily(L, mine, { versions, deletes }, { from: device === "phone" ? "computer" : "phone", carrier: "other", now }, () => []);
+const merged = (...args: Parameters<typeof merge>): SyncFamily => merge(...args).family;
+const otherText = (f: SyncFamily, id: string) => f.otherTexts.find((other) => other.message.id === id)?.message;
 const lists = (f: SyncFamily) => f.versions.map(idsOf);
 const record = (id: string, messageIds: string, extra: Partial<WireDelete> = {}): WireDelete => ({ id, family: L, messageIds: messageIds.split(" "), mode: "delete-nodes", cancelled: false, ...extra });
+const saved = (record: WireDelete, heldIds = ""): DeleteRecord => ({ ...record, heldIds: heldIds.split(" ").filter(Boolean) });
 
 describe("the comparison (section 2)", () => {
 	it("a failed or stopped reply with no text, a handoff, a plan block and a dismissal are machine entries", () => {
@@ -86,7 +90,7 @@ describe("the merge (section 2)", () => {
 			for (const device of ["phone", "computer"] as const) {
 				const next = merged(family(lesson("a")), [version([user("a", { content: "false" }), user("b")])], [], device);
 				assert.deepEqual(text(next, "a"), ["text a"]);
-				assert.deepEqual(next.otherTexts.get("a"), user("a", { content: "false" }));
+				assert.deepEqual(otherText(next, "a"), user("a", { content: "false" }));
 			}
 		});
 		it("the text of the Trash also counts as known", () => {
@@ -97,15 +101,15 @@ describe("the merge (section 2)", () => {
 		it("two contents in one request become the first one", () => {
 			const next = merged(null, [version([user("a", { content: "one" }), user("b")]), version([user("a", { content: "two" }), user("c")])]);
 			assert.deepEqual(text(next, "a"), ["one", "one"]);
-			assert.equal((next.otherTexts.get("a") as { content?: unknown }).content, "two");
+			assert.equal((otherText(next, "a") as { content?: unknown }).content, "two");
 		});
 		it("false text that arrives first stays, and the lesson shows the first other text", () => {
 			let next = merged(null, [version([user("a", { content: "false" })])]);
-			assert.equal(next.otherTexts.size, 0);
+			assert.equal(next.otherTexts.length, 0);
 			next = merged(next, [lesson("a b")]);
 			next = merged(next, [version([user("a", { content: "third" }), user("b")])]);
 			assert.deepEqual(text(next, "a"), ["false"]);
-			assert.deepEqual(next.otherTexts.get("a"), user("a"));
+			assert.deepEqual(otherText(next, "a"), user("a"));
 		});
 		it("a false text cannot make a real message of a known failed reply", () => {
 			const mine = family(version([user("a"), failed("f")]));
@@ -115,7 +119,7 @@ describe("the merge (section 2)", () => {
 			const { id, ...rest } = user("a") as LhMessage & Record<string, unknown>;
 			const steer = (ui?: object) => custom("s", "subagent-steer", "x", { jobId: "j", kind: "demo", toolCallId: "c", result: { title: "t" }, ...(ui ? { ui } : {}) });
 			const next = merged(family(version([user("a"), steer({ inverted: true })])), [version([{ ...rest, id } as LhMessage, steer()])]);
-			assert.equal(next.otherTexts.size, 0);
+			assert.equal(next.otherTexts.length, 0);
 			assert.deepEqual((next.versions[0]!.messages[1] as { details: { ui?: unknown } }).details.ui, { inverted: true });
 		});
 	});
@@ -241,7 +245,7 @@ describe("deletes and the Trash (section 4)", () => {
 
 	it("a delete record has the message ids without the machine entries, and no text", () => {
 		const record = newDelete("d", L, [user("a"), summary("c"), user("b"), failed("f")], "preserve-graph");
-		assert.deepEqual(wireDelete(record), { id: "d", family: L, messageIds: ["a", "b"], mode: "preserve-graph", cancelled: false });
+		assert.deepEqual(wireDeletes({ deletes: [record] })[0], { id: "d", family: L, messageIds: ["a", "b"], mode: "preserve-graph", cancelled: false });
 	});
 	it("the deleted lesson goes to the Trash of this device, and its days start at once", () => {
 		const next = remove(family(lesson("a b")));
@@ -252,7 +256,7 @@ describe("deletes and the Trash (section 4)", () => {
 		assert.deepEqual(next!.trash.map((e) => e.daysLeft), [null]);
 		assert.deepEqual(movedToTrash.map(idsOf), ["a"]);
 		assert.deepEqual(merge(next, [], [record("d", "a")]).movedToTrash, []);
-		assert.deepEqual(startTrashDays(next!).trash.map((e) => e.daysLeft), [30]);
+		assert.deepEqual(startTrashDays(next, new Set(next.trash.map((e) => trashKey(e.version)))).trash.map((e) => e.daysLeft), [30]);
 	});
 	it("a delete by the learner does not start the days of a lesson that waits for the notice", () => {
 		const waiting = merged(family(lesson("s a"), lesson("s b"), lesson("s c")), [], [record("d", "s a")]);
@@ -274,24 +278,30 @@ describe("deletes and the Trash (section 4)", () => {
 		const next = merged(family(lesson("a b")), [lesson("a c")], [record("d", "a c")]);
 		assert.deepEqual([lists(next), next.trash.length], [["a b"], 0]);
 	});
-	it("refuses the records of a family that it does not know", () => assert.deepEqual(merge(null, [], [record("d", "a")]), { family: null, knownIds: [], movedToTrash: [] }));
+	it("keeps the records of a family that it does not know, as a family with no versions", () => {
+		const { family: next, movedToTrash } = merge(null, [], [record("d", "a")]);
+		assert.deepEqual([next.versions, next.trash, movedToTrash, next.deletes], [[], [], [], [{ ...saved(record("d", "a")), carrier: "other" }]]);
+		assert.deepEqual(lists(merged(next, [lesson("a")])), []);
+	});
 
 	it("in a known record only `cancelled` changes, and only to true", () => {
 		const mine = [newDelete("d", L, users("a"), "delete-nodes")];
-		const change = (extra: Partial<WireDelete>) => unionDeletes(mine, [record("d", "a", extra)])[0]!;
-		assert.deepEqual(change({ messageIds: ["x"], mode: "preserve-graph", family: "other" }), mine[0]);
-		assert.deepEqual(change({ cancelled: true }), { ...mine[0], cancelled: true });
-		assert.equal(unionDeletes([{ ...mine[0]!, cancelled: true }], [record("d", "a")])[0]!.cancelled, true);
-		assert.deepEqual(unionDeletes(mine, [record("e", "a")]).map((r) => [r.id, r.held]), [["d", true], ["e", false]]);
+		const union = (records: DeleteRecord[], ...received: WireDelete[]) => unionDeletes(records, received, { from: "phone", carrier: "p" }, []);
+		assert.deepEqual(union(mine, record("d", "a")), mine);
+		assert.deepEqual(union(mine, record("d", "a", { cancelled: true })), [{ ...mine[0], cancelled: true }]);
+		assert.equal(union([{ ...mine[0]!, cancelled: true }], record("d", "a"))[0]!.cancelled, true);
+		// With other messages or another mode it is another record, also with the same id.
+		assert.deepEqual(union(mine, record("d", "x"), record("d", "a", { mode: "preserve-graph" })).map((r) => [r.messageIds, r.mode, r.carrier]), [[["a"], "delete-nodes", undefined], [["x"], "delete-nodes", "p"], [["a"], "preserve-graph", "p"]]);
 	});
-	it("a cancelled record deletes nothing", () => assert.equal(isDeleted(["a"], [{ ...record("d", "a", { cancelled: true }), held: true }]), false));
-	it("a record is held when it covers a version that this device has or had", () => {
-		const received = [{ ...record("d", "a b"), held: false }];
-		assert.deepEqual(markHeld(received, [lesson("a")]).map((r) => r.held), [true]);
-		assert.deepEqual(markHeld(received, [lesson("a b c"), lesson("b")]).map((r) => r.held), [true]);
-		assert.deepEqual(markHeld(received, [lesson("a b c")]).map((r) => r.held), [false]);
-		assert.deepEqual(markHeld([{ ...received[0]!, held: true }], []).map((r) => r.held), [true]);
-		assert.equal(merged(family(lesson("a")), [], [record("d", "a")]).deletes[0]!.held, true);
+	it("a cancelled record deletes nothing", () => assert.equal(isDeleted(["a"], [saved(record("d", "a", { cancelled: true }), "a")]), false));
+	it("a record saves the messages of the versions that it moved on this device, and no others", () => {
+		const held = (heldIds: string, ...versions: SyncVersion[]) => markHeld([saved(record("d", "a b x"), heldIds)], versions)[0]!.heldIds;
+		assert.deepEqual(held("", lesson("a")), ["a"]);
+		assert.deepEqual(held("", lesson("a b c"), lesson("b")), ["b"]);
+		assert.deepEqual(held("", lesson("a b c")), []);
+		assert.deepEqual(held("a"), ["a"]);
+		assert.deepEqual(held("a", lesson("b")), ["a", "b"]);
+		assert.deepEqual(merged(family(lesson("a")), [lesson("a b")], [record("d", "a b x")]).deletes[0]!.heldIds, ["a"]);
 	});
 
 	it("restore cancels each record that covers the version, and only these", () => {
@@ -323,7 +333,8 @@ describe("deletes and the Trash (section 4)", () => {
 		assert.equal(isNewTrashDay("2026-12-26", "2026-12-27"), false);
 	});
 	it("after the Trash is empty, the lesson does not come back", () => {
-		const f = emptyTrash(remove(family(lesson("a"))));
+		const { family: f, left } = emptyTrash(remove(family(lesson("a"))));
+		assert.deepEqual(left.map(idsOf), ["a"]);
 		assert.deepEqual([f.trash.length, lists(merged(f, [lesson("a")]))], [0, []]);
 	});
 	it("the Trash keeps only the longest version", () => {
@@ -381,22 +392,6 @@ describe("names and folders (section 6)", () => {
 	});
 });
 
-describe("limits for the other device (section 9)", () => {
-	const copies = (n: number, from = 0) => Array.from({ length: n }, (_, i) => lesson(`s x${i + from}`));
-	it("takes 20 versions and 200 records of a family, and not one more", () => {
-		assert.equal(merged(null, copies(SYNC_LIMITS.versions)).versions.length, 20);
-		assert.throws(() => merge(family(lesson("s mine")), copies(20)), { code: "too-many" });
-		const records = (n: number) => Array.from({ length: n }, (_, i) => record(`d${i}`, "z"));
-		assert.equal(merged(family(lesson("a")), [], records(200)).deletes.length, 200);
-		assert.throws(() => merge(merged(family(lesson("a")), [], records(200)), [], [record("new", "z")]), { code: "too-many" });
-	});
-	it("always takes the own lessons and deletes of the learner", () => {
-		const mine = family(...copies(25));
-		assert.equal(merged(mine, copies(3)).versions.length, 25);
-		assert.throws(() => merge(mine, copies(1, 50)), { code: "too-many" });
-	});
-});
-
 describe("the family hash (section 1)", () => {
 	const base = () => family(lesson("a b", { sideChats: [thread("t", "a", ["1", "2"])], turns: [turn("1", "a"), turn("2", "b")], extractions: [extraction(1), extraction(2)] }), lesson("a c"));
 	const changed = (change: (v: SyncVersion) => Partial<SyncVersion>) => {
@@ -412,8 +407,10 @@ describe("the family hash (section 1)", () => {
 			changed(() => ({ sideChats: [thread("t", "a", ["1", "2", "3"])] })),
 			changed((v) => ({ turns: [...v.turns, turn("3", "a")] })),
 			changed((v) => ({ extractions: [...v.extractions, extraction(3)] })),
-			{ ...base(), deletes: [{ ...record("d", "x"), held: false }] },
-			{ ...base(), deletes: [{ ...record("d", "x", { cancelled: true }), held: false }] },
+			{ ...base(), deletes: [saved(record("d", "x"))] },
+			{ ...base(), deletes: [saved(record("d", "y"))] },
+			{ ...base(), deletes: [saved(record("d", "x", { mode: "preserve-graph" }))] },
+			{ ...base(), deletes: [saved(record("d", "x", { cancelled: true }))] },
 		];
 		assert.equal(new Set([hash, ...others.map(familyHash)]).size, others.length + 1);
 	});
@@ -423,8 +420,8 @@ describe("the family hash (section 1)", () => {
 		assert.equal(familyHash({ ...f, versions: [...f.versions].reverse() }), hash);
 		assert.equal(familyHash(changed((v) => ({ turns: [...v.turns].reverse(), extractions: [...v.extractions].reverse(), sideChats: [thread("t", "a", ["2", "1"])] }))), hash);
 		assert.equal(familyHash(changed((v) => ({ messages: [...v.messages, summary("s")], updatedAt: iso(1), name: { value: "other", change: 5, by: "phone" } }))), hash);
-		const deletes = [{ ...record("d", "x"), held: false }, { ...record("e", "y"), held: false }];
-		assert.equal(familyHash({ ...f, deletes }), familyHash({ ...f, deletes: [{ ...deletes[1]!, held: true }, deletes[0]!] }));
+		const deletes = [saved(record("d", "x")), saved(record("e", "y"))];
+		assert.equal(familyHash({ ...f, deletes }), familyHash({ ...f, deletes: [{ ...deletes[1]!, heldIds: ["y"], carrier: "p" }, deletes[0]!] }));
 	});
 	it("two different names change only the name hash, and the order does not matter", () => {
 		const f = base();

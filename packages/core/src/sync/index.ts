@@ -7,14 +7,14 @@
  */
 export { SYNC_LIMITS } from "./limits.ts";
 export { SyncRefusal } from "./types.ts";
-export type { DeleteRecord, DeviceKind, Numbered, RefusalCode, SyncClock, SyncFamily, SyncVersion, TrashedVersion, WireDelete, WireFamily } from "./types.ts";
+export type { Arrival, DeleteRecord, DeviceKind, Numbered, OtherText, RefusalCode, SyncClock, SyncFamily, SyncVersion, TrashedVersion, WireDelete, WireFamily } from "./types.ts";
 
 // Ids and pictures.
 export { acceptsFamilyId, handoffIdOf, isCopyId, sameFileId } from "./ids.ts";
 export { attachImages, imageIdOf, type ImageBytes } from "./images.ts";
 
-// The parser: each received record goes through it first.
-export { parseDeletes, parseFamily, parseGraph, parseOrganization, parseVersion } from "./parse.ts";
+// The parser: each received record goes through it first. `receiveGraph` calls the one of the graph.
+export { parseFamily, parseOrganization, parseSkipped } from "./parse.ts";
 export { teacherTexts, type TeacherText } from "./teacher-text.ts";
 
 // Lessons, deletes and the Trash.
@@ -34,36 +34,30 @@ export {
 	type MergeResult,
 	type VersionRecord,
 } from "./lesson.ts";
-export { emptyTrash, isNewTrashDay, passTrashDay, startTrashDays, wireDelete } from "./deletes.ts";
+export { emptyTrash, isNewTrashDay, passTrashDay, startTrashDays, trashKey, wireDeletes, type LeftTrash } from "./deletes.ts";
 
 // The knowledge graph and the imported notes.
 export {
-	eraseHidden,
-	familyEvidence,
+	fromStoredLine,
 	graphHash,
-	graphStateAfter,
-	graphStateAfterErase,
-	graphToSend,
-	graphView,
-	hiddenEvidence,
-	mergeGraph,
-	mustGetGraph,
+	toStoredLine,
 	wireGraph,
 	withFamilyIds,
-	type FamilyEvidence,
-	type GraphAnswer,
+	type Carried,
 	type GraphLines,
-	type GraphMergeContext,
-	type GraphMergeResult,
-	type GraphSyncState,
-	type GraphView,
+	type LineKind,
 	type Need,
 	type RemovalList,
 	type SkippedLine,
+	type SkipReason,
+	type StoredLine,
 	type WireGraph,
 	type WireNote,
-} from "./graph.ts";
+} from "./graph-lines.ts";
+export { receiveGraph, type GraphMergeContext, type ReceivedGraph } from "./graph-merge.ts";
+export { graphStateAfter, graphToSend, mustGetGraph, skippedCounts, type AgreedFamilies, type GraphAnswer, type GraphSyncState } from "./graph-transfer.ts";
+export { eraseAfterTrash, graphView, type GraphView } from "./graph-view.ts";
 
 // Folders and practice results.
 export { emptyOrganization, mergeOrganization, organizationHash, shownOrganization, wireOrganization, type SyncFolder, type SyncOrganization, type SyncPlacement } from "./organization.ts";
-export { countedEvents, newCompletedLines, newLedgerLines, newReviewLines, parseLedger, type PracticeContext } from "./practice.ts";
+export { countedEvents, newCompletedLines, newLedgerLines, newReviewLines, parseLedger, wireLedger, type PracticeContext } from "./practice.ts";

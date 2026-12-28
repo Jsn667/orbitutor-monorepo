@@ -177,7 +177,7 @@ export function randomRun(seed: number, faults: Faults = {}, shape: Shape = SHAP
 				const id = w.id("d");
 				const messageIds = coreIdsOf(versions[at]!.messages);
 				deletes.set(id, { root: family.id, messageIds: versions[at]!.messages.map((m) => m.id) });
-				records.push({ id, family: family.id, messageIds, mode: "delete-nodes", cancelled: false, held: true });
+				records.push({ id, family: family.id, messageIds, mode: "delete-nodes", cancelled: false, heldIds: [] });
 				versions = versions.with(at, { ...versions[at]!, messages: [...versions[at]!.messages, say(d)] });
 				if (family.id.startsWith("P")) practiceDeleted = true;
 			}
@@ -216,7 +216,8 @@ export function randomRun(seed: number, faults: Faults = {}, shape: Shape = SHAP
 			w.hooks.cut = cut;
 		}
 	};
-	const syncPair = (phone: Device, computer: Device) => checked(() => w.sync(phone, computer), phone, computer);
+	let transfers = 0;
+	const syncPair = (phone: Device, computer: Device) => checked(() => (transfers = w.sync(phone, computer)), phone, computer);
 	const countsTwice = (d: Device) => ["s0", "s1"].some((step) => reviewsOf(d, step) > [...practiced].filter((key) => key.endsWith(` ${step}`)).length);
 
 	for (let i = 0; i < shape.steps; i++) {
@@ -251,6 +252,7 @@ export function randomRun(seed: number, faults: Faults = {}, shape: Shape = SHAP
 		for (const computer of computers) {
 			syncPair(phone, computer);
 			if (devices.some((d) => stateOf(d) !== settled)) return "a lesson changes in each sync";
+			if (transfers > 0) return "a lesson travels in each sync";
 		}
 
 	const [device] = devices as [Device]; // all lessons are equal now
@@ -279,8 +281,6 @@ export function randomRun(seed: number, faults: Faults = {}, shape: Shape = SHAP
 function stateOf(d: Device): string {
 	return JSON.stringify(
 		[...d.lessons.values()]
-			// A device can have no record for a family that it does not know.
-			.filter((family) => family.versions.length > 0)
 			.sort((a, b) => (a.id < b.id ? -1 : 1))
 			.map((family) => [
 				recordsOf(family).map((x) => [x.recordId, x.version.messages.filter((m) => m.role !== "custom").map((m) => m.id), x.version.name.value]),

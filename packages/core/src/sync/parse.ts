@@ -10,20 +10,28 @@
 import type { SourceFolder } from "../source-organization.ts";
 import { parsePracticeSource } from "../practice-source.ts";
 import { cleanStoredErrors } from "../saved-errors.ts";
-import { checkJson, fields, flag, idForm, isObject, json, list, number, object, oneOf, refuse, shortText, text, timeText, time, type Check, type Json } from "./checks.ts";
-import { lineHash, type LineKind, type RemovalList, type SkippedLine, type WireGraph, type WireNote } from "./graph.ts";
+import { cutName } from "../lesson-name.ts";
+import { checkJson, fields, flag, idForm, isObject, json, list, number, object, oneOf, refuse, shortText, text, timeText, time, byField, type Check, type Json } from "./checks.ts";
+import { deleteKey } from "./deletes.ts";
+import { LINE_KINDS, lineHash, type LineKind, type RemovalList, type SkippedLine, type SkipReason, type WireGraph, type WireNote } from "./graph-lines.ts";
 import { copyJson } from "./hash.ts";
+import { hasImageBytes } from "./images.ts";
 import { isArgumentId, isFolderId, isIdeaId, isImageId, isMessageId, isNoteId } from "./ids.ts";
 import { SYNC_LIMITS } from "./limits.ts";
+import { withoutSignatures } from "./message.ts";
 import type { SyncFolder, SyncOrganization, SyncPlacement } from "./organization.ts";
 import { checkMessage } from "./parse-message.ts";
+import { planFrom } from "./plan.ts";
 import type { DeviceKind, Numbered, SyncVersion, WireDelete, WireFamily } from "./types.ts";
-import { planFrom } from "./version.ts";
 
 const own = (raw: Json, name: string): unknown => (Object.hasOwn(raw, name) ? raw[name] : undefined);
 const messageId = idForm(isMessageId);
 const name = shortText(512);
-const title = shortText(SYNC_LIMITS.nameChars);
+/** A long name must not stop a lesson. An older app does not cut it. */
+const shortName = (raw: unknown): string => {
+	text(raw);
+	return cutName(raw as string);
+};
 
 /** A wrong number refuses only the number. It counts as 0, so each other value wins. */
 function numbered<T>(raw: unknown, value: (raw: unknown) => T): Numbered<T> {
@@ -94,10 +102,16 @@ function parseMessages(raw: unknown): SyncVersion["messages"] {
 	if (raw.length > SYNC_LIMITS.messages) refuse("too-many");
 	// A summary never syncs. An older device can send one, and it must not replace the own summary.
 	const messages = raw.filter((message) => !isObject(message) || message.role !== "custom" || message.customType !== "compaction");
-	for (const message of messages) checkMessage(message);
+	for (const message of messages) {
+		checkMessage(message);
+		if (hasNestedBytes(message)) refuse("shape");
+	}
 	noDoubles(messages.map((message) => message.id));
-	return messages;
+	return messages.map(withoutSignatures);
 }
+
+/** The bytes of a picture never travel in a lesson. In a free field, no other check sees them. */
+const hasNestedBytes = (value: unknown): boolean => (Array.isArray(value) ? value.some(hasNestedBytes) : isObject(value) && (hasImageBytes(value) || Object.values(value).some(hasNestedBytes)));
 
 function parseSnapshots(raw: unknown): NonNullable<SyncVersion["imageSnapshots"]> {
 	if (!isObject(raw)) refuse("shape");
@@ -136,7 +150,7 @@ export function parseVersion(input: unknown, from: DeviceKind): SyncVersion {
 	noDoubles(extractions.map((item) => item.startedAt));
 	return {
 		messages: parseMessages(own(raw, "messages")),
-		name: numbered(own(raw, "name"), checked<string>(title)),
+		name: numbered(own(raw, "name"), shortName),
 		folder: numbered(own(raw, "folder"), checked<string | null>(folderId)),
 		createdAt: checked<string>(timeText)(own(raw, "createdAt")),
 		updatedAt: checked<string>(timeText)(own(raw, "updatedAt")),
@@ -157,11 +171,12 @@ const deleteRecord = fields({
 	mode: oneOf("preserve-graph", "delete-nodes"),
 	cancelled: flag,
 });
-/** The delete records of a family. */
-export function parseDeletes(raw: unknown, family: string): WireDelete[] {
-	list(deleteRecord, SYNC_LIMITS.deletes)(raw);
+/** The delete records of a family. Two different records can have one id, because one of them can be false. */
+export function parseDeletes(raw: unknown, family: string, from: DeviceKind): WireDelete[] {
+	list(deleteRecord, SYNC_LIMITS.deletes[from])(raw);
 	const records = raw as WireDelete[];
-	noDoubles(records.map((record) => record.id));
+	if (records.reduce((sum, record) => sum + record.messageIds.length, 0) > SYNC_LIMITS.deleteIds[from]) refuse("too-many");
+	noDoubles(records.map(deleteKey));
 	if (records.some((record) => record.family !== family)) refuse("id");
 	return copyJson(records);
 }
@@ -171,8 +186,10 @@ export function parseFamily(raw: unknown, family: string, from: DeviceKind): Wir
 	if (!isObject(raw)) refuse("shape");
 	const versions = own(raw, "versions");
 	if (!Array.isArray(versions)) refuse("shape");
-	if (versions.length > SYNC_LIMITS.versions) refuse("too-many");
-	return { versions: versions.map((version) => parseVersion(version, from)), deletes: parseDeletes(own(raw, "deletes"), family) };
+	if (versions.length > SYNC_LIMITS.versions[from]) refuse("too-many");
+	const deletes = parseDeletes(own(raw, "deletes"), family, from);
+	if (versions.length + deletes.length === 0) refuse("shape");
+	return { versions: versions.map((version) => parseVersion(version, from)), deletes };
 }
 
 // ─── The graph ───────────────────────────────────────────────────────────────
@@ -192,7 +209,7 @@ const LINES: Record<LineKind | "notes", Check> = {
 	coverage: fields({ chatId: messageId, fp: idForm(isImageId), tokens: number, foldedAt: timeText }),
 	checkpoints: fields({ chatId: messageId, foldedAt: timeText }),
 	notes: (value) => {
-		fields({ id: idForm(isNoteId), filePath: title, importedAt: timeText })(value);
+		fields({ id: idForm(isNoteId), filePath: shortText(SYNC_LIMITS.fileNameChars), importedAt: timeText })(value);
 		if (/[\\/]/.test((value as WireNote).filePath)) refuse("shape");
 	},
 };
@@ -216,7 +233,7 @@ export function parseGraph(raw: unknown, from: DeviceKind): { graph: WireGraph; 
 				LINES[kind](line);
 				return true;
 			} catch {
-				skipped.push({ hash: lineHash(kind, isObject(line) ? line : { line }) });
+				skipped.push({ kind, hash: lineHash(kind, isObject(line) ? line : { line }), reason: "shape" });
 				return false;
 			}
 		}) as T[];
@@ -227,16 +244,42 @@ export function parseGraph(raw: unknown, from: DeviceKind): { graph: WireGraph; 
 	return { graph, skipped };
 }
 
+const REASONS: Record<SkipReason, true> = { waiting: true, removed: true, renamed: true, shape: true, circle: true, evidence: true, future: true };
+const needOf = byField(
+	"kind",
+	new Map<unknown, Check>([
+		["family", fields({ kind: text, id: messageId })],
+		["note", fields({ kind: text, id: idForm(isNoteId) })],
+		["idea", fields({ kind: text, id: idForm(isIdeaId) })],
+		["message", fields({ kind: text, family: messageId, id: messageId })],
+		["fingerprint", fields({ kind: text, family: messageId, id: idForm(isImageId) })],
+	]),
+	"shape",
+);
+const skippedLine = fields({ kind: oneOf(...LINE_KINDS, "notes"), hash: idForm(isImageId), reason: oneOf(...Object.keys(REASONS)), "needs?": list(needOf) });
+
+/** The skipped lines in the answer of the computer. */
+export function parseSkipped(raw: unknown): SkippedLine[] {
+	checkJson(raw);
+	list(skippedLine, SYNC_LIMITS.graphLines)(raw);
+	return copyJson(raw as SkippedLine[]);
+}
+
 // ─── The folders ─────────────────────────────────────────────────────────────
 
 const folderName: Check = (value) => {
-	title(value);
+	text(value);
 	if ((value as string).trim() === "") refuse("shape");
 };
 const folderState = fields({ name: folderName, parentId: folderId, deleted: flag });
 const placement = fields({ folderId, "name?": folderName });
+const withShortName = <T extends { name?: string }>(check: Check) => (raw: unknown): T => {
+	check(raw);
+	const value = raw as T;
+	return value.name === undefined ? value : { ...value, name: cutName(value.name) };
+};
 
-export function parseOrganization(raw: unknown): SyncOrganization {
+export function parseOrganization(raw: unknown, from: DeviceKind): SyncOrganization {
 	if (!isObject(raw)) refuse("shape");
 	checkJson(raw);
 	const items = (field: string, max: number, form: (id: unknown) => boolean): Json[] => {
@@ -247,12 +290,11 @@ export function parseOrganization(raw: unknown): SyncOrganization {
 		return all as Json[];
 	};
 	return {
-		// Deleted folders stay in the list, so it can be longer than the limit for folders.
-		folders: items("folders", 2 * SYNC_LIMITS.folders, isFolderId).map((item): SyncFolder => ({
+		folders: items("folders", SYNC_LIMITS.folders[from], isFolderId).map((item): SyncFolder => ({
 			id: item.id as string,
 			createdAt: checked<SourceFolder["createdAt"]>(timeText)(own(item, "createdAt")),
-			...numbered(item, checked<SyncFolder["value"]>(folderState)),
+			...numbered(item, withShortName<SyncFolder["value"]>(folderState)),
 		})),
-		placements: items("placements", SYNC_LIMITS.graphLines, isNoteId).map((item): SyncPlacement => ({ id: item.id as string, ...numbered(item, checked<SyncPlacement["value"]>(placement)) })),
+		placements: items("placements", SYNC_LIMITS.places[from], isNoteId).map((item): SyncPlacement => ({ id: item.id as string, ...numbered(item, withShortName<SyncPlacement["value"]>(placement)) })),
 	};
 }

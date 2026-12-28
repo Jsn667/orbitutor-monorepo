@@ -108,7 +108,7 @@ export const SEQUENCES: Record<string, (faults: Faults) => string | null> = {
 		w.sync();
 		w.falsify(w.c);
 		w.add(w.c, "x");
-		const record = { id: "false", family: "L", messageIds: ["s", "a"], mode: "delete-nodes" as const, cancelled: false, held: true };
+		const record = { id: "false", family: "L", messageIds: ["s", "a"], mode: "delete-nodes" as const, cancelled: false, heldIds: [] };
 		w.c.lessons.set("L", { ...w.family(w.c), deletes: [record] });
 		w.sync();
 		return expect(w.has(w.p, "a"), "a message is lost");
@@ -125,17 +125,15 @@ export const SEQUENCES: Record<string, (faults: Faults) => string | null> = {
 	},
 	"a device changes a known delete record": (faults) => {
 		const w = new Small(faults);
-		w.make(w.c, "s");
+		w.make(w.c, "s", "a");
 		w.sync();
-		w.remove(w.p);
-		w.add(w.c, "b");
+		w.remove(w.c);
 		w.sync();
+		// The false record has the id of the true one. Both stay, so the true one still works.
 		const family = w.family(w.p);
-		w.p.lessons.set("L", { ...family, deletes: family.deletes.map((r) => ({ ...r, messageIds: ["s", "b"] })) });
-		w.add(w.p, "c");
-		w.p.lessons.set("L", { ...w.family(w.p), versions: w.live(w.p).map((v) => ({ ...v, messages: v.messages.filter((m) => m.id !== "b") })) });
+		w.p.lessons.set("L", { ...family, deletes: family.deletes.map((r) => ({ ...r, messageIds: ["z"] })) });
 		w.sync();
-		return expect(w.live(w.c).some((v) => v.messages.some((m) => m.id === "b")), "a lesson is in the Trash with no delete");
+		return expect(w.live(w.c).length === 0 && w.trash(w.c).length === 1, "a deleted lesson comes back");
 	},
 	"the learner does not open the app for a long time": (faults) => {
 		const w = new Small(faults);
