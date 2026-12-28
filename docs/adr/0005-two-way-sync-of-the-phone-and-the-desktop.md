@@ -575,11 +575,11 @@ Acceptance:
 
 Decisions of S2 (2026-12-28):
 
-1. **The family file** has one JSON value on each line. The first line is the head: the delete records, a short list of the Trash and the days. Each other line is one large part. The start of the app reads only the heads. Thus a Trash of 200 MB does not stop the start. A lesson that was never deleted and never synced has no such file.
-2. **A write of more than one file** first puts the new versions in the family file (`pending`). A write of only one lesson file does not, because its rename is complete or did not occur. Each read before the repair already sees the new state. The desktop does the repair at the start, before a lesson opens (`startTrash` in `apps/desktop/instrumentation.ts`).
+1. **The family file** has one JSON value on each line. The first line is the head: the delete records and a short list of the Trash. Each other line is one large part. The start of the app reads only the heads. Thus a Trash of 200 MB does not stop the start. A lesson that was never deleted and never synced has no such file.
+2. **A write of more than one file** first puts the new versions in the family file (`pending`). A write of only one lesson file does not, because its rename is complete or did not occur. Each read before the repair already sees the new state. The desktop does the repair at the start, before a lesson opens (`startTrash` in `apps/desktop/instrumentation.ts`), and then each hour for the families with no running work. The names in `sync/families` are on the disk before a lesson file changes or goes away. The names in `chats` are on the disk before the last write of the family file.
 3. **The number and the mark of a lesson** are in the field `sync` of its file. An older app keeps this field but does not update it. Thus the number counts only while its name is the title. The mark counts only while the lesson has the same number of messages and the same last one. A name with no number has the number 0.
 4. **The folders** have their numbers in the field `sync` of `source-organization.json`. The store compares this field with the visible part, so a change by an older app gets a new number. When the learner moves a lesson, its version becomes a version of the learner (`moveVersion`).
-5. **The first sync** changes `graph/format.json` to version 2. From then on, each graph line has its hash, and a merge erases no redundant argument. The web database keeps version 1. While a deleted lesson hides ideas, a merge also erases no argument, because "Restore" can need it.
+5. **The first sync** changes `graph/format.json` to version 2. From then on, each graph line has its hash, and a merge erases no redundant argument. The web database keeps version 1. From the first delete of a lesson with its ideas, a merge also erases no argument, because "Restore" can need it. This stays so after the Trash is empty, because the delete record still hides ideas. The cost is some redundant arguments in the files.
 6. **The view of the graph** (`shownGraphStore`) is for each reader: the screens, the teacher tools, the auditor, practice, plugins and the phone. The code that writes the files uses all lines. The view stays in memory until a file changes. It also removes the ids of the devices.
 7. **The jobs** of a version in the Trash wait with the id `trash_<hash>`. They come back with "Restore". The settings and the unknown fields of a lesson stay with their version.
 8. **Erase after the Trash:** the head keeps the message ids of the erased versions (`erasing`) until the graph files are written. A stop continues at the next start, or on the next day of use.
@@ -590,12 +590,21 @@ Decisions of S2 (2026-12-28):
 13. A note has no saved hash. The notes are few, and their hash is fast to calculate.
 14. The probe handoff has the family id, also in a copy.
 15. A half-made practice session (its first write failed) is deleted at once and does not go to the Trash.
+16. **A saved version is found by its messages** (`trashKey`), and never by a calculated record id. The record ids depend on the sequence of the versions, and a write can give a file to another version. After an error, the server remembers which version the learner selected. Thus a retry never deletes another one.
+17. **An error after the lesson files is no error for the learner.** The lesson is in the Trash. The folders, the jobs and the last write of the family file come later, with the repair.
+18. **Another program at the same time.** The store compares the stamp of each file directly before it replaces or removes the file. On a difference it reads again, at most 3 times, and then it gives the error "busy". A very small time between the check and the change stays, because the file system has no lock for all programs.
+19. **A lesson that the rules cannot read** (a message with no id, two messages with one id, a list with a wrong form) never syncs. The learner can still delete it. Its record goes to the Trash as it is, and "Restore" brings it back unchanged. A damaged list of the folders also does not stop a delete. Then the store does not write to the list, and a restored lesson has no folder.
+20. **The days of the Trash** are one number in `sync/days.json`, which grows by 1 on each day of use. Each entry in the Trash has the number at which it ends (`until`). Thus a day writes one small file, also with a large Trash. When this file is missing or damaged, the app starts at the lowest possible number: a lesson can stay longer, and never shorter. A family file with the first form (`daysLeft`) keeps its days.
+21. **The limit after the merge.** The store measures the complete family after the merge, because a merge copies a side chat into each version with its message. Over the limit, no received version comes in, and the delete records do. `sync/received.json` counts the growth of the complete family, also of a lesson of the learner.
+22. **The other texts** go away with the last version that has their message. Thus no text of a lesson stays after its last version leaves the Trash.
+23. **Titles and step ids in a practice** cannot give instructions. Each title is in quotes on one line. Only the quote mark changes, so a formula stays as it is. A plain step id shows as it is, and a strange one of an old lesson shows as JSON text. The tools accept both forms.
+24. **The delete dialogs** use the capability `trash`. On the desktop they name the 30 days. The web app keeps its text, because its delete is final.
 
 **An older app on the same data folder** loses no lesson. It ignores the folder `sync/`: deleted lessons do not show, and it cannot restore them. Hidden ideas show again. Its delete is final. After the first sync it refuses the graph with a message ("The app is older than its data"), and it can fail to open a lesson, because the coverage is a part of the graph.
 
 **Not a part of S2:**
 
-- The Trash has no screen before S7. Until then, the learner cannot restore a lesson or empty the Trash, and the text of the delete dialog still says that the delete is permanent.
+- The Trash has no screen before S7. Until then, the learner cannot restore a lesson or empty the Trash. The delete dialogs of the desktop say this.
 - A plugin can save data with the id of a lesson in its own files. The app does not know these files. When the first version of a lesson is deleted, this data stays with the old id.
 
 **S3. Phone stores.** Files: `apps/mobile/src/store/` (schema version 2), `mirror.ts` and `apps/mobile/src/solo/local-fetch.ts` (show synced lessons). Version 2 adds the origin `synced`, delete records, the Trash, folders, the review ledger, change numbers and outbox entities.
@@ -617,7 +626,11 @@ Acceptance:
 - **Work and errors.** Check the bytes and the depth before `JSON.parse`. Run the parse and the merge where a time limit can stop them. Do not read all families for each request: keep the total of the records of unknown families. Catch each error for each family, not only `SyncRefusal`, and answer with a fixed code. One bad family does not stop the manifest.
 - **The device id** (`carrier`) comes only from the token, never from the body.
 - **Dead on arrival.** A full list of false delete records can delete a lesson that this device never had, with no notice. The answer names each received version that was deleted already, so that the phone can show the lesson. The lesson stays on its phone.
-- **New delete records.** Limit the number of new delete records from one device.
+- **New delete records.** Limit the number of new delete records and of unknown families from one device. Each view of the graph reads the heads of all families. Test `forgetDevice` and the first read of the graph with 10,000 unknown families.
+- **Limits before the write.** Check the limits for one day and in total before `receiveFamily`. When the write of `received.json` fails, the data is saved but not counted.
+- **The cost of a small request.** A family with 80 versions of 2,000 messages takes about 1 second, also for an empty request. Put the read, the merge and the write where a time limit can stop them. Limit such requests for each family.
+- **Saved files.** Never use `recordsOf` to find a saved version. Use the file and its messages (`versionNameOf`).
+- **Names in a normal lesson.** `newGraphContextMessage` puts names and statements into the prompt with no quotes. After S4 a phone can write these names. Quote them as in `newPracticeContextMessage`.
 - **Free place for the learner.** Refuse the growth of a lesson by another device above about 14 MB. Then the learner can still add messages below the limit of 17 MB. A version of the learner has no such limit.
 - **Pictures.** Calculate the SHA-256 of each picture and read its real type, also for `imageSnapshots`.
 - A finished job that did not deliver its result yet makes the lesson `busy`. Without this rule, a false `steer_<jobId>` message can hide the real result (`steerDelivered`).
@@ -662,7 +675,7 @@ Acceptance:
 - S6 can end before S5, so S7 tests the permission, the limits and a removed phone through the real gateway. The owner approves a mockup before the build.
 
 **S8. Practice, folders and delete on the phone alone.** Files: `apps/mobile/src/solo/` (also `lesson-turns.ts`), the delete and folder screens.
-Acceptance: a solo lesson writes `completed` and `review` events. The due list works without a computer. A lesson delete has the two modes of the desktop, writes a delete record with the message ids and uses the Trash. Opening a lesson with an unanswered message writes nothing. New messages have `madeOn: "phone"`. A test reads the real request body to each provider, on both apps, and finds no `madeOn`.
+Acceptance: a solo lesson writes `completed` and `review` events. The due list works without a computer. A lesson delete has the two modes of the desktop, writes a delete record with the message ids and uses the Trash. Opening a lesson with an unanswered message writes nothing. A move of a lesson to a folder goes through `moveVersion`, and a test shows that the lesson has no `carrier` after it. New messages have `madeOn: "phone"`. A test reads the real request body to each provider, on both apps, and finds no `madeOn`.
 
 **S9. Proof and release gate.** Files: tests and documents only.
 Acceptance: all data-loss tests of `apps/mobile/docs/PRD.md` on a real iPhone and a **copy** of a data folder, never the owner's real one. Both owner cases (phone first, computer first). A restored desktop backup and a restored iPhone backup. The export of all lessons works. Then the owner can permit the release of the phone alone.
