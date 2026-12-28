@@ -9,11 +9,12 @@ import { compactAnswerForModel, type QuestionAnswerData } from "@orbitutor/core/
 import { nativeAnswerContent, newThinkingMessage, toLlmMessages, type LhMessage } from "@orbitutor/core/native-messages";
 import { sideConversationEntries } from "@orbitutor/core/side-chat";
 import { SYNC_LIMITS } from "@orbitutor/core/sync/limits";
+import { mergeFamily, newFamily } from "@orbitutor/core/sync/lesson";
 import { parseDeletes, parseFamily, parseGraph, parseOrganization, parseSkipped, parseVersion } from "@orbitutor/core/sync/parse";
 import { planFrom } from "@orbitutor/core/sync/plan";
 import { teacherTexts } from "@orbitutor/core/sync/teacher-text";
 import { SyncRefusal, type RefusalCode } from "@orbitutor/core/sync/types";
-import { call, custom, iso, reply, result, sent, thread, user, version } from "./helpers/sync-records.ts";
+import { call, custom, iso, NOW, reply, result, sent, thread, user, version } from "./helpers/sync-records.ts";
 
 const L = "chat_mv27rrra_feff23b6";
 const NOTE = "src_000000000001";
@@ -129,13 +130,15 @@ describe("the folders and the places", () => {
 });
 
 describe("a family", () => {
-	it("a list of versions has a limit, and it is not empty", () => {
+	it("a list of versions has a limit, and it can be empty", () => {
 		const versions = (n: number) => ({ versions: list(n, () => version([user("m")])), deletes: [] });
 		for (const from of ["phone", "computer"] as const) {
 			refused("too-many", () => parseFamily(versions(SYNC_LIMITS.versions + 1), L, from));
 			assert.equal(parseFamily(versions(SYNC_LIMITS.versions), L, from).versions.length, SYNC_LIMITS.versions);
 		}
-		refused("shape", () => parseFamily(versions(0), L, "phone"));
+		assert.deepEqual(parseFamily(versions(0), L, "phone"), versions(0));
+		const mine = newFamily(L, [version([user("m")])]);
+		assert.deepEqual(mergeFamily(L, mine, parseFamily(versions(0), L, "phone"), { from: "phone", carrier: "p", now: NOW }, () => []).family, mine);
 	});
 });
 
