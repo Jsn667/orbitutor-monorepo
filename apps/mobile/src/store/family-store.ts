@@ -29,7 +29,7 @@ import { phoneClock, syncRules } from "./sync-rules";
 /** One family with its Trash. A larger one takes no new version from another device (ADR 0005, section 9). */
 export const FAMILY_BYTES = 200 * 1024 * 1024;
 
-/** `newer`: a newer version of the app wrote it. The sync changes only a family with the state `ok`. */
+/** `newer`: a newer version of the app wrote it. */
 export type FamilyRead =
 	{ state: "ok"; family: SyncFamily } | { state: "missing" | "unreadable" | "newer" };
 
@@ -269,14 +269,10 @@ export function createFamilyStore(deps: FamilyStoreDeps) {
 			for (const source of found) if (!moves.has(source.jobsId)) moves.set(source.jobsId, jobsId);
 			return found.find((source) => source.jobsId === jobsId) ?? found[0];
 		};
-		const imagesBefore = pictures.idsIn(
-			trashRows(next.id)
-				.map((row) => row.json)
-				.join("\n"),
-		);
-		const snapshotsBefore = before?.family.trash.flatMap(({ version }) =>
-			Object.keys(version.imageSnapshots ?? {}),
-		);
+		const picturesBefore = sources.flatMap(({ version }) => [
+			...Object.keys(version.imageSnapshots ?? {}),
+			...pictures.idsIn(JSON.stringify(version.messages)),
+		]);
 
 		const lessons = records.map(({ recordId, version }) => ({
 			recordId,
@@ -311,7 +307,7 @@ export function createFamilyStore(deps: FamilyStoreDeps) {
 		moveJobs(moves);
 		replaceRows("delete_records", next.id, next.deletes);
 		replaceRows("other_texts", next.id, next.otherTexts);
-		pictures.removeUnused([...imagesBefore, ...(snapshotsBefore ?? [])]);
+		pictures.removeUnused(picturesBefore);
 	}
 
 	/** For a change by the learner. It throws when the family cannot be read. */
@@ -488,7 +484,7 @@ export function createFamilyStore(deps: FamilyStoreDeps) {
 				seq: number;
 				json: string;
 			}>(
-				"SELECT family_id, seq, json FROM delete_records WHERE instr(json, ?) > 0",
+				"SELECT family_id, seq, json FROM delete_records WHERE json_valid(json) AND instr(json, ?) > 0",
 				JSON.stringify(carrier),
 			)) {
 				const record = JSON.parse(json) as DeleteRecord;

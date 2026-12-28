@@ -171,6 +171,9 @@ describe("graph sync", () => {
 		store.sync.graph.startTrashDays(trash.slice(0, 1).map((t) => t.id));
 		store.sync.passTrashDay("2026-11-23");
 		expect(store.sync.graph.trash().map((t) => t.daysLeft)).toEqual([29, null, null]);
+		// A second "OK" does not start the days again.
+		store.sync.graph.startTrashDays(trash.slice(0, 1).map((t) => t.id));
+		expect(store.sync.graph.trash()[0]!.daysLeft).toBe(29);
 
 		store.sync.graph.restore(trash.map((t) => t.id));
 		const isBack = () => {
@@ -340,11 +343,11 @@ describe("graph sync", () => {
 		await hashOldLines(
 			store.sync.graph,
 			8,
-			() => (clock += 5),
+			() => ++clock,
 			async () => void seen.push(missing()),
 		);
 		expect(seen.length).toBeGreaterThan(3);
-		expect(seen.slice(0, 3)).toEqual([131, 91, 51]);
+		expect(seen.slice(0, 3)).toEqual([131, 123, 115]);
 		expect(missing()).toBe(1); // the broken line
 		const { lines } = store.sync.graph.read();
 		const plain: GraphLines = JSON.parse(JSON.stringify(lines));
@@ -355,6 +358,13 @@ describe("graph sync", () => {
 			plain.nodes.map((line) => sync.toStoredLine("nodes", line).hash),
 		);
 	});
+});
+
+it("each part does at least one line, also when the read takes all of the time", () => {
+	store.graph.appendNode(idea(1));
+	let clock = 0;
+	store.sync.graph.hashSome(8, () => (clock += 100), { table: 0, row: 0 });
+	expect(store.db.first("SELECT hash FROM graph_nodes")).toEqual({ hash: expect.any(String) });
 });
 
 describe("the ledger, the folders and the last hashes", () => {

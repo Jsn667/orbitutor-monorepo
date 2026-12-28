@@ -129,7 +129,7 @@ describe("the change from version 1 to version 2", () => {
 	it("keeps version 1 when the app stops at any step, and the next start ends the change", () => {
 		// Each step of the change is one call of the driver. Stop at each one.
 		let steps = 0;
-		for (let stopAt = 1; ; stopAt++) {
+		for (let stopAt = 1; stopAt < 500; stopAt++) {
 			const db = openNodeDatabase(file);
 			steps = 0;
 			let dead = false;
@@ -180,7 +180,7 @@ describe("the change from version 1 to version 2", () => {
 		const db = openNodeDatabase(file);
 		const { page_count: pages } = db.first<{ page_count: number }>("PRAGMA page_count")!;
 		let refused = 0;
-		for (let more = 0; ; more++) {
+		for (let more = 0; more < 500; more++) {
 			db.exec(`PRAGMA max_page_count = ${pages + more}`);
 			try {
 				migrate(db);

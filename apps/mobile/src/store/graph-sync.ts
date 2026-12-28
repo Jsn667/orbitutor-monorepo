@@ -260,9 +260,9 @@ export function createGraphSync(db: SqlDatabase, rows: GraphRows, families: Fami
 				for (const { id } of back) db.run("DELETE FROM graph_trash WHERE seq = ?", id);
 			});
 		},
-		/** One day of use. A line before its notice loses no day. */
+		/** One day of use. A line before its notice has NULL, which loses no day. */
 		passDay(): void {
-			db.run("UPDATE graph_trash SET days_left = days_left - 1 WHERE days_left IS NOT NULL");
+			db.run("UPDATE graph_trash SET days_left = days_left - 1");
 			db.run("DELETE FROM graph_trash WHERE days_left <= 0");
 		},
 		emptyTrash: () => void db.run("DELETE FROM graph_trash"),
@@ -313,15 +313,19 @@ export function createGraphSync(db: SqlDatabase, rows: GraphRows, families: Fami
 			for (let at = after.table; at < TABLES.length; at++) {
 				const table = TABLES[at]!;
 				const kind = LINE_KINDS.find((one) => LEDGER_TABLES[one] === table) ?? "notes";
-				let row = at === after.table ? after.row : 0;
+				const start = at === after.table ? after.row : 0;
+				let row = start;
 				for (;;) {
 					const waiting = db.all<{ id: number; json: string }>(
 						`SELECT rowid AS id, json FROM ${table} WHERE hash IS NULL AND rowid > ? ORDER BY rowid LIMIT 20`,
 						row,
 					);
 					if (waiting.length === 0) break;
-					db.transaction(() => {
+					const isLate = db.transaction(() => {
 						for (const { id, json } of waiting) {
+							// After each line: a phone has no JIT, and one line can take some milliseconds.
+							// But each part does one line, so the calculation always ends.
+							if (row !== start && clock() >= end) return true;
 							row = Number(id);
 							let line: unknown;
 							try {
@@ -336,8 +340,9 @@ export function createGraphSync(db: SqlDatabase, rows: GraphRows, families: Fami
 								id,
 							);
 						}
+						return false;
 					});
-					if (clock() >= end) return { table: at, row };
+					if (isLate) return { table: at, row };
 				}
 			}
 			return null;
