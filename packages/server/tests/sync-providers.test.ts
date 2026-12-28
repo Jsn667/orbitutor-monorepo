@@ -103,9 +103,7 @@ describe("a received reply in a request", () => {
 				const saved = received(lesson(hostileReply(model, signature)));
 				const request = await requestOf(api, model, contextOf(saved.versions[0]!.messages));
 				const text = JSON.stringify(request);
-				// The gateway of pi gets the lesson as it is, and it removes the thinking of another model.
-				const thoughts = api === "pi-messages" ? [] : ["hidden thought"];
-				for (const bad of [HOSTILE, btoa(`${HOSTILE}..`), "[redacted]", '"id":"fc_2"', ...thoughts]) assert.equal(text.includes(bad), false, `${bad} ${signature} ${text}`);
+				for (const bad of [HOSTILE, btoa(`${HOSTILE}..`), "[redacted]", '"id":"fc_2"', "hidden thought"]) assert.equal(text.includes(bad), false, `${bad} ${signature} ${text}`);
 				const own = instructions(request);
 				assert.ok(own.length <= 1 && own.every((item) => JSON.stringify(item).includes("TEACHER PROMPT")), text);
 				for (const good of ["TEACHER PROMPT", "first question", "good answer", "notes.md", "file text", "next question"]) assert.equal(text.split(good).length, 2, `${good} ${text}`);
@@ -157,6 +155,12 @@ describe("signatures on the wire", () => {
 		assert.deepEqual(saved.messages.map((m) => m.received), [undefined, true, undefined, undefined]);
 		assert.equal(JSON.stringify(wireVersion(saved, "computer")).includes("received"), false);
 		assert.throws(() => received([{ ...reply("a"), received: true } as LhMessage]), { code: "field" });
+	});
+	it("the lesson keeps the thinking, and a request to a provider does not have it", () => {
+		const saved = received([user("u"), reply("a", [{ type: "thinking", thinking: "only this" }]), user("v")]).versions[0]!.messages;
+		assert.equal(JSON.stringify(saved).includes("only this"), true);
+		assert.equal(JSON.stringify(toLlmMessages(saved)).includes("only this"), false);
+		assert.equal(JSON.stringify(toLlmMessages([user("u"), reply("a", [{ type: "thinking", thinking: "only this" }])])).includes("only this"), true);
 	});
 	it("a reply that this device marks keeps its model in the lesson", () => assert.equal((received(messages).versions[0]!.messages[1] as { model: string }).model, model.id));
 });
