@@ -152,7 +152,10 @@ export function cleanOldRows(db: SqlDatabase): void {
  * Writes the file again one time, because a changed text can stay on an old
  * page. The lessons are safe without this step, so a failure does not stop the
  * store. The count is for a phone that stops the app during the step: after
- * three tries, the lessons open without it.
+ * three tries, the app does not try again. The old pages then stay until SQLite
+ * uses them for new data.
+ *
+ * It stops the app for some seconds with a large store. Call it after the first screen.
  */
 export function eraseOldPages(db: SqlDatabase): void {
 	const row = db.first<{ value: string }>("SELECT value FROM meta WHERE key = 'old_pages_tries'");
@@ -168,8 +171,11 @@ export function eraseOldPages(db: SqlDatabase): void {
 	try {
 		// The app builds SQLite with its temporary files in memory. A large store needs a file.
 		db.exec("PRAGMA temp_store = FILE");
-		db.exec("VACUUM");
-		db.exec("PRAGMA temp_store = DEFAULT");
+		try {
+			db.exec("VACUUM");
+		} finally {
+			db.exec("PRAGMA temp_store = DEFAULT");
+		}
 		db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
 		db.run("DELETE FROM meta WHERE key = 'old_pages_tries'");
 	} catch (error) {

@@ -19,9 +19,11 @@ import { createOrganizationStore } from "./organization-store";
 import { createOutbox, NO_OUTBOX, type Outbox } from "./outbox";
 import { createPictures } from "./pictures";
 import { createPracticeStore } from "./practice-store";
-import { migrate } from "./schema";
+import { migrate, SCHEMA_VERSION } from "./schema";
+import { eraseOldPages } from "./schema-v2";
 import { createSettingsStore } from "./settings-store";
 import type { SqlDatabase } from "./sql";
+import { removeCopy, type StoreFiles } from "./store-copy";
 import { createSyncStore, type SyncStore } from "./sync-store";
 
 export interface LocalStore {
@@ -35,11 +37,15 @@ export interface LocalStore {
 	sync: SyncStore;
 	/** The graph store again, but its writes add no outbox rows (the golden import). */
 	imports: { graph: GraphStore };
+	/** The slow work after a change of the schema. Call it one time, after the first screen. */
+	tidy(): void;
 }
 
 export interface LocalStoreDeps {
 	db: SqlDatabase;
 	files: ImageFiles;
+	/** The file of the store. Without it, there is no copy before a change of the schema. */
+	storeFiles?: StoreFiles;
 	now?: () => string;
 	randomHex?: () => string;
 	/** Only a test gives another limit. */
@@ -48,10 +54,10 @@ export interface LocalStoreDeps {
 
 /** Migrates the database, then makes the stores. Throws when the migration fails. */
 export function createLocalStore(deps: LocalStoreDeps): LocalStore {
-	const { db, files } = deps;
+	const { db, files, storeFiles } = deps;
 	const now = deps.now ?? (() => new Date().toISOString());
 	const randomHex = deps.randomHex ?? defaultRandomHex;
-	migrate(db);
+	const versionBefore = migrate(db, storeFiles);
 	const outbox = createOutbox(db, now);
 	const pictures = createPictures(db, files);
 	const rows = createChatRows(db, files, pictures);
@@ -81,8 +87,17 @@ export function createLocalStore(deps: LocalStoreDeps): LocalStore {
 		imports: {
 			graph: createGraphStore(db, graphRows, NO_OUTBOX),
 		},
+		tidy() {
+			// This start opened the new version with no change, so nobody needs the copy.
+			// First the copy: then the file has space for its new pages.
+			if (storeFiles && versionBefore === SCHEMA_VERSION) removeCopy(storeFiles);
+			eraseOldPages(db);
+		},
 	};
 }
+
+/** The first screen draws and shows its lessons before the slow work. */
+const TIDY_AFTER_MS = 2000;
 
 export const PHONE_DATABASE = "local-store.db";
 
@@ -97,15 +112,26 @@ export function openPhoneStore(log: (reason: unknown) => void): LocalStore | nul
 	try {
 		// eslint-disable-next-line @typescript-eslint/no-require-imports
 		const { openPhoneDatabase } = require("./expo-sql") as typeof import("./expo-sql");
-		const { phoneImageFiles } =
+		const { phoneImageFiles, phoneStoreFiles } =
 			// eslint-disable-next-line @typescript-eslint/no-require-imports
 			require("./phone-image-files") as typeof import("./phone-image-files");
 		// A failed migration runs again at the next call, with the same connection.
 		phoneDatabase ??= openPhoneDatabase(PHONE_DATABASE);
-		phoneStore ??= createLocalStore({
-			db: phoneDatabase,
-			files: phoneImageFiles(),
-		});
+		if (!phoneStore) {
+			phoneStore = createLocalStore({
+				db: phoneDatabase,
+				files: phoneImageFiles(),
+				storeFiles: phoneStoreFiles(PHONE_DATABASE),
+			});
+			const { tidy } = phoneStore;
+			setTimeout(() => {
+				try {
+					tidy();
+				} catch (error) {
+					log(error); // the lessons work without it, and the next start does it again
+				}
+			}, TIDY_AFTER_MS);
+		}
 		return phoneStore;
 	} catch (error) {
 		log(error);

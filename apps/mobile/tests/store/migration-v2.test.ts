@@ -8,7 +8,8 @@ import os from "node:os";
 import path from "node:path";
 
 import { migrate, SCHEMA_VERSION } from "@/store/schema";
-import { VERSION_2 } from "@/store/schema-v2";
+import { eraseOldPages, VERSION_2 } from "@/store/schema-v2";
+import { COPY, PART, saveCopy, type StoreFiles } from "@/store/store-copy";
 import { isDiskFull, withTransactions, type SqlDatabase } from "@/store/sql";
 
 import { makeTestStore } from "../helpers/local-store";
@@ -117,6 +118,11 @@ describe("the change from version 1 to version 2", () => {
 	it("leaves no words of a provider in the files, also not on an old page", () => {
 		expect(fs.readFileSync(file).includes(RAW)).toBe(true);
 		const store = makeTestStore(file);
+		// The first screen does not wait for the new file.
+		expect(store.db.first("SELECT value FROM meta WHERE key = 'old_pages_tries'")).toEqual({
+			value: "3",
+		});
+		store.tidy();
 		for (const name of fs.readdirSync(dir))
 			expect(fs.readFileSync(path.join(dir, name)).includes(RAW)).toBe(false);
 		expect(store.chats.getChat(V1_LESSON)!.messages[3]).toMatchObject({
@@ -152,7 +158,6 @@ describe("the change from version 1 to version 2", () => {
 			} catch {
 				/* checked below */
 			}
-			// `eraseOldPages` catches its errors, so a stop there gives a store with version 2.
 			const isDone = db.first<{ user_version: number }>("PRAGMA user_version")!.user_version === 2;
 			db.close();
 			if (stopped) expectVersion1();
@@ -161,6 +166,36 @@ describe("the change from version 1 to version 2", () => {
 		}
 		expect(steps).toBeGreaterThan(20);
 		expectVersion2().close();
+	});
+
+	it("a stop in the new write of the file loses nothing", () => {
+		const whole = expectVersion2();
+		const rows = oldRows(whole.db, columns);
+		whole.close();
+		for (let stopAt = 1; stopAt <= 7; stopAt++) {
+			const db = openNodeDatabase(file);
+			let steps = 0;
+			const step = <T>(work: () => T): T => {
+				if (++steps >= stopAt) throw new Error("the app stopped");
+				return work();
+			};
+			try {
+				eraseOldPages(
+					withTransactions({
+						exec: (source) => step(() => db.exec(source)),
+						run: (source, params) => step(() => db.run(source, ...params)),
+						all: (source, params) => step(() => db.all(source, ...params)),
+					}),
+				);
+			} catch {
+				/* the first read of the count */
+			}
+			db.exec("UPDATE meta SET value = '3' WHERE key = 'old_pages_tries'");
+			db.close();
+			const store = expectVersion2();
+			expect({ ...oldRows(store.db, columns), meta: [] }).toEqual({ ...rows, meta: [] });
+			store.close();
+		}
 	});
 
 	it("keeps version 1 when one statement of the new schema fails", () => {
@@ -200,16 +235,18 @@ describe("the change from version 1 to version 2", () => {
 	it("opens the lessons when the file cannot be written again, and tries at the next start", () => {
 		const open = (message: string) => {
 			const db = openNodeDatabase(file);
-			migrate(
-				withTransactions({
-					exec(source) {
-						if (source === "VACUUM") throw new Error(message);
-						db.exec(source);
-					},
-					run: (source, params) => db.run(source, ...params),
-					all: (source, params) => db.all(source, ...params),
-				}),
-			);
+			const sql = withTransactions({
+				exec(source) {
+					if (source === "VACUUM") throw new Error(message);
+					db.exec(source);
+				},
+				run: (source, params) => db.run(source, ...params),
+				all: (source, params) => db.all(source, ...params),
+			});
+			migrate(sql);
+			eraseOldPages(sql);
+			// The other work of the store keeps its temporary data in memory, also after a failure.
+			expect(db.first("PRAGMA temp_store")).toEqual({ temp_store: 0 });
 			const tries = db.first<{ value: string }>(
 				"SELECT value FROM meta WHERE key = 'old_pages_tries'",
 			)!.value;
@@ -219,6 +256,125 @@ describe("the change from version 1 to version 2", () => {
 		// A full disk is no try. Each other failure is one, and the third is the last.
 		expect(open("database or disk is full")).toBe("3");
 		expect(["a", "b", "c", "d"].map(open)).toEqual(["2", "1", "0", "0"]);
+	});
+
+	describe("the copy from before the change", () => {
+		/** The files as the phone has them, with a stop or a full disk at one step. */
+		const storeFiles = (fault: Partial<StoreFiles> = {}): StoreFiles => ({
+			copyStore: (end) => fs.copyFileSync(file, file + end),
+			rename: (end, next) => fs.renameSync(file + end, file + next),
+			remove: (end) => fs.rmSync(file + end, { force: true }),
+			...fault,
+		});
+		const names = () =>
+			fs
+				.readdirSync(dir)
+				.filter((name) => !/-(wal|shm)$/.test(name))
+				.sort();
+		const stop = () => {
+			throw new Error("the app stopped");
+		};
+		beforeEach(() => jest.spyOn(console, "log").mockImplementation(() => {}));
+		afterEach(() => jest.restoreAllMocks());
+
+		it("has all rows of version 1, also the ones that were only in the WAL file", () => {
+			const other = openNodeDatabase(file);
+			other.exec("PRAGMA journal_mode = WAL");
+			other.run("INSERT INTO settings (key, json) VALUES ('late', '1')");
+			before = oldRows(other, columns);
+			// The app stopped, so the last write is not in the store file yet.
+			for (const end of ["", "-wal"]) fs.copyFileSync(file + end, `${file}.kept${end}`);
+			other.close();
+			for (const end of ["", "-wal"]) fs.renameSync(`${file}.kept${end}`, file + end);
+			const store = makeTestStore(file, { storeFiles: storeFiles() });
+			expect(names()).toEqual(["store.db", `store.db${COPY}`]);
+			store.close();
+			fs.rmSync(file);
+			fs.renameSync(file + COPY, file);
+			expectVersion1();
+			// The same way back that a person uses: this app opens the copy and changes it again.
+			expectVersion2().close();
+		});
+
+		it("stays for the start with the change, and goes away at the next good start", () => {
+			const first = makeTestStore(file, { storeFiles: storeFiles() });
+			first.tidy();
+			expect(names()).toEqual(["store.db", `store.db${COPY}`]);
+			first.close();
+			const second = makeTestStore(file, { storeFiles: storeFiles() });
+			expect(names()).toEqual(["store.db", `store.db${COPY}`]);
+			second.tidy();
+			expect(names()).toEqual(["store.db"]);
+			second.close();
+		});
+
+		it("a stop during the copy leaves no false copy, and the next start makes a new one", () => {
+			fs.writeFileSync(file + PART, "half of a store");
+			const stopped = openNodeDatabase(file);
+			const files = storeFiles({
+				copyStore(end) {
+					fs.writeFileSync(file + end, "half");
+					stop();
+				},
+				// A dead app removes nothing.
+				remove: () => {},
+			});
+			saveCopy(stopped, files);
+			stopped.close();
+			expect(names()).toEqual(["store.db", `store.db${PART}`]);
+			expectVersion1();
+			const store = makeTestStore(file, { storeFiles: storeFiles() });
+			expect(names()).toEqual(["store.db", `store.db${COPY}`]);
+			expect(
+				fs
+					.readFileSync(file + COPY)
+					.subarray(0, 15)
+					.toString(),
+			).toBe("SQLite format 3");
+			store.close();
+		});
+
+		it("with no space for the copy, the store opens in version 2 with no copy", () => {
+			const full = storeFiles({
+				copyStore(end) {
+					fs.writeFileSync(file + end, "half");
+					throw new Error("There is not enough space on the disk.");
+				},
+			});
+			makeTestStore(file, { storeFiles: full }).close();
+			expect(names()).toEqual(["store.db"]);
+			expectVersion2().close();
+		});
+
+		it.each(["copyStore", "rename", "remove"] as const)(
+			"an error in %s stops no start and no change",
+			(name) => {
+				for (let start = 0; start < 2; start++) {
+					const store = makeTestStore(file, { storeFiles: storeFiles({ [name]: stop }) });
+					store.tidy();
+					store.close();
+				}
+				expectVersion2().close();
+			},
+		);
+
+		it("a failed change keeps version 1, and the next start makes the copy again", () => {
+			const db = openNodeDatabase(file);
+			db.exec("CREATE TABLE settled_hashes (x)");
+			expect(() => migrate(db, storeFiles())).toThrow("already exists");
+			db.exec("DROP TABLE settled_hashes");
+			db.close();
+			expect(names()).toContain(`store.db${COPY}`);
+			expectVersion1();
+			makeTestStore(file, { storeFiles: storeFiles() }).close();
+			expect(names()).toEqual(["store.db", `store.db${COPY}`]);
+		});
+
+		it("a new phone makes no copy", () => {
+			fs.rmSync(file);
+			makeTestStore(file, { storeFiles: storeFiles() }).close();
+			expect(names()).toEqual(["store.db"]);
+		});
 	});
 
 	it("a second open changes nothing", () => {

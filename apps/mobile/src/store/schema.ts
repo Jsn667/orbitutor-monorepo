@@ -4,8 +4,9 @@
  * version up, in one transaction. Never change an entry that shipped; add a
  * new one.
  */
-import { VERSION_2, cleanOldRows, eraseOldPages } from "./schema-v2";
+import { VERSION_2, cleanOldRows } from "./schema-v2";
 import type { SqlDatabase } from "./sql";
+import { saveCopy, type StoreFiles } from "./store-copy";
 
 interface Migration {
 	sql: string;
@@ -111,7 +112,11 @@ export class NewerSchemaError extends Error {
 	}
 }
 
-export function migrate(db: SqlDatabase): void {
+/**
+ * Moves the database to the newest version. It gives the version from before.
+ * `files` makes a copy of a store that has data before the first change.
+ */
+export function migrate(db: SqlDatabase, files?: StoreFiles): number {
 	db.exec("PRAGMA journal_mode = WAL");
 	// A deleted text leaves the file, and not only the table.
 	db.exec("PRAGMA secure_delete = ON");
@@ -119,6 +124,7 @@ export function migrate(db: SqlDatabase): void {
 	const row = db.first<{ user_version: number }>("PRAGMA user_version");
 	const current = Number(row?.user_version ?? 0);
 	if (current > SCHEMA_VERSION) throw new NewerSchemaError(current);
+	if (files && current > 0 && current < SCHEMA_VERSION) saveCopy(db, files);
 	for (let version = current; version < SCHEMA_VERSION; version++) {
 		db.transaction(() => {
 			const { sql, rows } = MIGRATIONS[version]!;
@@ -127,5 +133,5 @@ export function migrate(db: SqlDatabase): void {
 			db.exec(`PRAGMA user_version = ${version + 1}`);
 		});
 	}
-	eraseOldPages(db);
+	return current;
 }
