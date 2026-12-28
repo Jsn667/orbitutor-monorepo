@@ -114,6 +114,9 @@ declare module "lh-solo-engine" {
 		price: () => null,
 	): GraphCostSummary;
 
+	/** The rules of the two-way sync (ADR 0005). */
+	export const sync: typeof import("@orbitutor/core/sync/index");
+
 	// Long lessons
 	export interface CompactionDeps {
 		chatStore: ChatStore;

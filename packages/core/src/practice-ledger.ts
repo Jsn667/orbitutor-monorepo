@@ -19,8 +19,16 @@ export const FIRST_PRACTICE_DAYS = 1;
 /** The grade of one practice session for one step (PLAN.md 4.4). */
 export type PracticeGrade = "again" | "hard" | "good";
 
+/** Where a line came from in a sync (ADR 0005, section 6). A line of this device has no mark. */
+export interface LineOrigin {
+	/** The device that sent the lesson or the session of the line. */
+	device?: string;
+	/** Only on a phone: the computer that sent the line. */
+	carrier?: string;
+}
+
 /** The lesson moved past the step. */
-export interface CompletedEvent {
+export interface CompletedEvent extends LineOrigin {
 	type: "completed";
 	lessonChatId: string;
 	stepId: string;
@@ -29,7 +37,7 @@ export interface CompletedEvent {
 }
 
 /** One practice session's result for the step (the lowest grade in it). */
-export interface ReviewEvent {
+export interface ReviewEvent extends LineOrigin {
 	type: "review";
 	lessonChatId: string;
 	stepId: string;
@@ -81,12 +89,13 @@ export function parsePracticeEvent(value: unknown): PracticeEvent | null {
 	const at = value.at;
 	if (value.type === "backfill") return value.version === 1 ? { type: "backfill", version: 1, at } : null;
 	if (!isId(value.lessonChatId) || !isId(value.stepId)) return null;
-	const { lessonChatId, stepId } = value;
-	if (value.type === "completed") return { type: "completed", lessonChatId, stepId, at };
+	const { lessonChatId, stepId, device, carrier } = value;
+	const origin: LineOrigin = { ...(isId(device) ? { device } : {}), ...(isId(carrier) ? { carrier } : {}) };
+	if (value.type === "completed") return { type: "completed", lessonChatId, stepId, at, ...origin };
 	if (value.type !== "review" || !isId(value.practiceChatId)) return null;
 	const grade = value.grade;
 	if (grade !== "again" && grade !== "hard" && grade !== "good") return null;
-	return { type: "review", lessonChatId, stepId, practiceChatId: value.practiceChatId, grade, at };
+	return { type: "review", lessonChatId, stepId, practiceChatId: value.practiceChatId, grade, at, ...origin };
 }
 
 /** One ledger line (no line end). */

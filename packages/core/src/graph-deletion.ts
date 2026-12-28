@@ -58,6 +58,7 @@ import type {
 	CoverageEntry,
 	GraphChain,
 	GraphNode,
+	ProvenancePoint,
 	SessionCheckpoint,
 } from "./contracts.ts";
 import type { GraphStore } from "./ports.ts";
@@ -94,6 +95,94 @@ const EMPTY_STATS: ChatDeletionStats = {
  */
 export function deleteChatTraces(graphStore: GraphStore, chatId: string, mode: ChatDeleteMode): ChatDeletionStats {
 	return deleteSourcesTraces(graphStore, new Set([chatId]), mode);
+}
+
+/** What remains of the graph lines without some evidence. */
+export interface RemainingLines<N extends GraphNode = GraphNode, C extends GraphChain = GraphChain> {
+	nodes: N[];
+	chains: C[];
+	/** The ideas that lost all their evidence. */
+	deadNodes: Set<string>;
+}
+
+/**
+ * The rules of `delete-nodes`, as a pure function: the lines without the
+ * provenance points that `isDead` selects. A delete writes the result. The sync
+ * uses it only as a view (ADR 0005, section 4).
+ */
+export function withoutEvidence<N extends GraphNode, C extends GraphChain>(
+	nodeLines: readonly N[],
+	chainLines: readonly C[],
+	isDead: (point: ProvenancePoint) => boolean,
+): RemainingLines<N, C> {
+	// 1. Survival: a node lives iff a reference from ANY surviving source
+	//    remains — another chat/src's provenance point on any of its lines.
+	//    (Chain members are deliberately NOT survival references: a
+	//    chain's asserting session always left provenance on its endpoints,
+	//    so endpoint-only liveness cannot occur in a consistent ledger —
+	//    and counting it would keep nodes alive whose lines we would then
+	//    drop, dangling the chain.)
+	const survives = (points: readonly ProvenancePoint[]): boolean => points.some((pt) => !isDead(pt));
+	const touchedNodes = new Set(nodeLines.filter((line) => line.provenance.some(isDead)).map((line) => line.id));
+	const live = new Set<string>();
+	for (const line of nodeLines) {
+		// Unrelated provenance-free legacy nodes are outside this deletion's
+		// blast radius, not orphans created by removing this source.
+		if (!touchedNodes.has(line.id) || survives(line.provenance)) live.add(line.id);
+	}
+
+	// 2. Node lines. Per-line (each line is ONE extraction run's append, so
+	//    per-session alias provenance exists at line granularity):
+	//      dead node            every line dies
+	//      untouched line        kept verbatim
+	//      partially-deleted     kept with the chat's points stripped
+	//                           (defensive — single-run lines never mix chats)
+	//      all points deleted    CREATE line: identity survives, aliases
+	//                           stripped (owner ruling 2026-09-23), points
+	//                           empty / LINK line: dies with its phrasings
+	const outNodes: N[] = [];
+	const seenIds = new Set<string>();
+	for (const line of nodeLines) {
+		if (!live.has(line.id)) continue; // the whole node dies
+		const first = !seenIds.has(line.id);
+		seenIds.add(line.id);
+		const points = line.provenance.filter((pt) => !isDead(pt));
+		if (points.length === line.provenance.length) {
+			outNodes.push(line); // untouched by this chat
+			continue;
+		}
+		if (points.length > 0) {
+			outNodes.push({ ...line, provenance: points });
+			continue;
+		}
+		if (first) {
+			// The create line of a surviving node the deleted chat minted:
+			// name/statement/createdAt are the shared identity other
+			// sessions recognized — they stay; the session's phrasings and
+			// provenance die (all traces, owner 2026-09-23).
+			outNodes.push({ ...line, provenance: [], aliases: [] });
+		}
+		// else: the deleted chat's link line — dies with its phrasings.
+	}
+
+	// 3. Chains: strip the chat's points; an assertion dies when its
+	//    provenance empties or ANY member node (premise or conclusion)
+	//    died IN THIS DELETION. (Only nodes that existed and died count —
+	//    a chain whose members never resolved as nodes is foreign data the
+	//    deletion leaves alone: destructive rewriting may not exceed the
+	//    deleted chat's blast radius.)
+	const deadNodes = new Set([...new Set(nodeLines.map((line) => line.id))].filter((id) => !live.has(id)));
+	const outChains: C[] = [];
+	for (const line of chainLines) {
+		if (deadNodes.has(line.conclusion) || line.premises.some((premise) => deadNodes.has(premise))) continue;
+		const points = line.provenance.filter((pt) => !isDead(pt));
+		// An assertion dies when THIS deletion empties its provenance — a
+		// line that already had no points is foreign/legacy data, not this
+		// chat's trace; it rides untouched.
+		if (line.provenance.length > 0 && points.length === 0) continue;
+		outChains.push(points.length === line.provenance.length ? line : { ...line, provenance: points });
+	}
+	return { nodes: outNodes, chains: outChains, deadNodes };
 }
 
 /** The same provenance rules for a selected batch, with one ledger rewrite
@@ -140,76 +229,9 @@ export function deleteSourcesTraces(graphStore: GraphStore, sourceIds: ReadonlyS
 		return stats;
 	}
 
-	// 1. Survival: a node lives iff a reference from ANY surviving source
-	//    remains — another chat/src's provenance point on any of its lines.
-	//    (Chain members are deliberately NOT survival references: a
-	//    chain's asserting session always left provenance on its endpoints,
-	//    so endpoint-only liveness cannot occur in a consistent ledger —
-	//    and counting it would keep nodes alive whose lines we would then
-	//    drop, dangling the chain.)
-	const survives = (points: ReadonlyArray<{ chatId: string }>): boolean =>
-		points.some((pt) => !sourceIds.has(pt.chatId));
-	const touchedNodes = new Set(nodeLines.filter((line) => line.provenance.some((pt) => sourceIds.has(pt.chatId))).map((line) => line.id));
-	const live = new Set<string>();
-	for (const line of nodeLines) {
-		// Unrelated provenance-free legacy nodes are outside this deletion's
-		// blast radius, not orphans created by removing this source.
-		if (!touchedNodes.has(line.id) || survives(line.provenance)) live.add(line.id);
-	}
+	const { nodes: outNodes, chains: outChains, deadNodes } = withoutEvidence(nodeLines, chainLines, (point) => sourceIds.has(point.chatId));
 
-	// 2. Node lines. Per-line (each line is ONE extraction run's append, so
-	//    per-session alias provenance exists at line granularity):
-	//      dead node            every line dies
-	//      untouched line        kept verbatim
-	//      partially-deleted     kept with the chat's points stripped
-	//                           (defensive — single-run lines never mix chats)
-	//      all points deleted    CREATE line: identity survives, aliases
-	//                           stripped (owner ruling 2026-09-23), points
-	//                           empty / LINK line: dies with its phrasings
-	const outNodes: GraphNode[] = [];
-	const seenIds = new Set<string>();
-	for (const line of nodeLines) {
-		if (!live.has(line.id)) continue; // the whole node dies
-		const first = !seenIds.has(line.id);
-		seenIds.add(line.id);
-		const points = line.provenance.filter((pt) => !sourceIds.has(pt.chatId));
-		if (points.length === line.provenance.length) {
-			outNodes.push(line); // untouched by this chat
-			continue;
-		}
-		if (points.length > 0) {
-			outNodes.push({ ...line, provenance: points });
-			continue;
-		}
-		if (first) {
-			// The create line of a surviving node the deleted chat minted:
-			// name/statement/createdAt are the shared identity other
-			// sessions recognized — they stay; the session's phrasings and
-			// provenance die (all traces, owner 2026-09-23).
-			outNodes.push({ ...line, provenance: [], aliases: [] });
-		}
-		// else: the deleted chat's link line — dies with its phrasings.
-	}
-
-	// 3. Chains: strip the chat's points; an assertion dies when its
-	//    provenance empties or ANY member node (premise or conclusion)
-	//    died IN THIS DELETION. (Only nodes that existed and died count —
-	//    a chain whose members never resolved as nodes is foreign data the
-	//    deletion leaves alone: destructive rewriting may not exceed the
-	//    deleted chat's blast radius.)
-	const deadNodes = new Set([...new Set(nodeLines.map((line) => line.id))].filter((id) => !live.has(id)));
-	const outChains: GraphChain[] = [];
-	for (const line of chainLines) {
-		if (deadNodes.has(line.conclusion) || line.premises.some((premise) => deadNodes.has(premise))) continue;
-		const points = line.provenance.filter((pt) => !sourceIds.has(pt.chatId));
-		// An assertion dies when THIS deletion empties its provenance — a
-		// line that already had no points is foreign/legacy data, not this
-		// chat's trace; it rides untouched.
-		if (line.provenance.length > 0 && points.length === 0) continue;
-		outChains.push(points.length === line.provenance.length ? line : { ...line, provenance: points });
-	}
-
-	stats.nodesRemoved = [...new Set(nodeLines.map((line) => line.id))].filter((id) => !live.has(id)).length;
+	stats.nodesRemoved = deadNodes.size;
 	stats.chainsRemoved = chainLines.length - outChains.length;
 
 	graphStore.rewriteLedgers({
@@ -229,11 +251,8 @@ export function deleteSourcesTraces(graphStore: GraphStore, sourceIds: ReadonlyS
 			.map((line) => line.id),
 	);
 	const positions = graphStore.readPositions();
-	const knownNodeIds = new Set(nodeLines.map((line) => line.id));
 	const prunedPositions = Object.fromEntries(
-		Object.entries(positions).filter(
-			([id]) => (live.has(id) || !knownNodeIds.has(id)) && !deadChainIds.has(id),
-		),
+		Object.entries(positions).filter(([id]) => !deadNodes.has(id) && !deadChainIds.has(id)),
 	);
 	if (Object.keys(prunedPositions).length !== Object.keys(positions).length) {
 		graphStore.writePositions(prunedPositions);

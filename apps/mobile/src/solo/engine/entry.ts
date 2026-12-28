@@ -42,6 +42,8 @@ export {
 } from "@orbitutor/server/server/compaction.ts";
 export { graphSnapshot } from "@orbitutor/core/graph";
 export { graphCostSummary } from "@orbitutor/core/cost-summary";
+/** The rules of the two-way sync (ADR 0005). The desktop uses the same file. */
+export * as sync from "@orbitutor/core/sync/index";
 export type { AgentBuildOptions, TeachingAgent } from "@orbitutor/server/agent/teacher-agent.ts";
 export type { PiEngine } from "@orbitutor/server/agent/models.ts";
 export { chatGPTStreamError } from "@orbitutor/server/agent/chatgpt-stream.ts";

@@ -24,6 +24,7 @@
 import type { AssistantMessage, ToolResultMessage } from "@earendil-works/pi-ai";
 import type { ChatRecord, SideChatAnchor, SideChatMessage, SideChatThread } from "./contracts/chat.ts";
 import type { LhMarkerMessage, LhMessage } from "./native-messages.ts";
+import { SIDE_UPDATE_STATES, sideUpdateText } from "./side-update-text.ts";
 import type { LhViewMessage, LhViewPart } from "./view.ts";
 import {
 	activeProblemOf,
@@ -184,16 +185,15 @@ export function sideConversationEntries(record: Pick<ChatRecord, "messages" | "s
 		present.add(id); revisions.set(threadId, revision);
 		const extendsPrevious = previous && message.text.startsWith(previous.text);
 		const text = !previous ? message.text : extendsPrevious ? message.text.slice(previous.text.length) : message.text;
-		const label = message.role === "user" ? "Learner" : "Helper";
 		const kind = !previous ? "" : previous.text === message.text ? " (reply status update)" : extendsPrevious ? " (continued reply)" : " (updated wording of the earlier reply)";
-		const quoted = !previous ? (message.quotes ?? []).map((quote) => `Quoted tutor passage:\n${quote}`).join("\n\n") : "";
-		const status = message.pending ? "\n[This helper reply is still generating; later text will arrive in a subsequent update.]" :
-			message.stopped ? "\n[The learner stopped this helper reply; it is incomplete.]" :
-			message.error !== undefined ? "\n[This helper reply failed or was interrupted; any recorded text is incomplete.]" :
-			previous?.pending ? "\n[This helper reply is now complete.]" : "";
+		const quotes = !previous ? (message.quotes ?? []) : [];
+		const state = message.pending ? SIDE_UPDATE_STATES.pending :
+			message.stopped ? SIDE_UPDATE_STATES.stopped :
+			message.error !== undefined ? SIDE_UPDATE_STATES.failed :
+			previous?.pending ? SIDE_UPDATE_STATES.complete : SIDE_UPDATE_STATES.none;
 		return {
 			id, role: "custom", customType: "side-question",
-			content: `Recorded learner–helper conversation update\nConversation: ${threadId}\n\n${quoted ? `${quoted}\n\n` : ""}${label}${kind}:\n${text}${status}\n\nEnd of recorded learner–helper conversation update.`,
+			content: sideUpdateText({ threadId, role: message.role, text, quotes, kind, state }),
 			// Store only the new suffix in the ledger too, not a growing full
 			// reply copy on every request. Old snapshot entries still decode.
 			details: { threadId, updates: [{ ...message, text, append: extendsPrevious === true }] }, display: false, timestamp: Date.parse(message.at) || 0,

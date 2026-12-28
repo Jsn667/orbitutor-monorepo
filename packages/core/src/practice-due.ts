@@ -41,13 +41,16 @@ export interface DueLesson {
 	title: string;
 	kind?: ChatKind;
 	tree?: PlanTree | null;
+	/** The family id of a copy: two versions of one lesson (ADR 0005). The
+	 *  practice state belongs to the family. */
+	conflictOf?: string;
 }
 
 /** The lesson of a chat record, without its messages and pictures (what
  *  `ChatStore.getLesson` gives). */
 export function lessonOf(record: DueLesson): DueLesson {
-	const { id, title, kind, tree } = record;
-	return { id, title, ...(kind ? { kind } : {}), ...(tree ? { tree } : {}) };
+	const { id, title, kind, tree, conflictOf } = record;
+	return { id, title, ...(kind ? { kind } : {}), ...(tree ? { tree } : {}), ...(conflictOf ? { conflictOf } : {}) };
 }
 
 type StepStates = ReadonlyMap<string, StepPracticeState>;
@@ -67,15 +70,20 @@ export function dueLessonIds(states: StepStates, now: number): string[] {
 /**
  * The steps of `lessons` in the window, most overdue first. A lesson that is
  * not in `lessons` (it was deleted) and a step that is not in the current
- * plan do not show; their ledger lines stay (PLAN.md 6).
+ * plan do not show; their ledger lines stay (PLAN.md 6). A step of a lesson
+ * with two versions shows one time, with the first version that has it.
  */
 export function dueStepViews(states: StepStates, lessons: readonly DueLesson[], now: number): DueStepView[] {
 	const due: { dueAt: number; view: DueStepView }[] = [];
-	for (const lesson of lessons) {
+	const shown = new Set<string>();
+	const familyFirst = [...lessons.filter((lesson) => !lesson.conflictOf), ...lessons.filter((lesson) => lesson.conflictOf)];
+	for (const lesson of familyFirst) {
 		if (lesson.kind === "practice") continue;
 		for (const node of lesson.tree?.nodes ?? []) {
-			const state = states.get(stepKey(lesson.id, node.id));
-			if (!state || !inWindow(state, now)) continue;
+			const key = stepKey(lesson.conflictOf ?? lesson.id, node.id);
+			const state = states.get(key);
+			if (!state || !inWindow(state, now) || shown.has(key)) continue;
+			shown.add(key);
 			due.push({
 				dueAt: state.dueAt,
 				view: {

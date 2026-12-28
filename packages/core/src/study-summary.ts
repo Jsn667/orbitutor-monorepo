@@ -40,6 +40,8 @@ export interface StudyChat {
 	id: string;
 	/** Absent reads as teach (a lesson). */
 	kind?: ChatKind;
+	/** The family id of a copy: two versions of one lesson (ADR 0005). */
+	conflictOf?: string;
 	messages: readonly LhMessage[];
 }
 
@@ -194,30 +196,52 @@ const validTime = (at: unknown): at is number => Number.isFinite(at) && (at as n
 /** The learner messages of a lesson and the concluded problems of a
  *  practice session, in record order. Broken messages are skipped. */
 export function studyActivitiesOf(chat: StudyChat): StudyActivity[] {
+	return messageActivitiesOf(chat).map(({ messageId: _messageId, ...activity }) => activity);
+}
+
+/** The activities of one chat with the keys that `studySummaryOfActivities`
+ *  needs to count a message in two versions of a lesson one time. */
+export function chatActivitiesOf(chat: StudyChat): ChatActivities {
+	const activities: StudyActivity[] = [];
+	const keys: string[] = [];
+	// One record can have two activities in one message. They stay two.
+	const seen = new Map<string, number>();
+	for (const { messageId, ...activity } of messageActivitiesOf(chat)) {
+		const place = (seen.get(messageId) ?? 0) + 1;
+		seen.set(messageId, place);
+		activities.push(activity);
+		keys.push(`${messageId} ${place}`);
+	}
+	return { ...(chat.kind ? { kind: chat.kind } : {}), family: chat.conflictOf ?? chat.id, activities, keys };
+}
+
+type MessageActivity = StudyActivity & { messageId: string };
+
+function messageActivitiesOf(chat: StudyChat): MessageActivity[] {
 	const messages = Array.isArray(chat.messages) ? chat.messages.filter((m) => m != null) : [];
 	return chat.kind === "practice" ? concludedProblemsOf(messages) : learnerMessagesOf(messages);
 }
 
-function learnerMessagesOf(messages: readonly LhMessage[]): StudyActivity[] {
-	const out: StudyActivity[] = [];
+function learnerMessagesOf(messages: readonly LhMessage[]): MessageActivity[] {
+	const out: MessageActivity[] = [];
 	for (const m of messages) {
 		if (!validTime(m.timestamp)) continue;
-		if (nativeInputCause(m, messages) === "learner") out.push({ at: m.timestamp, kind: "lesson", solved: false });
+		if (nativeInputCause(m, messages) === "learner") out.push({ messageId: m.id, at: m.timestamp, kind: "lesson", solved: false });
 	}
 	return out;
 }
 
-function concludedProblemsOf(messages: readonly LhMessage[]): StudyActivity[] {
+function concludedProblemsOf(messages: readonly LhMessage[]): MessageActivity[] {
 	const clean = new Set<string>();
 	for (const m of messages) if (m.role === "toolResult" && !m.isError) clean.add(m.toolCallId);
-	const out: StudyActivity[] = [];
+	const out: MessageActivity[] = [];
 	for (const m of messages) {
 		if (m.role !== "assistant" || !validTime(m.timestamp) || !Array.isArray(m.content)) continue;
 		for (const block of m.content) {
 			if (block.type !== "toolCall" || block.name !== PRACTICE_CONCLUDE_TOOL || !clean.has(block.id)) continue;
 			const outcome = (block.arguments as { outcome?: unknown } | undefined)?.outcome;
 			if (outcome === DISMISSED) continue;
-			out.push({ at: m.timestamp, kind: "practice", solved: SOLVED_OUTCOMES.has(outcome) });
+			out.push({ messageId: m.id, at: m.timestamp, kind: "practice", solved: SOLVED_OUTCOMES.has(outcome) });
 		}
 	}
 	return out;
@@ -295,6 +319,11 @@ export interface ChatActivities {
 	/** Absent reads as teach (a lesson). */
 	kind?: ChatKind;
 	activities: readonly StudyActivity[];
+	/** The id of the lesson that all its versions share. The summary counts it one time.
+	 *  Absent: the chat is the only version. */
+	family?: string;
+	/** One key for each activity. The same key in the same family is the same activity. */
+	keys?: readonly string[];
 }
 
 /** The whole summary for the home screen and the phone's Practice tab. */
@@ -311,7 +340,7 @@ export function studySummary(
 	const folded: ChatActivities[] = [];
 	for (const chat of chats) {
 		try {
-			folded.push({ kind: chat.kind, activities: studyActivitiesOf(chat) });
+			folded.push(chatActivitiesOf(chat));
 		} catch (error) {
 			options.onBrokenChat?.(chat.id, error);
 		}
@@ -340,22 +369,32 @@ export function studySummaryOfActivities(
 	const perDay = new Map<number, number>();
 	const week = zeroCounts();
 	const total = zeroCounts();
-	for (const { kind, activities } of chats) {
-		let firstDay = Infinity;
-		for (const activity of activities) {
+	const seen = new Set<string>();
+	/** The first study day of each lesson and each practice session. */
+	const firstDays = new Map<unknown, { kind: ChatKind | undefined; day: number }>();
+	for (const chat of chats) {
+		const { kind, family, keys } = chat;
+		for (const [i, activity] of chat.activities.entries()) {
 			const d = dayOf(activity.at);
 			if (d > today) continue;
+			if (family !== undefined && keys?.[i] !== undefined) {
+				const key = `${family}\n${keys[i]}`;
+				if (seen.has(key)) continue;
+				seen.add(key);
+			}
 			perDay.set(d, (perDay.get(d) ?? 0) + 1);
-			if (d < firstDay) firstDay = d;
+			const known = firstDays.get(family ?? chat);
+			firstDays.set(family ?? chat, { kind, day: Math.min(known?.day ?? d, d) });
 			if (activity.solved) {
 				total.problemsSolved++;
 				if (inWeek(d)) week.problemsSolved++;
 			}
 		}
-		if (firstDay === Infinity) continue;
+	}
+	for (const { kind, day } of firstDays.values()) {
 		const key = kind === "practice" ? "practiceSessions" : "lessonsStarted";
 		total[key]++;
-		if (inWeek(firstDay)) week[key]++;
+		if (inWeek(day)) week[key]++;
 	}
 	if (options.stepCompletions) {
 		week.stepsComplete = 0;

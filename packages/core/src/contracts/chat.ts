@@ -35,6 +35,9 @@ export interface ChatRecord {
 	/** A practice session from plan steps (slice L2): the lesson and its
 	 *  steps. Absent on teach sessions and on free practice. */
 	practiceSource?: PracticeSource;
+	/** The id of the lesson that this record is another version of. A sync makes
+	 *  it when two devices continued one lesson (ADR 0005, section 3). */
+	conflictOf?: string;
 	/** The session's plan tree, written by the native plan tools. */
 	tree?: PlanTree;
 	/** Append-only usage log, separate from message history: one entry per billed
@@ -260,6 +263,9 @@ export const THINKING_LABEL = "Your thinking";
 export const CONCLUDE_ACK_TEXT =
 	"Problem concluded. Say your closing words about the learner's work if useful, then END YOUR TURN — no further tool calls. The next problem is NEVER posed here: it waits for the learner's explicit go-ahead (a *Next problem* message, or their own words asking for the next one). Between problems, answer their questions about the concluded one.";
 
+/** The fixed result that the model reads after send_to_user. */
+export const SEND_TO_USER_ACK_TEXT = "Message received for display.";
+
 /** The learner's explicit move-on signal (owner round 16, 2026-10-06):
  *  the model-facing text of the practice-next marker — single-sourced
  *  like THINKING_LABEL. The button/Enter-on-empty path appends the
@@ -378,3 +384,16 @@ export interface ArtifactPartProps {
 		reveal?: unknown;
 	};
 }
+
+/** Where a message was made. The sync uses it (ADR 0005, sections 3 and 9). A
+ *  provider never gets it. */
+export interface MessageOrigin {
+	/** The phone's lesson code marks its messages. A message from a computer has no mark. */
+	madeOn?: "phone";
+	/** A reply that came from another device in a sync. It has no signature of its
+	 *  provider, and it stays marked only on this device. */
+	received?: true;
+}
+/** The model of a received reply in a request. Without its signature, a provider
+ *  can refuse the reply as its own. With another model, pi-ai sends only its text and tools. */
+export const RECEIVED_MODEL = "received";

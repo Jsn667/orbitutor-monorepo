@@ -36,9 +36,9 @@ const graphDeps = { chatStore, graphStore } as const satisfies GraphDeps;
 /** The session merge source for a chat — what the pipeline passes: the
  *  fold stamp only (the merger reads no transcript; quiz-event rebuilding
  *  died with the events ledger, 2026-09-27). */
-function sessionSource(chatId: string): { foldedAt: string } {
+function sessionSource(chatId: string): { foldedAt: string; keepRedundantChains: boolean } {
 	const record = chatStore.getChat(chatId)!;
-	return { foldedAt: record.updatedAt };
+	return { foldedAt: record.updatedAt, keepRedundantChains: false };
 }
 
 // ─── ledger isolation (backup-and-clear of data/graph/*.jsonl) ──────────────
@@ -468,7 +468,7 @@ describe("the merger (mergeFindings)", () => {
 			},
 			{ links: [] },
 			graphDeps,
-			{ foldedAt: "2026-09-13T00:00:00.000Z" },
+			{ foldedAt: "2026-09-13T00:00:00.000Z", keepRedundantChains: false },
 		);
 		const snap = graphSnapshot(graphDeps);
 		const node = snap.nodes.find((n) => n.statement === "Vim registers map single keys to editing commands.")!;
@@ -489,7 +489,7 @@ describe("the merger (mergeFindings)", () => {
 				},
 				{ links: [] },
 				graphDeps,
-				{ foldedAt: "2026-09-13T00:00:00.000Z" },
+				{ foldedAt: "2026-09-13T00:00:00.000Z", keepRedundantChains: false },
 			);
 		}
 		let reads = 0;
@@ -598,7 +598,7 @@ describe("the merger (mergeFindings)", () => {
 			},
 			{ links: [] },
 			graphDeps,
-			{ foldedAt: "2026-09-13T00:00:00.000Z" },
+			{ foldedAt: "2026-09-13T00:00:00.000Z", keepRedundantChains: false },
 		);
 		assert.equal(merge.nodes, 3);
 		const snap = graphSnapshot(graphDeps);
@@ -692,7 +692,7 @@ describe("the merger (mergeFindings)", () => {
 			},
 			{ links: [] },
 			graphDeps,
-			{ foldedAt: "2026-09-13T00:00:00.000Z" },
+			{ foldedAt: "2026-09-13T00:00:00.000Z", keepRedundantChains: false },
 		);
 		assert.deepEqual(stats, { nodes: 1, chains: 0 });
 
