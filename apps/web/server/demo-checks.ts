@@ -147,7 +147,8 @@ export const HOSTED_CHROMIUM_ARGS = [
 	// Remove the implicit loopback bypass: the page cannot reach this server.
 	"--proxy-bypass-list=<-loopback>",
 	"--host-resolver-rules=MAP * ~NOTFOUND",
-	"--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+	// Chromium ignores the old name, "--force-webrtc-ip-handling-policy".
+	"--webrtc-ip-handling-policy=disable_non_proxied_udp",
 	"--disable-component-update",
 	"--disable-domain-reliability",
 	"--no-pings",

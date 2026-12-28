@@ -9,6 +9,7 @@
 import assert from "node:assert/strict";
 import { AsyncLocalStorage } from "node:async_hooks";
 import childProcess from "node:child_process";
+import * as dgram from "node:dgram";
 import { EventEmitter } from "node:events";
 import * as fs from "node:fs";
 import * as http from "node:http";
@@ -179,7 +180,7 @@ describe("hosted demo checks: policy", () => {
 		const args = await hostedChromiumArgs((o) => puppeteer.defaultArgs(o), "/tmp/profile");
 		assert.ok(!args.some((a) => a.includes("no-sandbox")));
 		assert.ok(!args.includes("--disable-popup-blocking"), "popups stay blocked");
-		for (const flag of ["--headless=new", "--user-data-dir=/tmp/profile", "--proxy-server=http://127.0.0.1:9", "--proxy-bypass-list=<-loopback>", "--host-resolver-rules=MAP * ~NOTFOUND", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"]) {
+		for (const flag of ["--headless=new", "--user-data-dir=/tmp/profile", "--proxy-server=http://127.0.0.1:9", "--proxy-bypass-list=<-loopback>", "--host-resolver-rules=MAP * ~NOTFOUND", "--webrtc-ip-handling-policy=disable_non_proxied_udp"]) {
 			assert.ok(args.includes(flag), flag);
 		}
 	});
@@ -381,7 +382,7 @@ describe("hosted demo checks: real Chromium", { skip, timeout: 300_000 }, () => 
 			</script>`;
 			const result = await asUser("alice", () => realHeadless.runDemo(html, { settleMs: 500, probe: "window.done && window.results" }));
 			assert.deepEqual(result.probeResult, Object.fromEntries(targets.map((u) => [u, "blocked"])));
-			for (const u of targets) assert.ok(result.failedRequests.some((f) => f.startsWith(u)), `failed request recorded: ${u}`);
+			for (const u of targets) assert.ok(result.consoleErrors.some((e) => e.includes(`'${u}' violates the following Content Security Policy`)), `blocked by the policy of the demo page: ${u}`);
 			assert.equal(result.ok, false);
 			assert.equal(wire.connections(), 0, "nothing reached the loopback listener");
 		} finally { await wire.close(); }
@@ -401,6 +402,18 @@ describe("hosted demo checks: real Chromium", { skip, timeout: 300_000 }, () => 
 			await asUser("alice", () => realHeadless.runDemo(html, { settleMs: 1_000 }));
 			assert.equal(wire.connections(), 0, "nothing reached the loopback listener");
 		} finally { await wire.close(); }
+	});
+
+	it("sends no WebRTC packet, also from a child frame that the guard of the demo page cannot see", async () => {
+		const socket = dgram.createSocket("udp4");
+		let packets = 0;
+		socket.on("message", () => { packets++; });
+		await new Promise<void>((r) => socket.bind(0, "127.0.0.1", r));
+		try {
+			const stun = `var p=new RTCPeerConnection({iceServers:[{urls:'stun:127.0.0.1:${socket.address().port}'}]});p.createDataChannel('x');p.createOffer().then(o=>p.setLocalDescription(o))`;
+			await asUser("alice", () => realHeadless.runDemo(`<div><template shadowrootmode="closed"><iframe srcdoc="<script>${stun}</script>"></iframe></template></div>`, { settleMs: 1_500 }));
+			assert.equal(packets, 0);
+		} finally { socket.close(); }
 	});
 
 	it("stops an endless loop at the timeout and frees the slot", async () => {

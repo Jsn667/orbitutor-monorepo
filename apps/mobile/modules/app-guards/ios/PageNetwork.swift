@@ -12,7 +12,7 @@ import Network
 import WebKit
 
 enum PageNetwork {
-  /** The same list as ARTIFACT_CDN_HOSTS (src/lib/artifacts.ts). A test compares them. */
+  /** The same list as DEMO_CDN_HOSTS (packages/core/src/demo-sandbox.ts). A test compares them. */
   static let hosts = ["cdn.jsdelivr.net", "unpkg.com", "cdnjs.cloudflare.com"]
 
   /** False when this version of the system cannot do it (before iOS 17). */
