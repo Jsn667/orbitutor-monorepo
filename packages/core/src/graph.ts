@@ -87,8 +87,7 @@ function newGraphChainId(): string {
 	return `arg_${randomBytes(6).toString("hex")}`;
 }
 
-/** A chain's merge key: sorted premises + conclusion — the identity an
- *  assertion re-stating the same argument merges under. */
+/** A chain's merge key: sorted premises + conclusion. The same argument has the same key. */
 export function chainKey(premises: ReadonlyArray<string>, conclusion: string): string {
 	return `${[...premises].sort().join("+")}>${conclusion}`;
 }
@@ -110,9 +109,7 @@ export interface MergeSource {
 	 *  extracted batch — undefined (notes path / coverage-less callers) →
 	 *  the legacy whole-chat checkpoint is written instead. */
 	coverage?: CoverageEntry[];
-	/** True after the first sync of the data folder (ADR 0005, section 6): the
-	 *  simplification is then only a view, and it erases no line. */
-	keepRedundantChains?: boolean;
+	keepRedundantChains?: boolean; // after the first sync (ADR 0005, section 6): the simplification erases no line
 }
 
 /** The run's provenance point. Chat-level by default (submit-schema slim,

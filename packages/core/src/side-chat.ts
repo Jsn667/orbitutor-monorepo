@@ -24,6 +24,7 @@
 import type { AssistantMessage, ToolResultMessage } from "@earendil-works/pi-ai";
 import type { ChatRecord, SideChatAnchor, SideChatMessage, SideChatThread } from "./contracts/chat.ts";
 import type { LhMarkerMessage, LhMessage } from "./native-messages.ts";
+import { SIDE_UPDATE_STATES, sideUpdateText } from "./side-update-text.ts";
 import type { LhViewMessage, LhViewPart } from "./view.ts";
 import {
 	activeProblemOf,
@@ -152,30 +153,6 @@ function sideDeliveryLedger(messages: readonly LhMessage[]) {
 		revisions.set(details.threadId, (revisions.get(details.threadId) ?? 0) + 1);
 	}
 	return { delivered, revisions };
-}
-
-/** How an update differs from the text that the teacher has already. */
-export const SIDE_UPDATE_KINDS = ["", " (reply status update)", " (continued reply)", " (updated wording of the earlier reply)"] as const;
-/** The state of a helper reply, after its text. */
-export const SIDE_UPDATE_STATES = {
-	pending: "\n[This helper reply is still generating; later text will arrive in a subsequent update.]",
-	stopped: "\n[The learner stopped this helper reply; it is incomplete.]",
-	failed: "\n[This helper reply failed or was interrupted; any recorded text is incomplete.]",
-	complete: "\n[This helper reply is now complete.]",
-	none: "",
-} as const;
-interface SideUpdate {
-	threadId: string;
-	role: SideChatMessage["role"];
-	text: string;
-	quotes: readonly string[];
-	kind: (typeof SIDE_UPDATE_KINDS)[number];
-	state: (typeof SIDE_UPDATE_STATES)[keyof typeof SIDE_UPDATE_STATES];
-}
-/** The text that the teacher reads for one update of a side conversation. */
-export function sideUpdateText({ threadId, role, text, quotes, kind, state }: SideUpdate): string {
-	const quoted = quotes.map((quote) => `Quoted tutor passage:\n${quote}`).join("\n\n");
-	return `Recorded learner–helper conversation update\nConversation: ${threadId}\n\n${quoted ? `${quoted}\n\n` : ""}${role === "user" ? "Learner" : "Helper"}${kind}:\n${text}${state}\n\nEnd of recorded learner–helper conversation update.`;
 }
 
 /** Capture only new raw text/status from ALL side conversations. The caller

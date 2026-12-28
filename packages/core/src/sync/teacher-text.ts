@@ -8,14 +8,13 @@
  * that the screen shows all of it.
  */
 import { expandCitationsForModel } from "../citations.ts";
-import { CONCLUDE_ACK_TEXT, HANDOFF_TEXT, NEXT_PROBLEM_TEXT, THINKING_LABEL, type SideChatMessage, type SideChatThread } from "../contracts/chat.ts";
+import { CONCLUDE_ACK_TEXT, HANDOFF_TEXT, NEXT_PROBLEM_TEXT, SEND_TO_USER_ACK_TEXT, THINKING_LABEL, type SideChatMessage, type SideChatThread } from "../contracts/chat.ts";
 import { buildAbortSteer, buildJobFailureSteer, buildSubagentSteer, isSubagentFailure, type JobKind, type JobResult, type SubagentResultMeta } from "../contracts/jobs.ts";
 import { PROBE_DONE_ACK_TEXT } from "../contracts/probe.ts";
 import {
 	nativeAnswerContent,
 	newGraphContextMessage,
 	PRACTICE_CONCLUDE_TOOL,
-	SEND_TO_USER_ACK_TEXT,
 	SEND_TO_USER_TOOL,
 	type GraphContextPick,
 	type LhMarkerMessage,
@@ -24,7 +23,7 @@ import {
 import { QUESTION_TOOLS } from "../pending.ts";
 import { gradeForOutcome } from "../practice-ledger.ts";
 import { compactAnswerForModel, type QuestionAnswerData } from "../question-core.ts";
-import { SIDE_UPDATE_KINDS, SIDE_UPDATE_STATES, sideUpdateText } from "../side-chat.ts";
+import { SIDE_UPDATE_KINDS, SIDE_UPDATE_STATES, sideUpdateText } from "../side-update-text.ts";
 import { canonicalJson } from "./hash.ts";
 import { isIdeaId } from "./ids.ts";
 import type { SyncVersion } from "./types.ts";

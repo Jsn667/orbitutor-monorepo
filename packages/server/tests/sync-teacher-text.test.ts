@@ -4,10 +4,10 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { CONCLUDE_ACK_TEXT, HANDOFF_TEXT, NEXT_PROBLEM_TEXT, type SideChatMessage, type SideChatThread } from "@orbitutor/core/contracts/chat";
+import { CONCLUDE_ACK_TEXT, HANDOFF_TEXT, NEXT_PROBLEM_TEXT, SEND_TO_USER_ACK_TEXT, type SideChatMessage, type SideChatThread } from "@orbitutor/core/contracts/chat";
 import { buildAbortSteer, buildJobFailureSteer, buildSubagentSteer, type JobKind, type JobResult } from "@orbitutor/core/contracts/jobs";
 import { PROBE_DONE_ACK_TEXT } from "@orbitutor/core/contracts/probe";
-import { nativeAnswerContent, newGraphContextMessage, newThinkingMessage, SEND_TO_USER_ACK_TEXT, toLlmMessages, type LhMessage } from "@orbitutor/core/native-messages";
+import { nativeAnswerContent, newGraphContextMessage, newThinkingMessage, toLlmMessages, type LhMessage } from "@orbitutor/core/native-messages";
 import { QUESTION_TOOLS } from "@orbitutor/core/pending";
 import { compactAnswerForModel, type QuestionAnswerData } from "@orbitutor/core/question-core";
 import { sideConversationEntries } from "@orbitutor/core/side-chat";

@@ -263,6 +263,9 @@ export const THINKING_LABEL = "Your thinking";
 export const CONCLUDE_ACK_TEXT =
 	"Problem concluded. Say your closing words about the learner's work if useful, then END YOUR TURN — no further tool calls. The next problem is NEVER posed here: it waits for the learner's explicit go-ahead (a *Next problem* message, or their own words asking for the next one). Between problems, answer their questions about the concluded one.";
 
+/** The fixed result that the model reads after send_to_user. */
+export const SEND_TO_USER_ACK_TEXT = "Message received for display.";
+
 /** The learner's explicit move-on signal (owner round 16, 2026-10-06):
  *  the model-facing text of the practice-next marker — single-sourced
  *  like THINKING_LABEL. The button/Enter-on-empty path appends the
@@ -380,4 +383,11 @@ export interface ArtifactPartProps {
 		 *  projectView — the reveal is never re-authored. */
 		reveal?: unknown;
 	};
+}
+
+/** Where a message was made. The phone's lesson code marks its messages. A message
+ *  from a computer has no mark. The sync uses it (ADR 0005, section 3). A provider
+ *  never gets it. */
+export interface MessageOrigin {
+	madeOn?: "phone";
 }
