@@ -13,6 +13,7 @@
 - [ExtractionRunUsage](#extractionrunusage) — supporting declaration
 - [ExtractionStageUsage](#extractionstageusage) — supporting declaration
 - [ImageSnapshot](#imagesnapshot) — supporting declaration
+- [MessageOrigin](#messageorigin) — supporting declaration
 - [SideChatAnchor](#sidechatanchor) — supporting declaration
 - [SideChatMessage](#sidechatmessage) — supporting declaration
 - [SideChatThread](#sidechatthread) — supporting declaration
@@ -159,6 +160,7 @@ export interface ChatRecord {
     imageSnapshots?: Record<string, ImageSnapshot>;
     kind?: ChatKind;
     practiceSource?: PracticeSource;
+    conflictOf?: string;
     tree?: PlanTree;
     turns?: TurnUsage[];
     extractions?: ExtractionRunUsage[];
@@ -180,6 +182,7 @@ export interface ChatRecord {
 - [imageSnapshots](#chatrecord-imagesnapshots)
 - [kind](#chatrecord-kind)
 - [practiceSource](#chatrecord-practicesource)
+- [conflictOf](#chatrecord-conflictof)
 - [tree](#chatrecord-tree)
 - [turns](#chatrecord-turns)
 - [extractions](#chatrecord-extractions)
@@ -240,6 +243,15 @@ steps. Absent on teach sessions and on free practice.
 
 ```ts
 practiceSource?: PracticeSource;
+```
+
+### ChatRecord conflictOf
+
+The id of the lesson that this record is another version of. A sync makes
+it when two devices continued one lesson (ADR 0005, section 3).
+
+```ts
+conflictOf?: string;
 ```
 
 ### ChatRecord tree
@@ -645,6 +657,30 @@ width: number;
 
 ```ts
 height: number;
+```
+
+## MessageOrigin
+
+Supporting declaration used by a public type. This is not an additional runtime API or SDK helper.
+
+Where a message was made. The phone's lesson code marks its messages. A message
+from a computer has no mark. The sync uses it (ADR 0005, section 3). A provider
+never gets it.
+
+```ts
+export interface MessageOrigin {
+    madeOn?: "phone";
+}
+```
+
+**Member index** (including nested object members; inherited members are defined in the linked base types):
+
+- [madeOn](#messageorigin-madeon)
+
+### MessageOrigin madeOn
+
+```ts
+madeOn?: "phone";
 ```
 
 ## SideChatAnchor
