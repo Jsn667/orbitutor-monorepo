@@ -663,24 +663,36 @@ height: number;
 
 Supporting declaration used by a public type. This is not an additional runtime API or SDK helper.
 
-Where a message was made. The phone's lesson code marks its messages. A message
-from a computer has no mark. The sync uses it (ADR 0005, section 3). A provider
-never gets it.
+Where a message was made. The sync uses it (ADR 0005, sections 3 and 9). A
+provider never gets it.
 
 ```ts
 export interface MessageOrigin {
     madeOn?: "phone";
+    received?: true;
 }
 ```
 
 **Member index** (including nested object members; inherited members are defined in the linked base types):
 
 - [madeOn](#messageorigin-madeon)
+- [received](#messageorigin-received)
 
 ### MessageOrigin madeOn
 
+The phone's lesson code marks its messages. A message from a computer has no mark.
+
 ```ts
 madeOn?: "phone";
+```
+
+### MessageOrigin received
+
+A reply that came from another device in a sync. It has no signature of its
+provider, and it stays marked only on this device.
+
+```ts
+received?: true;
 ```
 
 ## SideChatAnchor
