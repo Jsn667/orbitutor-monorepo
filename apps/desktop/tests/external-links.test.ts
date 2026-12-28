@@ -62,7 +62,12 @@ function appWindow() {
 		win.webContents.emit("will-navigate", { preventDefault: () => { prevented = true; } }, target);
 		return prevented;
 	};
-	return { opened, logged, navigate, openWindow: (target: string) => openHandler!({ url: target }) };
+	const webRtcPolicy = () => {
+		const policies: string[] = [];
+		app.emit("web-contents-created", {}, { setWebRTCIPHandlingPolicy: (policy: string) => policies.push(policy) });
+		return policies;
+	};
+	return { opened, logged, navigate, webRtcPolicy, openWindow: (target: string) => openHandler!({ url: target }) };
 }
 
 const allowed = ["https://en.wikipedia.org/wiki/Entropy", "http://example.com/paper", "mailto:teacher@example.com"];
@@ -95,6 +100,10 @@ describe("links leaving the app window", () => {
 		const w = appWindow();
 		assert.equal(w.navigate(`${appUrl}/chat/new`), false);
 		assert.deepEqual(w.opened, []);
+	});
+
+	it("no page can send WebRTC packets, because the policy of a demo does not cover WebRTC", () => {
+		assert.deepEqual(appWindow().webRtcPolicy(), ["disable_non_proxied_udp"]);
 	});
 
 	it("logs the blocked scheme, never the URL", () => {

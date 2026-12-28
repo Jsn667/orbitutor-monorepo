@@ -7,8 +7,9 @@
  */
 import { pagesLimited } from "./app-guards";
 import { demoPage, figurePage } from "./artifact-html";
-import { ARTIFACT_CDN_HOSTS, blockedSources, svgNaturalWidth } from "./artifacts";
+import { blockedSources, svgNaturalWidth } from "./artifacts";
 import { demoTestScript, MAX_ERROR_CHARS, MAX_ERRORS, MAX_PROBE_CHARS } from "./demo-test-script";
+import { DEMO_CDN_HOSTS } from "./shared";
 
 /** How long a page can take. The engine's tools stop after 30 s. */
 export const PAGE_WAIT_MS = 20_000;
@@ -178,7 +179,7 @@ export function createHiddenPages(limited = pagesLimited) {
 			const report = await run<DemoReport>(page, true, DEMO_BRIDGE, readDemo, MAX_DEMO_MESSAGE);
 			const blocked = blockedSources(html).map(
 				(host) =>
-					`${host} (the phone blocks this host. Use only ${ARTIFACT_CDN_HOSTS.join(", ")}, or no file)`,
+					`${host} (the phone blocks this host. Use only ${DEMO_CDN_HOSTS.join(", ")}, or no file)`,
 			);
 			if (blocked.length === 0) return report;
 			return { ...report, failedRequests: [...blocked, ...report.failedRequests], ok: false };

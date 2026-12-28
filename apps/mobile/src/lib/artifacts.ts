@@ -8,6 +8,7 @@
  * review: docs/reviews/2026-11-23-artifact-sandbox.md. Error states:
  * docs/ISSUES.md, issue 19.
  */
+import { DEMO_CDN_HOSTS } from "./shared";
 
 /** A longer SVG is refused before a WebView starts (error state 3). */
 export const MAX_SVG_CHARS = 1_000_000;
@@ -17,13 +18,6 @@ export const MAX_DEMO_CHARS = 2_000_000;
 export const MAX_ERROR_CHARS = 500;
 /** The page cuts its error text to this length; a longer message is not ours. */
 const MAX_PAGE_ERROR_CHARS = 2000;
-
-/** The hosts that a demo can load scripts, style sheets and fonts from (D-018). */
-export const ARTIFACT_CDN_HOSTS = [
-	"cdn.jsdelivr.net",
-	"unpkg.com",
-	"cdnjs.cloudflare.com",
-] as const;
 
 export type ArtifactWhat = "figure" | "demo";
 
@@ -83,7 +77,7 @@ function blockedHost(url: string): string | null {
 	if (!match) return null;
 	const scheme = (match[1] ?? "https:").toLowerCase();
 	const host = match[2]!.toLowerCase();
-	const allowed = scheme === "https:" && (ARTIFACT_CDN_HOSTS as readonly string[]).includes(host);
+	const allowed = scheme === "https:" && (DEMO_CDN_HOSTS as readonly string[]).includes(host);
 	return allowed ? null : host;
 }
 

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { pagesLimited } from "@/lib/app-guards";
-import { ARTIFACT_CDN_HOSTS } from "@/lib/artifacts";
+import { DEMO_CDN_HOSTS } from "@/lib/shared";
 
 const mockGuards = { value: null as { pagesLimited: boolean } | null };
 jest.mock("expo-modules-core", () => ({
@@ -23,7 +23,7 @@ it("is false with no native guard, and when the system cannot limit a page", () 
 
 it("the native guard allows the same hosts as the page rules", () => {
 	const [, list] = /static let hosts = \[([^\]]*)\]/.exec(native("ios/PageNetwork.swift"))!;
-	expect(JSON.parse(`[${list}]`)).toEqual([...ARTIFACT_CDN_HOSTS]);
+	expect(JSON.parse(`[${list}]`)).toEqual([...DEMO_CDN_HOSTS]);
 });
 
 it("the guards start with the app, before a page or a request", () => {

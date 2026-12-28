@@ -51,6 +51,6 @@ describe("desktop demo browser (the default)", () => {
 		assert.equal(launched.length, 1);
 		const options = launched[0] as { executablePath?: string; args: string[] };
 		assert.notEqual(options.executablePath, fakeChromium, "the desktop does not read PUPPETEER_EXECUTABLE_PATH");
-		assert.deepEqual(options.args, ["--disable-gpu", "--no-sandbox", "--disable-dev-shm-usage"], "desktop Chrome fallback flags unchanged");
+		assert.deepEqual(options.args, ["--disable-gpu", "--no-sandbox", "--disable-dev-shm-usage", "--webrtc-ip-handling-policy=disable_non_proxied_udp"], "desktop Chrome fallback flags");
 	});
 });
