@@ -62,9 +62,10 @@ export function isDemoRequestAllowed(url: string): boolean {
  * `document.open()` removes all listeners, so the observer sets them again,
  * and `stopImmediatePropagation` calls `tab` too. It stops each click with
  * another button. It permits a primary click with a key only when it is `safe`:
- * the path has no link, and its first element cannot hide one in a shadow
- * root. A checkbox and a node of a drawing are safe. Shadow roots are always
- * open, because the path does not show a link in a closed one.
+ * the path has no link, and its first element is a control or a shape from
+ * the list. All other elements can hide a link, for example in a shadow root
+ * or in a `<use>`. Shadow roots are always open, because the path does not
+ * show a link in a closed one.
  *
  * `dropped()` tells the bridge below about a removed frame. It runs after the
  * removal and can throw: the demo can change what it uses.
@@ -87,10 +88,10 @@ for(var i=0;i<count;i++)drop(list[i])
 var event=Event.prototype,prevent=event.preventDefault,stop=event.stopImmediatePropagation,on=w.addEventListener;
 var keys=[],names=["button","ctrlKey","metaKey","shiftKey","altKey"];
 for(var j=0;j<5;j++)keys[j]=getter(MouseEvent,names[j]);
-var path=event.composedPath,LINK=["a,area"],HOST=["article,aside,blockquote,body,div,footer,h1,h2,h3,h4,h5,h6,header,main,nav,p,section,span"],local=getter(Element,"localName"),index=String.prototype.indexOf;
+var path=event.composedPath,LINK=["a,area"],SAFE=["input,label,summary,button,select,textarea,option,canvas,svg,circle,rect,path,ellipse,line,polygon,polyline,text,g"];
 var safe=function(e){
 var p=apply(path,e,NONE);
-if(apply(matches,p[0],HOST)||apply(index,apply(local,p[0],NONE),["-"])>=0)return false;
+if(!apply(matches,p[0],SAFE))return false;
 for(var i=0;i<p.length;i++){
 if(p[i]===d)return true;
 if(apply(nodeType,p[i],NONE)===1&&apply(matches,p[i],LINK))return false

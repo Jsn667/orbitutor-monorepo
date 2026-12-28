@@ -374,10 +374,13 @@ describe("a demo in a real Chrome", { skip: chrome ? false : "no Chrome (set CHR
 		"a replaced addEventListener": `window.addEventListener=EventTarget.prototype.addEventListener=function(){}`,
 		"replaced built-ins": `Event.prototype.preventDefault=Function.prototype.call=Reflect.apply=function(){};for(const n of ["ctrlKey","metaKey","shiftKey","altKey","button"])Object.defineProperty(MouseEvent.prototype,n,{get(){return 0}})`,
 		"a closed shadow root": `c.removeAttribute("id");var h=document.createElement("div");h.id="c";document.body.append(h);h.attachShadow({mode:"closed"}).append(document.links[0])`,
-		"a slot in a link": `c.removeAttribute("id");var h=document.createElement("div");h.innerHTML="<li id=c>text</li>";document.body.append(h);var l=document.links[0];l.innerHTML="<slot></slot>";h.attachShadow({mode:"closed"}).append(l)`,
+		"a slot in a link": `c.removeAttribute("id");var h=document.createElement("div");h.innerHTML="<canvas id=c></canvas>";document.body.append(h);var l=document.links[0];l.innerHTML="<slot></slot>";h.attachShadow({mode:"closed"}).append(l)`,
 		...Object.fromEntries(["div", "my-box"].map((tag) => [`a closed root of a ${tag} of the HTML parser`,
 			`var u=c.href;c.removeAttribute("id");document.write('<${tag} id=c style="display:block"><template shadowrootmode=closed><a href="'+u+'">text</a></template></${tag}>')`])),
-		[SLOT]: `var l=c;l.removeAttribute("id");document.write('<div><template shadowrootmode=closed><a href="'+l.href+'"><slot></slot></a></template><li id=c>text</li></div>')`,
+		"text in a slot of the HTML parser": `var l=c;l.removeAttribute("id");document.write('<div><template shadowrootmode=closed><a href="'+l.href+'"><slot></slot></a></template><li id=c>text</li></div>')`,
+		"a copy of a link in a drawing": `var u=c.href;c.removeAttribute("id");document.body.insertAdjacentHTML("beforeend",'<svg width=60 height=60><defs><a id=z href="'+u+'"><rect width=60 height=60 /></a></defs><use id=c href="#z"/></svg>')`,
+		"a shape in a link": `var u=c.href;c.removeAttribute("id");document.body.insertAdjacentHTML("beforeend",'<svg width=60 height=60><a href="'+u+'"><circle id=c r=20 cx=25 cy=25 /></a></svg>')`,
+		[SLOT]: `var l=c;l.removeAttribute("id");document.write('<div><template shadowrootmode=closed><a href="'+l.href+'"><slot></slot></a></template><canvas id=c></canvas></div>')`,
 		"a rewritten document with no listeners": `setTimeout(()=>{var h=c.outerHTML;document.open();document.write(h);document.close()},50)`,
 		"a rewritten document": `setTimeout(()=>{var h=c.outerHTML;document.open();for(const t of ["click","auxclick"])addEventListener(t,(e)=>e.stopImmediatePropagation(),true);document.write(h);document.close()},50)`,
 	};
@@ -413,11 +416,13 @@ describe("a demo in a real Chrome", { skip: chrome ? false : "no Chrome (set CHR
 			}
 		}
 		assert.deepEqual(leaks, []);
-		for (const key of ["Shift", "Alt"] as const) assert.deepEqual(await open(HOLD.cancelBubble!, demoSandboxPage, key), { tabs: 0, requests: [] }, key);
+		for (const key of ["Shift", "Alt", "Control"] as const) {
+			for (const name of ["cancelBubble", "a copy of a link in a drawing"]) assert.deepEqual(await open(HOLD[name]!, demoSandboxPage, key), { tabs: 0, requests: [] }, `${name}, ${key}`);
+		}
 	});
 
 	it("keeps a click with a key on a control of the demo", async () => {
-		const html = `<body style="margin:0"><input type=checkbox id=box> <label id=label><input type=checkbox id=inner>row</label> <input type=radio id=radio>
+		const html = `<body style="margin:0"><input type=checkbox id=box> <label id=label><input type=checkbox id=inner>row</label> <input type=radio id=radio> <button id=button onclick="nodes+=10">b</button>
 			<details id=details><summary id=summary>s</summary>y</details>
 			<svg width=60 height=60><circle id=node r=20 cx=25 cy=25 /></svg>
 			<script>window.nodes=0;node.addEventListener("click",(e)=>{if(!e.defaultPrevented)nodes++})</script>`;
@@ -427,9 +432,9 @@ describe("a demo in a real Chrome", { skip: chrome ? false : "no Chrome (set CHR
 			await page.goto(`${base}/card`, { waitUntil: "load" });
 			const demo = page.frames().at(-1)!;
 			await page.keyboard.down(key);
-			for (const id of ["box", "label", "radio", "summary", "node"]) await (await demo.waitForSelector(`#${id}`))!.click();
+			for (const id of ["box", "label", "radio", "summary", "node", "button"]) await (await demo.waitForSelector(`#${id}`))!.click();
 			await page.keyboard.up(key);
-			assert.deepEqual(await demo.evaluate("[box.checked, inner.checked, radio.checked, details.open, nodes]"), [true, true, true, true, 1], key);
+			assert.deepEqual(await demo.evaluate("[box.checked, inner.checked, radio.checked, details.open, nodes]"), [true, true, true, true, 11], key);
 		}
 		const demo = page.frames().at(-1)!;
 		await demo.focus("#box");
