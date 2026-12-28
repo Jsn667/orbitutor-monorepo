@@ -1144,7 +1144,7 @@ Error states (each gets a test):
 | A PDF is damaged or has a password (F2)             | The PDF reader fails, and the teacher says it               | PDF reader failed                                           |
 | An attached file is gone (F2)                       | The teacher gets the failure                                | None                                                        |
 
-State of F1 (2026-12-27): built in `feat/phone-assistants`. Jest and the tests of the native modules pass. The first Simulator check found faults, and they are corrected. A second Simulator check is necessary. It needs a new native build (`modules/page-reader` and `modules/app-guards`).
+State of F1 (2026-12-28): merged into `feat/learning` (PR #60). Jest and the tests of the native modules pass. An iOS Simulator check (iPhone 16e, Debug build, a local test provider) covered the setup row at large text, the end control, the WebRTC block and the CDN libraries. It did not run on a real iPhone, and the mutation check did not run. It needs a new native build (`modules/page-reader` and `modules/app-guards`). Open faults: issues M4 to M8 in `docs/ISSUES.md`. F2 is not started.
 
 Where the code is:
 

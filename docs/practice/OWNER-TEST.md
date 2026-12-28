@@ -16,9 +16,11 @@ cd ~/Development/orbitutor-monorepo/.claude/worktrees/learning-owner-test
 | Web                    | Start Docker, then `npm run dev:web`                        | Ctrl-C |
 | Phone in the Simulator | `npm run dev -- desktop mobile`, then the phone steps below | Ctrl-C |
 
+You do not need to run `npm ci` by hand. `npm run dev` runs it when a `package.json` or the lockfile changed. Before the phone steps, build the phone app again, because it has new native code: run `npm run dev -- mobile --install-only`, then `npm run ios -w apps/mobile`. When the app opens in the Simulator, stop that command with Ctrl-C. Then do the command in the table.
+
 The phone steps:
 
-1. Open the Simulator "iPhone 17" with iOS 26.5. It has the app. (Any other Simulator: run `npm run ios -w apps/mobile` once.)
+1. Open the Simulator "iPhone 17" with iOS 26.5. It must have the new build from above.
 2. Open OrbiTutor in the Simulator. If it shows a list of servers, select the one on port 8081.
 3. This Simulator is paired with a test computer from our checks. In the phone settings, open "Where lessons run", and select "Forget this computer".
 4. In the desktop window, open Settings, and select "Phone Access…". Select "Turn on", then "Show QR code", then "Copy pairing text".
@@ -34,6 +36,18 @@ The lessons, the settings and the keys of these apps are in this folder. The des
 4. **Practice.** Start the practice and solve the problem. Open the plan again. The ring and the due date changed.
 5. **Double click.** Click a practice button two times, fast. Only one practice starts.
 6. **Study days.** Look at the number, and open the calendar. Do the colors and the texts feel calm?
+
+## New since 2026-12-28
+
+- **Phone assistants (costs money).** Caution: these checks use a real key or your ChatGPT plan.
+  1. In the phone app, open Settings, "General". Under "Developer: modes", turn on "On phone".
+  2. Open Settings, "Where lessons run". Select "On this phone".
+  3. Open Settings, "Providers". Add a key, or sign in with ChatGPT. For research with a search engine, add a Search key.
+  4. Start a lesson. Ask the teacher for research, then for a demo, then for a figure.
+  5. Look at each card: running, then finished or failed. End one assistant on its card.
+- **Demo (desktop and web).** Ask for an interactive demo. It runs. A demo that needs data from the internet shows a message and does not load the data.
+- **Diagram (desktop and web).** Ask for a Mermaid diagram. It shows as before. A picture from another website does not show.
+- **Long lesson name (desktop, web and phone).** Rename a lesson with more than 200 characters. The name is cut at 200.
 
 ## After one day or more
 

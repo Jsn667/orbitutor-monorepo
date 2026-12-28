@@ -312,3 +312,80 @@ Error states (each has a message and a test):
 6. The phone cannot save a page status (Keychain error): "The phone could not save this step. Try again." The page stays.
 7. The phone cannot read the saved statuses at start: the wizard does not show by itself, and the app starts as before. "Run setup again" still opens it.
 8. The lesson page with no computer and no lessons on this phone: "Pair with a computer before your first lesson. The next screen shows how." The button is "Finish setup".
+
+## S. Phone sync (ADR 0005)
+
+The slices S1 to S9 are in ADR 0005, "Slices". No slice shows sync to a learner before S7. Never release the solo version of the phone without two-way sync.
+
+- **S1, merge rules and parser: done** (PR #63, with its audits and reviews). For S2, S3, S4 and S6, use only `@orbitutor/core/sync/index`, and read the slice rules in ADR 0005. The main rules:
+  - Save the mark (`carrier`, `relayed`) with each item, also with each side chat message and picture.
+  - Save `hash` with each graph line, and `heldIds`, `applied` and `keepsRest` with each delete record.
+  - Send a family only through `versionsToSend`, `wireVersion` and `wireDeletes`.
+  - Give the saved mark to `versionOfRecord`, and use `continueVersion` for a new message.
+  - Use `mustSync` with the saved `settledHashes({ sent, received, early, now })`.
+  - Show a notice for each version in `movedToTrash`. Show `full`, `leftOut`, `placesLeftOut` and `cut` to the learner.
+  - The long random run is `npm run test:sync -w @orbitutor/server`.
+- **S2, desktop stores:** in progress on `feat/sync-s2-desktop`.
+- **S3, phone stores:** in progress on `feat/sync-s3-phone`.
+- **S4 to S9:** not started.
+- Not proven in S1: no real provider answer, and no time measurement on an iPhone. The mutation check did not run, because the change is over 300 lines.
+
+## F. Assistants on the phone
+
+The details are in `apps/mobile/docs/ISSUES.md`, issue 12.
+
+- **F1, research, demos and figures: merged into `feat/learning`** (PR #60). It waits for a check on a real iPhone with a new native build. The mutation check did not run.
+- **F2, pictures and PDFs: not started.** It needs new native packages, and thus one more native build.
+
+## R1. Move the releases to the monorepo
+
+The owner decided on 2026-12-28: no new desktop or phone release until the whole release process is in this monorepo.
+
+Facts (checked 2026-12-28):
+
+- The installed desktop 0.9.0 reads its updates only from `cnovelles/orbitutor` (`electron-builder.yml` at tag `v0.9.0`). Thus it needs one last release there whose update feed points to the monorepo, or an install by hand.
+- `cnovelles/orbitutor` must stay public until then.
+- The monorepo has the feed configuration (`apps/desktop/electron-builder.yml`), but it has no release.
+- `release-please.yml` fails on `main` with "GitHub Actions is not permitted to create or approve pull requests" (run 51053401734). An admin of the repo (Jsn667) must turn on this setting.
+- `release-desktop.yml` starts on each pushed `v*` tag. **Warning: never push a `v*` tag by hand.**
+- `.release-please-manifest.json` has 0.9.0 for both apps. `release-please-config.json` starts the changelog at `bootstrap-sha` 1ca50003.
+- The release notes link of the phone (`apps/mobile/src/app/general.tsx`) points to `cnovelles/orbitutor-mobile`.
+
+Acceptance criteria:
+
+1. A repo admin turns on the setting, and `release-please.yml` passes on `main`.
+2. The next version numbers and the changelog base of both apps are checked before the first release PR merges.
+3. The tag that the release flow makes starts `release-desktop.yml` as planned, or the documents say how to start it. No person pushes a tag by hand.
+4. The desktop release has all its files, and the secrets that it needs are in the monorepo.
+5. An installed 0.9.0 gets the new version: through one last release in `cnovelles/orbitutor`, or through a documented install by hand. The owner chooses.
+6. After that install, the app finds its next update in the monorepo.
+7. The learner's courses and settings stay after the update. Make a dated backup first.
+8. A phone release builds from the monorepo (`apps/mobile/docs/RELEASES.md`), and the release notes link points to the monorepo.
+9. No release has lessons on the phone without a computer before two-way sync works.
+10. Only after all of the above: archive the two old repos (owner's yes first).
+
+## W1. Serve the demo page from a route in the web app
+
+Necessary before the web app has real users. Not for Electron 44, where the header made a page with WebRTC hang. Source: ADR 0006 and PR #62.
+
+A static route gives the outer demo page with the response header `Connection-Allowlist` (the value is in ADR 0006). It closes gaps of the demo block in Chrome that a `srcdoc` page cannot close.
+
+Acceptance criteria:
+
+1. The web app shows each demo through the route. The demo HTML gets to the page in a way that is measured.
+2. The route is left out of the header in the Next config that applies to all pages (`packages/server/next-config.ts`). That header replaces a `Content-Security-Policy` that a route sets itself.
+3. A test checks both headers of the route as they arrive at the client.
+4. A browser test in Chrome counts no request for prerender, WebRTC and preconnect.
+5. The desktop app does not send the header, and its demos still work.
+
+## M. Small issues
+
+- **M1. Flaky test.** `packages/server/tests/atomic-write.test.ts`, "folders in the way fail at once" (from line 167), fails when the write takes 50 ms or more. Make the test independent of the machine speed.
+- **M2. Web client budget.** The client JavaScript is 3920.9 KB of 3921.0 KB (PR #62). The next change that adds code fails the check. Make the code smaller, or ask the owner to raise `scripts/quality/bundle-budget.json`.
+- **M3. Security guidance size.** `.claude/claude-security-guidance.md` has 8165 of 8192 bytes. Shorten it without the loss of a rule (ADR 0005, "Threat model", has a proposal).
+- **M4. Phone, setup text.** "Set up your models" at the largest text size: the words break in a narrow column, and the model name is cut. Put the value under the label at accessibility sizes.
+- **M5. Phone, pairing.** The keyboard covers the "Pair" button on "Pair with your computer" until the learner scrolls. Use the layout of the key screen.
+- **M6. Phone, running card.** One report: a new running card can be hidden below the composer with the keyboard open. It did not repeat. The scroll code is older than PR #60.
+- **M7. Desktop, ended assistant.** The desktop shows two rows when the learner ends an assistant. The phone shows one.
+- **M8. Research pages.** A page can make research open another public HTTPS address with words of the research question in it. The phone limits the path and the query to 500 characters. The desktop has no limit (PR #60).
+- **M9. Checks not done for the network blocks** (PRs #62 and #64): Firefox and Safari, the packaged desktop app in its window (with `smoke-demo-runtime.mjs --browser`), the context menu and a drag of a link, the demo block on a real phone, and a real Google profile picture.

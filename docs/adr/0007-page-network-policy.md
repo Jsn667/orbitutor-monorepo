@@ -1,6 +1,6 @@
 # 0007. A network policy for the pages of the desktop and the web app
 
-- Status: proposed (2026-12-27)
+- Status: accepted (2026-12-27, merged into `feat/learning` in PR #64)
 
 ## Context
 
