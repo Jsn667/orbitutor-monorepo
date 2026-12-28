@@ -1,6 +1,7 @@
 import type { PluginGraphFileData, PluginLearningData } from "@orbitutor/core/plugins";
 import type { ChatStore, GraphStore } from "@orbitutor/core/ports";
 import { graphSnapshot } from "@orbitutor/core/graph";
+import { withoutMarks } from "../store/record-sync.ts";
 
 export interface PluginLearningDeps {
 	directory: string;
@@ -30,7 +31,8 @@ export function createPluginLearningData(deps: PluginLearningDeps): PluginLearni
 		listSessions: () => deps.chatStore.listChats().map((s) => ({ ...s, busy: deps.isBusy(s.id), compacting: deps.isCompacting(s.id) })),
 		getSession: (id) => {
 			if (typeof id !== "string" || !/^[A-Za-z0-9_-]+$/.test(id)) throw new Error("Invalid learning session id");
-			return deps.chatStore.getChat(id);
+			const chat = deps.chatStore.getChat(id);
+			return chat && withoutMarks(chat);
 		},
 		graph: () => graphSnapshot({ chatStore: deps.chatStore, graphStore: deps.graphStore }),
 		readGraphFile: (name) => {

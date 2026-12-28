@@ -14,7 +14,7 @@ import { duePracticeSteps } from "#server/server/practice.ts";
  */
 export async function GET(): Promise<Response> {
 	try {
-		return Response.json(duePracticeSteps(stores.practiceReviewStore, stores.chatStore));
+		return Response.json(duePracticeSteps(stores.practiceReviewStore, stores.chatStore, Date.now(), stores.syncStore));
 	} catch (error) {
 		console.error("[practice] due list failed:", error);
 		return Response.json({ error: "The practice data could not be read." }, { status: 500 });

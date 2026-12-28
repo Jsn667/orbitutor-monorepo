@@ -11,6 +11,8 @@ import {
 } from "@orbitutor/core/graph-deletion";
 import { extractionStatuses } from "../agent/subagents/extraction.ts";
 import { stores } from "./stores.ts";
+import { shownGraphStore } from "./shown-graph.ts";
+import { deleteFromGraph } from "./trash.ts";
 import { callCost } from "./pricing.ts";
 
 /**
@@ -22,7 +24,7 @@ import { callCost } from "./pricing.ts";
 export function graphView(): GraphSnapshot {
 	const organization = stores.sourceOrganizationStore.read();
 	const names = Object.fromEntries(Object.entries(organization.placements).flatMap(([id, p]) => p.name === undefined ? [] : [[id, p.name]]));
-	return graphSnapshot(stores, names);
+	return graphSnapshot({ chatStore: stores.chatStore, graphStore: shownGraphStore }, names);
 }
 
 /** The graph view's cost surface (GET /api/graph/costs — the 2026-09 cost
@@ -55,7 +57,8 @@ export function graphCosts(): GraphCostSummary {
  *  carries it; the DELETE response returns it) to know clusters/layout
  *  must refetch — the "graph changed underneath me" signal. */
 export function graphRevision(): number {
-	let revision = 0;
+	// A delete or a restore of a lesson changes only the family files, but it can hide ideas.
+	let revision = stores.syncStore.familiesChangedAt();
 	for (const file of [
 		LEDGER_FILES.nodes,
 		LEDGER_FILES.chains,
@@ -114,7 +117,7 @@ export function deleteGraphNode(nodeId: string): NodeDeleteOutcome {
 	}
 	// THE SYNC BLOCK — no awaits below (the doc above): the gate and the
 	// rewrite are one atomic stretch of the event loop.
-	const stats = deleteNodeTraces(stores.graphStore, nodeId);
+	const stats = deleteFromGraph((graph) => deleteNodeTraces(graph, nodeId));
 	if (stats === null) {
 		return { ok: false, status: 404, code: "not_found", error: "No such node" };
 	}

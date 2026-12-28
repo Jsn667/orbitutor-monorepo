@@ -14,6 +14,7 @@ fs.writeFileSync(process.env.LH_AUTH_FILE, "{}\n");
 const { DELETE } = await import("#server/routes/graph/sources/folders/[id].ts");
 const { stores } = await import("../src/server/stores.ts");
 const { sourceDirectory } = await import("../src/server/source-organization.ts");
+const { shownGraphStore } = await import("../src/server/shown-graph.ts");
 const { deleteFolderWithSessions } = await import("../src/server/source-deletion.ts");
 const { beginTurn, endTurn } = await import("../src/server/turn-liveness.ts");
 beforeEach(() => { fs.rmSync(root, { recursive: true, force: true }); fs.mkdirSync(root); fs.writeFileSync(process.env.LH_AUTH_FILE!, "{}\n"); });
@@ -33,6 +34,8 @@ function setup() {
 	const teach = stores.chatStore.createChat("Inner teaching");
 	const practice = stores.chatStore.createChat("Outer drill", "practice");
 	const kept = stores.chatStore.createChat("Elsewhere");
+	// The ideas come from the message "m" of each session.
+	for (const { id } of [teach, practice, kept]) stores.chatStore.saveMessages(id, [{ id: "m", role: "user", content: `Text of ${id}`, timestamp: 1 }]);
 	stores.graphStore.upsertSource({ id: "book", filePath: "book.md", importedAt: "2026-10-30" });
 	stores.graphStore.appendNode(node("teach_only", [teach.id]));
 	stores.graphStore.appendNode(node("shared", [teach.id, kept.id]));
@@ -70,9 +73,12 @@ it("deletes the folder, its subfolders and every session inside; notes move to t
 it("with traces checked the sessions' graph traces go; shared topics and notes survive", async () => {
 	const { teach } = setup();
 	assert.equal((await remove("outer", "delete-nodes")).status, 200);
-	const nodes = stores.graphStore.readNodes();
+	const nodes = shownGraphStore.readNodes();
 	assert.deepEqual(nodes.map((n) => n.id).sort(), ["book_only", "shared"]);
 	assert.ok(nodes.every((n) => n.provenance.every((p) => p.chatId !== teach.id)));
+	assert.equal(stores.graphStore.readNodes().length, 3, "the files keep the ideas while the lesson is in the Trash");
+	assert.deepEqual(new Set(stores.syncStore.listTrash().map((entry) => entry.family)).has(teach.id), true);
+	assert.deepEqual(stores.syncStore.readRemoved().ids, [], "the delete of a lesson puts nothing on the removal list");
 });
 
 it("a top-level folder's notes move to the top level", async () => {

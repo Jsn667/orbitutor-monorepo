@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { after, beforeEach, it } from "node:test";
@@ -10,13 +11,20 @@ fs.writeFileSync(process.env.LH_AUTH_FILE, "{}\n");
 const { DELETE } = await import("#server/routes/graph/sources.ts");
 const { stores } = await import("../src/server/stores.ts");
 const { sourceDirectory } = await import("../src/server/source-organization.ts");
-const { SOURCE_ORGANIZATION_FILE } = await import("#server/config.ts");
+const { shownGraphStore } = await import("../src/server/shown-graph.ts");
+const { PATHS, SOURCE_ORGANIZATION_FILE } = await import("#server/config.ts");
 const { beginTurn, endTurn } = await import("../src/server/turn-liveness.ts");
 const { sessionCoverage } = await import("../src/server/chats.ts");
 const { coverageSlots } = await import("@orbitutor/core/coverage");
 beforeEach(() => { fs.rmSync(root, { recursive: true, force: true }); fs.mkdirSync(root); fs.writeFileSync(process.env.LH_AUTH_FILE!, "{}\n"); });
 after(() => fs.rmSync(root, { recursive: true, force: true }));
 const remove = (sourceIds: string[], folderIds: string[] = [], deleteSessions = false) => DELETE(new Request("http://localhost/api/graph/sources", { method: "DELETE", body: JSON.stringify({ sourceIds, folderIds, deleteSessions }) }));
+/** A session with the message that the ideas of `node` come from. */
+function lesson(title: string) {
+	const chat = stores.chatStore.createChat(title);
+	stores.chatStore.saveMessages(chat.id, [{ id: "m", role: "user", content: title, timestamp: 1 }]);
+	return chat;
+}
 function book(id: string) { stores.graphStore.upsertSource({ id, filePath: `${id}.md`, importedAt: "2026-10-30" }); }
 function node(id: string, sources: string[], aliases: string[] = []): GraphNode {
 	return { id, name: id, statement: `${id} statement`, aliases, createdAt: "2026-10-30", provenance: sources.map((chatId) => ({ chatId, messageId: "m" })) };
@@ -95,32 +103,35 @@ it("deleting visible entries retains hidden practice conversations, graph contri
 });
 
 it("explicit session deletion uses existing cleanup, including jobs, while other sources preserve shared nodes", async () => {
-	const chat = stores.chatStore.createChat("Delete me"); book("b");
+	const chat = lesson("Delete me"); book("b");
 	const job = stores.jobStore.createJob({ kind: "research", chatId: chat.id, toolCallId: "call" }); stores.jobStore.updateJob(job.id, { status: "done" });
 	stores.graphStore.appendNode(node("shared", [chat.id, "b"])); folders({ [chat.id]: { folderId: "inner" } });
 	assert.equal((await remove([chat.id], ["outer", "inner", "empty"], true)).status, 200);
-	assert.equal(stores.chatStore.getChat(chat.id), null); assert.equal(stores.jobStore.getJob(job.id), null);
-	assert.deepEqual(stores.graphStore.readNodes()[0]?.provenance.map((p) => p.chatId), ["b"]);
+	assert.equal(stores.chatStore.getChat(chat.id), null); assert.deepEqual(stores.jobStore.listJobs(chat.id), []); assert.ok(stores.jobStore.getJob(job.id), "the job stays with the lesson in the Trash");
+	assert.deepEqual(shownGraphStore.readNodes()[0]?.provenance.map((p) => p.chatId), ["b"]);
 	assert.deepEqual(sourceDirectory.read().organization.folders, []);
 });
-it("a swallowed session-unlink failure retains placement and folders, reports partial failure, and permits explicit retry", async () => {
+it("a failure to remove the lesson file keeps the lesson, its folder and the imports, and permits an explicit retry", async () => {
 	const chat = stores.chatStore.createChat("Cannot unlink yet");
 	stores.chatStore.saveMessages(chat.id, [{ id: "m", role: "user", content: "Keep these messages on failure.", timestamp: 1 }]);
 	const before = stores.chatStore.getChat(chat.id);
 	stores.graphStore.appendNode(node("chat_unique", [chat.id])); book("zero");
 	folders({ [chat.id]: { folderId: "inner" }, zero: { folderId: "inner" } });
 	const organization = fs.readFileSync(SOURCE_ORGANIZATION_FILE, "utf8");
-	const deleteChat = stores.chatStore.deleteChat;
+	const file = path.join(PATHS.chats, `${chat.id}.json`);
+	const unlinkSync = fs.unlinkSync;
 	try {
-		stores.chatStore.deleteChat = () => false; // the store swallows unlink/I/O errors
+		// The store throws when the lesson file stays.
+		fs.unlinkSync = (target) => { if (String(target) === file) throw Object.assign(new Error("synthetic"), { code: "EPERM" }); unlinkSync(target); };
+		syncBuiltinESMExports();
 		const response = await remove([chat.id, "zero"], ["outer", "inner", "empty"], true);
 		assert.equal(response.status, 500);
-		assert.match((await response.json()).error, /Some entries may already have been removed/);
+		assert.equal((await response.json()).code, "not_saved");
 		assert.deepEqual(stores.chatStore.getChat(chat.id), before);
 		assert.equal(fs.readFileSync(SOURCE_ORGANIZATION_FILE, "utf8"), organization, "no placement or selected folder is discarded on failed record removal");
-		assert.deepEqual(stores.graphStore.readNodes(), [], "earlier graph writes are honest partial progress");
-		assert.deepEqual(stores.graphStore.readSources(), [], "earlier imported-record removal is also partial progress");
-	} finally { stores.chatStore.deleteChat = deleteChat; }
+		assert.equal(stores.graphStore.readNodes().length, 1);
+		assert.equal(stores.graphStore.readSources().length, 1, "the lessons go first, so the import is still there");
+	} finally { fs.unlinkSync = unlinkSync; syncBuiltinESMExports(); }
 	assert.equal((await remove([chat.id, "zero"], ["outer", "inner", "empty"], true)).status, 200);
 	assert.equal(stores.chatStore.getChat(chat.id), null);
 	assert.deepEqual(sourceDirectory.read().organization, { version: 1, folders: [], placements: {} });
@@ -157,7 +168,7 @@ it("invalid and oversized bodies and corrupt organization refuse before destruct
 });
 it("a batch rewrites graph ledgers and source metadata once, including opted-in sessions, with shared support evaluated across the full selection", async () => {
 	const ids = Array.from({ length: 40 }, (_, i) => `book_${i}`); for (const id of [...ids, "keeper"]) book(id);
-	const chats = [stores.chatStore.createChat("First"), stores.chatStore.createChat("Second")];
+	const chats = [lesson("First"), lesson("Second")];
 	stores.graphStore.appendNode(node("selected_only", [ids[0]!, chats[0]!.id]));
 	stores.graphStore.appendNode(node("shared", [ids[1]!, chats[1]!.id, "keeper"]));
 	stores.graphStore.appendNode(node("legacy", []));
@@ -169,8 +180,8 @@ it("a batch rewrites graph ledgers and source metadata once, including opted-in 
 		assert.equal((await remove([...ids, ...chats.map((c) => c.id)], [], true)).status, 200);
 	} finally { stores.graphStore.rewriteLedgers = rewrite; stores.graphStore.deleteSources = deleteSources; }
 	assert.equal(graphWrites, 1); assert.equal(sourceWrites, 1);
-	assert.deepEqual(stores.graphStore.readNodes().map((n) => n.id), ["shared", "legacy"]);
-	assert.deepEqual(stores.graphStore.readNodes()[0]?.provenance.map((p) => p.chatId), ["keeper"]);
+	assert.deepEqual(shownGraphStore.readNodes().map((n) => n.id), ["shared", "legacy"]);
+	assert.deepEqual(shownGraphStore.readNodes()[0]?.provenance.map((p) => p.chatId), ["keeper"]);
 	assert.deepEqual(stores.graphStore.readSources().map((s) => s.id), ["keeper"]);
 	for (const chat of chats) assert.equal(stores.chatStore.getChat(chat.id), null);
 });
