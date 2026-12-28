@@ -17,6 +17,9 @@ export class BrokenRowError extends Error {
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
 
+export const isMessage = (value: unknown): boolean =>
+	isRecord(value) && typeof value.id === "string" && typeof value.role === "string";
+
 /** The value of a saved text, or null for a broken row. */
 export function savedOrNull<T extends object>(
 	json: string,

@@ -9,7 +9,7 @@ import { CURRENT_CHAT_VERSION, type ChatRecord, type LhMessage } from "@/lib/sha
 
 import { infoOfRow, jsonOrNull, type ChatRow, type ChatRows } from "./chat-rows";
 import type { Pictures } from "./pictures";
-import { BrokenRowError, isRecord, saved } from "./saved-json";
+import { BrokenRowError, isMessage, isRecord, saved } from "./saved-json";
 import type { SqlDatabase } from "./sql";
 import { syncRules } from "./sync-rules";
 
@@ -48,8 +48,6 @@ export const isTrashId = (chatId: string): boolean => chatId.startsWith(TRASH_PR
 export const isEmpty = ({ versions, trash, deletes, otherTexts }: SyncFamily): boolean =>
 	versions.length + trash.length + deletes.length + otherTexts.length === 0;
 
-const isMessage = (value: unknown): boolean =>
-	isRecord(value) && typeof value.id === "string" && typeof value.role === "string";
 /** The parts of a lesson that the rules go through. */
 const isLesson = ({ messages, turns, extractions, sideChats }: Record<string, unknown>): boolean =>
 	Array.isArray(messages) &&
@@ -57,7 +55,7 @@ const isLesson = ({ messages, turns, extractions, sideChats }: Record<string, un
 	[turns, extractions, sideChats].every((list) => list == null || Array.isArray(list));
 const isTrashedVersion = (value: Record<string, unknown>): boolean =>
 	isLesson(value) && isRecord(value.name) && isRecord(value.folder);
-const isDeleteRecord = ({ messageIds, heldIds }: Record<string, unknown>): boolean =>
+export const isDeleteRecord = ({ messageIds, heldIds }: Record<string, unknown>): boolean =>
 	Array.isArray(messageIds) && Array.isArray(heldIds);
 const isOtherText = ({ message }: Record<string, unknown>): boolean => isMessage(message);
 

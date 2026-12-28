@@ -26,6 +26,7 @@ import {
 	type LhMessage,
 } from "@/lib/shared";
 import type { ChatDeleteMode } from "@orbitutor/core/graph-deletion";
+import type { StudyChat } from "@orbitutor/core/study-summary";
 import type { SyncVersion } from "@orbitutor/core/sync/index";
 
 import {
@@ -71,6 +72,8 @@ export interface LocalChatStore extends ChatStore {
 	originOf(id: string): Origin | null;
 	/** True for a lesson that belongs to this phone: made here, or here from a sync. */
 	isPhoneLesson(id: string): boolean;
+	/** What the study days need of a lesson, without the messages that cannot be read. Never save it. */
+	studyChat(id: string): StudyChat | null;
 	/** Moves a lesson of this phone to the Trash. The default keeps its ideas. */
 	deleteChat(id: string, mode?: ChatDeleteMode): boolean;
 }
@@ -267,6 +270,11 @@ export function createChatStore(deps: ChatStoreDeps): LocalChatStore {
 		forgetChat(id) {
 			if (!CHAT_ID.test(id) || isPhoneLesson(id)) return;
 			db.transaction(() => void rows.removeRow(id));
+		},
+
+		studyChat(id) {
+			const row = rows.rowOf(id);
+			return row && rows.countedOf(row);
 		},
 
 		originOf,

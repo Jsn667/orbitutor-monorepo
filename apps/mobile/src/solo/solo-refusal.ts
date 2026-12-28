@@ -12,6 +12,7 @@ export type SoloCode =
 	| "full"
 	| "newer"
 	| "save"
+	| "study"
 	| "notYet";
 
 export class SoloRefusal extends Error {

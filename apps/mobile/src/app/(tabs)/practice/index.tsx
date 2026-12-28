@@ -75,7 +75,11 @@ export default function PracticeTab() {
 			<DueCard due={due} />
 			<StudyCard study={study} />
 			{chats === null ? (
-				note(connected ? "Loading…" : "Connect to the computer to see your sessions.")
+				!connected ? (
+					note("Connect to the computer to see your sessions.")
+				) : list.error ? null : (
+					note("Loading…")
+				)
 			) : chats.length === 0 ? (
 				note("Start a practice session to begin.")
 			) : (

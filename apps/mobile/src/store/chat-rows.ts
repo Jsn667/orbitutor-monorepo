@@ -7,6 +7,7 @@
  * changed message. A picture of a message that came in a sync is a file, and
  * its row has only the id. `read` puts the bytes back.
  */
+import type { StudyChat } from "@orbitutor/core/study-summary";
 import type { Mark, Numbered } from "@orbitutor/core/sync/index";
 
 import {
@@ -24,6 +25,7 @@ import {
 import { imageFileName, isImageId, sha256OfBase64, type ImageFiles } from "./image-files";
 import type { Pictures } from "./pictures";
 import { cleanMessageText, cleanSideChatText } from "./schema-v2";
+import { isMessage, savedOrNull } from "./saved-json";
 import type { SqlDatabase } from "./sql";
 import { syncRules } from "./sync-rules";
 
@@ -230,12 +232,14 @@ export function createChatRows(db: SqlDatabase, files: ImageFiles, pictures: Pic
 		);
 	}
 
+	const isNewer = (row: ChatRow): boolean => Number(row.version ?? 0) > CURRENT_CHAT_VERSION;
+
 	/**
 	 * The record of a row, or null when a newer app wrote it. `sync` gives it as
 	 * the sync rules need it: no bytes of a picture, and the marks of the pictures.
 	 */
 	function recordOf(row: ChatRow, use: "app" | "sync" = "app"): ChatRecord | null {
-		if (row.version !== null && Number(row.version) > CURRENT_CHAT_VERSION) return null;
+		if (isNewer(row)) return null;
 		const bytes = use === "app" && row.origin !== "mirror";
 		const record: ChatRecord = {
 			...(parseOr<Record<string, unknown>>(row.extra_json) ?? {}),
@@ -261,6 +265,22 @@ export function createChatRows(db: SqlDatabase, files: ImageFiles, pictures: Pic
 		for (const [key, value] of Object.entries(fields))
 			if (value !== undefined) (record as unknown as Record<string, unknown>)[key] = value;
 		return record;
+	}
+
+	/**
+	 * The messages of a lesson for a count, with no bytes of a picture. A broken
+	 * message stays out, so never save what this gives. Null when a newer app wrote it.
+	 */
+	function countedOf(row: ChatRow): StudyChat | null {
+		if (isNewer(row)) return null;
+		return {
+			id: row.id,
+			...(row.kind === null ? {} : { kind: row.kind as ChatRecord["kind"] }),
+			...(row.family_id === null ? {} : { conflictOf: row.family_id }),
+			messages: messageRows(row.id).flatMap(
+				({ json }) => savedOrNull<LhMessage>(json, isMessage) ?? [],
+			),
+		};
 	}
 
 	/** Writes the record row (not the messages, not the images). */
@@ -394,6 +414,7 @@ export function createChatRows(db: SqlDatabase, files: ImageFiles, pictures: Pic
 	return {
 		rowOf,
 		recordOf,
+		countedOf,
 		writeRow,
 		writeMessages,
 		writeImageRow,

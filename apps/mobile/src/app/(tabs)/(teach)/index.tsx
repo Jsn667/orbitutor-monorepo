@@ -88,7 +88,11 @@ export default function TeachTab() {
 			{list.error ? <ErrorBanner testID="sessions-error" text={list.error} /> : null}
 			{bannerText ? <ErrorBanner testID="folder-error" text={bannerText} /> : null}
 			{chats === null ? (
-				note(connected ? "Loading…" : "Connect to the computer to see your sessions.")
+				!connected ? (
+					note("Connect to the computer to see your sessions.")
+				) : list.error ? null : (
+					note("Loading…")
+				)
 			) : chats.length === 0 ? (
 				note("Start a session to begin learning.")
 			) : (

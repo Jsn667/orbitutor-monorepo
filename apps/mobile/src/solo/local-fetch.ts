@@ -239,6 +239,16 @@ export function createLocalFetch(
 		}
 	}
 
+	function studyDays(timeZone: string | null) {
+		try {
+			const lessons = myChats().flatMap((c) => chats.studyChat(c.id) ?? []);
+			return json(studySummary(lessons, { now: Date.now(), timeZone }));
+		} catch (e) {
+			console.warn("lesson: the study days cannot be read", e);
+			throw new SoloRefusal("study");
+		}
+	}
+
 	async function route(url: URL, init: RequestInit) {
 		const method = (init.method ?? "GET").toUpperCase();
 		const body = (typeof init.body === "string" ? JSON.parse(init.body) : {}) as Record<
@@ -263,12 +273,7 @@ export function createLocalFetch(
 			case "GET /api/settings":
 				return json({ settings: store.settings.readSettings() });
 			case "GET /api/study/summary":
-				return json(
-					studySummary(
-						myChats().flatMap((c) => chats.getChat(c.id) ?? []),
-						{ now: Date.now(), timeZone: url.searchParams.get("tz") },
-					),
-				);
+				return studyDays(url.searchParams.get("tz"));
 			case "GET /api/stt/token": {
 				const grant = await dictationToken?.();
 				return json(grant?.body ?? {}, grant?.status ?? 502);

@@ -49,7 +49,7 @@ import {
 	type SourceDirectory,
 	type SourceOrganization,
 } from "./shared";
-import { describeError, userMessage, type UserMessage } from "./user-error";
+import { describeError, phoneRefusal, userMessage, type UserMessage } from "./user-error";
 
 // ─── Texts (docs/ISSUES.md issue 08, error states) ──────────────────────────
 
@@ -81,7 +81,7 @@ export function describeKnowledgeError(error: unknown): UserMessage {
 		typeof error === "object" && error !== null ? (error as { status?: unknown }).status : null;
 	if (status === 403) return KNOWLEDGE_OLD_MAC;
 	if (status === 401) return describeError(error);
-	return KNOWLEDGE_NOT_LOADED;
+	return phoneRefusal(error) ?? KNOWLEDGE_NOT_LOADED;
 }
 
 // ─── Load ───────────────────────────────────────────────────────────────────

@@ -10,7 +10,7 @@ import { parseStudySummary as parseCoreSummary } from "@orbitutor/core/study-par
 import type { StudySummary } from "@orbitutor/core/study-summary";
 
 import { failure } from "./sessions";
-import { UserFacingError, userMessage } from "./user-error";
+import { phoneRefusal, UserFacingError, userMessage } from "./user-error";
 
 export const STUDY_UPDATE_NEEDED = userMessage(
 	"Update OrbiTutor on your computer to see your study days.",
@@ -43,8 +43,13 @@ export async function readStudySummary(
 ): Promise<StudySummary> {
 	const res = await fetchImpl(`/api/study/summary?tz=${encodeURIComponent(timeZone)}`);
 	if (res.status === 403 || res.status === 404) throw new UserFacingError(STUDY_UPDATE_NEEDED);
-	// 502 keeps the shared text (the computer is not ready); other 5xx: the computer failed to read.
-	if (res.status >= 500 && res.status !== 502) throw new UserFacingError(STUDY_SERVER_ERROR);
-	if (!res.ok) throw await failure(res);
+	if (!res.ok) {
+		const error = await failure(res);
+		// 502 keeps the shared text (the computer is not ready); other 5xx: the computer failed to read.
+		// Lessons on this phone have their own texts.
+		if (res.status >= 500 && res.status !== 502 && !phoneRefusal(error))
+			throw new UserFacingError(STUDY_SERVER_ERROR);
+		throw error;
+	}
 	return parseStudySummary(await res.json());
 }
