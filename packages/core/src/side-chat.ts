@@ -154,6 +154,30 @@ function sideDeliveryLedger(messages: readonly LhMessage[]) {
 	return { delivered, revisions };
 }
 
+/** How an update differs from the text that the teacher has already. */
+export const SIDE_UPDATE_KINDS = ["", " (reply status update)", " (continued reply)", " (updated wording of the earlier reply)"] as const;
+/** The state of a helper reply, after its text. */
+export const SIDE_UPDATE_STATES = {
+	pending: "\n[This helper reply is still generating; later text will arrive in a subsequent update.]",
+	stopped: "\n[The learner stopped this helper reply; it is incomplete.]",
+	failed: "\n[This helper reply failed or was interrupted; any recorded text is incomplete.]",
+	complete: "\n[This helper reply is now complete.]",
+	none: "",
+} as const;
+interface SideUpdate {
+	threadId: string;
+	role: SideChatMessage["role"];
+	text: string;
+	quotes: readonly string[];
+	kind: (typeof SIDE_UPDATE_KINDS)[number];
+	state: (typeof SIDE_UPDATE_STATES)[keyof typeof SIDE_UPDATE_STATES];
+}
+/** The text that the teacher reads for one update of a side conversation. */
+export function sideUpdateText({ threadId, role, text, quotes, kind, state }: SideUpdate): string {
+	const quoted = quotes.map((quote) => `Quoted tutor passage:\n${quote}`).join("\n\n");
+	return `Recorded learner–helper conversation update\nConversation: ${threadId}\n\n${quoted ? `${quoted}\n\n` : ""}${role === "user" ? "Learner" : "Helper"}${kind}:\n${text}${state}\n\nEnd of recorded learner–helper conversation update.`;
+}
+
 /** Capture only new raw text/status from ALL side conversations. The caller
  * supplies current helper snapshots, including in-flight text, at a main
  * model-request or dismissal boundary. No helper completion waits and no changes to prior entries.
@@ -184,16 +208,15 @@ export function sideConversationEntries(record: Pick<ChatRecord, "messages" | "s
 		present.add(id); revisions.set(threadId, revision);
 		const extendsPrevious = previous && message.text.startsWith(previous.text);
 		const text = !previous ? message.text : extendsPrevious ? message.text.slice(previous.text.length) : message.text;
-		const label = message.role === "user" ? "Learner" : "Helper";
 		const kind = !previous ? "" : previous.text === message.text ? " (reply status update)" : extendsPrevious ? " (continued reply)" : " (updated wording of the earlier reply)";
-		const quoted = !previous ? (message.quotes ?? []).map((quote) => `Quoted tutor passage:\n${quote}`).join("\n\n") : "";
-		const status = message.pending ? "\n[This helper reply is still generating; later text will arrive in a subsequent update.]" :
-			message.stopped ? "\n[The learner stopped this helper reply; it is incomplete.]" :
-			message.error !== undefined ? "\n[This helper reply failed or was interrupted; any recorded text is incomplete.]" :
-			previous?.pending ? "\n[This helper reply is now complete.]" : "";
+		const quotes = !previous ? (message.quotes ?? []) : [];
+		const state = message.pending ? SIDE_UPDATE_STATES.pending :
+			message.stopped ? SIDE_UPDATE_STATES.stopped :
+			message.error !== undefined ? SIDE_UPDATE_STATES.failed :
+			previous?.pending ? SIDE_UPDATE_STATES.complete : SIDE_UPDATE_STATES.none;
 		return {
 			id, role: "custom", customType: "side-question",
-			content: `Recorded learner–helper conversation update\nConversation: ${threadId}\n\n${quoted ? `${quoted}\n\n` : ""}${label}${kind}:\n${text}${status}\n\nEnd of recorded learner–helper conversation update.`,
+			content: sideUpdateText({ threadId, role: message.role, text, quotes, kind, state }),
 			// Store only the new suffix in the ledger too, not a growing full
 			// reply copy on every request. Old snapshot entries still decode.
 			details: { threadId, updates: [{ ...message, text, append: extendsPrevious === true }] }, display: false, timestamp: Date.parse(message.at) || 0,

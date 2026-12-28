@@ -35,6 +35,9 @@ export interface ChatRecord {
 	/** A practice session from plan steps (slice L2): the lesson and its
 	 *  steps. Absent on teach sessions and on free practice. */
 	practiceSource?: PracticeSource;
+	/** The id of the lesson that this record is another version of. A sync makes
+	 *  it when two devices continued one lesson (ADR 0005, section 3). */
+	conflictOf?: string;
 	/** The session's plan tree, written by the native plan tools. */
 	tree?: PlanTree;
 	/** Append-only usage log, separate from message history: one entry per billed

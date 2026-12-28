@@ -1,0 +1,60 @@
+/**
+ * The pictures of a lesson travel as files (ADR 0005, section 1). In a lesson
+ * that travels, a picture has its SHA-256 and not its bytes.
+ */
+import { sha256 } from "@noble/hashes/sha2";
+import { bytesToHex } from "@noble/hashes/utils";
+
+export interface ImageBytes {
+	mimeType: string;
+	/** Base64. */
+	data: string;
+}
+
+/** The SHA-256 of the bytes of a base64 text. It is the id of a picture. */
+export function imageIdOf(base64: string): string {
+	const binary = atob(base64);
+	const bytes = new Uint8Array(binary.length);
+	for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+	return bytesToHex(sha256(bytes));
+}
+
+type Json = Record<string, unknown>;
+const isObject = (value: unknown): value is Json => typeof value === "object" && value !== null && !Array.isArray(value);
+const isImage = (value: Json): boolean => value.type === "image" && typeof value.mimeType === "string";
+
+/** Copies a value and changes each picture block in it. */
+function mapImages(value: unknown, change: (image: Json) => Json): unknown {
+	if (Array.isArray(value)) return value.map((item) => mapImages(item, change));
+	if (!isObject(value)) return value;
+	if (isImage(value)) return change(value);
+	return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, mapImages(item, change)]));
+}
+
+/** A copy with `sha256` in place of the bytes. `found` gets each picture. */
+export function detachImages<T>(value: T, found?: Map<string, ImageBytes>): T {
+	return mapImages(value, (image) => {
+		if (typeof image.data !== "string" || image.data === "") return image;
+		const { data, ...rest } = image;
+		const id = imageIdOf(data);
+		found?.set(id, { mimeType: String(image.mimeType), data });
+		return { ...rest, sha256: id };
+	}) as T;
+}
+
+/**
+ * A copy with the bytes in place of `sha256`. `missing` gets the id of each
+ * picture that this device does not have. Its block keeps the `sha256`.
+ */
+export function attachImages<T>(value: T, read: (id: string) => string | null, missing?: Set<string>): T {
+	return mapImages(value, (image) => {
+		if (typeof image.sha256 !== "string") return image;
+		const data = read(image.sha256);
+		if (data === null) {
+			missing?.add(image.sha256);
+			return image;
+		}
+		const { sha256: _id, ...rest } = image;
+		return { ...rest, data };
+	}) as T;
+}

@@ -36,6 +36,9 @@ export interface ReviewEvent {
 	practiceChatId: string;
 	grade: PracticeGrade;
 	at: string;
+	/** The device that sent the session in a sync (ADR 0005, section 6). Absent
+	 *  for a session of this device. */
+	device?: string;
 }
 
 /** The one-time backfill of `completed` events for the old lessons ran
@@ -86,7 +89,7 @@ export function parsePracticeEvent(value: unknown): PracticeEvent | null {
 	if (value.type !== "review" || !isId(value.practiceChatId)) return null;
 	const grade = value.grade;
 	if (grade !== "again" && grade !== "hard" && grade !== "good") return null;
-	return { type: "review", lessonChatId, stepId, practiceChatId: value.practiceChatId, grade, at };
+	return { type: "review", lessonChatId, stepId, practiceChatId: value.practiceChatId, grade, at, ...(isId(value.device) ? { device: value.device } : {}) };
 }
 
 /** One ledger line (no line end). */

@@ -1,6 +1,6 @@
 import { Type } from "typebox";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
-import { SEND_TO_USER_TOOL } from "@orbitutor/core/native-messages";
+import { SEND_TO_USER_ACK_TEXT, SEND_TO_USER_TOOL } from "@orbitutor/core/native-messages";
 import { CLAUDE_CODE_PROVIDER } from "@orbitutor/core/contracts/claude-code";
 import { serverExecute } from "../tool-execute.ts";
 
@@ -50,5 +50,5 @@ export const sendToUserTool: AgentTool<typeof sendToUserInput> = {
 		"After delivering your final message, end the turn without additional ordinary response text.",
 	parameters: sendToUserInput,
 	executionMode: "sequential",
-	execute: serverExecute(SEND_TO_USER_TOOL, sendToUserInput, () => "Message received for display."),
+	execute: serverExecute(SEND_TO_USER_TOOL, sendToUserInput, () => SEND_TO_USER_ACK_TEXT),
 };

@@ -15,6 +15,7 @@
 	"dependencies": {
 		"@earendil-works/pi-agent-core": "1.5.2",
 		"@earendil-works/pi-ai": "1.5.2",
+		"@noble/hashes": "1.8.0",
 		"d3-force": "^3.0.0",
 		"d3-shape": "^3.2.0",
 		"dagre-d3-es": "7.0.14",

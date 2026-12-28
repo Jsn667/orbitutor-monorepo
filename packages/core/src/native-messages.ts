@@ -110,6 +110,9 @@ export type LhMessage = (UserMessage | AssistantMessage | ToolResultMessage | Lh
 	lhQuestions?: PluginQuestionOccurrenceMap;
 	/** Exact binding for genuine plugin-question results (details stays public envelope). */
 	lhQuestionOccurrence?: PluginQuestionOccurrence;
+	/** The phone's lesson code marks its messages. A message from a computer has no
+	 *  mark. The sync uses it (ADR 0005, section 3); a provider never gets it. */
+	madeOn?: "phone";
 };
 
 /** Latest response only: never borrow an older process/model's window when
@@ -150,6 +153,8 @@ function tailIgnoringSideQuestions<T>(messages: readonly T[]): readonly T[] {
 // ─── explicit learner-facing output ─────────────────────────────────────────
 
 export const SEND_TO_USER_TOOL = "send_to_user";
+/** The fixed result that the model reads after send_to_user. */
+export const SEND_TO_USER_ACK_TEXT = "Message received for display.";
 
 /** Read the output tool's message without changing the native call. Also
  * accepts partial arguments while streaming; malformed/empty inputs carry
@@ -733,7 +738,7 @@ export function toLlmMessages(messages: readonly AgentMessage[]): Message[] {
 			continue;
 		}
 		// Strip app-only id/CLI context metadata: the wire carries the native shape only.
-		const { id: _id, cliContextWindow: _cliContextWindow, lhQuestions: _lhQuestions, lhQuestionOccurrence: _lhQuestionOccurrence, ...native } = m as LhMessage;
+		const { id: _id, cliContextWindow: _cliContextWindow, lhQuestions: _lhQuestions, lhQuestionOccurrence: _lhQuestionOccurrence, madeOn: _madeOn, ...native } = m as LhMessage;
 		// Learner citations are links in the record; the wire carries them
 		// expanded (core/citations.ts) — the one model-facing rewrite.
 		out.push(role === "user" ? expandUserCitations(native as UserMessage) : (native as Message));

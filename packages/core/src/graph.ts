@@ -89,7 +89,7 @@ function newGraphChainId(): string {
 
 /** A chain's merge key: sorted premises + conclusion — the identity an
  *  assertion re-stating the same argument merges under. */
-function chainKey(premises: ReadonlyArray<string>, conclusion: string): string {
+export function chainKey(premises: ReadonlyArray<string>, conclusion: string): string {
 	return `${[...premises].sort().join("+")}>${conclusion}`;
 }
 
@@ -110,6 +110,9 @@ export interface MergeSource {
 	 *  extracted batch — undefined (notes path / coverage-less callers) →
 	 *  the legacy whole-chat checkpoint is written instead. */
 	coverage?: CoverageEntry[];
+	/** True after the first sync of the data folder (ADR 0005, section 6): the
+	 *  simplification is then only a view, and it erases no line. */
+	keepRedundantChains?: boolean;
 }
 
 /** The run's provenance point. Chat-level by default (submit-schema slim,
@@ -269,7 +272,7 @@ export function mergeFindings(
 	//     Dropped keys take every provenance line with them (the rewrite is
 	//     atomic); stats count APPENDS only — simplification is maintenance.
 	const allChains = ledgers.readChains();
-	const keptChains = simplifyChains(allChains);
+	const keptChains = source.keepRedundantChains ? allChains : simplifyChains(allChains);
 	if (keptChains.length !== allChains.length) {
 		ledgers.rewriteLedgers({ chains: keptChains });
 		stats.droppedChains = allChains.length - keptChains.length;
@@ -298,11 +301,11 @@ export function mergeFindings(
  *  Same (premises, conclusion) lines are ONE logical chain (read-time
  *  merge semantics) — a key is kept or dropped as a whole, every
  *  provenance line with it. */
-export function simplifyChains(lines: GraphChain[]): GraphChain[] {
+export function simplifyChains<C extends GraphChain>(lines: C[]): C[] {
 	if (lines.length < 2) return lines;
 
 	// Group lines by chain key (logical chains).
-	const groups = new Map<string, GraphChain[]>();
+	const groups = new Map<string, C[]>();
 	for (const line of lines) {
 		const key = chainKey(line.premises, line.conclusion);
 		const bucket = groups.get(key);
