@@ -3,13 +3,23 @@
  * (`src/store/jobs.ts`): identity fields never change, an update without
  * `updatedAt` sets it to now, lists are newest activity first. Each change
  * tells the open screens (`jobs-changed`).
+ *
+ * No read gives a row that is broken. The row stays in the store.
  */
 import { emit, type JobRecord, type JobStore } from "@/lib/shared";
 
 import type { OutboxWriter } from "./outbox";
+import { savedOrNull } from "./saved-json";
 import type { SqlDatabase } from "./sql";
 
 const ID = /^[A-Za-z0-9_-]+$/;
+
+const jobOf = (json: string): JobRecord | null =>
+	savedOrNull<JobRecord>(json, ({ id, chatId, status }) =>
+		[id, chatId, status].every((value) => typeof value === "string"),
+	);
+const jobsOf = (rows: { json: string }[]): JobRecord[] =>
+	rows.flatMap(({ json }) => jobOf(json) ?? []);
 
 export interface JobStoreDeps {
 	db: SqlDatabase;
@@ -53,16 +63,16 @@ export function createJobStore(deps: JobStoreDeps): LocalJobStore {
 	function getJob(id: string): JobRecord | null {
 		if (!ID.test(id)) return null;
 		const row = db.first<{ json: string }>("SELECT json FROM jobs WHERE id = ?", id);
-		return row ? (JSON.parse(row.json) as JobRecord) : null;
+		return row && jobOf(row.json);
 	}
 
 	function listJobs(chatId: string): JobRecord[] {
-		return db
-			.all<{ json: string }>(
+		return jobsOf(
+			db.all(
 				"SELECT json FROM jobs WHERE chat_id = ? ORDER BY updated_at DESC, rowid DESC",
 				chatId,
-			)
-			.map((row) => JSON.parse(row.json) as JobRecord);
+			),
+		);
 	}
 
 	return {
@@ -109,12 +119,13 @@ export function createJobStore(deps: JobStoreDeps): LocalJobStore {
 		importJob: (record) => write(record, false),
 		listJobs,
 		openJobs: () =>
-			db
-				.all<{ json: string }>(
-					`SELECT json FROM jobs WHERE json_extract(json, '$.status') = 'running'
-					 OR json_extract(json, '$.delivery.status') = 'pending' ORDER BY updated_at, rowid`,
-				)
-				.map((row) => JSON.parse(row.json) as JobRecord),
+			jobsOf(
+				db.all(
+					`SELECT json FROM jobs WHERE CASE WHEN json_valid(json)
+					 THEN json_extract(json, '$.status') = 'running'
+					 OR json_extract(json, '$.delivery.status') = 'pending' END ORDER BY updated_at, rowid`,
+				),
+			),
 		findJobByToolCallId(chatId, toolCallId) {
 			return listJobs(chatId).find((j) => j.toolCallId === toolCallId) ?? null;
 		},
