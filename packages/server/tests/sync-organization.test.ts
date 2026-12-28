@@ -69,7 +69,7 @@ describe("folders", () => {
 	});
 	it("a false device fills only its own limit, also with deleted folders", () => {
 		const many = (n: number, prefix: string) => Array.from({ length: n }, (_, i) => folder(`${prefix}${i}`, 1, { deleted: true }));
-		const max = SYNC_LIMITS.folders.phone;
+		const max = SYNC_LIMITS.folders;
 		const full = merge(of([folder("mine")]), of(many(max, "x")));
 		assert.equal(full.folders.length, max + 1);
 		assert.throws(() => merge(full, of([folder("one more")])), { code: "too-many" });
@@ -79,14 +79,14 @@ describe("folders", () => {
 	});
 	it("the places of the notes have the same limit", () => {
 		const places = (n: number, prefix: string) => Array.from({ length: n }, (_, i) => ({ ...place(null), id: `${prefix}${i}` }));
-		const full = merge(emptyOrganization(), of([], places(SYNC_LIMITS.places.phone, "x")));
+		const full = merge(emptyOrganization(), of([], places(SYNC_LIMITS.places, "x")));
 		assert.throws(() => merge(full, of([], places(1, "y"))), { code: "too-many" });
-		assert.equal(mergeOrganization(full, of([], places(1, "y")), new Set(), from("phone", NOW, "another")).placements.length, SYNC_LIMITS.places.phone + 1);
+		assert.equal(mergeOrganization(full, of([], places(1, "y")), new Set(), from("phone", NOW, "another")).placements.length, SYNC_LIMITS.places + 1);
 	});
 	it("the own folders of the learner travel first, and no carrier travels", () => {
-		const all = Array.from({ length: SYNC_LIMITS.folders.computer }, (_, i) => ({ ...folder(`x${i}`), carrier: "p" }));
+		const all = Array.from({ length: SYNC_LIMITS.folders }, (_, i) => ({ ...folder(`x${i}`), carrier: "p" }));
 		const wire = wireOrganization(of([...all, folder("mine")]));
-		assert.deepEqual([wire.folders.length, wire.folders[0]!.id, JSON.stringify(wire).includes("carrier")], [SYNC_LIMITS.folders.computer, "mine", false]);
+		assert.deepEqual([wire.folders.length, wire.folders[0]!.id, JSON.stringify(wire).includes("carrier")], [SYNC_LIMITS.folders, "mine", false]);
 		assert.equal(organizationHash(of([{ ...folder("a"), carrier: "p" }], [{ ...place("a"), carrier: "p" }])), organizationHash(of([folder("a")], [place("a")])));
 	});
 	it("a known folder keeps its own time", () => assert.equal(merge(of([folder("a")]), of([{ ...folder("a", 5), createdAt: iso(9) }])).folders[0]!.createdAt, iso(1)));

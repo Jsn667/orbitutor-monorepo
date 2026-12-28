@@ -12,7 +12,8 @@ import { receiveGraph } from "@orbitutor/core/sync/graph-merge";
 import { eraseAfterTrash, graphView } from "@orbitutor/core/sync/graph-view";
 import { deleteVersion, familyHash, mergeFamily, newFamily, recordsOf, restoreVersion } from "@orbitutor/core/sync/lesson";
 import { SYNC_LIMITS } from "@orbitutor/core/sync/limits";
-import { parseFamily } from "@orbitutor/core/sync/parse";
+import { emptyOrganization, mergeOrganization, wireOrganization } from "@orbitutor/core/sync/organization";
+import { parseFamily, parseOrganization } from "@orbitutor/core/sync/parse";
 import type { Arrival, DeviceKind, SyncFamily, SyncVersion, WireDelete } from "@orbitutor/core/sync/types";
 import { wireVersion } from "@orbitutor/core/sync/version";
 import { clock, failed, idsOf, iso, NOW, sent, user, version } from "./helpers/sync-records.ts";
@@ -66,7 +67,7 @@ describe("the limits of the lessons", () => {
 });
 
 describe("the limits of the delete records", () => {
-	const max = SYNC_LIMITS.deletes.phone;
+	const max = SYNC_LIMITS.deletes;
 	const own = () => newFamily(L, [lesson("a b")]);
 	it("a false phone cannot stop the delete of another phone or of the learner", () => {
 		const full = merge(own(), "bad", [], many(max, (i) => record(`f${i}`, [`x${i}`]))).family;
@@ -86,7 +87,7 @@ describe("the limits of the delete records", () => {
 	});
 	it("the message ids of the records have a limit too", () => {
 		const ids = Array.from({ length: SYNC_LIMITS.messages }, (_, i) => `x${i}`);
-		const full = SYNC_LIMITS.deleteIds.phone / ids.length;
+		const full = SYNC_LIMITS.deleteIds / ids.length;
 		const next = merge(own(), "p", [], many(full, (i) => record(`f${i}`, ids))).family;
 		const more = merge(next, "p", [], many(full, (i) => record(`g${i}`, ids))).family;
 		assert.equal(more.deletes.length, full);
@@ -97,8 +98,25 @@ describe("the limits of the delete records", () => {
 		for (let phone = 0; phone < 6; phone++) family = merge(family, `p${phone}`, [], many(max, (i) => record(`f${phone}-${i}`, ["x"]))).family;
 		family = deleteVersion(family, family.versions[0]!, "delete-nodes", "mine", clock());
 		const wire = wireDeletes(family);
-		assert.deepEqual([family.deletes.length, wire.length, wire[0]!.id], [6 * max + 1, SYNC_LIMITS.deletes.computer, "mine"]);
+		assert.deepEqual([family.deletes.length, wire.length, wire[0]!.id], [6 * max + 1, SYNC_LIMITS.deletes, "mine"]);
 		assert.equal(Object.keys(wire[0]!).sort().join(), "cancelled,family,id,messageIds,mode");
+	});
+});
+
+describe("a phone between a hostile computer and another computer", () => {
+	it("the full list of the hostile computer does not stop the delete of the learner", () => {
+		const own = newFamily(L, [lesson("a b")]);
+		const full = merge(own, "bad", [], many(SYNC_LIMITS.deletes, (i) => record(`f${i}`, [`x${i}`])), "computer").family;
+		const phone = deleteVersion(full, full.versions[0]!, "delete-nodes", "mine", clock("phone"));
+		const second = give(phone, own, "p", "phone");
+		assert.deepEqual([second.versions.length, second.trash.length, second.deletes.length], [0, 1, SYNC_LIMITS.deletes]);
+	});
+	it("the full list of folders does not stop a folder of the learner", () => {
+		const folder = (id: string, carrier?: string) => ({ id, createdAt: iso(1), value: { name: "x", parentId: null, deleted: false }, change: 1, by: "phone" as const, ...(carrier ? { carrier } : {}) });
+		const uuid = (i: number) => `folder_00000000-0000-0000-0000-${i.toString(16).padStart(12, "0")}`;
+		const phone = { folders: [...Array.from({ length: SYNC_LIMITS.folders }, (_, i) => folder(uuid(i), "bad")), folder(uuid(99_999))], placements: [] };
+		const second = mergeOrganization(emptyOrganization(), parseOrganization(sent(wireOrganization(phone))), new Set(), arrival("p"));
+		assert.deepEqual([second.folders.length, second.folders[0]!.id], [SYNC_LIMITS.folders, uuid(99_999)]);
 	});
 });
 
@@ -167,7 +185,7 @@ describe("the delete records of a lesson that this device never had", () => {
 		const restored = restoreVersion(gone(), lesson("a b"), clock());
 		assert.deepEqual(give(restored, late, "mac 1", "computer").versions.map(idsOf), ["a b"]);
 	});
-	it("one device can send only 2,000 of them, and it uses no count of another one", () => {
+	it("one device can send only a limited number of them, and it uses no count of another one", () => {
 		const families: SyncFamily[] = [];
 		const name = (i: number) => `chat_a${i}_feff23b6`;
 		const add = (id: string, carrier: string, records = 1, ids = 1) => {
@@ -190,9 +208,9 @@ describe("the delete records of a lesson that this device never had", () => {
 		const ids = Array.from({ length: SYNC_LIMITS.messages }, (_, i) => `x${i}`);
 		const name = (i: number) => `chat_a${i}_feff23b6`;
 		const add = (i: number) => families.push(merge(null, "bad", [], many(20, (n) => record(`d${n}`, ids, "delete-nodes", name(i))), "phone", () => families, name(i)).family);
-		add(1);
-		add(2);
-		assert.throws(() => add(3), { code: "too-many" });
+		const full = SYNC_LIMITS.strangeDeleteIds / (20 * ids.length);
+		for (let i = 0; i < full; i++) add(i);
+		assert.throws(() => add(full), { code: "too-many" });
 	});
 });
 

@@ -43,8 +43,8 @@ const firstOf = <T extends { carrier?: string }>(items: readonly T[], max: numbe
 
 /** What travels: no import path and no carrier. */
 export const wireOrganization = ({ folders, placements }: SyncOrganization): SyncOrganization => ({
-	folders: firstOf(folders, SYNC_LIMITS.folders.computer).map(({ importPath: _path, carrier: _carrier, ...folder }) => ({ ...folder, value: { ...folder.value, name: cutName(folder.value.name) } })),
-	placements: firstOf(placements, SYNC_LIMITS.places.computer).map(({ carrier: _carrier, value, ...place }) => ({ ...place, value: value.name === undefined ? value : { ...value, name: cutName(value.name) } })),
+	folders: firstOf(folders, SYNC_LIMITS.folders).map(({ importPath: _path, carrier: _carrier, ...folder }) => ({ ...folder, value: { ...folder.value, name: cutName(folder.value.name) } })),
+	placements: firstOf(placements, SYNC_LIMITS.places).map(({ carrier: _carrier, value, ...place }) => ({ ...place, value: value.name === undefined ? value : { ...value, name: cutName(value.name) } })),
 });
 
 /** Two devices with the same hash have the same folders. The order does not matter. */
@@ -75,8 +75,8 @@ function mergeById<T, R extends Numbered<T> & { id: string; carrier?: string }>(
 export function mergeOrganization(own: SyncOrganization, received: SyncOrganization, usedIds: ReadonlySet<string>, arrival: Arrival): SyncOrganization {
 	const { from, now } = arrival;
 	const device: SyncClock["device"] = from === "phone" ? "computer" : "phone";
-	const folders = mergeById<FolderState, SyncFolder>(own.folders, received.folders, arrival, SYNC_LIMITS.folders[from]);
-	const placements = [...mergeById<SyncPlacement["value"], SyncPlacement>(own.placements, received.placements, arrival, SYNC_LIMITS.places[from]).values()];
+	const folders = mergeById<FolderState, SyncFolder>(own.folders, received.folders, arrival, SYNC_LIMITS.folders);
+	const placements = [...mergeById<SyncPlacement["value"], SyncPlacement>(own.placements, received.placements, arrival, SYNC_LIMITS.places).values()];
 
 	const used = new Set([...usedIds, ...placements.flatMap((place) => (place.value.folderId === null ? [] : [place.value.folderId]))]);
 	for (const folder of folders.values()) if (!folder.value.deleted && folder.value.parentId !== null) used.add(folder.value.parentId);

@@ -21,13 +21,17 @@ export const SYNC_LIMITS = Object.freeze({
 	 * cannot use the count of another one. A computer also sends what its phones made.
 	 */
 	versions: Object.freeze({ phone: 20, computer: 100 }),
-	deletes: Object.freeze({ phone: 200, computer: 1_000 }),
+	/**
+	 * These records travel in one list, and the sender cuts it at this limit. Thus
+	 * the limit is the same for a phone and a computer, and no list is refused.
+	 */
+	deletes: 1_000,
 	/** The message ids in these delete records. */
-	deleteIds: Object.freeze({ phone: 100_000, computer: 500_000 }),
+	deleteIds: 500_000,
 	familyBytes: 200 * MB,
 	/** The delete records of one device for lessons that this device never had, and their message ids. */
-	strangeDeletes: 2_000,
-	strangeDeleteIds: 200_000,
+	strangeDeletes: 10_000,
+	strangeDeleteIds: 1_000_000,
 
 	jsonDepth: 40,
 	jsonValues: 2_000_000,
@@ -40,10 +44,10 @@ export const SYNC_LIMITS = Object.freeze({
 	viewSteps: 2_000_000,
 
 	organizationBytes: 16 * MB,
-	/** From one device, with the deleted folders. */
-	folders: Object.freeze({ phone: 4_000, computer: 20_000 }),
+	/** From one device, with the deleted folders. The sender cuts its list at this limit. */
+	folders: 20_000,
 	/** The folders and names of the imported notes, from one device. */
-	places: Object.freeze({ phone: 10_000, computer: 50_000 }),
+	places: 50_000,
 	folderLevels: 20,
 	nameChars: LESSON_NAME_CHARS,
 	fileNameChars: 255,

@@ -5,7 +5,7 @@ import type { ChatDeleteMode } from "../graph-deletion.ts";
 import type { LhMessage } from "../native-messages.ts";
 import { hashOf } from "./hash.ts";
 import { SYNC_LIMITS } from "./limits.ts";
-import type { Arrival, DeleteRecord, DeviceKind, SyncFamily, SyncVersion, TrashedVersion, WireDelete } from "./types.ts";
+import type { Arrival, DeleteRecord, SyncFamily, SyncVersion, TrashedVersion, WireDelete } from "./types.ts";
 import { coreIdsOf } from "./version.ts";
 
 /** True when the record has each message of the version. It ignores `cancelled`. */
@@ -30,9 +30,9 @@ export function newDelete(id: string, family: string, messages: readonly LhMessa
 export const deleteKey = ({ id, messageIds, mode }: WireDelete): string => hashOf([id, mode, messageIds]);
 
 /** The first records that are in the limits of a family, from one device. */
-function inLimits<T extends WireDelete>(records: readonly T[], from: DeviceKind): T[] {
+function inLimits<T extends WireDelete>(records: readonly T[]): T[] {
 	let ids = 0;
-	return records.slice(0, SYNC_LIMITS.deletes[from]).filter((record) => (ids += record.messageIds.length) <= SYNC_LIMITS.deleteIds[from]);
+	return records.slice(0, SYNC_LIMITS.deletes).filter((record) => (ids += record.messageIds.length) <= SYNC_LIMITS.deleteIds);
 }
 
 /**
@@ -40,7 +40,7 @@ function inLimits<T extends WireDelete>(records: readonly T[], from: DeviceKind)
  * to true. The limits count the records of one carrier. Over them, its records
  * that cover nothing go away first. The records of the learner always stay.
  */
-export function unionDeletes(mine: readonly DeleteRecord[], theirs: readonly WireDelete[], { carrier, from }: Pick<Arrival, "carrier" | "from">, versions: readonly SyncVersion[]): DeleteRecord[] {
+export function unionDeletes(mine: readonly DeleteRecord[], theirs: readonly WireDelete[], { carrier }: Pick<Arrival, "carrier">, versions: readonly SyncVersion[]): DeleteRecord[] {
 	const out = new Map(mine.map((record) => [deleteKey(record), record]));
 	for (const record of theirs) {
 		const key = deleteKey(record);
@@ -50,10 +50,10 @@ export function unionDeletes(mine: readonly DeleteRecord[], theirs: readonly Wir
 	}
 	const all = [...out.values()];
 	const sent = all.filter((record) => record.carrier === carrier);
-	if (inLimits(sent, from).length === sent.length) return all;
+	if (inLimits(sent).length === sent.length) return all;
 	const lists = versions.map((version) => coreIdsOf(version.messages));
 	const rank = (record: DeleteRecord) => (record.heldIds.length > 0 ? 0 : lists.some((ids) => recordHas(record, ids)) ? 1 : 2);
-	const kept = new Set(inLimits([0, 1, 2].flatMap((n) => sent.filter((record) => rank(record) === n)), from));
+	const kept = new Set(inLimits([0, 1, 2].flatMap((n) => sent.filter((record) => rank(record) === n))));
 	return all.filter((record) => record.carrier !== carrier || kept.has(record));
 }
 
@@ -73,7 +73,7 @@ export function markHeld(deletes: readonly DeleteRecord[], versions: readonly Sy
 export function wireDeletes({ deletes }: Pick<SyncFamily, "deletes">): WireDelete[] {
 	const rank = (record: DeleteRecord) => (record.carrier === undefined ? 0 : record.heldIds.length > 0 ? 1 : 2);
 	const sorted = [0, 1, 2].flatMap((n) => deletes.filter((record) => rank(record) === n));
-	return inLimits(sorted, "computer").map(({ heldIds: _held, carrier: _carrier, ...record }) => record);
+	return inLimits(sorted).map(({ heldIds: _held, carrier: _carrier, ...record }) => record);
 }
 
 /** The lesson was never on this device: it has only delete records of other devices. */

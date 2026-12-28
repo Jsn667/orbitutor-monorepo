@@ -75,12 +75,12 @@ describe("the parts of a message", () => {
 describe("the delete records", () => {
 	const record = (n: number) => ({ id: "d", family: L, messageIds: list(n, (i) => `m${i}`), mode: "delete-nodes", cancelled: false });
 	it("a record has at most the messages of one lesson", () => {
-		assert.equal(parseDeletes([record(SYNC_LIMITS.messages)], L, "phone").length, 1);
-		refused("too-many", () => parseDeletes([record(SYNC_LIMITS.messages + 1)], L, "phone"));
+		assert.equal(parseDeletes([record(SYNC_LIMITS.messages)], L).length, 1);
+		refused("too-many", () => parseDeletes([record(SYNC_LIMITS.messages + 1)], L));
 	});
 	it("the result is a copy", () => {
 		const raw = [record(1)];
-		const [parsed] = parseDeletes(raw, L, "phone");
+		const [parsed] = parseDeletes(raw, L);
 		raw[0]!.messageIds.push("later");
 		assert.deepEqual(parsed!.messageIds, ["m0"]);
 	});
@@ -108,7 +108,7 @@ describe("the graph", () => {
 	});
 	it("a deep value refuses the graph and the folders", () => {
 		refused("too-deep", () => graph({ nodes: [{ ...idea, hidden: deep() }] }));
-		refused("too-deep", () => parseOrganization({ folders: [], placements: [], x: deep() }, "phone"));
+		refused("too-deep", () => parseOrganization({ folders: [], placements: [], x: deep() }));
 		refused("too-deep", () => parseSkipped([deep()]));
 	});
 });
@@ -116,16 +116,15 @@ describe("the graph", () => {
 describe("the folders and the places", () => {
 	const folder = (i: number) => ({ id: `folder_00000000-0000-0000-0000-${i.toString(16).padStart(12, "0")}`, createdAt: iso(1), value: { name: "x", parentId: null, deleted: false }, change: 1, by: "phone" });
 	const place = (i: number, name?: string) => ({ id: `src_${i.toString(16).padStart(12, "0")}`, value: { folderId: FOLDER, ...(name === undefined ? {} : { name }) }, change: 1, by: "phone" });
-	it("each sender has its own limit", () => {
+	it("each list has a limit", () => {
 		const { folders, places } = SYNC_LIMITS;
-		refused("too-many", () => parseOrganization({ folders: list(folders.phone + 1, folder), placements: [] }, "phone"));
-		refused("too-many", () => parseOrganization({ folders: [], placements: list(places.phone + 1, (i) => place(i)) }, "phone"));
-		assert.equal(parseOrganization({ folders: list(folders.phone + 1, folder), placements: [] }, "computer").folders.length, folders.phone + 1);
-		assert.equal(parseOrganization({ folders: [], placements: list(places.phone + 1, (i) => place(i)) }, "computer").placements.length, places.phone + 1);
+		refused("too-many", () => parseOrganization({ folders: list(folders + 1, folder), placements: [] }));
+		refused("too-many", () => parseOrganization({ folders: [], placements: list(places + 1, (i) => place(i)) }));
+		assert.equal(parseOrganization({ folders: list(folders, folder), placements: [] }).folders.length, folders);
 	});
 	it("the display name of a note is not empty", () => {
-		refused("shape", () => parseOrganization({ folders: [], placements: [place(1, " ")] }, "phone"));
-		assert.equal(parseOrganization({ folders: [], placements: [place(1, "x".repeat(300))] }, "phone").placements[0]!.value.name!.length, SYNC_LIMITS.nameChars);
+		refused("shape", () => parseOrganization({ folders: [], placements: [place(1, " ")] }));
+		assert.equal(parseOrganization({ folders: [], placements: [place(1, "x".repeat(300))] }).placements[0]!.value.name!.length, SYNC_LIMITS.nameChars);
 	});
 });
 

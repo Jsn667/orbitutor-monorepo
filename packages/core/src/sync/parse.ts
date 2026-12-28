@@ -172,10 +172,10 @@ const deleteRecord = fields({
 	cancelled: flag,
 });
 /** The delete records of a family. Two different records can have one id, because one of them can be false. */
-export function parseDeletes(raw: unknown, family: string, from: DeviceKind): WireDelete[] {
-	list(deleteRecord, SYNC_LIMITS.deletes[from])(raw);
+export function parseDeletes(raw: unknown, family: string): WireDelete[] {
+	list(deleteRecord, SYNC_LIMITS.deletes)(raw);
 	const records = raw as WireDelete[];
-	if (records.reduce((sum, record) => sum + record.messageIds.length, 0) > SYNC_LIMITS.deleteIds[from]) refuse("too-many");
+	if (records.reduce((sum, record) => sum + record.messageIds.length, 0) > SYNC_LIMITS.deleteIds) refuse("too-many");
 	noDoubles(records.map(deleteKey));
 	if (records.some((record) => record.family !== family)) refuse("id");
 	return copyJson(records);
@@ -187,7 +187,7 @@ export function parseFamily(raw: unknown, family: string, from: DeviceKind): Wir
 	const versions = own(raw, "versions");
 	if (!Array.isArray(versions)) refuse("shape");
 	if (versions.length > SYNC_LIMITS.versions[from]) refuse("too-many");
-	const deletes = parseDeletes(own(raw, "deletes"), family, from);
+	const deletes = parseDeletes(own(raw, "deletes"), family);
 	if (versions.length + deletes.length === 0) refuse("shape");
 	return { versions: versions.map((version) => parseVersion(version, from)), deletes };
 }
@@ -279,7 +279,7 @@ const withShortName = <T extends { name?: string }>(check: Check) => (raw: unkno
 	return value.name === undefined ? value : { ...value, name: cutName(value.name) };
 };
 
-export function parseOrganization(raw: unknown, from: DeviceKind): SyncOrganization {
+export function parseOrganization(raw: unknown): SyncOrganization {
 	if (!isObject(raw)) refuse("shape");
 	checkJson(raw);
 	const items = (field: string, max: number, form: (id: unknown) => boolean): Json[] => {
@@ -290,11 +290,11 @@ export function parseOrganization(raw: unknown, from: DeviceKind): SyncOrganizat
 		return all as Json[];
 	};
 	return {
-		folders: items("folders", SYNC_LIMITS.folders[from], isFolderId).map((item): SyncFolder => ({
+		folders: items("folders", SYNC_LIMITS.folders, isFolderId).map((item): SyncFolder => ({
 			id: item.id as string,
 			createdAt: checked<SourceFolder["createdAt"]>(timeText)(own(item, "createdAt")),
 			...numbered(item, withShortName<SyncFolder["value"]>(folderState)),
 		})),
-		placements: items("placements", SYNC_LIMITS.places[from], isNoteId).map((item): SyncPlacement => ({ id: item.id as string, ...numbered(item, withShortName<SyncPlacement["value"]>(placement)) })),
+		placements: items("placements", SYNC_LIMITS.places, isNoteId).map((item): SyncPlacement => ({ id: item.id as string, ...numbered(item, withShortName<SyncPlacement["value"]>(placement)) })),
 	};
 }
