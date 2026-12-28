@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -69,4 +69,26 @@ test("a stop of only the script stops the command and opens the lock", { timeout
 
 test("a lock file that cannot be opened gives exit code 73", async () => {
 	assert.equal(await heavy(".", "true"), 73);
+});
+
+/** The processor time in seconds of all processes in a group. */
+function cpuSeconds(group) {
+	const rows = execFileSync("ps", ["-A", "-o", "pgid=,time="], { encoding: "utf8" }).trim().split("\n");
+	return rows
+		.map((row) => row.trim().split(/\s+/))
+		.filter(([id]) => Number(id) === group)
+		.reduce((sum, [, time]) => sum + time.split(/[:-]/).reduce((total, part) => total * 60 + Number(part), 0), 0);
+}
+
+test("a command that waits for the lock uses almost no processor time", { timeout: 20_000 }, async () => {
+	const holding = join(dir, "holding");
+	const holder = start("f", "sh", "-c", `echo yes > "${holding}"; exec sleep 6`);
+	while (!existsSync(holding)) await delay(20);
+	const waiter = start("f", "true");
+	await delay(4000);
+	const used = cpuSeconds(waiter.child.pid);
+	assert.equal(waiter.child.exitCode, null, "the second command must still wait");
+	assert.ok(used < 0.5, `the wait used ${used} s of processor time in 4 s`);
+	assert.equal(await holder.ended, 0);
+	assert.equal(await waiter.ended, 0);
 });
