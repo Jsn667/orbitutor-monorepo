@@ -47,7 +47,7 @@ The port of the two old repos is done (PR #35). Its inventory is in "Port histor
 - A failing assert on a page element (`assert.equal(element, null)`) can use all memory (87 GB seen). `scripts/test/dom-assert-guard.mjs` guards the ui, web and desktop tests, but it is a second guard: compare a boolean, a text or a count (`AGENTS.md`).
 - The read-only hook is a hand-written shell parser. Four review rounds found bypasses. The operating-system sandbox or a container must be the main guard (`AGENTS.md`, "Agents").
 - No branch protection on `main` is visible to the owner's account. The new `CI passed` job is ready to be the one required check (issue Q3).
-- `npm run quality:mutate` runs StrykerJS in place. A crash can leave a mutant in a source file; the script warns, and `git status` shows it.
+- `npm run quality:mutate` runs `mutate-changed`: StrykerJS on the changed lines, in a safe copy. It changes no file in the worktree.
 - Solo mode was not checked on the Simulator after the port: it needs a ChatGPT sign-in or a real key, and it has no fake provider.
 - Phone build 52 on TestFlight expires before 2027-03-03. Uploads from April 2027 need Xcode 27, which needs Apple silicon; the owner's Mac is Intel.
 

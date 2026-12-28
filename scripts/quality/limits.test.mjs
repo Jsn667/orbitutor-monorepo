@@ -94,30 +94,3 @@ describe("bundle budget", async () => {
 		assert.equal(lowered(50000, 40960), 40960);
 	});
 });
-
-describe("mutation test selection", async () => {
-	const { importNames, importsModule } = await import("./mutate.mjs");
-
-	it("gives the file name and the package path of a core file", () => {
-		assert.deepEqual(importNames("packages/core/src/srs.ts"), ["srs", "@orbitutor/core/srs"]);
-		assert.deepEqual(importNames("packages/server/src/agent/x.ts"), [
-			"x",
-			"@orbitutor/server/agent/x",
-		]);
-	});
-
-	it("matches a package import and a relative import, and not a longer name", () => {
-		assert.ok(importsModule(`import { a } from "@orbitutor/core/srs";`, "@orbitutor/core/srs"));
-		assert.ok(importsModule(`import { a } from "../src/lib/srs.ts";`, "srs"));
-		assert.ok(importsModule(`const a = await import("./srs");`, "srs"));
-		assert.ok(
-			!importsModule(`import { a } from "@orbitutor/core/srs-extra";`, "@orbitutor/core/srs"),
-		);
-		assert.ok(!importsModule(`import { a } from "../src/lib/my-srs";`, "srs"));
-		assert.ok(!importsModule(`// mentions srs only`, "srs"));
-		assert.ok(
-			!importsModule(`import srs from "srs";`, "srs"),
-			"a bare npm package with the same name is not the local file",
-		);
-	});
-});

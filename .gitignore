@@ -11,5 +11,5 @@ node_modules/
 !.env.example
 !.env.*.example
 
-# Mutation testing (scripts/quality/mutate.mjs)
+# Mutation testing (StrykerJS)
 .stryker-tmp/
