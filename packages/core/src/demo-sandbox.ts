@@ -62,10 +62,11 @@ export function isDemoRequestAllowed(url: string): boolean {
  * `document.open()` removes all listeners, so the observer sets them again,
  * and `stopImmediatePropagation` calls `tab` too. It stops each click with
  * another button. It permits a primary click with a key only when it is `safe`:
- * the path has no link, and its first element is a control or a shape from
- * the list. All other elements can hide a link, for example in a shadow root
- * or in a `<use>`. Shadow roots are always open, because the path does not
- * show a link in a closed one.
+ * the path has no link, and its first element is on the list of controls,
+ * shapes and common text elements. Other elements can hide a link, for example
+ * a `<use>` or a custom element. Shadow roots are always open, because the path
+ * does not show a link in a closed one. A closed root from the HTML parser
+ * stays a known gap for a click with a key (ADR 0006).
  *
  * `dropped()` tells the bridge below about a removed frame. It runs after the
  * removal and can throw: the demo can change what it uses.
@@ -88,7 +89,7 @@ for(var i=0;i<count;i++)drop(list[i])
 var event=Event.prototype,prevent=event.preventDefault,stop=event.stopImmediatePropagation,on=w.addEventListener;
 var keys=[],names=["button","ctrlKey","metaKey","shiftKey","altKey"];
 for(var j=0;j<5;j++)keys[j]=getter(MouseEvent,names[j]);
-var path=event.composedPath,LINK=["a,area"],SAFE=["input,label,summary,button,select,textarea,option,canvas,svg,circle,rect,path,ellipse,line,polygon,polyline,text,g"];
+var path=event.composedPath,LINK=["a,area"],SAFE=["input,label,summary,button,select,textarea,option,canvas,svg,circle,rect,path,ellipse,line,polygon,polyline,text,g,tspan,td,th,tr,li,img,b,i,em,strong,small,code,span,div"];
 var safe=function(e){
 var p=apply(path,e,NONE);
 if(!apply(matches,p[0],SAFE))return false;

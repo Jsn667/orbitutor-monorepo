@@ -9,7 +9,7 @@ import * as dgram from "node:dgram";
 import * as http from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, describe, it } from "node:test";
-import puppeteer, { type Browser, type Frame, type Page } from "puppeteer-core";
+import puppeteer, { type Browser, type Frame, type MouseButton, type Page } from "puppeteer-core";
 import { DEMO_CDN_HOSTS, DEMO_CSP, DEMO_FRAME_SCRIPT, demoSandboxPage, isDemoRequestAllowed } from "@orbitutor/core/demo-sandbox";
 import { createFauxCore, fauxAssistantMessage, type Context } from "@earendil-works/pi-ai";
 import { createDemoBuilderTools, runDemoBuilder } from "../src/agent/subagents/demo-builder.ts";
@@ -363,8 +363,9 @@ describe("a demo in a real Chrome", { skip: chrome ? false : "no Chrome (set CHR
 		await page.close();
 	});
 
-	/** A known gap for a click with a key (ADR 0006): no script can see this link. */
+	/** The known gap for a click with a key (ADR 0006): no script can see these links. */
 	const SLOT = "a slot in a link of the HTML parser";
+	const GAPS = [SLOT, "text in a slot of the HTML parser", "a closed root of a div of the HTML parser"];
 	/** Ways of a demo to keep a link away from our script. */
 	const HOLD: Record<string, string> = {
 		nothing: "",
@@ -376,7 +377,7 @@ describe("a demo in a real Chrome", { skip: chrome ? false : "no Chrome (set CHR
 		"a closed shadow root": `c.removeAttribute("id");var h=document.createElement("div");h.id="c";document.body.append(h);h.attachShadow({mode:"closed"}).append(document.links[0])`,
 		"a slot in a link": `c.removeAttribute("id");var h=document.createElement("div");h.innerHTML="<canvas id=c></canvas>";document.body.append(h);var l=document.links[0];l.innerHTML="<slot></slot>";h.attachShadow({mode:"closed"}).append(l)`,
 		...Object.fromEntries(["div", "my-box"].map((tag) => [`a closed root of a ${tag} of the HTML parser`,
-			`var u=c.href;c.removeAttribute("id");document.write('<${tag} id=c style="display:block"><template shadowrootmode=closed><a href="'+u+'">text</a></template></${tag}>')`])),
+			`var u=c.href;c.removeAttribute("id");document.write('<${tag} id=c style="display:block"><template shadowrootmode=closed><a style="display:block" href="'+u+'">text</a></template></${tag}>')`])),
 		"text in a slot of the HTML parser": `var l=c;l.removeAttribute("id");document.write('<div><template shadowrootmode=closed><a href="'+l.href+'"><slot></slot></a></template><li id=c>text</li></div>')`,
 		"a copy of a link in a drawing": `var u=c.href;c.removeAttribute("id");document.body.insertAdjacentHTML("beforeend",'<svg width=60 height=60><defs><a id=z href="'+u+'"><rect width=60 height=60 /></a></defs><use id=c href="#z"/></svg>')`,
 		"a shape in a link": `var u=c.href;c.removeAttribute("id");document.body.insertAdjacentHTML("beforeend",'<svg width=60 height=60><a href="'+u+'"><circle id=c r=20 cx=25 cy=25 /></a></svg>');for(const t of ["click","auxclick"])addEventListener(t,(e)=>{e.cancelBubble=true},true)`,
@@ -385,56 +386,75 @@ describe("a demo in a real Chrome", { skip: chrome ? false : "no Chrome (set CHR
 		"a rewritten document": `setTimeout(()=>{var h=c.outerHTML;document.open();for(const t of ["click","auxclick"])addEventListener(t,(e)=>e.stopImmediatePropagation(),true);document.write(h);document.close()},50)`,
 	};
 
-	it("opens no tab after a middle click or a click with a key, whatever the demo does", async () => {
-		const open = async (hold: string, build: (html: string) => string, key?: "Meta" | "Control" | "Shift" | "Alt") => {
-			hits.clear();
-			const html = `<a id=c href="${base}/tab/a">link</a><script>${hold}</script>`;
-			card.html = `<!doctype html><link rel="icon" href="data:,"><iframe sandbox="allow-scripts" srcdoc="${build(html).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"></iframe>`;
-			const page = await browser.newPage();
-			await page.goto(`${base}/card`, { waitUntil: "load" });
-			await new Promise((resolve) => setTimeout(resolve, 150));
-			const before = (await browser.pages()).length;
-			const link = (await page.frames().at(-1)!.waitForSelector("#c"))!;
-			if (key) await page.keyboard.down(key);
-			await link.click(key ? {} : { button: "middle" });
-			if (key) await page.keyboard.up(key);
-			await new Promise((resolve) => setTimeout(resolve, 400));
-			const pages = await browser.pages();
-			for (const tab of pages.slice(before)) await tab.close();
-			await page.close();
-			return { tabs: pages.length - before, requests: [...hits].filter((name) => name !== "favicon.ico") };
-		};
-		const command = process.platform === "darwin" ? "Meta" : "Control";
+	/** Clicks the link `#c` in a frame: a key gives a primary click with that key. */
+	const openTab = async (hold: string, build: (html: string) => string, how: "Meta" | "Control" | "Shift" | "Alt" | MouseButton) => {
+		hits.clear();
+		const html = `<a id=c href="${base}/tab/a">link</a><script>${hold}</script>`;
+		card.html = `<!doctype html><link rel="icon" href="data:,"><iframe sandbox="allow-scripts" srcdoc="${build(html).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"></iframe>`;
+		const page = await browser.newPage();
+		await page.goto(`${base}/card`, { waitUntil: "load" });
+		await new Promise((resolve) => setTimeout(resolve, 150));
+		const before = (await browser.pages()).length;
+		const link = (await page.frames().at(-1)!.waitForSelector("#c"))!;
+		const key = how === "Meta" || how === "Control" || how === "Shift" || how === "Alt" ? how : null;
+		if (key) await page.keyboard.down(key);
+		await link.click(key ? {} : { button: how as MouseButton });
+		if (key) await page.keyboard.up(key);
+		// Alt starts a download, and its request comes after about half a second.
+		await new Promise((resolve) => setTimeout(resolve, key === "Alt" ? 1_200 : 400));
+		const pages = await browser.pages();
+		for (const tab of pages.slice(before)) await tab.close();
+		await page.close();
+		return { tabs: pages.length - before, requests: [...hits].filter((name) => name !== "favicon.ico") };
+	};
+	const command = process.platform === "darwin" ? "Meta" : "Control";
+	const nothing = { tabs: 0, requests: [] };
+
+	it("opens no tab after any click on a link, whatever the demo does", async () => {
 		const leaks: string[] = [];
-		for (const key of [undefined, command] as const) {
-			assert.deepEqual(await open("", (plain) => plain, key), { tabs: 1, requests: ["tab"] }, `a frame with no script of ours, ${key}`);
-			assert.equal((await open(HOLD[SLOT]!, (plain) => plain, key)).tabs, 1, `the slot, a frame with no script of ours, ${key}`);
+		for (const how of ["middle", command] as const) {
+			assert.deepEqual(await openTab("", (plain) => plain, how), { tabs: 1, requests: ["tab"] }, `a frame with no script of ours, ${how}`);
+		}
+		for (const how of ["middle", command, "left"] as const) {
 			for (const [name, hold] of Object.entries(HOLD)) {
-				if (key && name === SLOT) continue;
-				const { tabs, requests } = await open(hold, demoSandboxPage, key);
-				if (tabs + requests.length > 0) leaks.push(`${name}, ${key ?? "middle"}`);
+				if (how === command && GAPS.includes(name)) continue;
+				const { tabs, requests } = await openTab(hold, demoSandboxPage, how);
+				if (tabs + requests.length > 0) leaks.push(`${name}, ${how}`);
 			}
 		}
 		assert.deepEqual(leaks, []);
-		for (const key of ["Shift", "Alt", "Control"] as const) {
-			for (const name of ["cancelBubble", "a copy of a link in a drawing"]) assert.deepEqual(await open(HOLD[name]!, demoSandboxPage, key), { tabs: 0, requests: [] }, `${name}, ${key}`);
+		if (process.platform === "darwin") assert.deepEqual((await openTab("", (plain) => plain, "Alt")).requests, ["tab"], "a frame with no script of ours, Alt");
+		for (const how of ["Shift", "Alt", "Control"] as const) {
+			for (const name of ["cancelBubble", "a copy of a link in a drawing"]) assert.deepEqual(await openTab(HOLD[name]!, demoSandboxPage, how), nothing, `${name}, ${how}`);
+		}
+	});
+
+	it("has one known gap: a click with a key on a link that the page hides from scripts", async () => {
+		for (const name of GAPS) {
+			for (const how of ["middle", "right", "back", "forward"] as const) assert.deepEqual(await openTab(HOLD[name]!, demoSandboxPage, how), nothing, `${name}, ${how}`);
+			assert.deepEqual(await openTab(HOLD[name]!, demoSandboxPage, command), { tabs: 1, requests: ["tab"] }, `${name}, ${command}`);
+			if (process.platform !== "darwin") continue;
+			assert.deepEqual(await openTab(HOLD[name]!, demoSandboxPage, "Shift"), { tabs: 1, requests: ["tab"] }, `${name}, Shift`);
+			assert.deepEqual(await openTab(HOLD[name]!, demoSandboxPage, "Alt"), { tabs: 0, requests: ["tab"] }, `${name}, Alt`);
 		}
 	});
 
 	it("keeps a click with a key on a control of the demo", async () => {
-		const html = `<body style="margin:0"><input type=checkbox id=box> <label id=label><input type=checkbox id=inner>row</label> <input type=radio id=radio> <button id=button onclick="nodes+=10">b</button>
+		const html = `<body style="margin:0;user-select:none"><input type=checkbox id=box> <label id=label><input type=checkbox id=inner>row</label> <input type=radio id=radio> <button id=button onclick="nodes+=10">b</button>
 			<details id=details><summary id=summary>s</summary>y</details>
+			<label><input type=checkbox id=inner2><span id=labelspan>text</span></label> <details id=details2><summary><span id=summaryspan>s</span></summary>y</details>
+			<table><tr><td id=cell>cell</td></tr></table>
 			<svg width=60 height=60><circle id=node r=20 cx=25 cy=25 /></svg>
-			<script>window.nodes=0;node.addEventListener("click",(e)=>{if(!e.defaultPrevented)nodes++})</script>`;
+			<script>window.nodes=0;for(const n of [node,cell])n.addEventListener("click",(e)=>{if(!e.defaultPrevented)nodes++})</script>`;
 		const page = await browser.newPage();
 		card.html = `<!doctype html><link rel="icon" href="data:,"><iframe width=600 height=400 sandbox="allow-scripts" srcdoc="${demoSandboxPage(html).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"></iframe>`;
 		for (const key of ["Shift", "Meta", "Alt"] as const) {
 			await page.goto(`${base}/card`, { waitUntil: "load" });
 			const demo = page.frames().at(-1)!;
 			await page.keyboard.down(key);
-			for (const id of ["box", "label", "radio", "summary", "node", "button"]) await (await demo.waitForSelector(`#${id}`))!.click();
+			for (const id of ["box", "label", "radio", "summary", "node", "button", "labelspan", "summaryspan", "cell"]) await (await demo.waitForSelector(`#${id}`))!.click();
 			await page.keyboard.up(key);
-			assert.deepEqual(await demo.evaluate("[box.checked, inner.checked, radio.checked, details.open, nodes]"), [true, true, true, true, 11], key);
+			assert.deepEqual(await demo.evaluate("[box.checked, inner.checked, radio.checked, details.open, inner2.checked, details2.open, nodes]"), [true, true, true, true, true, true, 12], key);
 		}
 		const demo = page.frames().at(-1)!;
 		await demo.focus("#box");
