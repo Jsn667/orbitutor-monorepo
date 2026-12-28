@@ -22,7 +22,7 @@ import { createLessonTurns } from "./lesson-turns";
 import { createLocalFetch } from "./local-fetch";
 import { createPhoneModels } from "./phone-models";
 import { phoneSearch } from "./phone-search";
-import type { SoloCode } from "./solo-refusal";
+import { SoloRefusal, type SoloCode } from "./solo-refusal";
 
 function createLessons(store: LocalStore) {
 	const phone = chatGPTPhone();
@@ -100,8 +100,11 @@ export function phoneLessons() {
 	return lessons;
 }
 
+/** Why `phoneLessons` gives null. `describeError` has the message. */
+export const storeRefusal = (): SoloRefusal => new SoloRefusal(refusal);
+
 function refused(): Response {
-	const body = { error: `solo:${refusal}` };
+	const body = { error: storeRefusal().message };
 	return {
 		ok: false,
 		status: 503,

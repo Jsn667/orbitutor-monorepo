@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect, useReducer, useState } from "react";
 
-import { phoneLessons } from "@/solo";
+import { phoneLessons, storeRefusal } from "@/solo";
 import type { ModelOption } from "@/solo/phone-models";
 
 import { DEFAULT_THINKING_ORDER, type UserSettings } from "./shared";
@@ -55,7 +55,7 @@ export function useModels() {
 		null,
 	);
 	const read = useCallback(() => {
-		const list = phoneLessons()?.models.list() ?? Promise.reject(new Error("solo:store"));
+		const list = phoneLessons()?.models.list() ?? Promise.reject(storeRefusal());
 		list.then(
 			({ models, error }) => setState({ models, error: error ? describeError(error) : null }),
 			(e: unknown) => setState({ models: [], error: describeError(e) }),

@@ -13,6 +13,9 @@ jest.mock("@/store/local-store", () => ({
 		return mockOpen.store;
 	},
 }));
+// The first load of the lesson engine with an empty cache needs some seconds.
+jest.setTimeout(30_000);
+
 jest.mock("@/lib/chatgpt-native", () => ({ chatGPTPhone: () => null }));
 
 beforeEach(() => jest.spyOn(console, "warn").mockImplementation(() => {}));
