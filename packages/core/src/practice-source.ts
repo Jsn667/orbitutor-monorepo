@@ -9,6 +9,7 @@
 import type { GraphNode } from "./contracts/graph.ts";
 import type { PlanTree } from "./contracts/plan.ts";
 import { planRunsLh } from "./contracts/plan.ts";
+import { cutName } from "./lesson-name.ts";
 import {
 	PRACTICE_CONCLUDE_TOOL,
 	failedOutputCallIds,
@@ -195,7 +196,7 @@ export function newPracticeContextMessage(lessonTitle: string, steps: readonly P
 
 /** The session title: "Practice: <step>", or the lesson and the count. */
 export function practiceTitle(lessonTitle: string, stepTitles: readonly string[]): string {
-	return stepTitles.length === 1 ? `Practice: ${stepTitles[0]}` : `Practice: ${lessonTitle} (${stepTitles.length} steps)`;
+	return stepTitles.length === 1 ? cutName(`Practice: ${stepTitles[0]}`) : `Practice: ${cutName(lessonTitle, 170)} (${stepTitles.length} steps)`;
 }
 
 /** The first message of a practice session, which the app sends as the

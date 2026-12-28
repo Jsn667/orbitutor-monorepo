@@ -24,6 +24,7 @@ import {
 	type ChatRecord,
 } from "@/lib/shared";
 import type { LocalStore } from "@/store/local-store";
+import { cutName } from "@orbitutor/core/lesson-name";
 import { studySummary } from "@orbitutor/core/study-summary";
 
 import { SoloRefusal, TurnRunningError, type LessonTurns } from "./lesson-turns";
@@ -191,7 +192,7 @@ export function createLocalFetch(
 					? json({ turns: record.turns, pricing: sessionCost(record, () => null) })
 					: json(recordBody(record));
 			case "PUT ": {
-				const title = typeof body.title === "string" ? body.title.trim() : "";
+				const title = typeof body.title === "string" ? cutName(body.title.trim()) : "";
 				if (!title) return error("title must be a non-empty string", 400);
 				const renamed = chats.renameChat(id, title);
 				emit("chats-changed", {});
