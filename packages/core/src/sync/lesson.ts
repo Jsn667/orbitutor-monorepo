@@ -6,7 +6,7 @@
 import type { ChatDeleteMode } from "../graph-deletion.ts";
 import type { LhMarkerMessage, LhMessage } from "../native-messages.ts";
 import { asOwn, Intake, isOwn, markOf } from "./budget.ts";
-import { deleteKey, isDeleted, isStrange, cutDeletes, markApplied, newDelete, markHeld, recordHas, strangeDeletes, trashKey, unionDeletes, wireDeletes, withNotice } from "./deletes.ts";
+import { deleteKey, isDeleted, isStrange, cutDeletes, markApplied, newDelete, markHeld, recordHas, strangeDeletes, trashKey, unionDeletes, wireDeletes, withNotice, withoutKeepsRest } from "./deletes.ts";
 import { canonicalJson, hashOf, hashOfSet } from "./hash.ts";
 import { copyId } from "./ids.ts";
 import { admitted } from "./intake.ts";
@@ -237,7 +237,7 @@ function settle(family: SyncFamily, received: readonly SyncVersion[], clock: Syn
 	const itemsFor = liveItems(live, entries, all);
 	return {
 		...family,
-		deletes,
+		deletes: live.length > 0 ? withoutKeepsRest(deletes) : deletes,
 		versions: live.map((entry) => complete(entry, itemsFor(entry), known)),
 		trash: kept.map((entry): TrashedVersion => ({ version: complete(entry, trashedItems(entry, entries, all), known), daysLeft: daysLeft(entry) })),
 	};
