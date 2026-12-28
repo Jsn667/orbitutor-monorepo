@@ -16,7 +16,7 @@
 
 import { Type, type Static } from "typebox";
 import { practiceProblemInputSchema } from "@orbitutor/core/practice-problems";
-import { practiceStepIdsOf, type PracticeSource } from "@orbitutor/core/practice-source";
+import { practiceStepIdsOf, shownStepId, stepIdOf, type PracticeSource } from "@orbitutor/core/practice-source";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { resolveTargetId } from "@orbitutor/core/chains";
 import { readTool } from "./read.ts";
@@ -140,8 +140,8 @@ export function admitPracticeProblem(gate: PracticeGate, input: { target?: strin
 	if (input.step !== undefined) {
 		const steps = gate.stepIds ?? [];
 		if (steps.length === 0) return invalidInputResult(toolName, ["this session has no plan steps — omit step"]);
-		if (!steps.includes(input.step)) return invalidInputResult(toolName, [`step ${JSON.stringify(input.step)} is not a step of this session — use one of: ${steps.join(", ")}`]);
-	} else if ((gate.stepIds?.length ?? 0) > 1) return invalidInputResult(toolName, [`step is missing — this session practices more than one plan step; use one of: ${gate.stepIds!.join(", ")}`]);
+		if (stepIdOf(input.step, steps) === undefined) return invalidInputResult(toolName, [`step ${JSON.stringify(input.step)} is not a step of this session — use one of: ${steps.map(shownStepId).join(", ")}`]);
+	} else if ((gate.stepIds?.length ?? 0) > 1) return invalidInputResult(toolName, [`step is missing — this session practices more than one plan step; use one of: ${gate.stepIds!.map(shownStepId).join(", ")}`]);
 	if (graphNodes && input.target?.length) {
 		const list = graphNodes();
 		const unknown = input.target.filter(target => resolveTargetId(target, list) === null);

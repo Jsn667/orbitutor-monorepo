@@ -43,7 +43,7 @@ describe("the problem limit of a practice source", () => {
 		assert.match(String(newPracticeContextMessage("Tides", [step], [], 3).content), /at most 3 problems/);
 		assert.doesNotMatch(String(newPracticeContextMessage("Tides", [step], []).content), /at most/);
 		assert.equal(practicePrompt(["A"], 3), 'Practice the step "A" with me. Give me at most 3 problems.');
-		assert.equal(practicePrompt(["A", "B"], 1), "Practice these steps of the lesson with me: A, B. Give me at most 1 problem.");
+		assert.equal(practicePrompt(["A", "B"], 1), "Practice these steps of the lesson with me: \"A\", \"B\". Give me at most 1 problem.");
 		assert.equal(practicePrompt(["A"]), 'Practice the step "A" with me.');
 	});
 });
