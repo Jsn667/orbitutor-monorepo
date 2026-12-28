@@ -23,6 +23,7 @@ export { teacherTexts, type TeacherText } from "./teacher-text.ts";
 export { comparedOf, isStartOf, messagesHash, versionOfRecord, versionsToSend, wireVersion, type Compared } from "./version.ts";
 export {
 	continueVersion,
+	copyRecordId,
 	correctNumbers,
 	deleteVersion,
 	familyHash,

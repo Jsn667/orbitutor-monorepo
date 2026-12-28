@@ -371,16 +371,24 @@ export interface VersionRecord {
 	version: SyncVersion;
 }
 
-/** The record ids of the versions. The first version has the family id. */
+/** The record id of a version that comes after the versions with the message ids `earlier`. */
+export function copyRecordId(family: string, { ids, core }: Compared, earlier: ReadonlySet<string>): string {
+	const own = ids.slice(0, core).find((id) => !earlier.has(id));
+	// A strange version can have only messages of earlier versions, in another order.
+	return own === undefined ? copyId(family, "", ...ids) : copyId(family, own);
+}
+
+/**
+ * The record ids of the versions. The first version has the family id. They are
+ * for a new save only. A saved version is in the file that has its messages.
+ */
 export function recordsOf(family: Pick<SyncFamily, "id" | "versions">): VersionRecord[] {
 	const earlier = new Set<string>();
 	return family.versions.map((version, i) => {
-		const { ids, core } = comparedOf(version.messages);
-		const own = ids.slice(0, core).find((id) => !earlier.has(id));
-		for (const id of ids) earlier.add(id);
-		if (i === 0) return { recordId: family.id, version };
-		// A strange version can have only messages of earlier versions, in another order.
-		return { recordId: own === undefined ? copyId(family.id, "", ...ids) : copyId(family.id, own), conflictOf: family.id, version };
+		const compared = comparedOf(version.messages);
+		const recordId = i === 0 ? family.id : copyRecordId(family.id, compared, earlier);
+		for (const id of compared.ids) earlier.add(id);
+		return i === 0 ? { recordId, version } : { recordId, conflictOf: family.id, version };
 	});
 }
 
