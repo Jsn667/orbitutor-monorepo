@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
+import { useCapabilities } from "#ui/components/capabilities.tsx";
 import { HostDialog } from "#ui/components/host-dialog.tsx";
 import type { ChatDeleteMode, ChatListItem, FolderDeletionScope } from "@orbitutor/core";
 
@@ -19,15 +20,23 @@ export interface DeleteDialogCopy {
 	label: string;
 	testid: string;
 	heading: string;
+	/** For an app where a delete is final. */
 	body: string;
+	/** For an app with a Trash (the capability `trash`, ADR 0005). */
+	trashBody: string;
 	traces: { title: string; body: string };
 }
+
+/** What the Trash does with deleted sessions. The learner cannot open it in this version. */
+export const keptInTrash = (what: string, it = "them") =>
+	` from your lists. OrbiTutor keeps ${what} on this computer for 30 days of use, and then erases ${it}. You cannot restore ${it} in this version.`;
 
 export const SESSION_DELETE_COPY: DeleteDialogCopy = {
 	label: "Delete session",
 	testid: "delete-session-dialog",
 	heading: "Delete session?",
 	body: "This permanently removes the session — its messages, background jobs, and extraction records. Everything it added to the graph stays unless you check below. This cannot be undone.",
+	trashBody: `This removes the session${keptInTrash("it", "it")} Everything it added to the graph stays unless you check below.`,
 	traces: TRACES_COPY,
 };
 
@@ -45,6 +54,7 @@ export function folderDeleteCopy(input: { sessions: number; subfolders: number; 
 		testid: "delete-folder-dialog",
 		heading: "Delete folder?",
 		body: `This permanently removes the folder and the ${what} inside — the sessions’ messages, background jobs, and extraction records. Everything they added to the graph stays unless you check below.${notes} This cannot be undone.`,
+		trashBody: `This removes the folder and the ${what} inside${keptInTrash("the sessions")} Everything they added to the graph stays unless you check below.${notes}`,
 		traces: {
 			title: "Also remove their graph traces",
 			body: "These sessions’ topics, links, and events leave the graph too. Topics other sessions or imported notes also cover survive; topics only these sessions created are removed entirely.",
@@ -86,6 +96,40 @@ export function DeleteSessionDialog({
 	/** Success path — the sidebar owns navigation + list patching. */
 	onDeleted: (id: string, mode: ChatDeleteMode, graphRevision: number) => void;
 }) {
+	return <DeleteDialog chat={chat} path="chats" onClose={onClose} onDone={(body, mode) => onDeleted(chat!.id, mode, body.graphRevision ?? 0)} />;
+}
+
+/** The sidebar's folder Delete, on the session dialog's surface: the same
+ *  unchecked traces box, the same retryable-failure line. */
+export function DeleteFolderDialog({
+	folder,
+	onClose,
+	onDeleted,
+	onStale,
+}: {
+	folder: { id: string; name: string; copy: DeleteDialogCopy; scope: FolderDeletionScope } | null;
+	onStale: (message: string) => void;
+	onClose: () => void;
+	onDeleted: (result: { deletedChatIds: string[]; graphRevision: number }) => void;
+}) {
+	return <DeleteDialog chat={folder && { id: folder.id, title: folder.name }} path="graph/sources/folders" copy={folder?.copy} scope={folder?.scope} onClose={onClose} onStale={onStale}
+		onDone={(body) => onDeleted({ deletedChatIds: body.deletedChatIds ?? [], graphRevision: body.graphRevision ?? 0 })} />;
+}
+
+interface DeleteAnswer { error?: string; code?: string; graphRevision?: number; deletedChatIds?: string[] }
+
+/** The state and the request of both dialogs. */
+function DeleteDialog({ chat, path, copy, scope, onClose, onDone, onStale }: {
+	chat: Pick<ChatListItem, "id" | "title"> | null;
+	/** The route, before the id. */
+	path: string;
+	copy?: DeleteDialogCopy;
+	scope?: FolderDeletionScope;
+	onClose: () => void;
+	onDone: (body: DeleteAnswer, mode: ChatDeleteMode) => void;
+	/** The folder is not the one that the learner reviewed. */
+	onStale?: (message: string) => void;
+}) {
 	const [traces, setTraces] = useState(false);
 	const [busy, setBusy] = useState(false);
 	// Retry IS pressing Delete again: the mode always derives from the
@@ -93,15 +137,16 @@ export function DeleteSessionDialog({
 	// change of intent, honored as such — the checkbox is disabled while
 	// busy, so no mid-flight switches).
 	const [failure, setFailure] = useState<{ code: string; error: string } | null>(null);
+	const closed = !chat;
 
 	// Fresh state per session: closing resets, opening a new chat starts clean.
 	useEffect(() => {
-		if (!chat) {
+		if (closed) {
 			setTraces(false);
 			setBusy(false);
 			setFailure(null);
 		}
-	}, [chat]);
+	}, [closed]);
 
 	const run = async () => {
 		if (!chat || busy) return;
@@ -109,13 +154,15 @@ export function DeleteSessionDialog({
 		setBusy(true);
 		setFailure(null);
 		try {
-			const res = await fetch(`/api/chats/${chat.id}?mode=${mode}`, { method: "DELETE" });
-			const body = (await res.json()) as {
-				ok?: boolean;
-				error?: string;
-				code?: string;
-				graphRevision?: number;
-			};
+			const res = await fetch(`/api/${path}/${encodeURIComponent(chat.id)}?mode=${mode}`, {
+				method: "DELETE",
+				...(scope ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(scope) } : {}),
+			});
+			const body = (await res.json()) as DeleteAnswer;
+			if (onStale && (body.code === "folder_scope_changed" || body.code === "not_found")) {
+				onStale(body.error ?? "This folder changed. Nothing was deleted.");
+				return;
+			}
 			if (!res.ok) {
 				// 409 (turn/jobs running) and 503 (extraction winding down) are
 				// both retryable — keep the dialog open, show the server's line.
@@ -123,7 +170,7 @@ export function DeleteSessionDialog({
 				setBusy(false);
 				return;
 			}
-			onDeleted(chat.id, mode, body.graphRevision ?? 0);
+			onDone(body, mode);
 		} catch {
 			setFailure({ code: "network", error: "Delete failed — network error. Try again." });
 			setBusy(false);
@@ -134,10 +181,11 @@ export function DeleteSessionDialog({
 
 	return <DeleteSessionBody
 				chat={chat}
+				copy={copy}
 				traces={traces}
 				busy={busy}
 				failure={failure}
-				onTraces={(next) => setTraces(next)}
+				onTraces={setTraces}
 				onClose={onClose}
 				onRun={() => void run()}
 				renderFrame={(frame) => <HostDialog open frame={frame} onClose={() => {
@@ -172,6 +220,7 @@ export function DeleteSessionBody({
 	/** The wording; the folder Delete reuses this exact surface. */
 	copy?: DeleteDialogCopy;
 }) {
+	const hasTrash = useCapabilities().trash === "on";
 	const frame = (
 		<div
 			role="dialog"
@@ -192,7 +241,7 @@ export function DeleteSessionBody({
 					{chat.title}
 				</code>
 			</div>
-			<p className="mt-2 text-sm text-muted-foreground">{copy.body}</p>
+			<p className="mt-2 text-sm text-muted-foreground">{hasTrash ? copy.trashBody : copy.body}</p>
 			<label
 				data-testid={TRACES_COPY.testid}
 				className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-lg border border-border/60 px-4 py-3"
@@ -254,72 +303,4 @@ export function DeleteSessionBody({
 		</div>
 	);
 	return renderFrame ? renderFrame(frame) : frame;
-}
-/** The sidebar's folder Delete, on the session dialog's surface: the same
- *  unchecked traces box, the same retryable-failure line. */
-export function DeleteFolderDialog({
-	folder,
-	onClose,
-	onDeleted,
-	onStale,
-}: {
-	folder: { id: string; name: string; copy: DeleteDialogCopy; scope: FolderDeletionScope } | null;
-	onStale: (message: string) => void;
-	onClose: () => void;
-	onDeleted: (result: { deletedChatIds: string[]; graphRevision: number }) => void;
-}) {
-	const [traces, setTraces] = useState(false);
-	const [busy, setBusy] = useState(false);
-	const [failure, setFailure] = useState<{ code: string; error: string } | null>(null);
-	useEffect(() => {
-		if (!folder) {
-			setTraces(false);
-			setBusy(false);
-			setFailure(null);
-		}
-	}, [folder]);
-
-	const run = async () => {
-		if (!folder || busy) return;
-		const mode: ChatDeleteMode = traces ? "delete-nodes" : "preserve-graph";
-		setBusy(true);
-		setFailure(null);
-		try {
-			const res = await fetch(`/api/graph/sources/folders/${encodeURIComponent(folder.id)}?mode=${mode}`, {
-				method: "DELETE",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify(folder.scope),
-			});
-			const body = (await res.json()) as { error?: string; code?: string; graphRevision?: number; deletedChatIds?: string[] };
-			if (body.code === "folder_scope_changed" || body.code === "not_found") {
-				onStale(body.error ?? "This folder changed. Nothing was deleted.");
-				return;
-			}
-			if (!res.ok) {
-				setFailure({ code: body.code ?? "error", error: body.error ?? `Delete failed (${res.status})` });
-				setBusy(false);
-				return;
-			}
-			onDeleted({ deletedChatIds: body.deletedChatIds ?? [], graphRevision: body.graphRevision ?? 0 });
-		} catch {
-			setFailure({ code: "network", error: "Delete failed — network error. Try again." });
-			setBusy(false);
-		}
-	};
-
-	if (!folder) return null;
-	return <DeleteSessionBody
-				chat={{ id: folder.id, title: folder.name }}
-				copy={folder.copy}
-				traces={traces}
-				busy={busy}
-				failure={failure}
-				onTraces={(next) => setTraces(next)}
-				onClose={onClose}
-				onRun={() => void run()}
-				renderFrame={(frame) => <HostDialog open frame={frame} onClose={() => {
-					if (busy) return "blocked";
-					onClose(); return "closed";
-				}} backdropProps={{ className: "fixed inset-0 z-50 flex items-center justify-center bg-background/80" }}>{frame.props.children}</HostDialog>}
-			/>;
 }

@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
+import { useCapabilities } from "./capabilities";
+import { keptInTrash } from "./delete-session-dialog";
 import { HostDialog } from "./host-dialog";
 import type { SourceEntry, SourceFolder } from "@orbitutor/core";
 
@@ -9,6 +11,7 @@ export function DeleteSourceBody({ sources, folders, deleteSessions, onDeleteSes
 	busy: boolean; failure: string; onClose: () => void; onRun: () => void;
 	renderFrame?: (frame: ReactElement<{ children: ReactNode }>) => ReactNode;
 }) {
+	const hasTrash = useCapabilities().trash === "on";
 	const chats = sources.filter((s) => s.kind === "chat");
 	const names = [...sources.map((s) => s.label ?? s.id), ...folders.map((f) => f.name)];
 	const frame = <div role="dialog" aria-modal="true" aria-label="Delete sources" data-testid="delete-source-dialog"
@@ -23,7 +26,7 @@ export function DeleteSourceBody({ sources, folders, deleteSessions, onDeleteSes
 			<input type="checkbox" data-testid="delete-source-sessions" checked={deleteSessions} disabled={busy}
 				onChange={(e) => onDeleteSessions(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-primary" />
 			<span className="min-w-0"><span className="block text-sm">Also delete the {chats.length} selected {chats.length === 1 ? "session" : "sessions"}</span>
-				<span className="mt-1 block text-xs text-muted-foreground">Unchecked, conversations stay in their current folders and can be extracted again. Either way, their graph contributions and extraction coverage are cleared. Checking this also permanently deletes their messages and background jobs.</span>
+				<span className="mt-1 block text-xs text-muted-foreground">Unchecked, conversations stay in their current folders and can be extracted again. Either way, their graph contributions and extraction coverage are cleared. Checking this also {hasTrash ? `removes these sessions${keptInTrash("them")}` : "permanently deletes their messages and background jobs."}</span>
 			</span>
 		</label>}
 		{failure && <p role="alert" data-testid="source-delete-failure" className="mt-3 text-xs text-foreground">{failure}</p>}
