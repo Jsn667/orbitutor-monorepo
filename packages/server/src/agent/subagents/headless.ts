@@ -400,6 +400,11 @@ async function runDemo(html: string, opts: RunDemoOptions = {}): Promise<DemoRun
 	return demoBrowser.get().runDemo(html, opts);
 }
 
+/** The browser ignores a focus during the load of a sandboxed frame, and says
+ * so in an error message. The demo works, thus this is not a failure. */
+const IGNORED_FOCUS =
+	/^(Blocked autofocusing on a <[\w-]+> element in a cross-origin subframe|Permissions policy violation: focus-without-user-activation is not allowed in this document)\.$/;
+
 /** Production execution on an owned page; the packaged gate uses this same
  * function with its explicitly scratch-profiled helper target. The demo runs
  * in the page that the lesson card shows, with the same network block. The
@@ -419,7 +424,7 @@ export async function runDemoOnPage(
 	let probed = false;
 
 	const onConsole = (msg: import("puppeteer-core").ConsoleMessage) => {
-		if (msg.type() === "error") consoleErrors.push(msg.text());
+		if (msg.type() === "error" && !IGNORED_FOCUS.test(msg.text())) consoleErrors.push(msg.text());
 	};
 	const onError = (err: unknown) => pageErrors.push(err instanceof Error ? err.message : String(err));
 	const onFailed = (req: import("puppeteer-core").HTTPRequest) => failedRequests.push(`${req.url()} (${req.failure()?.errorText ?? "failed"})`);

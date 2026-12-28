@@ -51,16 +51,22 @@ export function isDemoRequestAllowed(url: string): boolean {
  * only through the captured `apply`, because a demo can replace them. The
  * known gaps are in docs/adr/0006-demo-network-block.md.
  *
- * `blocked()` tells the bridge below that the block stopped something. It
- * runs after the removal and can throw: the demo can change what it uses.
+ * Workers are undefined, because the CSP blocks them with a late event. A
+ * library that looks for `Worker` then uses its fallback. A beacon does
+ * nothing: the CSP would block it, and the learner cannot miss it.
+ *
+ * `dropped()` tells the bridge below about a removed frame. It runs after the
+ * removal and can throw: the demo can change what it uses.
  */
-const GUARD = `var w=window,d=document,E=Element.prototype,apply=Reflect.apply;
-["RTCPeerConnection","webkitRTCPeerConnection","RTCDataChannel","RTCRtpSender","RTCRtpReceiver","RTCRtpTransceiver","RTCIceCandidate","RTCSessionDescription"].forEach(function(n){
-try{Object.defineProperty(w,n,{value:undefined,writable:false,configurable:false})}catch(e){}});
+const GUARD = `var w=window,d=document,E=Element.prototype,apply=Reflect.apply,define=Object.defineProperty;
+Object.getOwnPropertyNames(w).forEach(function(n){
+var work=/^(Shared)?Worker$/.test(n);
+if(work||/RTC/.test(n))try{define(w,n,{configurable:false,set:function(){},get:function(){if(work)worker=Date.now()}})}catch(e){}});
+define(Navigator.prototype,"sendBeacon",{value:function(){return true}});
 var getter=function(type,name){return Object.getOwnPropertyDescriptor(type.prototype,name).get};
 var nodeType=getter(Node,"nodeType"),added=getter(MutationRecord,"addedNodes"),size=getter(NodeList,"length");
 var remove=E.remove,matches=E.matches,find=E.querySelectorAll,FRAMES=["iframe,frame,object,embed"],NONE=[];
-var drop=function(n){apply(remove,n,NONE);try{blocked()}catch(e){}};
+var drop=function(n){apply(remove,n,NONE);try{dropped(n)}catch(e){}};
 var clean=function(n){
 if(apply(nodeType,n,NONE)!==1)return;
 if(apply(matches,n,FRAMES))return drop(n);
@@ -75,21 +81,30 @@ for(var k=0;k<count;k++)clean(list[k])
 var observe=MutationObserver.prototype.observe,attach=E.attachShadow,ALL={__proto__:null,subtree:true,childList:true};
 var watch=function(root){apply(observe,observer,[root,ALL])};
 watch(d);
-Object.defineProperty(E,"attachShadow",{writable:false,configurable:false,value:function(init){var root=apply(attach,this,[init]);watch(root);return root}});`;
+define(E,"attachShadow",{writable:false,configurable:false,value:function(init){var root=apply(attach,this,[init]);watch(root);return root}});`;
 
 /**
- * The bridge to the card: `demo-resize` (the card sets the frame height),
- * `demo-error` (an uncaught error) and `demo-blocked` (the network block
- * broke the demo). A blocked request alone sends nothing: the demo can work
- * without it. These signs show that the demo is broken:
- * - an uncaught error, a rejected promise or a module that does not load,
- *   after a blocked script, connection or worker;
- * - a blocked worker, because a worker holds the demo's own code;
- * - nothing to see a moment after the block.
+ * The bridge to the card. It sends `demo-resize` (the card sets the frame
+ * height), `demo-error` (an uncaught error) and two signs of the block:
+ *
+ * - `demo-blocked`: the demo is broken. An uncaught error came less than two
+ *   seconds after a blocked script or request (`message` has its text), or
+ *   the demo made a worker, or there is nothing to see.
+ * - `demo-partial`: the demo runs, and a part is missing: a request, a
+ *   script, a sound, a video, a frame, or an image that has a size on the
+ *   page. A rejected request is not an error of the demo's own code.
+ *
+ * It sends nothing for a blocked style, font, prefetch, beacon or pixel, and
+ * nothing for "ResizeObserver loop", which is not an error of the demo. The
+ * wait of 100 ms is necessary: the event of the policy can come after the
+ * error, and a demo can hide an image that did not load.
  */
 const BRIDGE = `var send=function(m){try{parent.postMessage(m,"*")}catch(e){}};
-var needed=false,told=false,looking=false;
-var tell=function(){if(!told){told=true;send({type:"demo-blocked"})}};
+var at=0,worker=0,told={},looking=false;
+var near=function(time){return Date.now()-time<2000};
+var tell=function(type,text){if(!told[type]){told[type]=1;send({type:"demo-"+type,message:text})}};
+var part=function(){tell("partial")};
+var broken=function(text){return near(at)||near(worker)&&/not a constructor/.test(text)};
 var empty=function(){
 var b=document.body;
 if(!b)return true;
@@ -99,12 +114,13 @@ return !Array.prototype.some.call(b.querySelectorAll("img"),function(i){return i
 var blocked=function(){
 if(looking)return;
 looking=true;
-setTimeout(function(){looking=false;if(empty())tell()},1500)
+setTimeout(function(){looking=false;if(empty())tell("blocked")},1500)
 };
+var dropped=function(n){blocked();if(/^http/.test(n.src||n.data))part()};
 document.addEventListener("securitypolicyviolation",function(e){
-var what=e.effectiveDirective||"";
-if(/^(script|connect|worker)-src/.test(what))needed=true;
-if(/^worker-src/.test(what))tell();
+var what=e.effectiveDirective;
+if(/^(script|connect)/.test(what))at=Date.now();
+if(/^(connect|media)/.test(what))part();
 blocked()
 });
 var post=function(){
@@ -119,11 +135,31 @@ if(typeof ResizeObserver!=="undefined"){new ResizeObserver(post).observe(documen
 window.addEventListener("resize",post);
 window.addEventListener("load",post);
 window.addEventListener("error",function(e){
-var t=e.target,module=t&&t.tagName==="SCRIPT"&&t.type==="module";
-if(t&&t!==window&&!module)return;
-setTimeout(function(){if(needed)tell();else if(!module)send({type:"demo-error",message:e.message||String(e)})},100)
+var t=e.target,n=t&&t.tagName,text=e.message||String(e);
+if(/^ResizeObserver loop/.test(text))return;
+setTimeout(function(){
+if(n){
+if(n==="SCRIPT"&&near(at))t.src?part():tell("blocked");
+if(/^ima?ge?$/i.test(n)&&/^http/.test(t.src||t.href.baseVal)){var r=t.getBoundingClientRect();if(r.width>2&&r.height>2)part()}
+}else if(broken(text))tell("blocked",text);
+else send({type:"demo-error",message:text})
+},100)
 },true);
-window.addEventListener("unhandledrejection",function(){setTimeout(function(){if(needed)tell()},100)});
+window.addEventListener("unhandledrejection",function(e){
+var r=e.reason,text=String(r&&r.message||r);
+setTimeout(function(){if(broken(text)){if(/fetch|load failed|network ?error/i.test(text))part();else tell("blocked",text)}},100)
+});
+var link=function(e){
+var path=e.composedPath(),i=0,h;
+while(i<path.length&&!(/^(a|area)$/i.test(path[i].tagName)&&(h=path[i].getAttribute("href")??path[i].getAttribute("xlink:href"))!==null))i++;
+if(i===path.length||e.defaultPrevented)return;
+if(h[0]!=="#")return e.preventDefault();
+if(e.eventPhase===1)return ["stopPropagation","stopImmediatePropagation"].forEach(function(n){var stop=e[n];e[n]=function(){e.preventDefault();stop.call(e)}});
+e.preventDefault();
+if(h[1]){location.hash=h;var to=document.querySelector(":target");if(to)to.scrollIntoView()}
+};
+window.addEventListener("click",link,true);
+window.addEventListener("click",link);
 setTimeout(post,50);
 setTimeout(post,400);`;
 
@@ -140,7 +176,7 @@ ${GUARD}
  * then shows its own error page in that frame.
  */
 const OUTER_SCRIPT = `(function(){
-var types=["demo-resize","demo-error","demo-blocked"],last={};
+var types=["demo-resize","demo-error","demo-blocked","demo-partial"],last={};
 var post=function(m){if(parent!==window)parent.postMessage(m,"*")};
 var send=function(m){last[m.type]=m;post(m)};
 window.addEventListener("message",function(e){
@@ -166,12 +202,14 @@ const escapeAttr = (text: string) => text.replace(/&/g, "&amp;").replace(/"/g, "
  *   limits. The parser ignores the demo's own doctype and `<head>` tag.
  * - A CSP does not stop a document that navigates itself. The outer page
  *   does: its `frame-src 'none'` applies to each navigation of the frame.
+ *   A stopped navigation destroys the demo. Thus our script handles a click
+ *   on a link: it goes to a `#place` in the demo and stops all other links.
  */
 export function demoSandboxPage(html: string): string {
 	const inner = `${HEAD}<script>${DEMO_FRAME_SCRIPT}</script>${html}`;
 	return (
 		`${HEAD}<style>html,body{margin:0;height:100%;overflow:hidden;background:#fff}iframe{display:block;border:0;width:100%;height:100%}</style>` +
 		`<script>${OUTER_SCRIPT}</script></head>` +
-		`<body><iframe sandbox="allow-scripts" scrolling="no" srcdoc="${escapeAttr(inner)}"></iframe></body></html>`
+		`<body><iframe title="Demo" sandbox="allow-scripts" scrolling="no" srcdoc="${escapeAttr(inner)}"></iframe></body></html>`
 	);
 }

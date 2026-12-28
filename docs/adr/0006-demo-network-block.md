@@ -8,21 +8,26 @@ A demo is HTML and JavaScript that a model wrote. It can contain text of the les
 
 ## Decision
 
-1. The policy is one constant, `DEMO_CSP` in `packages/core/src/demo-sandbox.ts`. The desktop, the web app and the phone import it. It permits scripts, style sheets and fonts from `cdn.jsdelivr.net`, `unpkg.com` and `cdnjs.cloudflare.com`, and `data:` and `blob:` media. It blocks all other sources, child frames and workers.
+1. The policy is one constant, `DEMO_CSP` in `packages/core/src/demo-sandbox.ts`. The desktop, the web app and the phone import it. It permits scripts, style sheets and fonts from `cdn.jsdelivr.net`, `unpkg.com` and `cdnjs.cloudflare.com`, and `data:` and `blob:` media. It blocks all other sources, child frames and workers. Our script also makes `Worker` undefined, so that a library uses its fallback.
 2. The desktop and the web app show `demoSandboxPage(html)`. This is our own outer page with one sandboxed frame. The frame's document starts with our CSP and our script, before the first byte of the demo. The outer page is necessary because a CSP does not stop a document that navigates itself: the `frame-src 'none'` of the outer page does.
 3. A CSP does not cover WebRTC, and `frame-src 'none'` and `child-src 'none'` do not stop a `srcdoc` child frame, which has its own WebRTC (measured). Two layers cover this:
    - The browser enforces: the desktop shell sets the WebRTC policy `disable_non_proxied_udp` for all its pages, and the hidden test starts Chromium with `--webrtc-ip-handling-policy=disable_non_proxied_udp`. This stops UDP.
    - Only our script does this: it removes WebRTC from the demo and removes each child frame. The script is in the same page as the hostile code. Thus it is a second layer. It calls only built-ins that it captured before the demo runs.
 4. The hidden test of a new demo runs the same page, in the same sandbox. Thus a demo that the block breaks fails its test before the learner sees it. The web app's test browser stays stricter: it has no network at all, thus also no CDN.
-5. When the block breaks a saved demo, the card shows a plain message in its error row. A blocked request alone shows nothing.
+5. The card has two levels. When the block breaks a demo, the error row says that the demo does not work here. When the demo runs and a part is missing, a small line says that some content is blocked. A blocked style, font, prefetch, beacon or pixel shows nothing. The rules are in the comment of `BRIDGE` in `demo-sandbox.ts`.
+6. A stopped navigation destroys the demo. Thus our script handles each click on a link: it goes to a `#place` in the demo and stops all other links.
 
 ## Consequences
 
 - These demos stop working: demos that load data, images, sound or a library from another host, demos with a web worker or a nested frame, and links to other pages.
 - The CDN operators see the learner's IP address and the address of each file that a demo loads.
-- Known gaps, measured with Chrome 159 and Electron 44. No page script or CSP can close them:
-  - Chrome (web app): `<link rel="prerender">` still sends one GET request with a full address. A hostile demo can send lesson text with it. Electron does not do this.
+- Known gaps, measured with Chrome 159 and Electron 44. A `srcdoc` page cannot close them:
+  - Chrome (web app): `<link rel="prerender">` still sends one GET request with a full address. A hostile demo can send lesson text with it. The request carries the `SameSite=Lax` cookies of the target site. Electron does not do this.
   - Chrome (web app): `<link rel="preconnect">` and a blocked navigation still open a connection to the host, with no request. Chrome and Electron: `<link rel="dns-prefetch">` still asks DNS for a host name. Text in a host name can leave in this way. The owner accepted the same channel on the phone (D-018).
   - A child frame in a declarative shadow root (`<template shadowrootmode>`) is hidden from our script and keeps its own WebRTC. In the web app it can send data to any host. In the desktop app only TURN over TCP stays open for it.
+  - All apps: the path of a CDN request can hold data, and a demo can run any npm package or GitHub file from the CDN hosts.
+- Follow-up, before the web app has real users: serve the outer page from a static route of the web app with this response header. It closes prerender, WebRTC, DNS and preconnect in Chrome 159 (measured in the audit of this change). A `<meta>` tag has no effect. Do not send the header in the desktop app: in Electron 44 it made a page with WebRTC hang.
+
+  `Connection-Allowlist: ("https://cdn.jsdelivr.net/*" "https://unpkg.com/*" "https://cdnjs.cloudflare.com/*")`
 - A demo that the learner downloads has no block when the learner opens the file.
 - Firefox and Safari were not tested.

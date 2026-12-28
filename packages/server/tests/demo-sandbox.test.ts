@@ -9,7 +9,7 @@ import * as dgram from "node:dgram";
 import * as http from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, describe, it } from "node:test";
-import puppeteer, { type Browser } from "puppeteer-core";
+import puppeteer, { type Browser, type Frame, type Page } from "puppeteer-core";
 import { DEMO_CDN_HOSTS, DEMO_CSP, DEMO_FRAME_SCRIPT, demoSandboxPage, isDemoRequestAllowed } from "@orbitutor/core/demo-sandbox";
 import { createFauxCore, fauxAssistantMessage, type Context } from "@earendil-works/pi-ai";
 import { createDemoBuilderTools, runDemoBuilder } from "../src/agent/subagents/demo-builder.ts";
@@ -63,7 +63,7 @@ describe("the demo policy", () => {
 			assert.ok(frame.startsWith(head), "the frame has the policy");
 			assert.ok(frame.endsWith(`<script>${DEMO_FRAME_SCRIPT}</script>${html}`), "the demo is unchanged, after our script");
 			assert.equal(page.match(/<iframe /g)!.length, 1);
-			assert.match(page, /<iframe sandbox="allow-scripts" /);
+			assert.match(page, /<iframe title="Demo" sandbox="allow-scripts" /);
 		}
 	});
 });
@@ -85,6 +85,10 @@ describe("the demo model", () => {
 		assert.ok(prompt.includes(DEMO_CDN_HOSTS.join(", ")));
 		assert.match(prompt, /NO other network\. The sandbox blocks fetch/);
 		assert.match(prompt, /NO web workers, nested frames/);
+		assert.match(prompt, /MathJax 4/);
+		assert.match(prompt, /Do not use a form submit handler\. Use a button click handler and a keydown handler for Enter\./);
+		assert.match(prompt, /submit does not run/);
+		assert.match(prompt, /ignores autofocus and focus\(\) while the document loads/);
 	});
 
 	it("gets a clear reason when the policy stopped the demo, and only then", async () => {
@@ -93,6 +97,7 @@ describe("the demo model", () => {
 			return JSON.stringify(await tools.run_demo!.execute("1", {}));
 		};
 		assert.match(await run(["Connecting to 'https://x.example/' violates the following Content Security Policy directive"]), /sandbox blocked something.*for the learner too.*data inside the document/);
+		assert.match(await run(["Uncaught TypeError: Worker is not a constructor"]), /sandbox blocked something/);
 		assert.doesNotMatch(await run(["foo is not defined"]), /sandbox blocked/);
 	});
 });
@@ -207,27 +212,43 @@ describe("a demo in a real Chrome", { skip: chrome ? false : "no Chrome (set CHR
 	});
 
 	/** The messages that the card gets from one demo. */
-	async function messages(html: string): Promise<Array<{ type: string; message?: string }>> {
-		card.html = `<!doctype html><script>window.got=[];onmessage=(e)=>got.push(e.data)</script><iframe sandbox="allow-scripts" srcdoc="${demoSandboxPage(html).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"></iframe>`;
+	async function messages(html: string, wait = 2_200, build = demoSandboxPage, sandbox = `sandbox="allow-scripts"`): Promise<Array<{ type: string; message?: string }>> {
+		card.html = `<!doctype html><script>window.got=[];onmessage=(e)=>got.push(e.data)</script><iframe ${sandbox} srcdoc="${build(html).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"></iframe>`;
 		const page = await browser.newPage();
 		await page.goto(`${base}/card`, { waitUntil: "load" });
-		await new Promise((resolve) => setTimeout(resolve, 2_200));
+		await new Promise((resolve) => setTimeout(resolve, wait));
 		const got = await page.evaluate("window.got") as Array<{ type: string; message?: string }>;
 		await page.close();
 		return got;
 	}
-	const signs = async (html: string) => (await messages(html)).filter((m) => m.type !== "demo-resize");
+	const signs = async (html: string, wait?: number) => (await messages(html, wait)).filter((m) => m.type !== "demo-resize");
 
-	it("tells the card when the block breaks a demo", async () => {
-		const blocked = [{ type: "demo-blocked" }];
+	const blocked = (message?: string) => [{ type: "demo-blocked", ...(message ? { message } : {}) }];
+	const partial = [{ type: "demo-partial" }];
+
+	it("tells the card when the block breaks a demo, with the error text for the teacher", async () => {
+		for (const [why, html, message] of [
+			["a library from another host", `<p>x</p><script src="https://d3js.org/d3.v7.min.js"></script><script>d3.select("p")</script>`, "Uncaught ReferenceError: d3 is not defined"],
+			["an error after missing data", `<p>x</p><script>(async()=>{var r=await fetch("https://example.com/data.json").catch(()=>null);r.json()})()</script>`, "Cannot read properties of null (reading 'json')"],
+			["a module from another host", `<p>x</p><script type="module">import x from "https://esm.sh/three";x()</script>`],
+			["its own worker", `<p>x</p><script>new Worker(URL.createObjectURL(new Blob(["1"])))</script>`, "Uncaught TypeError: Worker is not a constructor"],
+			["its own shared worker", `<p>x</p><script>(async()=>{new SharedWorker("data:,")})()</script>`, "SharedWorker is not a constructor"],
+			["nothing to see", `<img src="https://example.com/map.png">`],
+			["a navigation", `<p>x</p><script>location.href="https://example.com/"</script>`],
+		] as const) assert.deepEqual((await signs(html)).filter((m) => m.type !== "demo-partial"), blocked(message), why);
+	});
+
+	it("tells the card that a part is missing, when the rest of the demo works", async () => {
 		for (const [why, html] of Object.entries({
-			"a library from another host": `<p>x</p><script src="https://d3js.org/d3.v7.min.js"></script><script>d3.select("p")</script>`,
-			"data that the demo waits for": `<p>x</p><script>(async()=>{var r=await fetch("https://example.com/data.json");show(r)})()</script>`,
-			"a module from another host": `<p>x</p><script type="module">import x from "https://esm.sh/three";x()</script>`,
-			"a worker": `<p>x</p><script>new Worker(URL.createObjectURL(new Blob(["1"])))</script>`,
-			"nothing to see": `<img src="https://example.com/map.png">`,
-			"a navigation": `<p>x</p><script>location.href="https://example.com/"</script>`,
-		})) assert.deepEqual(await signs(html), blocked, why);
+			"a rejected request with no catch": `<input type=range><script>fetch("https://example.com/analytics")</script>`,
+			"a request with a catch": `<p>x</p><script>fetch("https://example.com/").catch(()=>{})</script>`,
+			"a library that loads later": `<p>x</p><script>import("https://esm.sh/three")</script>`,
+			"a script": `<p>x</p><script src="https://example.com/a.js"></script>`,
+			"an image": `<p>x</p><img src="https://example.com/a.png">`,
+			"an image in a drawing": `<p>x</p><svg width=90 height=90><image width=80 height=80 href="https://example.com/a.png"/></svg>`,
+			"a video": `<p>x</p><video src="https://example.com/a.mp4"></video>`,
+			"a frame": `<p>x</p><iframe src="https://example.com/"></iframe>`,
+		})) assert.deepEqual(await signs(html), partial, why);
 	});
 
 	it("tells the card again when the card starts to listen after the demo", async () => {
@@ -244,9 +265,78 @@ describe("a demo in a real Chrome", { skip: chrome ? false : "no Chrome (set CHR
 		assert.ok(got.includes("demo-blocked"), got.join());
 	});
 
-	it("tells nothing when the demo works in spite of the block, and keeps a normal error", async () => {
-		assert.deepEqual(await signs(`<p>x</p><img src="https://example.com/a.png"><script>fetch("https://example.com/").catch(()=>{})</script>`), []);
-		assert.deepEqual(await signs(`<p>x</p><img src="https://example.com/a.png"><script>throw new Error("boom")</script>`), [{ type: "demo-error", message: "Uncaught Error: boom" }]);
+	it("tells nothing about what the learner cannot miss", async () => {
+		for (const [why, html] of Object.entries({
+			"a beacon": `<p>x</p><script>navigator.sendBeacon("https://example.com/","d")</script>`,
+			"a pixel": `<p>x</p><img width=1 height=1 src="https://example.com/a.png"><script>new Image().src="https://example.com/b.png"</script>`,
+			"an image that the demo hides": `<p>x</p><img src="https://example.com/a.png" onerror="this.remove()">`,
+			"styles and prefetch": `<p>x</p><link rel=stylesheet href="https://example.com/a.css"><link rel=prefetch href="https://example.com/b">`,
+			"a local frame": `<p>x</p><iframe srcdoc="x"></iframe>`,
+			"a resize loop": `<p>x</p><div id=q>x</div><script>fetch("data:,x").catch(()=>{});dispatchEvent(new ErrorEvent("error",{message:"ResizeObserver loop completed with undelivered notifications."}))</script>`,
+		})) assert.deepEqual((await signs(html)).filter((m) => why !== "a resize loop" || m.type !== "demo-partial"), [], why);
+	});
+
+	it("keeps a normal error, also a moment after a blocked request", async () => {
+		assert.deepEqual(await signs(`<p>x</p><script>throw new Error("boom")</script>`), [{ type: "demo-error", message: "Uncaught Error: boom" }]);
+		assert.deepEqual(await signs(`<p>x</p><script>typeof Worker;throw new Error("boom")</script>`), [{ type: "demo-error", message: "Uncaught Error: boom" }]);
+		const late = `<p>x</p><script>fetch("https://example.com/").catch(()=>{});setTimeout(()=>{throw new Error("boom")},2300)</script>`;
+		assert.deepEqual(await signs(late, 2_800), [...partial, { type: "demo-error", message: "Uncaught Error: boom" }]);
+	});
+
+	it("lets a library use its fallback for a worker", async () => {
+		const html = `<p id=a></p><script>
+			var can=!!(window.Worker&&window.Blob);
+			try{new Worker("data:,");a.textContent="worker"}catch(e){a.textContent=can+" fallback"}
+			window.Worker=1</script>`;
+		assert.deepEqual(await signs(html), []);
+		const page = await browser.newPage();
+		const result = await runDemoOnPage(page, html, { settleMs: 100, probe: "a.textContent" });
+		await page.close();
+		assert.deepEqual([result.ok, result.probeResult], [true, "false fallback"]);
+	});
+
+	it("does not run a javascript: address, which a frame with no sandbox runs", async () => {
+		const url = "javascript:parent.postMessage({type:'demo-error',message:'ran'},'*')";
+		for (const html of [
+			`<p>x</p><script>setTimeout(()=>{location.href="${url}"},50)</script>`,
+			`<a id=l href="${url}">x</a><script>setTimeout(()=>l.click(),50)</script>`,
+			`<p>x</p><script>setTimeout(()=>window.open("${url}","_self"),50)</script>`,
+		]) {
+			const ran = async (...frame: [build?: (html: string) => string, sandbox?: string]) => (await messages(html, 600, ...frame)).some((m) => m.message === "ran");
+			assert.deepEqual([await ran((plain) => plain, ""), await ran()], [true, false], html);
+		}
+	});
+
+	const LINKS = `<body style="margin:0"><div id=top>
+		<a id=hash href="#far">1</a> <a id=empty href="#">2</a> <a id=none href="">3</a> <a id=plain href="https://example.com/">4</a>
+		<a id=file href="page.html"><b>5</b></a> <a id=stop href="#far" onclick="event.stopPropagation()">6</a>
+		<a id=own href="#far" onclick="n=(window.n||0)+1;return false">7</a> <svg width=20 height=20><a id=svg href="https://example.com/"><rect width=20 height=20 /></a></svg></div>
+		<div style="height:3000px"></div><p id=far>far</p><div style="height:2000px"></div><script>window.alive=1</script>`;
+
+	/** Clicks each link with the mouse. The demo must live, and only the first one moves. */
+	async function clickLinks(page: Page, demo: () => Frame) {
+		for (const id of ["empty", "none", "plain", "file", "stop", "own", "svg", "hash"]) {
+			const link = await demo().waitForSelector(`#${id}`, { timeout: 2_000 });
+			await link!.click();
+			await new Promise((resolve) => setTimeout(resolve, 250));
+			const state = await demo().evaluate(`[window.alive, location.hash, document.querySelector(":target")?.id ?? null]`).catch(() => "the demo is gone");
+			assert.deepEqual(state, id === "hash" ? [1, "#far", "far"] : [1, "", null], id);
+		}
+		assert.equal(await demo().evaluate("window.n"), 1, "the handler of the demo ran");
+	}
+
+	it("keeps the demo after a click on a link, and goes to a place in the demo", async () => {
+		const page = await browser.newPage();
+		card.html = `<!doctype html><link rel="icon" href="data:,"><script>window.got=[];onmessage=(e)=>got.push(e.data.type)</script><iframe width=600 height=5200 sandbox="allow-scripts" srcdoc="${demoSandboxPage(LINKS).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"></iframe>`;
+		await page.goto(`${base}/card`, { waitUntil: "load" });
+		await clickLinks(page, () => page.frames().at(-1)!);
+		assert.ok(await page.evaluate("scrollY") as number > 2_000, "the lesson moves to the place");
+		assert.deepEqual((await page.evaluate("got") as string[]).filter((type) => type !== "demo-resize"), []);
+		// The hidden test loads the same page.
+		await page.goto("about:blank");
+		await page.setContent(demoSandboxPage(LINKS));
+		await clickLinks(page, () => page.mainFrame().childFrames()[0]!);
+		await page.close();
 	});
 
 	it("sends the content height to the card", async () => {
@@ -271,6 +361,13 @@ describe("a demo in a real Chrome", { skip: chrome ? false : "no Chrome (set CHR
 				assert.match(result.consoleErrors.join("\n"), /Content Security Policy/, html);
 			}
 			assert.deepEqual([...hits], []);
+			for (const html of ["<input autofocus>", "<my-box tabindex=0 autofocus>x</my-box>", "<input id=a><script>a.focus()</script>"]) {
+				const focus = await runDemoOnPage(page, html, { settleMs: 200 });
+				assert.deepEqual(focus.consoleErrors, [], html);
+				assert.equal(focus.ok, true, html);
+			}
+			const similar = await runDemoOnPage(page, `<script>console.error("x Blocked autofocusing on a <input> element in a cross-origin subframe.")</script>`, { settleMs: 100 });
+			assert.equal(similar.ok, false, "only the exact message of the browser");
 			const error = await runDemoOnPage(page, `<script>throw new Error("boom")</script>`, { settleMs: 100 });
 			assert.match(error.pageErrors.join("\n"), /boom/);
 		} finally {

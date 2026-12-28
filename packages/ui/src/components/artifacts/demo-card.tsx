@@ -19,9 +19,10 @@ import { demoSandboxPage, type ArtifactPartProps, type DemoResult } from "@orbit
  * network and puts the bridge script before the demo's own code. The bridge
  * sends {type:"demo-resize",height} (the card sizes the iframe),
  * {type:"demo-error",message} (error chip on the card, with a "Send to
- * teacher" button that feeds the error back into the lesson — the fix loop)
- * and {type:"demo-blocked"} (the same chip, with a plain explanation: the
- * network block broke the demo).
+ * teacher" button that feeds the error back into the lesson — the fix loop),
+ * {type:"demo-blocked",message?} (the same chip, with a plain explanation: the
+ * network block broke the demo) and {type:"demo-partial"} (a small line: the
+ * demo runs, and the block stopped a part of it).
  *
  * Bridge message handling is a pure function (reduceDemoBridgeState) so
  * tests cover it without a DOM.
@@ -34,12 +35,16 @@ export interface DemoBridgeState {
 	error: string | null;
 	/** The network block broke the demo. */
 	blocked: boolean;
+	/** The network block stopped a part of a demo that runs. */
+	partial: boolean;
 }
 
-export const INITIAL_DEMO_BRIDGE_STATE: DemoBridgeState = { height: null, error: null, blocked: false };
+export const INITIAL_DEMO_BRIDGE_STATE: DemoBridgeState = { height: null, error: null, blocked: false, partial: false };
 
 const MIN_HEIGHT = 80;
 const MAX_HEIGHT = 2400;
+/** The demo writes this text, and the teacher reads it. The phone has the same limit. */
+const MAX_ERROR_CHARS = 500;
 
 /** Pure reducer over incoming postMessage data. */
 export function reduceDemoBridgeState(state: DemoBridgeState, data: unknown): DemoBridgeState {
@@ -50,11 +55,13 @@ export function reduceDemoBridgeState(state: DemoBridgeState, data: unknown): De
 		const height = Math.min(Math.max(Math.round(message.height), MIN_HEIGHT), MAX_HEIGHT);
 		return height === state.height ? state : { ...state, height };
 	}
+	const text = typeof message.message === "string" && message.message.trim() ? message.message.slice(0, MAX_ERROR_CHARS) : null;
 	if (message.type === "demo-error") {
-		const text = typeof message.message === "string" && message.message.trim() ? message.message : "unknown error";
-		return text === state.error ? state : { ...state, error: text };
+		const error = text ?? "unknown error";
+		return error === state.error ? state : { ...state, error };
 	}
-	if (message.type === "demo-blocked") return state.blocked ? state : { ...state, blocked: true };
+	if (message.type === "demo-blocked") return state.blocked ? state : { ...state, blocked: true, error: text ?? state.error };
+	if (message.type === "demo-partial") return state.partial ? state : { ...state, partial: true };
 	return state;
 }
 
@@ -89,6 +96,7 @@ export function DemoOutputCard({
 		);
 	}
 	const failed = result.html.length === 0;
+	// The notes have technical text for the teacher and the job record.
 	if (failed) {
 		return (
 			<div className="rounded-xl border bg-card p-4 text-card-foreground" data-testid="demo-card-failed">
@@ -96,7 +104,7 @@ export function DemoOutputCard({
 					Interactive demo
 					<span className="rounded bg-error/15 px-1.5 py-0.5 text-error">failed</span>
 				</div>
-				<p className="mt-2 text-sm text-muted-foreground">{result.notes ?? "The demo could not be built."}</p>
+				<p className="mt-2 text-sm text-muted-foreground">The demo could not be built.</p>
 			</div>
 		);
 	}
@@ -187,9 +195,14 @@ function DemoFrame({
 				<DemoErrorChip
 					message={state.blocked ? null : state.error}
 					onSend={actions ? () => actions.sendText(state.blocked
-						? `The demo "${title}" does not work, because it uses something that OrbiTutor blocks, for example data from the internet. Please build it again with all of its data inside the demo.`
+						? `The demo "${title}" does not work, because it uses something that OrbiTutor blocks, for example data from the internet. Please build it again with all of its data inside the demo.${state.error ? ` The error was: ${state.error}` : ""}`
 						: `The demo "${title}" threw an error: ${state.error}`) : undefined}
 				/>
+			)}
+			{state.partial && !state.blocked && !state.error && (
+				<p className="mt-2 text-xs text-muted-foreground" data-testid="demo-partial">
+					Some content from the internet is blocked in this demo.
+				</p>
 			)}
 			<iframe
 				ref={iframeRef}

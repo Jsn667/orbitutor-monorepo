@@ -57,7 +57,11 @@ Runtime contract (the document runs in a sandboxed iframe, sandbox="allow-script
   failure: if run_demo says that the file did not load, write the demo without it.
 - NO other network. The sandbox blocks fetch, XMLHttpRequest, WebSocket and WebRTC (also to the CDN hosts),
   and each image, sound or video that is not a data: or blob: URL. Put all data inside the document.
-- NO web workers, nested frames, form submits, new windows, alert/confirm/prompt, or links to other pages.
+- NO web workers, nested frames, new windows, alert/confirm/prompt, or links to other pages. Worker is
+  undefined: a library that needs one does not work (for example MathJax 4). A link to a #place in the
+  document works.
+- A form submit does not run in the lesson. Do not use a form submit handler. Use a button click handler and a keydown handler for Enter.
+- The browser ignores autofocus and focus() while the document loads. The demo must work without them.
 - NO localStorage, sessionStorage, or document.cookie — the sandbox makes them throw.
 - The parent sizes the iframe to the document height automatically; just build normal flowing layout.
   Make the demo fill the width and size its own height sensibly.
@@ -175,7 +179,7 @@ function formatRunResult(result: DemoRunResult): string {
 		sections.push(`Uncaught errors:\n${result.pageErrors.slice(0, 10).map((e) => `- ${e}`).join("\n")}`);
 	if (result.failedRequests.length > 0)
 		sections.push(`Failed requests:\n${result.failedRequests.slice(0, 10).map((r) => `- ${r}`).join("\n")}`);
-	if ([...result.consoleErrors, ...result.pageErrors].some((e) => e.includes("Content Security Policy")))
+	if ([...result.consoleErrors, ...result.pageErrors].some((e) => /Content Security Policy|Worker is not a constructor/.test(e)))
 		sections.push(
 			"The demo sandbox blocked something that this document uses, and it blocks it for the learner too. " +
 				"Remove it: put the data inside the document, or load a library from an allowed CDN host.",

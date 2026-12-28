@@ -221,7 +221,7 @@ describe("demo bridge", () => {
 		assert.equal(state.error, "unknown error");
 		assert.equal(state.blocked, false);
 		state = reduceDemoBridgeState(state, { type: "demo-blocked" });
-		assert.deepEqual(state, { height: 80, error: "unknown error", blocked: true });
+		assert.deepEqual(state, { height: 80, error: "unknown error", blocked: true, partial: false });
 		assert.equal(reduceDemoBridgeState(state, { type: "demo-blocked" }), state);
 		// unknown types and non-objects ignored
 		assert.deepEqual(reduceDemoBridgeState(state, { type: "something-else" }), state);
@@ -359,7 +359,8 @@ describe("steer card rendering (the delivered artifact)", () => {
 			{ title: "T", html: "", tested: true, notes: "FAILED: never passed verification" },
 		);
 		const html = renderToStaticMarkup(<SubagentSteerCard message={projectNative([steer])[0] as never} />);
-		assert.match(html, /FAILED: never passed verification/);
+		assert.match(html, /The demo could not be built\./);
+		assert.doesNotMatch(html, /never passed verification/, "the notes are for the teacher");
 		assert.ok(!html.includes("<iframe"), "no iframe for a failed build");
 	});
 
