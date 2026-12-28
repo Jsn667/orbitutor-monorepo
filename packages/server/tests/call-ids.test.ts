@@ -148,7 +148,7 @@ describe("collectToolCallIds (the seen-set seed)", () => {
 
 describe("job tools with a provider that repeats its call ids", () => {
 	/** Runs one turn of a teacher that gives these calls, each list in its own message. */
-	async function turn(...messages: [name: string, args: object][][]) {
+	async function turn(...messages: [name: string, args: Record<string, string>][][]) {
 		const jobs: JobRecord[] = [];
 		const jobStore = {
 			findJobByToolCallId: (_chat: string, id: string) => jobs.find((job) => job.toolCallId === id) ?? null,
@@ -174,8 +174,8 @@ describe("job tools with a provider that repeats its call ids", () => {
 		});
 		return { jobs, spawned, settled: settled as { role: string; isError?: boolean; content: { text?: string }[] }[] };
 	}
-	const DEMO: [string, object] = ["demo", { title: "One", brief: "one" }];
-	const VISUAL: [string, object] = ["visual", { brief: "two" }];
+	const DEMO: [string, Record<string, string>] = ["demo", { title: "One", brief: "one" }];
+	const VISUAL: [string, Record<string, string>] = ["visual", { brief: "two" }];
 
 	it("each call starts its own job, under the id that the record has", async () => {
 		const { jobs, spawned, settled } = await turn([DEMO], [VISUAL]);
@@ -185,7 +185,7 @@ describe("job tools with a provider that repeats its call ids", () => {
 	});
 
 	it("two calls with one id in one message: the teacher hears that the second did not start", async () => {
-		for (const second of [VISUAL, ["demo", { title: "Two", brief: "two" }] as [string, object]]) {
+		for (const second of [VISUAL, ["demo", { title: "Two", brief: "two" }] as [string, Record<string, string>]]) {
 			const { spawned, settled } = await turn([DEMO, second]);
 			assert.deepEqual(spawned, ["demo"]);
 			const errors = settled.filter((m) => m.role === "toolResult" && m.isError);
