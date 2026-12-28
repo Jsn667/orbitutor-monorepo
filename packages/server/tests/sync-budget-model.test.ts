@@ -274,7 +274,7 @@ function run(seed: number, small: boolean): string | null {
 			// The next message in a lesson of any device. The lesson can get too large to travel.
 			const old = pick(d.family.versions);
 			const id = `m${next()}`;
-			const made = { ...asOwn<SyncVersion>(old), messages: [...old.messages, user(id, { content: "x".repeat(pick([1, 100, 900])) })] };
+			const made = { ...asOwn<SyncVersion>(old), messages: [...old.messages, user(id, { content: "x".repeat(pick(small ? [1, 100, 1000, 2000] : [1, 100])) })] };
 			d.family = settleFamily({ ...d.family, versions: d.family.versions.map((v) => (v === old ? made : v)) }, clock(d.kind));
 			own.versions.set(id, d);
 		} else if (what === 6 && d.family.trash.length > 0) d.family = restoreVersion(d.family, pick(d.family.trash).version, clock(d.kind));
@@ -289,7 +289,8 @@ function run(seed: number, small: boolean): string | null {
 		const name = chance(0.8) ? `bad ${from}` : `worse ${from}`;
 		const relayed = (): Mark => (chance(0.4) ? { relayed: true } : {});
 		const list = <T extends object>(make: (i: number) => T, many = small ? below(25) : 2) => Array.from({ length: many }, (_, i): T & Mark => ({ ...make(i), ...relayed() }));
-		const long = () => (small && chance(0.2) ? pick(["x", "\u0001", "字"]).repeat(below(900)) : "");
+		/** Many texts are near the limit of a list, so two of them together are over it. */
+		const long = () => (small && chance(0.3) ? pick(["x", "\u0001", "字"]).repeat(pick([below(900), 150, 1200, 1800])) : "");
 		const what = below(6);
 		if (what === 0) {
 			const known = d.folders.folders.length > 0 && chance(0.5) ? pick(d.folders.folders) : null;
@@ -312,7 +313,7 @@ function run(seed: number, small: boolean): string | null {
 		}
 		// Versions, delete records and all items in one request. They can support each other.
 		const known = allVersions(d.family);
-		const texts = (messages: LhMessage[]) => messages.map((m) => (m.role === "user" && chance(0.2) ? user(m.id, { content: `false${long()}`, timestamp: m.timestamp }) : wireMessage(m)));
+		const texts = (messages: LhMessage[]) => messages.map((m) => (m.role === "user" && chance(0.4) ? user(m.id, { content: `false${long()}`, timestamp: m.timestamp }) : wireMessage(m)));
 		const starts = [base, ...known];
 		const chats = () => [
 			...list(() => ({ ...thread(`s${next()}`, "a", []), anchor: { messageId: "a", partId: "p", blockIndex: 0, blockText: `b${long()}` }, messages: list(() => ({ id: `n${next()}`, role: "user" as const, text: `t${long()}`, at: iso(1) }), below(6)) }), below(8)),
@@ -321,7 +322,7 @@ function run(seed: number, small: boolean): string | null {
 		const pictures = () => Object.fromEntries(list(() => ({ mimeType: "image/png" as const, data: "", width: 1, height: 1 }), below(12)).map((image) => [next().toString(16).padStart(64, "0"), image]));
 		const all = list(
 			() => {
-				const end = pick([() => [user(`f${next()}`)], () => [failed(`e${next()}`)], () => [], () => [user(`f${next()}`), failed(`e${next()}`)]])();
+				const end = pick([() => [user(`f${next()}`, { content: `text ${long()}` })], () => [failed(`e${next()}`)], () => [], () => [user(`f${next()}`), failed(`e${next()}`)]])();
 				return version([...texts(pick(starts).messages), ...end], { sideChats: chats(), turns: list(() => turn(`u${next()}`, pick(["a", "none"])), below(20)), extractions: list(() => extraction(next()), below(20)), imageSnapshots: pictures() });
 			},
 			small ? below(12) : 2,
