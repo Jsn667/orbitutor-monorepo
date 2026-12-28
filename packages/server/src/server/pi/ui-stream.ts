@@ -2,6 +2,10 @@ import type { Agent, AgentEvent, AgentMessage } from "@earendil-works/pi-agent-c
 import { ToolCallIdUniquifier } from "./call-ids.ts";
 import type { SubscriptionRequestCycle as ChatGPTRequestCycle } from "../../agent/subscription-request-cycle.ts";
 import { pluginQuestionLedgerFor } from "../../agent/plugin-question-tools.ts";
+import type { BuiltinJobKind } from "@orbitutor/core/contracts";
+
+/** The tools that start a job (agent/tools/jobs.ts). Each has the name of its kind. */
+const JOB_TOOLS: ReadonlySet<string> = new Set<BuiltinJobKind>(["research", "demo", "visual", "pdf"]);
 
 /**
  * THE NATIVE WIRE (Wave D, owner-approved 2026-09-26): one agent turn, streamed
@@ -136,6 +140,11 @@ export function runPiTurn(spec: PiTurnSpec): PiTurnHandle {
 	const { agent, onError, onFinish, onSettleError, onSettleFailure, usedToolCallIds, updateFlushMs = 100, requestCycle, confirmDurable } = spec;
 	const uniquifier = usedToolCallIds ? new ToolCallIdUniquifier(usedToolCallIds) : undefined;
 	const questions = pluginQuestionLedgerFor(agent);
+	// A job is found by its call id, so its tool must get the id of the record.
+	// The other tools keep the provider's id: the question ledger compares it.
+	if (uniquifier && agent.state.tools?.some((tool) => JOB_TOOLS.has(tool.name)))
+		agent.state.tools = agent.state.tools.map((tool) => (JOB_TOOLS.has(tool.name)
+			? { ...tool, execute: (id, ...rest) => tool.execute(uniquifier.idFor(id), ...rest) } : tool));
 
 	let settled = false;
 	// Hosted only: settled in memory, awaiting confirmDurable before the

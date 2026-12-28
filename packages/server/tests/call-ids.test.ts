@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { AgentEvent } from "@earendil-works/pi-agent-core";
+import { Agent, type AgentEvent } from "@earendil-works/pi-agent-core";
+import { createFauxCore, fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
+import type { JobRecord } from "@orbitutor/core/contracts";
+import type { JobStore } from "@orbitutor/core/ports";
+import { jobTools } from "../src/agent/tools/jobs.ts";
 import { ToolCallIdUniquifier, collectToolCallIds } from "../src/server/pi/call-ids.ts";
+import { runPiTurn } from "../src/server/pi/ui-stream.ts";
 
 /**
  * THE LACAN INCIDENT (owner-approved fix, 2026-10-04): DeepSeek (via
@@ -138,5 +143,37 @@ describe("collectToolCallIds (the seen-set seed)", () => {
 			{ id: "m2", role: "assistant", content: [{ type: "text", text: "no calls" }] },
 		]);
 		assert.deepEqual(ids, ["call_0", "toolu_x", "call_0"]);
+	});
+});
+
+describe("job tools with a provider that repeats its call ids", () => {
+	it("each call starts its own job, under the id that the record has", async () => {
+		const jobs: JobRecord[] = [];
+		const jobStore = {
+			findJobByToolCallId: (_chat: string, id: string) => jobs.find((job) => job.toolCallId === id) ?? null,
+			createJob: (init: object) => { const job = { ...init, id: `job_${jobs.length}` } as JobRecord; jobs.push(job); return job; },
+		} as unknown as JobStore;
+		const spawned: string[] = [];
+		const faux = createFauxCore({});
+		faux.setResponses([
+			fauxAssistantMessage([fauxToolCall("demo", { title: "One", brief: "one" }, { id: "call_0" })], { stopReason: "toolUse" }),
+			fauxAssistantMessage([fauxToolCall("visual", { brief: "two" }, { id: "call_0" })], { stopReason: "toolUse" }),
+			fauxAssistantMessage("Done."),
+		]);
+		const agent = new Agent({
+			initialState: {
+				model: faux.getModel(),
+				tools: Object.values(jobTools({ chatId: "c", jobStore, spawn: (job) => void spawned.push(job.kind) })),
+				messages: [{ role: "user", content: "Go", timestamp: 1 }],
+			},
+			streamFn: faux.streamSimple,
+		} as never);
+		const settled = await new Promise<unknown[]>((done) => {
+			// An earlier turn already used the id.
+			runPiTurn({ agent, usedToolCallIds: new Set(["call_0"]), onFinish: (messages: unknown[]) => done(messages) } as never);
+		});
+		assert.deepEqual(spawned, ["demo", "visual"]);
+		assert.deepEqual(jobs.map((job) => job.toolCallId), ["call_0~2", "call_0~3"]);
+		assert.deepEqual([...new Set(collectToolCallIds(settled))], ["call_0~2", "call_0~3"]);
 	});
 });
