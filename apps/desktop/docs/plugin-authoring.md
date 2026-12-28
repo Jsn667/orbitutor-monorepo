@@ -250,6 +250,14 @@ not only the longer activation signal. Unmount React roots and release events/ti
 Use scoped CSS/theme variables (`--foreground`, `--background`, `--border`) and safe text
 insertion; shared-page CSS is not sandboxed.
 
+The page has a network policy (Content-Security-Policy). The browser blocks other sources:
+
+- Images and media: your own assets, `data:` and `blob:`.
+- Fonts: your own assets, `data:`, `cdn.jsdelivr.net`, `unpkg.com` and `cdnjs.cloudflare.com`.
+- Style sheets: your own assets, inline styles and the same three CDN hosts.
+
+Put an image, a font or a style sheet from another host into your package's assets.
+
 The view body scrolls in a bounded, full-width host viewport **below the top bar**,
 with its scrollbar flush to the main pane's right edge. Long content must not move
 the document, top bar or sidebar. Plugins may still provide their own bounded
