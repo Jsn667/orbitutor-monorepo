@@ -64,3 +64,9 @@ export function withDiskError<T>(code: string, isBad: (name: Writer, file: strin
 		return real(...args);
 	}, work);
 }
+
+/** The tests make many thousand writes. The disk is not part of them, and `sync-delete.test.ts` checks when the app calls it. */
+export function withoutDiskSync(): void {
+	fs.fsyncSync = () => undefined;
+	syncBuiltinESMExports();
+}

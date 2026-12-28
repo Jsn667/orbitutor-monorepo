@@ -5,7 +5,7 @@
  */
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { comparedOf, isOwn, isStartOf, type SyncFamily, type SyncVersion } from "@orbitutor/core/sync/index";
+import { comparedOf, isStartOf, type SyncFamily, type SyncVersion } from "@orbitutor/core/sync/index";
 import { writeFileAtomicSync } from "./atomic-write.ts";
 import { SYNC_DIR } from "./sync-files.ts";
 
@@ -51,17 +51,25 @@ export function receivedTotals(now = Date.now()): ReceivedTotals {
 	return { dayBytes: lastDay(saved, now).reduce((sum, hour) => sum + hour.bytes, 0), totalBytes: saved.bytes, totalLessons: saved.lessons };
 }
 
-const sizeOf = (value: unknown): number => Buffer.byteLength(JSON.stringify(value) ?? "", "utf8");
-const foreignSize = (family: SyncFamily | null): number =>
-	!family ? 0 : [...[...family.versions, ...family.trash.map((entry) => entry.version)].filter((version) => !isOwn(version)), ...family.deletes.filter((record) => !isOwn(record)), ...family.otherTexts].reduce((sum, item) => sum + sizeOf(item), 0);
+/** No code changes a saved version or record in place, so its size belongs to the object. */
+const sizes = new WeakMap<object, number>();
+function sizeOf(value: object): number {
+	let size = sizes.get(value);
+	if (size === undefined) sizes.set(value, (size = Buffer.byteLength(JSON.stringify(value), "utf8")));
+	return size;
+}
+/** All parts of a family. Each part has its own text, because one text for all can be too long for JavaScript. */
+export const familySize = (family: SyncFamily | null): number =>
+	!family ? 0 : [...family.versions, ...family.trash.map((entry) => entry.version), ...family.deletes, ...family.otherTexts].reduce((sum, item) => sum + sizeOf(item), 0);
 const isLesson = (family: SyncFamily | null): boolean => family !== null && family.versions.length + family.trash.length > 0;
 
 /**
- * Counts what a merge added from the other devices: versions, delete records,
- * also the ones of unknown lessons, and other texts. Call it after the save.
+ * Counts how much a merge made the family larger: versions, side chats, delete
+ * records, also the ones of unknown lessons, and other texts. It also counts new
+ * messages in a lesson of the learner. Call it after the save.
  */
 export function countReceived(before: SyncFamily | null, after: SyncFamily, now = Date.now()): void {
-	const bytes = Math.max(0, foreignSize(after) - foreignSize(before));
+	const bytes = Math.max(0, familySize(after) - familySize(before));
 	const lessons = !isLesson(before) && isLesson(after) ? 1 : 0;
 	if (bytes === 0 && lessons === 0) return;
 	const saved = read();
@@ -82,7 +90,7 @@ export function countReceived(before: SyncFamily | null, after: SyncFamily, now 
 export function versionsThatFit(mine: SyncFamily | null, received: readonly SyncVersion[], limit = STORE_LIMITS.familyBytes): { versions: SyncVersion[]; full: number } {
 	const known = [...(mine?.versions ?? []), ...(mine?.trash ?? []).map((entry) => entry.version)];
 	const lists = known.map((version) => comparedOf(version.messages));
-	let size = sizeOf(mine ?? []);
+	let size = familySize(mine);
 	const versions = received.filter((version) => {
 		const whole = comparedOf(version.messages);
 		if (lists.some((list) => isStartOf(whole, list))) return true;

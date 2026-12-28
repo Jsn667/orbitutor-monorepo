@@ -6,8 +6,10 @@
 import { isGraphSynced } from "./graph-format.ts";
 import { graphStamp, readGraphLines, startGraphSync, writeSyncedSources } from "./graph.ts";
 import { readSyncedOrganization, writeSyncedOrganization } from "./source-organization.ts";
+import { readJobsOnce } from "./jobs.ts";
 import { familiesChangedAt } from "./sync-files.ts";
-import { familyIdOf, knowsFamily, lessonIndex, readFamily, recordIdsOf, recoverFamilies, updateFamily } from "./sync-records.ts";
+import { checkFamily, familyIdOf, knowsFamily, lessonIndex, readFamily, recordIdsOf, versionNameOf } from "./sync-load.ts";
+import { recoverFamilies, updateFamily } from "./sync-records.ts";
 import { receivedTotals } from "./sync-received.ts";
 import { receiveFamily } from "./sync-receive.ts";
 import { addRemoved, checkRemoved, readRemoved } from "./sync-removed.ts";
@@ -26,12 +28,15 @@ const files = {
 	},
 	knowsFamily,
 	readFamily,
+	checkFamily,
+	versionNameOf,
 	/** What the learner does. For the data of another device, use `receiveFamily`. */
 	updateFamily,
 	receiveFamily,
 	isDeletedHere,
 	recoverFamilies,
 	forgetDevice,
+	readJobsOnce,
 
 	// The Trash.
 	listTrash,
@@ -72,11 +77,14 @@ export const noSyncStore: SyncStore = {
 	lessonFinder: () => (family) => [family],
 	knowsFamily: () => false,
 	readFamily: noSync,
+	checkFamily: noSync,
+	versionNameOf: noSync,
 	updateFamily: noSync,
 	receiveFamily: noSync,
 	isDeletedHere: () => false,
 	recoverFamilies: () => 0,
-	forgetDevice: () => 0,
+	forgetDevice: async () => 0,
+	readJobsOnce: (work) => work(),
 	listTrash: () => [],
 	startDays: noSync,
 	restoreFromTrash: noSync,

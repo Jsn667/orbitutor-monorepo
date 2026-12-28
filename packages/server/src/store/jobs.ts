@@ -27,6 +27,36 @@ function jobFile(id: string): string {
 	return path.join(/* turbopackIgnore: true */ JOBS_DIR, `${id}.json`);
 }
 
+/** All jobs, only while `readJobsOnce` runs. */
+let known: Map<string, JobRecord> | null = null;
+
+/** For a delete of many lessons: `work` reads the folder of the jobs one time. It has no `await`. */
+export function readJobsOnce<T>(work: () => T): T {
+	if (known) return work();
+	try {
+		known = readJobs();
+		return work();
+	} finally {
+		known = null;
+	}
+}
+function readJobs(): Map<string, JobRecord> {
+	if (known) return known;
+	const out = new Map<string, JobRecord>();
+	let names: string[];
+	try {
+		names = fs.readdirSync(/* turbopackIgnore: true */ JOBS_DIR);
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === "ENOENT") return out;
+		throw error;
+	}
+	for (const name of names) {
+		const job = name.endsWith(".json") ? getJob(name.slice(0, -5)) : null;
+		if (job) out.set(job.id, job);
+	}
+	return out;
+}
+
 /** Use the shared retry/cleanup law, but never truncate a plugin-linked job.
  * Metadata also makes a builtin job strict: accepted plugin linkage must stay
  * readable even when its worker is native. A malformed/missing plugin identity
@@ -37,6 +67,7 @@ function writeJob(record: JobRecord): void {
 		allowInPlaceFallback: !strict,
 		...(strict ? { mode: 0o600 } : {}),
 	});
+	known?.set(record.id, record);
 	if (strict && process.platform !== "win32") {
 		const directory = fs.openSync(JOBS_DIR, "r");
 		try { fs.fsyncSync(directory); } finally { fs.closeSync(directory); }
@@ -93,12 +124,8 @@ function updateJob(id: string, patch: JobPatch): JobRecord | null {
 /** All jobs for a chat, newest activity first. */
 function listJobs(chatId: string): JobRecord[] {
 	try {
-		fs.mkdirSync(JOBS_DIR, { recursive: true });
-		return fs
-			.readdirSync(/* turbopackIgnore: true */ JOBS_DIR)
-			.filter((f) => f.endsWith(".json"))
-			.map((f) => getJob(f.slice(0, -5)))
-			.filter((j): j is JobRecord => j !== null && j.chatId === chatId)
+		return [...readJobs().values()]
+			.filter((job) => job.chatId === chatId)
 			.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 	} catch {
 		return [];
@@ -119,6 +146,7 @@ function deleteJobsForChat(chatId: string): number {
 	for (const job of listJobs(chatId)) {
 		try {
 			fs.unlinkSync(jobFile(job.id));
+			known?.delete(job.id);
 			removeLeftoverTemps(jobFile(job.id));
 			removed++;
 		} catch {
@@ -136,17 +164,7 @@ function deleteJobsForChat(chatId: string): number {
 /** The ids of the jobs of some lessons, by the id of the lesson. One read of the folder. */
 export function jobIdsOf(chatIds: ReadonlySet<string>): Map<string, string[]> {
 	const out = new Map<string, string[]>();
-	let names: string[];
-	try {
-		names = fs.readdirSync(/* turbopackIgnore: true */ JOBS_DIR);
-	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code === "ENOENT") return out;
-		throw error;
-	}
-	for (const name of names) {
-		const job = name.endsWith(".json") ? getJob(name.slice(0, -5)) : null;
-		if (job && chatIds.has(job.chatId)) out.set(job.chatId, [...(out.get(job.chatId) ?? []), job.id]);
-	}
+	for (const { id, chatId } of readJobs().values()) if (chatIds.has(chatId)) out.set(chatId, [...(out.get(chatId) ?? []), id]);
 	return out;
 }
 

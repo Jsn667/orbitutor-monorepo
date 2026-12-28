@@ -7,7 +7,7 @@ import { graphRevision } from "./graph.ts";
 import { stores } from "./stores.ts";
 import { isTurnRunning } from "./turn-liveness.ts";
 import { forgetChat } from "./chat-memory.ts";
-import { moveChatsToTrash, siblingsOf, TrashError } from "./trash.ts";
+import { isStoppedDelete, moveChatsToTrash, siblingsOf, TrashError } from "./trash.ts";
 
 /**
  * Server-side chat entries for the transport layer (app/api/chats*,
@@ -103,7 +103,7 @@ export function runningWorkBlocker(chatId: string): WorkBlocker | null {
 }
 
 export async function deleteChatSession(chatId: string, mode: ChatDeleteMode): Promise<ChatDeleteOutcome> {
-	if (!stores.chatStore.getChat(chatId)) {
+	if (!stores.chatStore.getChat(chatId) && !isStoppedDelete(chatId)) {
 		return { ok: false, status: 404, code: "not_found", error: "No such session" };
 	}
 	// The other versions of the lesson can get another record id (ADR 0005), so nothing can run in them.
@@ -127,10 +127,14 @@ export async function deleteChatSession(chatId: string, mode: ChatDeleteMode): P
  * re-checks synchronously before its own sync block. */
 export async function settleChatsForDeletion(chatIds: readonly string[]):
 	Promise<{ chatId: string; failure: WorkBlocker | Extract<ChatDeleteOutcome, { status: 503 }> } | null> {
-	for (const chatId of chatIds) {
-		const blocker = runningWorkBlocker(chatId);
-		if (blocker) return { chatId, failure: blocker };
-	}
+	const blocked = stores.syncStore.readJobsOnce(() => {
+		for (const chatId of chatIds) {
+			const failure = runningWorkBlocker(chatId);
+			if (failure) return { chatId, failure };
+		}
+		return null;
+	});
+	if (blocked) return blocked;
 	const ids = new Set(chatIds);
 	const winding = () => extractionStatuses().find((run) => ids.has(run.chatId))?.chatId;
 	for (const run of extractionStatuses()) if (ids.has(run.chatId)) abortExtraction(run.chatId);

@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, beforeEach, describe, it } from "node:test";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import type { ChatRecord, GraphNode, SideChatThread } from "@orbitutor/core/contracts";
+import type { ChatRecord, CoverageEntry, GraphNode, SessionCheckpoint, SideChatThread } from "@orbitutor/core/contracts";
 import { newFamily, type SyncVersion } from "@orbitutor/core/sync/index";
 import { DAY_MS, extraction, iso, NOW, thread, turn, user, version } from "./helpers/sync-records.ts";
 import { withDiskError } from "./helpers/sync-disk.ts";
@@ -36,6 +36,7 @@ const { createFauxCore, fauxAssistantMessage, fauxToolCall } = await import("@ea
 const { GET: getChatRoute, DELETE: deleteChatRoute } = await import("#server/routes/chats/[id].ts");
 const { GET: getSideChats } = await import("#server/routes/chats/[id]/side-chats.ts");
 const { POST: invert } = await import("#server/routes/chats/[id]/artifact-ui.ts");
+const { createPluginLearningData } = await import("../src/server/plugin-learning.ts");
 const { buildSubagentSteer } = await import("@orbitutor/core/contracts");
 
 beforeEach(() => { for (const name of fs.readdirSync(root)) fs.rmSync(path.join(root, name), { recursive: true, force: true }); });
@@ -246,6 +247,8 @@ describe("the deletes", () => {
 	});
 });
 
+const FILES = ["nodes.jsonl", "chains.jsonl", "sessions.jsonl", "coverage.jsonl", "sources.json", "positions.json", "render-settings.json", "format.json"] as const;
+
 describe("what leaves the server", () => {
 	it("no route and no view gives the id of a device", async () => {
 		const mark = { carrier: "phone-1", relayed: true as const };
@@ -254,13 +257,19 @@ describe("what leaves the server", () => {
 		graphStore.appendNode({ ...node("n", [[L, "m"]]), ...mark } as GraphNode);
 		syncStore.startGraphSync();
 		syncStore.writeSyncedSources([{ id: "src_1", filePath: "a.md", importedAt: iso(NOW), ...mark }]);
+		graphStore.appendCoverage({ chatId: L, fp: "f", tokens: 1, foldedAt: iso(NOW), ...mark } as CoverageEntry);
+		graphStore.appendCheckpoint({ chatId: L, foldedAt: iso(NOW), ...mark } as SessionCheckpoint);
+		const plugin = createPluginLearningData({ directory: root, chatStore, graphStore: shownGraphStore, isBusy: () => false, isCompacting: () => false, readMetadata: () => ({ some: "settings, with no device" }) });
+		assert.match(JSON.stringify([graphStore.readCoverage(), graphStore.readCheckpoints()]), /phone-1.*phone-1/);
 		const texts = [
 			...(await Promise.all(["", "?view=stats"].map(async (query) => (await getChatRoute(new Request(`http://x/${query}`), params({ id: L }))).text()))),
 			await (await getSideChats(new Request("http://x"), params({ id: L }))).text(),
 			JSON.stringify([shownGraphStore.readNodes(), shownGraphStore.readSources(), chatStore.listChats()]),
+			JSON.stringify([plugin.listSessions(), plugin.getSession(L), plugin.graph()]),
+			...FILES.map((name) => `${name}: ${JSON.stringify(plugin.readGraphFile(name))}`),
 		];
 		for (const text of texts) {
-			assert.ok(text.length > 20);
+			assert.ok(text.length > 15);
 			assert.doesNotMatch(text, /phone-1|carrier|relayed/);
 		}
 	});

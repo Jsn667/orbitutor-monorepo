@@ -45,8 +45,9 @@ function deleteChats(ids: readonly string[], mode: ChatDeleteMode): void {
 /** A single synchronous deletion stretch, after the same global extraction
  * refusal as the old chains-view deletion. No imports or turns are cancelled.
  * Missing entries are harmless on retry after a partially completed I/O failure. */
-export function deleteSources(raw: unknown): SourceDirectory & { graphRevision: number } {
-	const request = parseSourceDeletion(raw);
+export const deleteSources = (raw: unknown): SourceDirectory & { graphRevision: number } => stores.syncStore.readJobsOnce(() => deleteSelected(parseSourceDeletion(raw)));
+
+function deleteSelected(request: SourceDeletionRequest): SourceDirectory & { graphRevision: number } {
 	const directory = sourceDirectory.read(); // validate organization before any destructive write
 	const targets = directory.sources.filter((s) => request.sourceIds.includes(s.id));
 	if (targets.length && extractionStatuses().length) throw new SourceDeletionError("An extraction is running — try again when the activity dock drains.", 409, "extraction_running");
@@ -156,12 +157,14 @@ export async function deleteFolderWithSessions(folderId: string, mode: ChatDelet
 	const targets = requireFolderDeletionScope(directory, folderId, expected);
 	const running = new Set(extractionStatuses().map((run) => run.chatId));
 	const labels = new Map(directory.sources.map((source) => [source.id, source.label]));
-	for (const id of [...targets.chatIds, ...siblingsOf(targets.chatIds)]) {
-		const title = labels.get(id) ?? null;
-		const blocker = runningWorkBlocker(id);
-		if (blocker) throw blockedIn(title, blocker.code, blocker.error);
-		if (running.has(id)) throw blockedIn(title, "extraction_winding_down", "");
-	}
+	stores.syncStore.readJobsOnce(() => {
+		for (const id of [...targets.chatIds, ...siblingsOf(targets.chatIds)]) {
+			const title = labels.get(id) ?? null;
+			const blocker = runningWorkBlocker(id);
+			if (blocker) throw blockedIn(title, blocker.code, blocker.error);
+			if (running.has(id)) throw blockedIn(title, "extraction_winding_down", "");
+		}
+	});
 	const chatIds = new Set(targets.chatIds);
 	if (!stores.syncStore.hasTrash()) deleteSourcesTraces(stores.graphStore, chatIds, mode);
 	deleteChats([...chatIds], mode);

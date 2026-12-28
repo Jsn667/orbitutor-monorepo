@@ -9,12 +9,14 @@
 import { randomUUID } from "node:crypto";
 import type { ChatDeleteMode, ChatDeletionStats } from "@orbitutor/core/graph-deletion";
 import type { GraphStore } from "@orbitutor/core/ports";
-import { deleteVersion, recordsOf, type SyncFamily } from "@orbitutor/core/sync/index";
-import { SyncStoreError } from "../store/sync-records.ts";
+import { deleteVersion, trashKey, type SyncFamily } from "@orbitutor/core/sync/index";
+import { extractionStatuses } from "../agent/subagents/extraction.ts";
+import { SyncStoreError, type VersionName } from "../store/sync-load.ts";
 import { forgetChat } from "./chat-memory.ts";
 import { sideChats } from "./side-chat.ts";
 import { shownGraphStore } from "./shown-graph.ts";
 import { stores } from "./stores.ts";
+import { isTurnRunning } from "./turn-liveness.ts";
 
 const DISK_FULL = "The computer could not save the change. Free some space on it, and then try again.";
 const NOT_SAVED = "The computer could not save the change. Nothing is lost. Try again.";
@@ -39,21 +41,38 @@ function asTrashError(error: unknown): unknown {
 
 const linesOf = () => ({ nodes: new Set(shownGraphStore.readNodes().map((node) => node.id)), chains: shownGraphStore.readChains().length });
 
-/** The selected records of each family. The delete of one version can change the record ids of the others, so all go together. */
-function byFamily(chatIds: readonly string[]): Map<string, Set<string>> {
-	const out = new Map<string, Set<string>>();
-	for (const id of chatIds) {
-		const family = stores.syncStore.familyIdOf(id);
-		out.set(family, (out.get(family) ?? new Set()).add(id));
-	}
-	return out;
-}
+/**
+ * The deletes that stopped with an error, by record id. The record can have
+ * another version now, or none. The retry must delete the version that the
+ * learner selected, and never the other one.
+ */
+const stopped = new Map<string, VersionName>();
+/** True for a delete that stopped with an error. Its record can be gone already. */
+export const isStoppedDelete = (chatId: string): boolean => stopped.has(chatId);
+
+const familyOf = (chatId: string): string => stopped.get(chatId)?.family ?? stores.syncStore.familyIdOf(chatId);
 
 /** The other versions of the selected lessons. Their record ids can change, so no work can run in them. */
 export function siblingsOf(chatIds: readonly string[]): string[] {
-	const selected = byFamily(chatIds);
+	const selected = new Set(chatIds);
 	const find = stores.syncStore.lessonFinder();
-	return [...selected].flatMap(([family, ids]) => find(family).filter((id) => !ids.has(id)));
+	return [...new Set(chatIds.map(familyOf))].flatMap((family) => find(family).filter((id) => !selected.has(id)));
+}
+
+/** One selected record: the version that it had at the first try, and the one that it has now. */
+interface Selected {
+	chatId: string;
+	names: VersionName[];
+}
+/** The selected records of each family. The delete of one version can change the record ids of the others, so all go together. */
+function byFamily(chatIds: readonly string[]): Map<string, Selected[]> {
+	const out = new Map<string, Selected[]>();
+	for (const chatId of chatIds) {
+		const names = [stopped.get(chatId), stores.syncStore.versionNameOf(chatId)].filter((name) => name != null);
+		const family = names[0]?.family ?? familyOf(chatId);
+		out.set(family, [...(out.get(family) ?? []), { chatId, names: names.filter((name) => name.family === family) }]);
+	}
+	return out;
 }
 
 /**
@@ -62,22 +81,23 @@ export function siblingsOf(chatIds: readonly string[]): string[] {
  * each family. Thus a lesson that this app cannot read stops the delete before
  * the first change.
  */
-export function moveChatsToTrash(chatIds: readonly string[], mode: ChatDeleteMode): { stats: ChatDeletionStats; jobsRemoved: number } {
+export const moveChatsToTrash = (chatIds: readonly string[], mode: ChatDeleteMode): { stats: ChatDeletionStats; jobsRemoved: number } => stores.syncStore.readJobsOnce(() => {
 	const { syncStore } = stores;
-	const selected = byFamily(chatIds);
 	try {
-		for (const id of selected.keys()) {
-			const { state } = syncStore.readFamily(id);
-			if (state === "unreadable" || state === "newer") throw new SyncStoreError(state);
-		}
+		const selected = byFamily(chatIds);
+		for (const family of selected.keys()) syncStore.checkFamily(family);
 		const siblings = siblingsOf(chatIds);
 		const before = linesOf();
-		for (const [id, records] of selected) {
-			syncStore.updateFamily(id, (family) => withoutRecords(family, records, mode));
-			for (const chatId of records) forgetChat(chatId);
-			// Another version can get another record id, and its side answer would go to the wrong one.
-			for (const chatId of siblings) sideChats.stopAll(chatId);
+		for (const [family, records] of selected) {
+			for (const { chatId, names } of records) if (names[0]) stopped.set(chatId, names[0]);
+			syncStore.updateFamily(family, (now) => withoutVersions(now, records, mode));
+			for (const { chatId } of records) {
+				stopped.delete(chatId);
+				forgetChat(chatId);
+			}
 		}
+		// Another version can get another record id, and its side answer would go to the wrong one.
+		for (const chatId of siblings) sideChats.stopAll(chatId);
 		const after = linesOf();
 		return {
 			// What the learner does not see any more. The files keep it until the Trash is empty.
@@ -87,13 +107,21 @@ export function moveChatsToTrash(chatIds: readonly string[], mode: ChatDeleteMod
 	} catch (error) {
 		throw asTrashError(error);
 	}
-}
+});
 
-function withoutRecords(family: SyncFamily | null, records: ReadonlySet<string>, mode: ChatDeleteMode): SyncFamily {
+/** Finds each version by its messages, because its record id can change. A version that is in the Trash already is done. */
+function withoutVersions(family: SyncFamily | null, records: readonly Selected[], mode: ChatDeleteMode): SyncFamily {
 	if (!family) throw new SyncStoreError("unreadable");
-	const versions = recordsOf(family).filter(({ recordId }) => records.has(recordId)).map(({ version }) => version);
+	const known = new Set([...family.versions, ...family.trash.map((entry) => entry.version)].map(trashKey));
+	const selected = new Set(records.map(({ names }) => {
+		const name = names.find(({ key }) => known.has(key));
+		if (!name) throw new SyncStoreError("busy");
+		return name.key;
+	}));
 	const clock = { now: Date.now(), device: "computer" as const };
-	return versions.reduce((next, version) => deleteVersion(next, version, mode, `del_${randomUUID()}`, clock), family);
+	return family.versions
+		.filter((version) => selected.has(trashKey(version)))
+		.reduce((next, version) => deleteVersion(next, version, mode, `del_${randomUUID()}`, clock), family);
 }
 
 /**
@@ -138,7 +166,8 @@ const logged = (what: string, work: () => unknown): void => {
 /**
  * The start of the app: it completes the writes that a stop interrupted, before
  * a lesson opens. It reads only the heads of the other families. The days of the
- * Trash come later, because they can rewrite large files. Gives a function that
+ * Trash come later, because they can rewrite large files. The timer also repairs
+ * the writes that stopped with an error. Gives a function that
  * stops the timers.
  */
 export function startTrash(): () => void {
@@ -146,7 +175,12 @@ export function startTrash(): () => void {
 	if (!syncStore.hasTrash()) return () => undefined;
 	logged("the repair of the lessons", () => syncStore.recoverFamilies());
 	logged("the check of the removal list", () => syncStore.checkRemoved());
-	const pass = () => logged("the day of the Trash", () => syncStore.passDay());
+	const isBusy = (chatId: string) =>
+		isTurnRunning(chatId) || extractionStatuses().some((run) => run.chatId === chatId) || stores.jobStore.listJobs(chatId).some((job) => job.status === "running");
+	const pass = () => {
+		logged("the repair of the lessons", () => syncStore.recoverFamilies(isBusy));
+		logged("the day of the Trash", () => syncStore.passDay());
+	};
 	const first = setTimeout(pass, FIRST_DAY_CHECK_MS);
 	// The app can stay open for days. A check on the same day changes nothing.
 	const each = setInterval(pass, HOUR_MS);

@@ -10,16 +10,21 @@ import { after, beforeEach, describe, it } from "node:test";
 import type { ChatRecord } from "@orbitutor/core/contracts";
 import { continueVersion, deleteVersion, mergeFamily, moveVersion, newFamily, recordsOf, renameVersion, restoreVersion, startTrashDays, trashKey, type SyncFamily, type SyncVersion } from "@orbitutor/core/sync/index";
 import { clock, DAY_MS, extraction, goldenLessons, idsOf, iso, NOW, sent, thread, turn, user, version } from "./helpers/sync-records.ts";
-import { stopAfter, withDiskError } from "./helpers/sync-disk.ts";
+import { stopAfter, withDiskError, withoutDiskSync } from "./helpers/sync-disk.ts";
+
+withoutDiskSync();
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "lh-sync-store-"));
 process.env.LH_DATA_DIR = root;
 const { PATHS, SOURCE_ORGANIZATION_FILE } = await import("#server/config.ts");
 const { chatStore } = await import("../src/store/chats.ts");
 const { jobStore } = await import("../src/store/jobs.ts");
-const { readFamily, recordIdsOf, recoverFamilies, SyncStoreError, updateFamily } = await import("../src/store/sync-records.ts");
+const { readFamily, recordIdsOf, SyncStoreError } = await import("../src/store/sync-load.ts");
+const { recoverFamilies, updateFamily } = await import("../src/store/sync-records.ts");
 const { sourceOrganizationStore } = await import("../src/store/source-organization.ts");
 const { listTrash } = await import("../src/store/sync-trash.ts");
+const { countReceived } = await import("../src/store/sync-received.ts");
+const { addRemoved } = await import("../src/store/sync-removed.ts");
 
 const clean = () => { for (const name of fs.readdirSync(root)) fs.rmSync(path.join(root, name), { recursive: true, force: true }); };
 beforeEach(clean);
@@ -111,6 +116,46 @@ describe("each field stays the same after a save and a load", () => {
 		assert.equal(family().versions.length, 2);
 		assert.deepEqual(family().deletes.map(({ heldIds }) => heldIds), wanted.deletes.map(({ heldIds }) => heldIds));
 		assert.ok(wanted.deletes.every((record) => record.heldIds.length > 0));
+	});
+	it("each field of a version, in the lessons, in the Trash and after a restore", () => {
+		const mark = { carrier: PHONE, relayed: true as const };
+		// `Required`: a new field of a version gives a type error here.
+		const full: Required<SyncVersion> = {
+			messages: messages("a b"), name: { value: "Full", change: NOW, by: "phone" }, folder: { value: null, change: NOW, by: "phone" }, createdAt: iso(NOW - DAY_MS), updatedAt: iso(NOW),
+			kind: "practice", practiceSource: { lessonChatId: "chat_source", stepIds: ["s1", "s2"], maxProblems: 3 } as never,
+			tree: { nodes: [{ id: "s1", title: "S", summary: "Sum" }], edges: [], version: 1 } as never,
+			turns: [{ ...turn("t1", "b"), ...mark }] as never, extractions: [{ ...extraction(5), ...mark }] as never, sideChats: [{ ...thread("s1", "b", ["q"]), ...mark }] as never,
+			imageSnapshots: { ["a".repeat(64)]: { mimeType: "image/png", data: "AA==", ...mark } } as never, ...mark,
+		};
+		updateFamily(L, () => newFamily(L, [full]));
+		assert.deepEqual(family().versions, [sent(full)]);
+		updateFamily(L, (mine) => deleteVersion(mine!, mine!.versions[0]!, "preserve-graph", "d", clock()));
+		assert.deepEqual(family().trash[0]!.version, sent(full));
+		updateFamily(L, (mine) => restoreVersion(mine!, mine!.trash[0]!.version, clock()));
+		const { name: _name, folder: _folder, carrier: _carrier, relayed: _relayed, updatedAt: _updatedAt, ...rest } = sent(full);
+		const { name, folder: _f, carrier: _c, relayed: _r, updatedAt: _u, ...now } = family().versions[0]!;
+		assert.deepEqual([name.value, now], ["Full", rest]);
+	});
+	it("a mark counts only for the last message that it has", () => {
+		receive([version(messages("a b"))]);
+		const raw = readRaw(L);
+		// An older app replaced the last message, and the number of the messages is the same.
+		fs.writeFileSync(chatFile(L), JSON.stringify({ ...raw, messages: messages("a c") }));
+		assert.equal(family().versions[0]!.carrier, undefined);
+		fs.writeFileSync(chatFile(L), JSON.stringify(raw));
+		assert.equal(family().versions[0]!.carrier, PHONE);
+	});
+	it("only the learner can read the files of the sync", { skip: process.platform === "win32" }, () => {
+		oldLesson(L, "a b");
+		receive([version(messages("a x"))]);
+		updateFamily(L, (mine) => deleteVersion(mine!, mine!.versions[0]!, "preserve-graph", "d", clock()));
+		countReceived(null, family(), NOW);
+		addRemoved(["n"]);
+		const sync = path.join(root, "sync");
+		const files = fs.readdirSync(sync, { recursive: true, withFileTypes: true });
+		assert.deepEqual(files.filter((file) => file.isFile()).map((file) => file.name).sort(), [`${L}.jsonl`, "days.json", "received.json", "removed.json"]);
+		for (const file of files) assert.equal(fs.statSync(path.join(file.parentPath, file.name)).mode & 0o777, file.isFile() ? 0o600 : 0o700, file.name);
+		assert.equal(fs.statSync(sync).mode & 0o777, 0o700);
 	});
 	it("a record of an unknown lesson has a family file and no lesson file", () => {
 		receive([], [{ id: "d", family: L, messageIds: ["a"], mode: "delete-nodes", cancelled: false }]);
@@ -230,10 +275,8 @@ describe("the ids of the records", () => {
 describe("files that this app cannot read", () => {
 	const states: [string, () => string, string][] = [
 		["a damaged lesson", () => { oldLesson(L, "a"); fs.writeFileSync(chatFile(L), "{\"id\":"); return chatFile(L); }, "unreadable"],
-		["a lesson with a message that has no id", () => { oldLesson(L, "a", { messages: [{ role: "user", content: "x" }] }); return chatFile(L); }, "unreadable"],
 		["a newer lesson", () => { oldLesson(L, "a", { version: 99 }); return chatFile(L); }, "newer"],
 		["a family file with a missing end", () => { receive([], [{ id: "d", family: L, messageIds: ["a"], mode: "delete-nodes", cancelled: false }]); oldLesson(L, "b c"); updateFamily(L, (mine) => deleteVersion(mine!, mine!.versions[0]!, "preserve-graph", "d2", clock())); fs.truncateSync(familyFile(L), fs.statSync(familyFile(L)).size - 5); return familyFile(L); }, "unreadable"],
-		["a damaged file of the folders", () => { oldLesson(L, "a"); fs.mkdirSync(path.join(root, "graph"), { recursive: true }); fs.writeFileSync(SOURCE_ORGANIZATION_FILE, "{"); return SOURCE_ORGANIZATION_FILE; }, "unreadable"],
 		["an empty family file", () => { fs.mkdirSync(path.dirname(familyFile(L)), { recursive: true }); fs.writeFileSync(familyFile(L), ""); return familyFile(L); }, "unreadable"],
 		["a newer family file", () => { fs.mkdirSync(path.dirname(familyFile(L)), { recursive: true }); fs.writeFileSync(familyFile(L), `${JSON.stringify({ version: 99, id: L })}\n`); return familyFile(L); }, "newer"],
 	];

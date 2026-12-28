@@ -14,6 +14,7 @@
  * Limits:
  *  - The rename path protects against process interruption during writes.
  *    The folder is not fsynced: this is not a power-loss durability guarantee.
+ *    A caller that then removes another copy of the data calls syncFolder.
  *  - No locking: two writers of one file still race, and the last one wins.
  *  - Windows refuses to rename over files another process holds open
  *    (antivirus, the Search indexer, backup tools). The rename is retried for
@@ -71,20 +72,40 @@ export function writeFileAtomicSync(file: string, text: string | readonly (strin
 	removeTemp(tmp);
 }
 
+/** Makes the names in a folder safe against a power loss. Call it between the
+ *  write of a new copy and the delete of the old one. Windows and some network
+ *  disks cannot do it. */
+export function syncFolder(folder: string): void {
+	if (process.platform === "win32") return;
+	const fd = fs.openSync(folder, "r");
+	try {
+		fs.fsyncSync(fd);
+	} catch (error) {
+		if (!["EINVAL", "ENOTSUP", "EOPNOTSUPP"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
+	} finally {
+		fs.closeSync(fd);
+	}
+}
+
 /** Delete temp files that crashes left beside `file`. Call it after deleting `file`,
  *  or leftovers would keep the deleted record's newest bytes on disk. */
 export function removeLeftoverTemps(file: string): void {
-	const prefix = `${path.basename(file)}${TEMP_MARKER}`;
+	removeTemps(path.dirname(file), (name) => name.startsWith(`${path.basename(file)}${TEMP_MARKER}`));
+}
+/** The same for all files of a folder, with one read of the folder. */
+export const removeLeftoverTempsIn = (folder: string): void => removeTemps(folder, (name) => name.includes(TEMP_MARKER));
+
+function removeTemps(folder: string, isTemp: (name: string) => boolean): void {
 	let names: string[];
 	try {
-		names = fs.readdirSync(path.dirname(file));
+		names = fs.readdirSync(folder);
 	} catch (error) {
 		// No folder means no leftovers. Anything else is reported, not thrown:
 		// the record itself is already deleted.
-		if ((error as NodeJS.ErrnoException).code !== "ENOENT") console.warn(`[store] could not look for temp files beside ${file}:`, error);
+		if ((error as NodeJS.ErrnoException).code !== "ENOENT") console.warn(`[store] could not look for temp files in ${folder}:`, error);
 		return;
 	}
-	for (const name of names) if (name.startsWith(prefix)) removeTemp(path.join(path.dirname(file), name));
+	for (const name of names) if (isTemp(name)) removeTemp(path.join(folder, name));
 }
 
 /** True when the rename landed. False only when the caller allows the

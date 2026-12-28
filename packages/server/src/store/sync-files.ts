@@ -15,7 +15,7 @@ import * as path from "node:path";
 import { PATHS } from "#server/config.ts";
 import type { ChatRecord } from "@orbitutor/core/contracts";
 import type { DeleteRecord, Mark, OtherText, SyncVersion } from "@orbitutor/core/sync/index";
-import { removeLeftoverTemps, writeFileAtomicSync } from "./atomic-write.ts";
+import { removeLeftoverTemps, removeLeftoverTempsIn, syncFolder, writeFileAtomicSync } from "./atomic-write.ts";
 
 export const SYNC_DIR = path.join(/* turbopackIgnore: true */ PATHS.data, "sync");
 const FAMILIES_DIR = path.join(/* turbopackIgnore: true */ SYNC_DIR, "families");
@@ -38,6 +38,12 @@ export interface TrashEntry {
 	/** The device that sent the version. A version of the learner has none. */
 	carrier?: string;
 }
+/** The same in the head. `until` is the number of the day at which the version ends (`sync-days.ts`). */
+export interface SavedEntry extends Omit<TrashEntry, "daysLeft"> {
+	/** Absent: the file has the first form, with `daysLeft` here and `countedOn` in the head. */
+	until?: number | null;
+	daysLeft?: number | null;
+}
 /** A version that left the Trash. Only its ids are necessary to erase its ideas. */
 export interface ErasedVersion extends Mark {
 	messageIds: string[];
@@ -48,9 +54,9 @@ export interface FamilyHead {
 	version: number;
 	id: string;
 	deletes: DeleteRecord[];
-	trash: TrashEntry[];
-	/** The last day that counted for the Trash ("YYYY-MM-DD", local). */
-	countedOn: string | null;
+	trash: SavedEntry[];
+	/** Only in a file of the first form: the last day that counted ("YYYY-MM-DD", local). */
+	countedOn?: string | null;
 	/** A write of more than one lesson file did not end. */
 	pending?: true;
 	/** The ideas of these versions must still leave the graph files. */
@@ -58,16 +64,20 @@ export interface FamilyHead {
 	/** The bytes after the head. Another number shows a damaged file. */
 	size: number;
 }
-export interface TrashedRecord {
-	version: SyncVersion;
+/** What the lesson file has more than the version. */
+export interface LocalParts {
 	local: LocalFields;
+	/** Only for a lesson that the rules cannot read (`raw-lesson.ts`): its complete record, as it is. */
+	raw?: ChatRecord;
+}
+export interface TrashedRecord extends LocalParts {
+	version: SyncVersion;
 	/** The place of its jobs while it is in the Trash. */
 	jobsId: string;
 }
-export interface PendingRecord {
+export interface PendingRecord extends LocalParts {
 	recordId: string;
 	version: SyncVersion;
-	local: LocalFields;
 }
 /** The large parts. */
 export interface FamilyBody {
@@ -211,24 +221,26 @@ export function writeFamilyFile(head: Omit<FamilyHead, "version" | "size" | "pen
 	const lines: BodyLine[] = [...trash.map((record) => ({ trash: record })), ...otherTexts.map((otherText) => ({ otherText }))];
 	if (pending) lines.push(...pending.records.map((record) => ({ pending: record })), { jobs: pending.jobs });
 	const body = lines.map(text);
-	fs.mkdirSync(/* turbopackIgnore: true */ FAMILIES_DIR, { recursive: true, mode: 0o700 });
+	if (fs.mkdirSync(/* turbopackIgnore: true */ FAMILIES_DIR, { recursive: true, mode: 0o700 })) for (const folder of [SYNC_DIR, PATHS.data]) syncFolder(folder);
 	const size = body.reduce((sum, part) => sum + part.length, 0);
 	writeFileAtomicSync(familyFile(head.id), [text({ version: FAMILY_FILE_VERSION, ...head, ...(pending ? { pending: true } : {}), size }), ...body], { mode: 0o600 });
 	removeLeftoverTemps(familyFile(head.id)); // the parts of a stopped write would keep an erased lesson on the disk
 }
 
-/** Writes a new head, and copies the large parts as they are. */
+/** Writes a new head, and copies the large parts as they are. For many files, call `removeFamilyTemps` one time after it. */
 export function writeHead(head: FamilyHead): void {
 	const bytes = fs.readFileSync(/* turbopackIgnore: true */ familyFile(head.id));
 	writeFileAtomicSync(familyFile(head.id), [text(head), bytes.subarray(bytes.indexOf(NEW_LINE) + 1)], { mode: 0o600 });
-	removeLeftoverTemps(familyFile(head.id));
 }
+export const removeFamilyTemps = (): void => removeLeftoverTempsIn(FAMILIES_DIR);
+/** The names of the family files are on the disk. Call it before another copy of a lesson goes away. */
+export const syncFamilies = (): void => syncFolder(FAMILIES_DIR);
 
+/** Also call `removeFamilyTemps`, one time for all files. */
 export function removeFamilyFile(id: string): void {
 	try {
 		fs.unlinkSync(familyFile(id));
 	} catch (error) {
 		if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
 	}
-	removeLeftoverTemps(familyFile(id));
 }

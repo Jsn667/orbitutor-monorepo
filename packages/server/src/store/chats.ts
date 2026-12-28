@@ -22,7 +22,7 @@ import type { LhMessage } from "@orbitutor/core/native-messages";
 import { activeProblemOf, danglingQuestionOf, problemCountOf } from "@orbitutor/core/native-messages";
 import { phaseAt3Lh } from "@orbitutor/core/phases";
 import { nextChange } from "@orbitutor/core/sync/index";
-import { removeLeftoverTemps, writeFileAtomicSync } from "./atomic-write.ts";
+import { removeLeftoverTemps, syncFolder, writeFileAtomicSync } from "./atomic-write.ts";
 import { nameOf } from "./record-sync.ts";
 
 function chatFile(id: string): string {
@@ -110,6 +110,8 @@ export function removeChatFile(id: string): void {
 	}
 	removeLeftoverTemps(chatFile(id));
 }
+/** The names of the lesson files are on the disk. Call it before another copy of a lesson goes away. */
+export const syncChatsFolder = (): void => syncFolder(PATHS.chats);
 /** The exact ids of the lesson files. */
 export function chatIds(): string[] {
 	try {

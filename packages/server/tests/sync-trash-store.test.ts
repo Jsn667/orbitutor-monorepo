@@ -5,20 +5,24 @@
  */
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { after, beforeEach, describe, it } from "node:test";
 import type { GraphNode } from "@orbitutor/core";
-import { emptyTrash, mergeFamily, newFamily, SYNC_LIMITS, type SyncFamily, type SyncVersion } from "@orbitutor/core/sync/index";
-import { idsOf, iso, NOW, user, version } from "./helpers/sync-records.ts";
-import { stopAfter, withDiskError } from "./helpers/sync-disk.ts";
+import { emptyTrash, mergeFamily, newFamily, SYNC_LIMITS, trashKey, type SyncFamily, type SyncVersion } from "@orbitutor/core/sync/index";
+import { idsOf, iso, NOW, thread, user, version } from "./helpers/sync-records.ts";
+import { stopAfter, withDiskError, withoutDiskSync } from "./helpers/sync-disk.ts";
+
+withoutDiskSync();
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "lh-sync-trash-"));
 process.env.LH_DATA_DIR = root;
 const { chatStore } = await import("../src/store/chats.ts");
 const { graphStore } = await import("../src/store/graph.ts");
 const { jobStore } = await import("../src/store/jobs.ts");
-const { readFamily, updateFamily } = await import("../src/store/sync-records.ts");
+const { readFamily } = await import("../src/store/sync-load.ts");
+const { updateFamily } = await import("../src/store/sync-records.ts");
 const { syncStore } = await import("../src/store/sync-store.ts");
 const { moveChatsToTrash } = await import("../src/server/trash.ts");
 const { keepsRedundantChains, shownGraphStore } = await import("../src/server/shown-graph.ts");
@@ -31,6 +35,7 @@ after(() => fs.rmSync(root, { recursive: true, force: true }));
 
 const DAYS = SYNC_LIMITS.trashDays;
 const familyFile = (id: string) => path.join(root, "sync", "families", `${id}.jsonl`);
+const daysFile = path.join(root, "sync", "days.json");
 const day = (n: number) => iso(Date.UTC(2030, 0, 1 + n)).slice(0, 10);
 const node = (id: string, evidence: [string, string][]): GraphNode => ({ id, name: id, statement: `${id} statement`, aliases: [], createdAt: iso(NOW), provenance: evidence.map(([chatId, messageId]) => ({ chatId, messageId })) });
 function lesson(title: string, ids = "a b"): string {
@@ -81,14 +86,87 @@ describe("the days of the Trash", () => {
 		assert.equal(syncStore.startDays(shown), 0);
 		assert.deepEqual(new Map(syncStore.listTrash().map((entry) => [entry.family, entry.daysLeft])), new Map([[one, DAYS], [two, null]]));
 	});
-	it("a day writes only the head, and the versions keep their bytes", () => {
+	it("a day writes only the small file of the days", () => {
+		const ids = Array.from({ length: 5 }, (_, n) => lesson(`L${n}`, `m${n}`));
+		moveChatsToTrash(ids, "preserve-graph");
+		const before = ids.map((id) => fs.readFileSync(familyFile(id)));
+		const written: string[] = [];
+		withDiskError("none", (name, file) => { if (name === "renameSync") written.push(path.basename(file)); return false; }, () => {
+			for (let n = 0; n < 3; n++) assert.equal(syncStore.passDay(day(n)), 0);
+			syncStore.passDay(day(2));
+		});
+		assert.deepEqual(written, ["days.json", "days.json", "days.json"]);
+		assert.deepEqual([ids.map((id) => fs.readFileSync(familyFile(id))), syncStore.listTrash().map((entry) => entry.daysLeft)], [before, ids.map(() => DAYS - 3)]);
+	});
+	it("with no version that counts its days, a day writes nothing", () => {
 		const id = lesson("Tides");
+		phoneDeletes(id, "a b");
+		withDiskError("EIO", () => true, () => assert.equal(syncStore.passDay(day(0)), 0));
+		assert.equal(fs.existsSync(daysFile), false);
+	});
+	it("a lesson that goes to the Trash later keeps all its days", () => {
+		moveChatsToTrash([lesson("One")], "preserve-graph");
+		for (let n = 0; n < 5; n++) syncStore.passDay(day(n));
+		moveChatsToTrash([lesson("Two", "c")], "preserve-graph");
+		assert.deepEqual(syncStore.listTrash().map((entry) => entry.daysLeft).sort(), [DAYS - 5, DAYS]);
+		syncStore.passDay(day(5));
+		assert.deepEqual(syncStore.listTrash().map((entry) => entry.daysLeft).sort(), [DAYS - 6, DAYS - 1]);
+	});
+	for (const [name, damage] of [["missing", () => fs.rmSync(daysFile)], ["damaged", () => fs.writeFileSync(daysFile, "{")], ["wrong", () => fs.writeFileSync(daysFile, JSON.stringify({ count: "9", countedOn: 4 }))]] as const) {
+		it(`a ${name} file of the days: no version leaves the Trash too early, and each one leaves it later`, () => {
+			const id = lesson("One");
+			moveChatsToTrash([id], "preserve-graph");
+			for (let n = 0; n < 5; n++) syncStore.passDay(day(n));
+			moveChatsToTrash([lesson("Two", "c")], "preserve-graph");
+			for (let n = 5; n < 8; n++) syncStore.passDay(day(n));
+			const before = new Map(syncStore.listTrash().map((entry) => [entry.family, entry.daysLeft!]));
+			damage();
+			const now = quiet(() => syncStore.listTrash());
+			assert.equal(now.length, 2);
+			for (const entry of now) assert.ok(entry.daysLeft! >= before.get(entry.family)!);
+			quiet(() => { for (let n = 0; n < DAYS; n++) syncStore.passDay(day(100 + n)); });
+			assert.deepEqual(syncStore.listTrash(), []);
+		});
+	}
+	/** A family file of the first form: the days are in its head. */
+	function oldForm(id: string, daysLeft: number | null, countedOn: string | null): void {
+		const [head, ...rest] = fs.readFileSync(familyFile(id), "utf8").split("\n");
+		const saved = JSON.parse(head!) as { trash: { until?: number | null }[] };
+		fs.writeFileSync(familyFile(id), [JSON.stringify({ ...saved, countedOn, trash: saved.trash.map(({ until: _until, ...entry }) => ({ ...entry, daysLeft })) }), ...rest].join("\n"));
+	}
+	it("the family files of the first form keep their days, and a stop between two of them changes nothing", () => {
+		const start = () => {
+			clean();
+			const ids = [lesson("A", "a"), lesson("B", "b"), lesson("C", "c"), lesson("D", "d")] as const;
+			moveChatsToTrash(ids, "preserve-graph");
+			fs.rmSync(daysFile);
+			oldForm(ids[0], 7, day(0)); // counted today
+			oldForm(ids[1], 7, day(-1));
+			oldForm(ids[2], null, null);
+			oldForm(ids[3], 1, day(-3));
+			return ids;
+		};
+		const left = () => Object.fromEntries(syncStore.listTrash().map((entry) => [entry.name, entry.daysLeft]));
+		start();
+		assert.deepEqual(left(), { A: 7, B: 7, C: null, D: 1 });
+		for (let stops = 0, done = false; !done; stops++) {
+			const ids = start();
+			done = stopAfter(stops, () => syncStore.passDay(day(0)));
+			quiet(() => syncStore.passDay(day(0)));
+			assert.deepEqual(left(), { A: 7, B: 6, C: null }, `stop ${stops}`);
+			assert.equal(family(ids[0]).trash.length, 1);
+			syncStore.passDay(day(1));
+			assert.deepEqual(left(), { A: 6, B: 5, C: null });
+		}
+	});
+	it("a change of a family of the first form keeps its days", () => {
+		const id = lesson("A", "a");
 		moveChatsToTrash([id], "preserve-graph");
-		const bodyOf = () => fs.readFileSync(familyFile(id), "utf8").split("\n").slice(1).join("\n");
-		const before = bodyOf();
-		syncStore.passDay(day(0));
-		assert.equal(bodyOf(), before);
-		assert.equal(family(id).trash.length, 1);
+		oldForm(id, 7, new Date().toISOString().slice(0, 10));
+		updateFamily(id, (mine) => ({ ...mine!, versions: [version([user("new")])] }));
+		assert.deepEqual([syncStore.listTrash()[0]?.daysLeft, fs.readFileSync(familyFile(id), "utf8").split("\n")[0]!.includes("until")], [7, false]);
+		phoneDeletes(id, "new");
+		assert.deepEqual(syncStore.listTrash().map((entry) => entry.daysLeft).sort(), [7, null]);
 	});
 	it("one damaged family does not stop the days of the others", () => {
 		const [bad, good] = [lesson("Bad"), lesson("Good", "c d")];
@@ -136,6 +214,63 @@ describe("restore and erase", () => {
 		// Another device sends the idea again: it stays hidden.
 		graphStore.appendNode(node("alone", [[id, "a"]]));
 		assert.deepEqual(shownIds(), ["shared", "other"]);
+	});
+	it("after an empty Trash, no file has a text of the lesson", () => {
+		const secret = "unique-text-8c1f";
+		const { id } = world();
+		const mark = { carrier: "p1" };
+		chatStore.saveMessages(id, [user("a", { content: secret }), user("b")]);
+		jobStore.updateJob(jobStore.createJob({ kind: "research", chatId: id, toolCallId: "c", input: { q: secret } as never }).id, { status: "done", activity: secret });
+		// The phone has another text for the same message, a side chat and a picture.
+		updateFamily(id, (mine) => ({ ...mine!, versions: [{ ...mine!.versions[0]!, name: { value: secret, change: 1, by: "phone" } }], otherTexts: [{ ...mark, message: user("a", { content: secret }) }] }));
+		const withText = () => (fs.readdirSync(root, { recursive: true }) as string[]).filter((name) => fs.statSync(path.join(root, name)).isFile() && fs.readFileSync(path.join(root, name), "utf8").includes(secret));
+		moveChatsToTrash([id], "delete-nodes");
+		assert.equal(withText().length, 2, "the family file and the job");
+		assert.equal(syncStore.eraseFromTrash(), 0);
+		assert.deepEqual(withText(), []);
+	});
+	it("the other texts of a version that stays also stay", () => {
+		const { id } = world();
+		const second = version([user("a"), user("z")]);
+		updateFamily(id, (mine) => ({ ...mine!, versions: [...mine!.versions, second], otherTexts: ["a", "b", "z"].map((m) => ({ carrier: "p1", message: user(m, { content: `other ${m}` }) })) }));
+		moveChatsToTrash([id], "delete-nodes");
+		assert.equal(family(id).otherTexts.length, 3);
+		syncStore.eraseFromTrash();
+		assert.deepEqual(family(id).otherTexts.map(({ message }) => message.id), ["a", "z"]);
+	});
+	it("a damaged line of the Trash stops the erase of its lesson only, with an error, and no idea is lost", () => {
+		const { id, other } = world();
+		const second = updateFamily(id, (mine) => ({ ...mine!, versions: [...mine!.versions, version([user("a"), user("z")])] }));
+		assert.equal(second.versions.length, 2);
+		moveChatsToTrash(syncStore.lessonFinder()(id), "delete-nodes");
+		moveChatsToTrash([other], "delete-nodes");
+		// One version leaves the Trash. The other one still needs the idea "alone".
+		const gone = { key: trashKey(family(id).trash.find((entry) => idsOf(entry.version) === "a z")!.version) };
+		assert.equal(withDiskError("ENOSPC", (name, file) => name === "renameSync" && file.endsWith("nodes.jsonl"), () => syncStore.eraseFromTrash(new Map([[id, new Set([gone.key])], [other, new Set(syncStore.listTrash().filter((entry) => entry.family === other).map((entry) => entry.key))]]))) > 0, true);
+		const good = fs.readFileSync(familyFile(id), "utf8");
+		const [head, line, ...rest] = good.split("\n");
+		fs.writeFileSync(familyFile(id), [head, `${line!.slice(0, -1)}!`, ...rest].join("\n"));
+		assert.equal(quiet(() => syncStore.finishErasing()), 1);
+		assert.deepEqual(inFiles(), ["alone", "shared"], "the ideas of the other lesson are gone");
+		fs.writeFileSync(familyFile(id), good);
+		assert.equal(syncStore.finishErasing(), 0);
+		assert.deepEqual(inFiles(), ["alone", "shared"]);
+	});
+	it("a damaged lesson file stops the erase of its family", () => {
+		const { id } = world();
+		updateFamily(id, (mine) => ({ ...mine!, versions: [...mine!.versions, version([user("a"), user("z")])] }));
+		const [first, copy] = syncStore.lessonFinder()(id) as [string, string];
+		graphStore.appendNode(node("copy", [[id, "z"]]));
+		moveChatsToTrash([copy], "delete-nodes");
+		withDiskError("ENOSPC", (name, file) => name === "renameSync" && file.endsWith("nodes.jsonl"), () => syncStore.eraseFromTrash());
+		const file = path.join(root, "chats", `${first}.json`);
+		const good = fs.readFileSync(file);
+		fs.writeFileSync(file, "{");
+		assert.equal(quiet(() => syncStore.finishErasing()), 1);
+		assert.equal(inFiles().length, 4);
+		fs.writeFileSync(file, good);
+		assert.equal(syncStore.finishErasing(), 0);
+		assert.equal(inFiles().length, 3);
 	});
 	it("one version can leave the Trash alone", () => {
 		const { id, other } = world();
@@ -194,23 +329,51 @@ describe("delete records of other devices", () => {
 		strange(unknown, "p1");
 		assert.deepEqual([shownIds(), strangeFamilies().map((f) => f.id), syncStore.knowsFamily(unknown)], [["n"], [unknown], false]);
 	});
-	it("after the learner removes the device, a lesson that its record blocked can arrive", () => {
+	it("after the learner removes the device, a lesson that its record blocked can arrive", async () => {
 		strange(unknown, "p1");
 		strange(unknown, "p2");
 		const arrive = () => updateFamily(unknown, (mine) => mergeFamily(unknown, mine, { versions: [version([user("a"), user("b")])], deletes: [] }, { from: "phone", carrier: "p3", now: NOW }, () => []).family).versions.length;
 		assert.equal(arrive(), 0);
 		updateFamily(unknown, (mine) => ({ ...emptyTrash(mine!).family, deletes: mine!.deletes.map((record) => ({ ...record, heldIds: [] })) }));
-		assert.equal(syncStore.forgetDevice("p1"), 0);
+		assert.equal(await syncStore.forgetDevice("p1"), 0);
 		assert.deepEqual(family(unknown).deletes.map((record) => record.carrier), ["p2"]);
-		syncStore.forgetDevice("p2");
+		await syncStore.forgetDevice("p2");
 		assert.deepEqual(readFamily(unknown), { state: "missing" });
 		assert.equal(arrive(), 1);
 	});
-	it("a record that moved a lesson stays, and the lesson stays in the Trash", () => {
+	it("a record that moved a lesson stays, and the lesson stays in the Trash", async () => {
 		const id = lesson("Tides");
 		phoneDeletes(id, "a b");
-		syncStore.forgetDevice("p1");
+		await syncStore.forgetDevice("p1");
 		assert.deepEqual([family(id).deletes.length, family(id).trash.length], [1, 1]);
+	});
+	it("2,000 unknown lessons of the device: few reads, and the app answers other requests between them", async () => {
+		const dir = path.join(root, "sync", "families");
+		fs.mkdirSync(dir, { recursive: true });
+		const record = (carrier: string) => ({ id: `d-${carrier}`, messageIds: ["a"], mode: "delete-nodes", cancelled: false, heldIds: [], carrier });
+		for (let n = 0; n < 2000; n++) {
+			const id = `chat_mv27rrra_${String(n).padStart(8, "0")}`;
+			const deletes = (n % 10 === 0 ? ["p1", "p2"] : ["p1"]).map((carrier) => ({ ...record(carrier), family: id }));
+			fs.writeFileSync(familyFile(id), `${JSON.stringify({ version: 1, id, deletes, trash: [], size: 0 })}\n`);
+		}
+		const saved = { readdirSync: fs.readdirSync, readFileSync: fs.readFileSync };
+		const reads = { readdirSync: 0, readFileSync: 0 };
+		for (const name of ["readdirSync", "readFileSync"] as const) (fs as unknown as Record<string, unknown>)[name] = (...args: unknown[]) => { reads[name]++; return (saved[name] as (...all: unknown[]) => unknown)(...args); };
+		syncBuiltinESMExports();
+		let answers = 0;
+		const other = setInterval(() => void answers++, 0);
+		try {
+			assert.equal(await syncStore.forgetDevice("p1"), 0);
+		} finally {
+			clearInterval(other);
+			Object.assign(fs, saved);
+			syncBuiltinESMExports();
+		}
+		assert.equal(fs.readdirSync(dir).length, 200);
+		assert.ok(reads.readdirSync <= 3, `${reads.readdirSync} reads of a folder`);
+		assert.ok(reads.readFileSync <= 200, `${reads.readFileSync} complete files`);
+		assert.ok(answers >= 10, `${answers} answers`);
+		assert.deepEqual(strangeFamilies().flatMap((f) => f.deletes.map((d) => d.carrier)), Array(200).fill("p2"));
 	});
 });
 
@@ -286,7 +449,6 @@ describe("the limits of the received data", () => {
 		assert.ok(first.totalBytes > 100 && first.dayBytes === first.totalBytes && first.totalLessons === 1);
 		countReceived(null, { ...newFamily("x"), deletes: [record] }, NOW + 1);
 		countReceived(mine, { ...mine, otherTexts: [{ carrier: "p", message: user("a") }] }, NOW + 2);
-		countReceived(mine, { ...mine, versions: [...mine.versions, version([user("own")])] }, NOW + 3);
 		const all = receivedTotals(NOW);
 		assert.ok(all.totalBytes > first.totalBytes);
 		assert.equal(all.totalLessons, 1);
@@ -306,6 +468,27 @@ describe("the limits of the received data", () => {
 		// The learner continues a lesson over the limit.
 		chatStore.saveMessages(id, [user("a"), user("b"), user("c", { content: "y".repeat(50_000) })]);
 		assert.equal(family(id).versions.some((v) => idsOf(v) === "a b c"), true);
+	});
+	it("a side chat that the merge copies into many versions: the family stays in its limit", () => {
+		const id = lesson("Tides");
+		const limit = 200_000;
+		updateFamily(id, (mine) => ({ ...mine!, versions: Array.from({ length: 10 }, (_, n) => version([user("a"), user(`v${n}`)])) }));
+		const side = { ...thread("s1", "a", ["x".repeat(50_000)]), carrier: "p" };
+		const before = JSON.stringify(family(id)).length;
+		const answer = syncStore.receiveFamily(id, { versions: [version([user("a"), user("new")], { sideChats: [side] as never })], deletes: [] }, { from: "phone", carrier: "p", now: NOW }, limit);
+		assert.equal(answer.tooLarge, 1);
+		assert.ok(JSON.stringify(family(id)).length <= Math.max(limit, before));
+		assert.equal(family(id).versions.length, 10, "the lessons of the learner stay");
+	});
+	it("counts all that the merge added, also in the lessons of the learner", () => {
+		const id = lesson("Tides");
+		updateFamily(id, (mine) => ({ ...mine!, versions: [...mine!.versions, version([user("a"), user("q")])] }));
+		const before = JSON.stringify(family(id)).length;
+		const side = thread("s1", "a", ["x".repeat(50_000)]);
+		syncStore.receiveFamily(id, { versions: [version([user("a"), user("b"), user("c", { content: "y".repeat(9_000) })], { sideChats: [side] })], deletes: [] }, { from: "phone", carrier: "p", now: NOW });
+		const growth = JSON.stringify(family(id)).length - before;
+		assert.ok(growth > 59_000);
+		assert.ok(Math.abs(receivedTotals(NOW).totalBytes - growth) < growth / 50, `${receivedTotals(NOW).totalBytes} of ${growth}`);
 	});
 	it("damaged numbers start again from 0", () => {
 		countReceived(null, { ...mine, versions: [{ ...version([user("z")]), carrier: "p" }] }, NOW);
