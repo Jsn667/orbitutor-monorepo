@@ -167,11 +167,13 @@ const BREAKS = /[\s\p{Cc}]+/gu;
 /** A name or a short text in quotes, on one line. Another device can write it
  *  (ADR 0005), so it must not look like a line of the app. Only the quote mark
  *  changes: a backslash belongs to a formula and stays as it is. */
-function quoted(text: string, max: number): string {
+function inQuotes(text: string, max: number): string {
 	const line = text.replace(BREAKS, " ").trim();
-	const cut = line.length > max ? `${line.slice(0, max - 1).trimEnd().replace(/[\uD800-\uDBFF]$/, "")}…` : line;
-	return `"${escapeExcerptTag(cut.replaceAll('"', "'"))}"`;
+	const cut = line.length > max ? `${cutName(line, max - 1).trimEnd()}…` : line;
+	return `"${cut.replaceAll('"', "'")}"`;
 }
+/** The same for the text of the context, which also has the excerpt tags. */
+const quoted = (text: string, max: number): string => escapeExcerptTag(inQuotes(text, max));
 
 /** The step ids that the plan tool normally makes. */
 const PLAIN_STEP_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -231,7 +233,7 @@ export function practiceTitle(lessonTitle: string, stepTitles: readonly string[]
  *  quotes, because the model reads this text as the words of the learner. */
 export function practicePrompt(stepTitles: readonly string[], maxProblems?: number): string {
 	const limit = maxProblems === undefined ? "" : ` Give me ${problemsText(maxProblems)}.`;
-	const titles = stepTitles.map((title) => quoted(title, MAX_NAME));
+	const titles = stepTitles.map((title) => inQuotes(title, MAX_NAME));
 	const steps = titles.length === 1 ? `Practice the step ${titles[0]} with me.` : `Practice these steps of the lesson with me: ${titles.join(", ")}.`;
 	return steps + limit;
 }
