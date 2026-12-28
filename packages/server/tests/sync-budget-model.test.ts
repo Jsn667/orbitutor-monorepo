@@ -206,6 +206,7 @@ class World {
 		const received = parseFamily(sent(body), L, from);
 		assert.deepEqual(parseFamily(sent(received), L, from), received);
 		const before = visible(to);
+		const held = to.family.deletes.filter((record) => !record.cancelled && record.mode === "delete-nodes" && record.heldIds.length > 0);
 		const result = mergeFamily(L, to.family, received, { from, carrier, now: this.now(to) }, () => [to.family]);
 		this.over += result.full;
 		to.family = result.family;
@@ -222,8 +223,11 @@ class World {
 		if ([...after].some((id) => evidenceOf(to, id).every((messageId) => lost.has(messageId) && !live.has(messageId)))) this.wrong ??= `${to.name} shows an idea that the learner deleted`;
 		/** A hidden idea comes back only with a live lesson, a "keep" or a restore. */
 		const isBack = (messageId: string): boolean => {
-			const active = (mode: WireDelete["mode"]) => to.family.deletes.some((record) => !record.cancelled && record.mode === mode && (messageId === "" || record.messageIds.includes(messageId)));
-			if (live.has(messageId) || active("preserve-graph") || !active("delete-nodes")) return true;
+			const has = (record: WireDelete) => messageId === "" || record.messageIds.includes(messageId);
+			const isKeptNow = to.family.deletes.some((record) => !record.cancelled && record.mode === "preserve-graph" && has(record));
+			// Only a record that hid the idea before counts. After a restore it is cancelled.
+			const isDeletedStill = held.some((old) => has(old) && to.family.deletes.some((record) => !record.cancelled && deleteKey(record) === deleteKey(old)));
+			if (live.has(messageId) || isKeptNow || !isDeletedStill) return true;
 			// An idea with no message id also comes back with the lesson, or with another line of it.
 			const lines = [...to.lines.nodes, ...to.lines.chains].flatMap((line) => line.provenance.map((point) => point.messageId));
 			return messageId === "" && (live.size > 0 || lines.some((id) => id !== "" && !hides(to, id)));
@@ -678,11 +682,19 @@ function run(seed: number, small: boolean, isTrash = false): string | null {
 		const texts = new Map([...allVersions(other.family), ...allVersions(d.family)].flatMap((v) => v.messages.map((m) => [m.id, m] as const)).reverse());
 		return d.family.versions.filter((v) => v.messages.some((m) => m.id === id) || v.sideChats.some((chat) => chat.messages.some((m) => m.id === id))).every((v) => !isSmall(v) || !isSmall({ ...v, messages: v.messages.map((m) => texts.get(m.id)!) }));
 	};
-	/** A record of a hostile device deletes the lesson on the other device, and it has no place in the body. The app shows it. */
+	/**
+	 * A record of a hostile device deletes the lesson on the other device, and the
+	 * delete lists are full. Either this record has no place in the body, or its
+	 * cancel by a restore has none. The app shows it.
+	 */
 	const blocked = (id: string, d: Device, other: Device) => {
-		const travels = new Set(wireDeletes(other.family).map(deleteKey));
-		const stays = other.family.deletes.filter((record) => /^(bad|worse) /.test(record.carrier ?? "") && !travels.has(deleteKey(record)));
-		return leftOut(other.family).tooMany > 0 && d.family.versions.filter((v) => v.messages.some((m) => m.id === id)).every((v) => isDeleted(coreIdsOf(v.messages), stays));
+		const staysOn = (x: Device) => {
+			const travels = new Set(wireDeletes(x.family).map(deleteKey));
+			return leftOut(x.family).tooMany > 0 ? x.family.deletes.filter((record) => /^(bad|worse) /.test(record.carrier ?? "") && !travels.has(deleteKey(record))) : [];
+		};
+		const cancels = new Set(staysOn(d).filter((record) => record.cancelled).map(deleteKey));
+		const stays = [...staysOn(other), ...other.family.deletes.filter((record) => cancels.has(deleteKey(record)))];
+		return d.family.versions.filter((v) => v.messages.some((m) => m.id === id)).every((v) => isDeleted(coreIdsOf(v.messages), stays));
 	};
 	for (const [id, d] of own.versions) {
 		const isLive = d.family.versions.some((v) => v.messages.some((m) => m.id === id));
