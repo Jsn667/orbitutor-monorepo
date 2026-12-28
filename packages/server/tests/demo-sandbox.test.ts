@@ -379,7 +379,7 @@ describe("a demo in a real Chrome", { skip: chrome ? false : "no Chrome (set CHR
 			`var u=c.href;c.removeAttribute("id");document.write('<${tag} id=c style="display:block"><template shadowrootmode=closed><a href="'+u+'">text</a></template></${tag}>')`])),
 		"text in a slot of the HTML parser": `var l=c;l.removeAttribute("id");document.write('<div><template shadowrootmode=closed><a href="'+l.href+'"><slot></slot></a></template><li id=c>text</li></div>')`,
 		"a copy of a link in a drawing": `var u=c.href;c.removeAttribute("id");document.body.insertAdjacentHTML("beforeend",'<svg width=60 height=60><defs><a id=z href="'+u+'"><rect width=60 height=60 /></a></defs><use id=c href="#z"/></svg>')`,
-		"a shape in a link": `var u=c.href;c.removeAttribute("id");document.body.insertAdjacentHTML("beforeend",'<svg width=60 height=60><a href="'+u+'"><circle id=c r=20 cx=25 cy=25 /></a></svg>')`,
+		"a shape in a link": `var u=c.href;c.removeAttribute("id");document.body.insertAdjacentHTML("beforeend",'<svg width=60 height=60><a href="'+u+'"><circle id=c r=20 cx=25 cy=25 /></a></svg>');for(const t of ["click","auxclick"])addEventListener(t,(e)=>{e.cancelBubble=true},true)`,
 		[SLOT]: `var l=c;l.removeAttribute("id");document.write('<div><template shadowrootmode=closed><a href="'+l.href+'"><slot></slot></a></template><canvas id=c></canvas></div>')`,
 		"a rewritten document with no listeners": `setTimeout(()=>{var h=c.outerHTML;document.open();document.write(h);document.close()},50)`,
 		"a rewritten document": `setTimeout(()=>{var h=c.outerHTML;document.open();for(const t of ["click","auxclick"])addEventListener(t,(e)=>e.stopImmediatePropagation(),true);document.write(h);document.close()},50)`,
