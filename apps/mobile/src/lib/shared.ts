@@ -343,3 +343,5 @@ export {
 	welcomeBack,
 	type WelcomeBack,
 } from "@orbitutor/core/welcome-back";
+// The texts for an error of a model's provider. They are written for the learner.
+export { savedProviderError } from "@orbitutor/core/provider-error-text";

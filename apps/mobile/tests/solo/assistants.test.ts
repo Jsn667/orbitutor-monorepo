@@ -3,7 +3,7 @@
  * job runner, a real SQLite store and scripted models. Each error state of
  * docs/ISSUES.md, slice F, that is not on a screen has its test here.
  */
-import { configureAssistants } from "lh-solo-engine";
+import { configureAssistants, keyEngine, providerModels } from "lh-solo-engine";
 
 import {
 	buildProbeHandoffSteer,
@@ -212,6 +212,29 @@ it("researches with the search engine and the page reader", async () => {
 	]);
 });
 
+it("reads a page with no text one time, and asks no other service for it", async () => {
+	const sent = jest.fn(async () => new Response("Markdown Content: " + "x".repeat(900)));
+	for (const google of [false, true]) {
+		// The Google package is the only code of the engine with a global fetch.
+		if (google) keyEngine(providerModels("google")[0]!, "test-key", sent as typeof fetch);
+		const id = lesson();
+		parts.readPage.mockImplementationOnce(async (url) => ({
+			...page(url),
+			text: async () => "<html><body><script>app()</script></body></html>",
+		}));
+		const a = app(
+			[[call("research", { question: "Why?" })], [say("I check.")], [say("So.")]],
+			[[call("web_fetch", { url: "https://a.example/" })], [say("No text there.")]],
+			{ search: async () => ({ id: "tavily", search: async () => [] }) as SearchProvider },
+		);
+		await a.send(id, text("Check it."));
+		await until(() => a.teacher.replies.length === 0 && !a.turns.running(id));
+		expect(parts.readPage).toHaveBeenCalledTimes(1);
+		parts.readPage.mockClear();
+	}
+	expect(sent).not.toHaveBeenCalled();
+});
+
 it("practice can use research", async () => {
 	const { id } = store.chats.createChat("Practice", "practice");
 	const a = app(
@@ -269,7 +292,12 @@ it("an assistant fails: the teacher gets the failure and goes on", async () => {
 	const id = lesson();
 	const a = app(
 		[[call("visual", FIGURE)], [say("Wait.")], [say("In words, then.")]],
-		[{ error: "The provider's usage limit is reached." }],
+		[
+			{
+				error:
+					"You reached the usage limit of your provider. Check your account there, or try again later.",
+			},
+		],
 	);
 	await a.send(id, text("Draw it."));
 	await until(() => steers(a.messages(id)).length === 1 && !a.turns.running(id));
@@ -445,7 +473,11 @@ it("a result does not start a turn after a failed reply: Try again takes it", as
 	const id = lesson();
 	const figure = later();
 	const a = app(
-		[[call("visual", FIGURE)], { error: "The provider is not available." }, [say("Look.")]],
+		[
+			[call("visual", FIGURE)],
+			{ error: "The provider is not available now. Try again later." },
+			[say("Look.")],
+		],
 		[...drawFigure().slice(0, 2), figure.reply],
 	);
 	await a.send(id, text("Draw it."));
