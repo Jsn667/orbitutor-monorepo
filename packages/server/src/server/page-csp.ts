@@ -16,12 +16,13 @@ const DEMO_CDN = "https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloud
 /**
  * One exact https image as a CSP source, or null. A CSP source has no query,
  * so the browser accepts each query on this path. A path that ends in "/"
- * permits all files below it, thus it is refused.
+ * permits all files below it, thus it is refused. A host name can contain
+ * "*" or ";", which have a meaning in a policy, thus only a plain host passes.
  */
 function exactImage(url: string): string | null {
 	if (!URL.canParse(url)) return null;
-	const { protocol, origin, pathname } = new URL(url);
-	if (protocol !== "https:" || pathname.endsWith("/")) return null;
+	const { protocol, host, origin, pathname } = new URL(url);
+	if (protocol !== "https:" || !/^[a-z0-9.-]+(:\d+)?$/.test(host) || pathname.endsWith("/")) return null;
 	return origin + pathname.replace(/[;,]/g, (character) => encodeURIComponent(character));
 }
 

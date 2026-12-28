@@ -3,7 +3,7 @@
  * send no request (docs/adr/0007-page-network-policy.md). The app's own
  * renderer runs in a real Chrome, next to a local server that records each
  * request. Each layer runs alone too: the page policy, and the renderer's own
- * filter. Skipped when there is no Chrome.
+ * filter. Skipped when there is no Chrome, except on CI.
  */
 import assert from "node:assert/strict";
 import * as http from "node:http";
@@ -36,6 +36,7 @@ const FILTERED: Record<string, (u: Url) => string> = {
 	"its own filter": (u) => `%%{init: {"secure": [], "securityLevel": "loose", "dompurifyConfig": {"ADD_TAGS": ["img"]}}}%%\n${label(`<img src='${u("a")}'>`)}`,
 	"an image node": (u) => `flowchart LR\n  A@{ img: "${u("a")}", label: "Box" } --> B`,
 	"an image node in lines": (u) => `flowchart LR\n  A@{\n    label: Box\n    "img": ${u("a")}\n  }`,
+	"an image node with a brace in its label": (u) => `flowchart LR\n  A@{ label: "a } b", img: "${u("a")}" } --> B`,
 };
 /** Ways that only the page policy stops. */
 const POLICY_ONLY: Record<string, (u: Url) => string> = {
@@ -49,7 +50,7 @@ const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQ
 const listen = (server: http.Server) => new Promise<string>((resolve) => server.listen(0, "127.0.0.1", () => resolve(`http://127.0.0.1:${(server.address() as AddressInfo).port}`)));
 
 const chrome = resolveChromeExecutablePath();
-describe("a diagram in a real Chrome", { skip: chrome ? false : "no Chrome (set CHROME_PATH)", timeout: 180_000 }, () => {
+describe("a diagram in a real Chrome", { skip: chrome || process.env.CI ? false : "no Chrome (set CHROME_PATH)", timeout: 180_000 }, () => {
 	let browser: Browser;
 	let app = "";
 	let outside = "";
@@ -155,12 +156,29 @@ describe("a diagram in a real Chrome", { skip: chrome ? false : "no Chrome (set 
 		await page.close();
 	});
 
+	it("gives the picture text only for a picture that the browser cannot show", async () => {
+		const page = await browser.newPage();
+		await page.goto(`${app}/desktop`);
+		const messages = await page.evaluate(async (chart) => {
+			const url = "/renderer.js";
+			const { renderMermaid } = await import(url);
+			const messages: string[] = [];
+			for (const name of ["EncodingError", "AbortError"]) {
+				HTMLImageElement.prototype.decode = () => Promise.reject(new DOMException("other text", name));
+				messages.push(await renderMermaid(chart, "light").then(() => "drawn", (error: Error) => error.message));
+			}
+			return messages;
+		}, `flowchart LR\n  A@{ img: "data:image/png;base64,${PIXEL.toString("base64")}" }`);
+		assert.deepEqual(messages, ["A picture in this diagram cannot be shown.", "other text"]);
+		await page.close();
+	});
+
 	it("draws normal diagrams exactly as Mermaid's own strict mode does", async () => {
 		const page = await browser.newPage();
 		await page.goto(`${app}/desktop`);
 		for (const chart of [
 			`flowchart TD\n  A["One<br/>two <b>bold</b> x<sub>1</sub> <span style='color:red'>red</span>"] -->|yes| B{"A long label that must wrap because it has very many words in it"}\n  subgraph S["Group"]\n  B --> C[(DB)]\n  end\n  classDef hot fill:#f96\n  class A hot`,
-			"flowchart LR\n  A[\"`**Bold** and *italic*\n  second line`\"] --> B[\"$$x^2$$\"]\n  B --> C@{ shape: cyl, label: \"img: x\" }",
+			"flowchart LR\n  A[\"`**Bold** and *italic*\n  second line`\"] --> B[\"$$x^2$$\"]\n  B --> C@{ shape: cyl, label: \"Formats, img: x\" }",
 			"%%{init: {\"theme\": \"forest\", \"themeVariables\": {\"primaryColor\": \"#ff0000\"}, \"flowchart\": {\"curve\": \"linear\"}}}%%\nflowchart LR\n  A --> B",
 			"sequenceDiagram\n  actor U\n  U->>S: a<br/>b\n  Note right of S: note",
 			"classDiagram\n  class A{\n  +run() void\n  }\n  A <|-- B : is a",

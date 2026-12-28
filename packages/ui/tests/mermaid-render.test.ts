@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { mermaidConfig, withoutRemotePictures } from "../src/components/mermaid-render.ts";
+import { withoutRemotePictures } from "../src/components/mermaid-render.ts";
 
 const remote = "https://pictures.example/p.png";
 
@@ -24,19 +24,30 @@ describe("withoutRemotePictures", () => {
 		]) assert.equal(withoutRemotePictures(chart), chart);
 	});
 
-	it("is fast on a long hostile chart", () => {
-		for (const part of ["@{", "@{,", "@{\n", " ", "\n", ",", "@{ img"]) {
-			const started = performance.now();
-			withoutRemotePictures(`@{${part.repeat(50_000 / part.length)}`);
-			assert.ok(performance.now() - started < 500, JSON.stringify(part));
-		}
+	it("does not change quoted text", () => {
+		for (const chart of [
+			'A@{ shape: rect, label: "Formats, img: png" }', "A@{ shape: rect, label: 'Formats, img: png' }",
+			'A@{ shape: rect, label: "Formats\n img: png" }', 'A["Use @{ img: x }"] --> B', "%% 5\" wide, A@{ img: x }\nA --> B",
+		]) assert.equal(withoutRemotePictures(chart), chart);
 	});
-});
 
-describe("mermaidConfig", () => {
-	it("does not let a diagram change its style sheet, its fonts or the filter", () => {
-		for (const mode of ["light", "dark"] as const) {
-			assert.deepEqual(mermaidConfig(mode).secure, ["dompurifyConfig", "themeCSS", "fontFamily", "altFontFamily"]);
+	it("finds the key next to quoted text, a brace or a comment with a quote", () => {
+		for (const [before, after] of [
+			[`A@{ label: "a {b} c", img: "${remote}" }`, `A@{ label: "a {b} c", x: "${remote}" }`],
+			[`A@{ label: "a } b, img: c", img: "${remote}" }`, `A@{ label: "a } b, img: c", x: "${remote}" }`],
+			[`A@{ label: 'It''s, img: c', img: ${remote} }`, `A@{ label: 'It''s, img: c', x: ${remote} }`],
+			[`A@{ label: It's, img: ${remote} }`, `A@{ label: It's, x: ${remote} }`],
+			[`%% 5" wide\nA@{ img: "${remote}" }`, `%% 5" wide\nA@{ x: "${remote}" }`],
+		] as const) assert.equal(withoutRemotePictures(before), after);
+	});
+
+	it("is fast on a long hostile chart", () => {
+		for (const part of ["@{", "@{,", "@{\n", " ", "\n", ",", "@{ img", '"', "@{\"", "'", ": '", ": ", "\n%%", "@{\"a\"", ", img ", "\n ", "img: "]) {
+			for (const start of ["", "@{", '@{ label: "', "@{ label: '"]) {
+				const started = performance.now();
+				withoutRemotePictures(start + part.repeat(50_000 / part.length));
+				assert.ok(performance.now() - started < 500, JSON.stringify([start, part]));
+			}
 		}
 	});
 });

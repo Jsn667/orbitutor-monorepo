@@ -45,11 +45,17 @@ export function mermaidConfig(mode: RenderedMode): MermaidConfig {
 	};
 }
 
+// Comments, quoted text and `@{ … }` blocks. As in Mermaid, only a double
+// quote hides a brace.
+const BLOCKS = /^[ \t]*%%(?!\{).*|"[^"]*"|@\{(?:"[^"]*"|[^"}]+)*/gm;
+// In a block: an `img` key that is not `data:`, or a quoted value.
+const IMAGE_KEY = /(^@\{|[,\n])([ \t]*(["']?))img(?=\3\s*:(?!\s*["']?data:))|"[^"]*"|:[ \t]*'[^']*'(?:'[^']*')*/g;
+
 /** Mermaid loads the picture of an image node (`A@{ img: "…" }`) while it
  *  draws, before any filter of the SVG. Without the `img` key, the node is a
  *  plain box with its label. A `data:` picture stays. */
 export function withoutRemotePictures(chart: string): string {
-	return chart.replace(/(@\{(?:[^{}]*[,\n])?[ \t]*["']?)img(?=["']?\s*:(?!\s*["']?data:))/g, "$1x");
+	return chart.replace(BLOCKS, (part) => part.startsWith("@") ? part.replace(IMAGE_KEY, (all, before, space) => before ? `${before}${space}x` : all) : part);
 }
 
 const plugin = createMermaidPlugin();
@@ -63,7 +69,7 @@ export async function renderMermaid(chart: string, mode: RenderedMode): Promise<
 		return (await plugin.getMermaid(mermaidConfig(mode)).render(id, withoutRemotePictures(chart))).svg;
 	} catch (error) {
 		// The browser's error for a picture that it blocked or cannot read.
-		if (error instanceof DOMException) throw new Error("A picture in this diagram cannot be shown.");
+		if (error instanceof DOMException && error.name === "EncodingError") throw new Error("A picture in this diagram cannot be shown.");
 		throw error;
 	}
 }

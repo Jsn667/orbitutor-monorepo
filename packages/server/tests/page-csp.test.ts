@@ -24,7 +24,8 @@ describe("the page policy", () => {
 	});
 
 	it("never lets a picture URL open a host, a folder or another directive", () => {
-		for (const url of ["", null, "not a url", "http://pictures.example/p.png", "data:image/png,x", "javascript:x", "https://pictures.example", "https://pictures.example/", "https://pictures.example/a/"]) {
+		for (const url of ["", null, "not a url", "http://pictures.example/p.png", "data:image/png,x", "javascript:x", "https://pictures.example", "https://pictures.example/", "https://pictures.example/a/",
+			"https://*/a.png", "https://*.example.com/a.png", "https://a;img-src/b.png", "https://a,b/c.png", "https://a'b/c.png"]) {
 			assert.deepEqual(images(url), [], String(url));
 		}
 		const hostile = pageCsp("https://user:pass@pictures.example/a; script-src *,img-src *\r\nx: y");

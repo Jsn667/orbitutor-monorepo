@@ -15,7 +15,8 @@ const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "lh-test-mode-"));
 process.env.LH_DATA_DIR = path.join(scratch, "data");
 process.env.ORBITUTOR_BLOB_DIR = path.join(scratch, "blobs");
 
-const { e2eBuildFlag } = await import("../next.config.ts");
+const { default: nextConfig, e2eBuildFlag } = await import("../next.config.ts");
+const { pageCsp } = await import("@orbitutor/server/server/page-csp.ts");
 const { testBuildAllowed, testModeAllowed } = await import("../server/test-mode.ts");
 const { enabledProviders, testProvidersAllowed } = await import("../server/auth-providers.ts");
 const { e2eAllowedModelOrigin } = await import("../server/model-fetch.ts");
@@ -40,6 +41,12 @@ function asServer(env: { NODE_ENV: string; ORBITUTOR_E2E?: string; build: boolea
 const WEB = path.resolve(import.meta.dirname, "..");
 const PROD = { NODE_ENV: "production" } as const;
 const MOCK = { AUTH_PROVIDERS: "mock-oidc", MOCK_OIDC_ISSUER: "http://127.0.0.1:1/issuer", MOCK_OIDC_CLIENT_ID: "id", MOCK_OIDC_CLIENT_SECRET: "secret" };
+
+describe("next.config.ts", () => {
+	it("gives each path the page network policy", async () => {
+		assert.deepEqual(await nextConfig.headers?.(), [{ source: "/:path*", headers: [{ key: "Content-Security-Policy", value: pageCsp() }] }]);
+	});
+});
 
 describe("next.config.ts bakes the e2e flag in at build time", () => {
 	it("a normal build: \"\" (ORBITUTOR_E2E_BUILD unset or anything but 1)", () => {
