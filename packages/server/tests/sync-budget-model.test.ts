@@ -100,7 +100,7 @@ const isSmall = ({ messages }: SyncVersion): boolean => overLimit(messages.map((
 /** (a) What the device sends is in the limits, and it passes the parser of another device. */
 function badBody(d: Device): string | null {
 	const { versions, deletes } = familyBody(d);
-	if (versions.length + deletes.length > 0) parseFamily(sent({ versions, deletes }), L, d.kind);
+	parseFamily(sent({ versions, deletes }), L, d.kind);
 	const folders = wireOrganization(d.folders);
 	parseOrganization(sent(folders));
 	const graph = wireGraph(d.lines, []);
@@ -489,13 +489,27 @@ function run(seed: number, small: boolean): string | null {
 	return null;
 }
 
+/** Each run with a problem, and its seed. */
+function problems(small: boolean): string[] {
+	const found: string[] = [];
+	for (let seed = FIRST_SEED; seed < FIRST_SEED + RUNS && found.length < 5; seed++) {
+		try {
+			const problem = run(seed, small);
+			if (problem) found.push(`seed ${seed}: ${problem}`);
+		} catch (error) {
+			found.push(`seed ${seed}: ${(error as Error).stack}`);
+		}
+	}
+	return found;
+}
+
 describe("the limits with hostile devices", () => {
 	it(`small lists: ${RUNS} random runs from the seed ${FIRST_SEED}`, () => {
 		setLimits(true);
-		for (let seed = FIRST_SEED; seed < FIRST_SEED + RUNS; seed++) assert.equal(run(seed, true), null, `seed ${seed}`);
+		assert.deepEqual(problems(true), []);
 	});
 	it("large lists: nothing stays out, and all hashes agree", () => {
 		setLimits(false);
-		for (let seed = FIRST_SEED; seed < FIRST_SEED + RUNS; seed++) assert.equal(run(seed, false), null, `seed ${seed}`);
+		assert.deepEqual(problems(false), []);
 	});
 });

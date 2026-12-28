@@ -302,7 +302,9 @@ describe("a family", () => {
 		assert.equal(parseFamily({ versions: versions(40), deletes: deletes(1000) }, L, "phone").versions.length, 40);
 		refused(() => parseFamily({ versions: versions(41), deletes: [] }, L, "phone"), "too-many");
 		refused(() => parseFamily({ versions: [], deletes: deletes(1001) }, L, "phone"), "too-many");
-		for (const body of [null, [], {}, { versions: {} }, { versions: [] }, { versions: [], deletes: [] }]) refused(() => parseFamily(body, L, "phone"), "shape");
+		for (const body of [null, [], {}, { versions: {} }, { versions: [] }]) refused(() => parseFamily(body, L, "phone"), "shape");
+		// A device whose only lesson is too large has nothing to send, but it still gets the lesson of the other device.
+		assert.deepEqual(parseFamily({ versions: [], deletes: [] }, L, "phone"), { versions: [], deletes: [] });
 	});
 });
 

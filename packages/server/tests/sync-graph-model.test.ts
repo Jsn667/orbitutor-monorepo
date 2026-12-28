@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { deleteVersion, newFamily, restoreVersion } from "@orbitutor/core/sync/index";
-import { emptyTrashOf, GRAPH_FAULTS, node, randomGraphRun, syncFamily, syncGraph, threeDevices, viewOf, type GraphFault } from "./helpers/sync-graph-world.ts";
+import { chain, emptyTrashOf, GRAPH_FAULTS, node, randomGraphRun, syncFamily, syncGraph, threeDevices, viewOf, type GraphFault } from "./helpers/sync-graph-world.ts";
 import { clock, reply, version } from "./helpers/sync-records.ts";
 
 const RUNS = Number(process.env.SYNC_RUNS ?? 60);
@@ -25,6 +25,30 @@ describe("each faulty rule of the graph breaks a promise", () => {
 
 it(`the graph rules keep each promise in ${RUNS} random runs from the seed ${FIRST_SEED}`, () => {
 	for (let seed = FIRST_SEED; seed < FIRST_SEED + RUNS; seed++) assert.equal(randomGraphRun(seed), null, `seed ${seed}`);
+});
+
+it("an argument comes back after the computer erased its idea", () => {
+	// The computer refuses the argument, and the same sync does not send the idea. A long run found this seed.
+	assert.equal(randomGraphRun(200221), null);
+	const [phone, , computer] = threeDevices();
+	const [L, M] = ["chat_mv27rrra_feff23b6", "chat_mv293wv5_10656952"];
+	for (const id of [L, M]) phone.families.set(id, newFamily(id, [version([reply(`m${id}`)])]));
+	const point = [{ chatId: L, messageId: `m${L}` }];
+	phone.lines.nodes.push(node("n_000000000001", point), node("n_000000000002", [{ chatId: M, messageId: `m${M}` }]));
+	const [a, b] = ["arg_000000000001", "arg_000000000002"];
+	phone.lines.chains.push(chain(a, ["n_000000000001"], "n_000000000002", point), chain(b, ["n_000000000002"], "n_000000000001", point));
+	// The computer does not have the lesson L, so the arguments wait for the first idea.
+	syncFamily(phone, computer, M);
+	syncGraph(phone, computer);
+	assert.deepEqual([computer.lines.nodes.length, computer.lines.chains.length], [1, 0]);
+	computer.lines.nodes = [];
+	const sync = () => syncFamily(phone, computer, L) + syncGraph(phone, computer);
+	sync();
+	assert.equal(computer.lines.chains.length, 0);
+	sync();
+	assert.deepEqual(computer.lines.chains.map((line) => line.id), [a, b]);
+	sync();
+	assert.equal(sync(), 0);
 });
 
 describe("a restore after the Trash of one device is empty", () => {

@@ -33,7 +33,7 @@ export type AgreedFamilies = (id: string) => SyncFamily | undefined;
  * Says what the computer has now for each waiting line, or null when it does not
  * have the thing. It uses only the families that are equal on the two devices.
  */
-function availability(mine: WireGraph, saved: readonly WaitingLine[], agreed: AgreedFamilies): (line: WaitingLine) => string | null {
+function availability(mine: WireGraph, saved: readonly WaitingLine[], agreed: AgreedFamilies): { thingFor: (line: WaitingLine) => string | null; linesFor: (line: WaitingLine) => string[] } {
 	const families = new Map<string, { hash: string; evidence: FamilyEvidence } | null>();
 	const familyOf = (id: string) => {
 		let known = families.get(id);
@@ -51,8 +51,9 @@ function availability(mine: WireGraph, saved: readonly WaitingLine[], agreed: Ag
 		return now !== null && now !== line.tried;
 	};
 	/** The lines of an idea or a note that the computer has or can take now. No loop: they never wait for an idea. */
+	const goodLines = (kind: "nodes" | "notes", id: string): string[] => (byId.get(`${kind} ${id}`) ?? []).filter(canPass).sort();
 	const lines = (kind: "nodes" | "notes", id: string): string | null => {
-		const good = (byId.get(`${kind} ${id}`) ?? []).filter(canPass).sort();
+		const good = goodLines(kind, id);
 		return good.length > 0 ? hashOf(good) : null;
 	};
 	const byId = new Map<string, string[]>();
@@ -75,7 +76,8 @@ function availability(mine: WireGraph, saved: readonly WaitingLine[], agreed: Ag
 		const states = needs.map(stateOf);
 		return states.some((state) => state !== null) ? hashOf(states) : null;
 	}
-	return thingFor;
+	const linesFor = ({ needs = [] }: WaitingLine) => needs.flatMap((need) => (need.kind === "idea" ? goodLines("nodes", need.id) : need.kind === "note" ? goodLines("notes", need.id) : []));
+	return { thingFor, linesFor };
 }
 
 const hashesOf = (graph: WireGraph): Set<string> => new Set([...LINE_KINDS.flatMap((kind) => graph[kind].map((line) => lineHash(kind, line))), ...graph.notes.map((note) => lineHash("notes", note))]);
@@ -86,7 +88,7 @@ const hashesOf = (graph: WireGraph): Set<string> => new Set([...LINE_KINDS.flatM
  */
 export function graphToSend(mine: WireGraph, saved: GraphSyncState | null, agreed: AgreedFamilies): WireGraph | null {
 	if (!saved) return mine;
-	const thingFor = availability(mine, saved.skipped, agreed);
+	const { thingFor } = availability(mine, saved.skipped, agreed);
 	const passes = (line: WaitingLine) => {
 		const now = thingFor(line);
 		return now !== null && now !== line.tried;
@@ -111,6 +113,10 @@ export interface GraphAnswer {
 /**
  * The state after a complete sync. `sent` is the result of `graphToSend`. When
  * the computer does not have a line any more, the next sync sends it again.
+ *
+ * The computer can lose an idea when it empties its Trash. It then refuses an
+ * argument for an idea that the phone did not send in this request. That is no
+ * try: the next sync sends the idea and the argument together.
  */
 export function graphStateAfter(mine: WireGraph, saved: GraphSyncState | null, sent: WireGraph | null, { skipped, hash, graph }: GraphAnswer, agreed: AgreedFamilies): GraphSyncState {
 	const again = sent ? hashesOf(sent) : new Set<string>();
@@ -119,15 +125,21 @@ export function graphStateAfter(mine: WireGraph, saved: GraphSyncState | null, s
 	const kept: WaitingLine[] = (saved?.skipped ?? []).filter((line) => !again.has(line.hash));
 	let waiting = [...new Map([...kept, ...skipped].filter((line) => own.has(line.hash)).map((line) => [line.hash, line])).values()];
 	// An argument waits for an idea, and an idea waits for a note. Thus the notes come first.
+	let isLost = false;
 	for (const kinds of [["notes"], ["nodes"], ["chains", "coverage", "checkpoints"]]) {
-		const thingFor = availability(mine, waiting, agreed);
+		const { thingFor, linesFor } = availability(mine, waiting, agreed);
 		waiting = waiting.map((line) => {
-			const now = again.has(line.hash) && kinds.includes(line.kind) ? thingFor(line) : null;
+			if (!again.has(line.hash) || !kinds.includes(line.kind)) return line;
+			if (linesFor(line).some((hash) => !again.has(hash))) {
+				isLost = true;
+				return line;
+			}
+			const now = thingFor(line);
 			return now === null ? line : { ...line, tried: now };
 		});
 	}
 	const theirs = graph && new Set([...hashesOf(graph), ...waiting.map((line) => line.hash)]);
-	const isComplete = !theirs || (graph?.cut ?? 0) > 0 || [...hashesOf({ ...mine, notes: [] })].every((line) => theirs.has(line));
+	const isComplete = !isLost && (!theirs || (graph?.cut ?? 0) > 0 || [...hashesOf({ ...mine, notes: [] })].every((line) => theirs.has(line)));
 	return { mine: isComplete ? graphHash(mine) : "", theirs: hash, skipped: waiting };
 }
 

@@ -193,14 +193,17 @@ export function parseDeletes(raw: unknown, family: string): WireDelete[] {
 	return copyJson(records);
 }
 
-/** The body of a lesson request. The route checks the family id with `acceptsFamilyId`. */
+/**
+ * The body of a lesson request. The route checks the family id with
+ * `acceptsFamilyId`. A body with nothing is good: when the only lesson of a
+ * device is too large, the device still gets the lesson of the other one.
+ */
 export function parseFamily(raw: unknown, family: string, from: DeviceKind): WireFamily {
 	if (!isObject(raw)) refuse("shape");
 	const versions = own(raw, "versions");
 	if (!Array.isArray(versions)) refuse("shape");
 	if (versions.length > SYNC_LIMITS.versions) refuse("too-many");
 	const deletes = parseDeletes(own(raw, "deletes"), family);
-	if (versions.length + deletes.length === 0) refuse("shape");
 	return { versions: versions.map((version) => parseVersion(version, from)), deletes };
 }
 
