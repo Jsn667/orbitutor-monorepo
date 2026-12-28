@@ -10,6 +10,7 @@ import { simplifyChains } from "@orbitutor/core/graph";
 import type { LhMessage } from "@orbitutor/core/native-messages";
 import { createTree } from "@orbitutor/core/plan-tree";
 import { shownArguments } from "@orbitutor/core/sync/graph-arguments";
+import { wireGraph } from "@orbitutor/core/sync/graph-lines";
 import { receiveGraph } from "@orbitutor/core/sync/graph-merge";
 import { graphView } from "@orbitutor/core/sync/graph-view";
 import { attachImages, detachImages, imageIdOf } from "@orbitutor/core/sync/images";
@@ -128,6 +129,31 @@ describe("two honest paths that join", () => {
 			assert.deepEqual([lines.chains.length, skipped.length], [550, 0]);
 			assert.equal(graphView(lines, () => family).chains.length, 550);
 		}
+	});
+});
+
+describe("a graph with many false lines", () => {
+	const nodesOf = (from: number, n: number, carrier?: string, statement = "s") =>
+		Array.from({ length: n }, (_, i) => ({ id: idea(from + i), name: "n", statement, aliases: [], createdAt: iso(1), provenance: [{ chatId: L, messageId: "m" }], ...(carrier ? { carrier } : {}) }));
+	const lines = (nodes: ReturnType<typeof nodesOf>) => ({ nodes, chains: [], coverage: [], checkpoints: [] });
+	const onPhone = (raw: object) => receiveGraph(sent(raw), { lines: lines([]), notes: [] }, { from: "computer", carrier: "mac", now: NOW, familyOf: () => undefined, removed: { ids: [], notes: [] } });
+	it("the lines of the learner and of an honest phone still travel", () => {
+		const wire = wireGraph(lines([...nodesOf(0, SYNC_LIMITS.graphLines, "bad"), ...nodesOf(200_000, 100, "good"), ...nodesOf(300_000, 100)]), []);
+		const ids = new Set(onPhone(wire).lines.nodes.map((node) => node.id));
+		assert.ok(ids.size > 40_000 && ids.size < 60_000, String(ids.size));
+		for (const from of [0, 200_000, 300_000]) for (let i = 0; i < 100; i++) assert.equal(ids.has(idea(from + i)), true);
+	});
+	it("long texts leave a place for the learner too", () => {
+		for (const letter of ["x", "字"]) {
+			const wire = wireGraph(lines([...nodesOf(0, 6000, "bad", letter.repeat(5000)), ...nodesOf(300_000, 1)]), []);
+			assert.equal(wire.nodes.at(-1)!.id, idea(300_000));
+			assert.ok(Buffer.byteLength(JSON.stringify(wire)) < 15 * 1024 * 1024);
+		}
+	});
+	it("a new line of a false phone changes nothing that travels already", () => {
+		const some = nodesOf(0, SYNC_LIMITS.graphLines, "bad");
+		const first = wireGraph(lines(some), []).nodes;
+		assert.deepEqual(wireGraph(lines([...some, ...nodesOf(500_000, 10, "bad")]), []).nodes, first);
 	});
 });
 

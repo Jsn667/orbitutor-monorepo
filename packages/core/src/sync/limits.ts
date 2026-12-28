@@ -38,6 +38,12 @@ export const SYNC_LIMITS = Object.freeze({
 
 	graphBytes: 26 * MB,
 	graphLines: 100_000,
+	/**
+	 * The part of a graph body for the lines that came from other devices. The
+	 * rest is for the learner's own lines. A line counts as `graphLineBytes` or more.
+	 */
+	graphOtherBytes: 14 * MB,
+	graphLineBytes: 280,
 	premises: 20,
 	graphTextChars: 5_000,
 	/** The steps of the calculation that hides redundant arguments. With more steps, the app shows all arguments. */

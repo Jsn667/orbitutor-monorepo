@@ -146,7 +146,7 @@ it("the limits are the numbers of section 9 of the ADR", () => {
 			versionBytes: 26 * MB, messages: 5000, textChars: 1_000_000, planSteps: 500, planEdges: 2000, sideChats: 500,
 			versions: { phone: 20, computer: 100 }, deletes: 1000, deleteIds: 500_000, familyBytes: 200 * MB,
 			strangeDeletes: 10_000, strangeDeleteIds: 1_000_000, jsonDepth: 40, jsonValues: 2_000_000,
-			graphBytes: 26 * MB, graphLines: 100_000, premises: 20, graphTextChars: 5000, viewSteps: 2_000_000,
+			graphBytes: 26 * MB, graphLines: 100_000, graphOtherBytes: 14 * MB, graphLineBytes: 280, premises: 20, graphTextChars: 5000, viewSteps: 2_000_000,
 			organizationBytes: 16 * MB, folders: 20_000, places: 50_000, folderLevels: 20, nameChars: 200, fileNameChars: 255,
 			practiceBytes: 26 * MB, imageBytes: 2 * MB, stagingBytes: 200 * MB,
 			requestsPerMinute: 600, bodyMs: 120_000, newBytesPerDay: 2048 * MB, newBytesTotal: 10_240 * MB, newLessonsTotal: 10_000, freeDiskBytes: 1024 * MB,

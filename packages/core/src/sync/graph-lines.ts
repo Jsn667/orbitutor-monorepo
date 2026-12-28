@@ -6,6 +6,7 @@ import type { CoverageEntry, GraphChain, GraphNode, NotesSource, ProvenancePoint
 import { coverageSlots } from "../coverage.ts";
 import { canonicalJson, hashOf, sha256Hex } from "./hash.ts";
 import { isImageId } from "./ids.ts";
+import { SYNC_LIMITS } from "./limits.ts";
 import { fileNameOf } from "./message.ts";
 import type { SyncFamily } from "./types.ts";
 
@@ -123,13 +124,50 @@ export function withoutCarrier<T extends object>(line: Carried<T>): T {
 	return withHashOf(rest as unknown as T, line);
 }
 
+/** The size of a line in a body, or a little more. */
+function bytesOf(line: object): number {
+	const json = JSON.stringify(line);
+	return Math.max(SYNC_LIMITS.graphLineBytes, /[^\u0000-\u007f]/.test(json) ? json.length * 3 : json.length);
+}
+
+/**
+ * The lines of other devices that have no place in the body. The devices share
+ * the place, so a false device with many lines does not push out another one.
+ * The first lines of a device stay, so the result is the same in each sync.
+ */
+function withoutPlace(lists: readonly (readonly Carried<object>[])[]): ReadonlySet<object> {
+	const byCarrier = new Map<string, { line: object; bytes: number }[]>();
+	for (const list of lists)
+		for (const line of list) {
+			if (line.carrier === undefined) continue;
+			const sent = byCarrier.get(line.carrier) ?? [];
+			sent.push({ line, bytes: bytesOf(line) });
+			byCarrier.set(line.carrier, sent);
+		}
+	const out = new Set<object>();
+	let left: number = SYNC_LIMITS.graphOtherBytes;
+	const sizes = [...byCarrier.values()].map((sent) => ({ sent, bytes: sent.reduce((sum, item) => sum + item.bytes, 0) })).sort((a, b) => a.bytes - b.bytes);
+	for (const [i, { sent }] of sizes.entries()) {
+		let share = Math.floor(left / (sizes.length - i));
+		for (const { line, bytes } of sent) {
+			if (bytes > share) share = 0;
+			if (share === 0) out.add(line);
+			else [share, left] = [share - bytes, left - bytes];
+		}
+	}
+	return out;
+}
+
 /**
  * What a device sends. A phone gives `to`: a computer never gets its own lines
- * back. A phone sends no removals.
+ * back. A phone sends no removals. The learner's own lines always travel.
  */
-export function wireGraph(lines: GraphLines, notes: readonly NotesSource[], removed: RemovalList = { ids: [], notes: [] }, to?: string): WireGraph {
-	const own = <T extends object>(list: readonly Carried<T>[]): T[] => list.filter((line) => to === undefined || line.carrier !== to).map((line) => withoutCarrier<T>(line));
-	return { nodes: own(lines.nodes), chains: own(lines.chains), coverage: own(lines.coverage), checkpoints: own(lines.checkpoints), notes: notes.map(wireNote), removed };
+export function wireGraph(lines: GraphLines, notes: readonly Carried<NotesSource>[], removed: RemovalList = { ids: [], notes: [] }, to?: string): WireGraph {
+	const others = <T extends object>(list: readonly Carried<T>[]) => list.filter((line) => to === undefined || line.carrier !== to);
+	const [nodes, chains, coverage, checkpoints] = [others(lines.nodes), others(lines.chains), others(lines.coverage), others(lines.checkpoints)];
+	const cut = withoutPlace([notes, nodes, chains, coverage, checkpoints]);
+	const own = <T extends object>(list: readonly Carried<T>[]): T[] => list.filter((line) => !cut.has(line)).map((line) => withoutCarrier<T>(line));
+	return { nodes: own(nodes), chains: own(chains), coverage: own(coverage), checkpoints: own(checkpoints), notes: notes.filter((note) => !cut.has(note)).map(wireNote), removed };
 }
 
 /** Lines of a copy get the id of its lesson. Provenance and coverage always use the family id. */
