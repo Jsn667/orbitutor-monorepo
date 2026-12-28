@@ -2,7 +2,7 @@
  * The page reads of the research assistant (D-030): only public HTTPS pages,
  * with each redirect checked before a request.
  */
-import { createPageFetch, MAX_REDIRECTS } from "@/lib/page-fetch";
+import { createPageFetch, MAX_ADDRESS, MAX_REDIRECTS } from "@/lib/page-fetch";
 import type { NativePageReader, PageReadResult } from "../modules/page-reader/src";
 
 const page = (text = "Tides", contentType = "text/html"): PageReadResult => ({
@@ -74,6 +74,14 @@ const REFUSED = [
 	"https://nas.lan/",
 	"https://nas.home.arpa/",
 	"https://wiki.internal/",
+	"https://%6cocalhost/",
+	"https://192%2e168.1.1/",
+	"https://192.168.1.%31/",
+	"https://router%2elan/",
+	"https://example.com%2f.evil.lan/",
+	"https://\u{ff11}\u{ff12}\u{ff17}.0.0.1/", // full-width digits
+	"https://\u{24db}ocalhost/", // a letter in a circle
+	"https://router\u{3002}lan/", // another form of the dot
 	"not a url",
 ];
 it.each(REFUSED)("refuses %s with no request", async (url) => {
@@ -90,6 +98,33 @@ it.each(REFUSED.filter((url) => url.includes("://")))(
 		expect(a.asked).toEqual(["example.com/"]);
 	},
 );
+
+it.each([
+	["https://b\u{fc}cher.example.com/", "xn--bcher-kva.example.com"],
+	["https://xn--bcher-kva.example.com/", "xn--bcher-kva.example.com"],
+	["https://ex%61mple.com/", "example.com"],
+])("reads %s only by its plain name", async (url, host) => {
+	const a = reader({ [`${host}/`]: page() });
+	await a.read(url).catch(() => {});
+	for (const asked of a.asked) expect(asked).toBe(`${host}/`);
+});
+
+it("asks for no long address, which could carry the words of a lesson", async () => {
+	const a = reader({
+		"example.com/": to(`/${"b".repeat(3000)}`),
+		[`example.com/${"b".repeat(3000)}`]: page(),
+		[`example.com/${"a".repeat(MAX_ADDRESS - 1)}`]: page(),
+	});
+	const long = `https://example.com/${"a".repeat(MAX_ADDRESS)}`;
+	await expect(a.read(long)).rejects.toThrow("too long");
+	await expect(a.read(`https://example.com/?q=${"a".repeat(MAX_ADDRESS)}`)).rejects.toThrow(
+		"too long",
+	);
+	expect(a.asked).toEqual([]);
+	expect((await a.read(`https://example.com/${"a".repeat(MAX_ADDRESS - 1)}`)).ok).toBe(true);
+	// The address in a redirect comes from the page, not from the lesson.
+	expect((await a.read("https://example.com/")).ok).toBe(true);
+});
 
 it("stops after too many redirects", async () => {
 	const a = reader({ "example.com/": to("https://example.com/") });

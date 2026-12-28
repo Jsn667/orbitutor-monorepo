@@ -84,6 +84,22 @@ struct IPAddress: Equatable {
     return isIn("2000::", 3) && !Self.notPublicV6.contains { isIn($0.0, $0.1) }
   }
 
+  /** False for a private IPv4 address inside a NAT64 prefix of the network
+      itself. `known` has the addresses of ipv4only.arpa, which show the prefix
+      (RFC 7050, RFC 6052). */
+  func isPublic(behind known: [IPAddress]) -> Bool {
+    guard bytes.count == 16 else { return true }
+    return known.filter { $0.bytes.count == 16 }.allSatisfy { sample in
+      [32, 40, 48, 56, 64, 96].allSatisfy { prefix in
+        let places = (prefix / 8..<16).filter { $0 != 8 }.prefix(4)
+        let carried = places.map { sample.bytes[$0] }
+        guard carried == [192, 0, 0, 170] || carried == [192, 0, 0, 171], isIn(sample.bytes, prefix)
+        else { return true }
+        return IPAddress(bytes: places.map { bytes[$0] })!.isPublic
+      }
+    }
+  }
+
   /** True for an address in one of the phone's own networks. A device at home
       can have a public IPv6 address, in the same /48 as the phone. */
   func isNear(_ own: [OwnNetwork]) -> Bool {
@@ -100,9 +116,10 @@ struct OwnNetwork {
     self.prefix = address.bytes.count == 16 ? min(prefix, 48) : prefix
   }
 
-  static func all() -> [OwnNetwork] {
+  /** Nil when the system does not give the list. */
+  static func all() -> [OwnNetwork]? {
     var first: UnsafeMutablePointer<ifaddrs>?
-    guard getifaddrs(&first) == 0 else { return [] }
+    guard getifaddrs(&first) == 0 else { return nil }
     defer { freeifaddrs(first) }
     return sequence(first: first, next: { $0?.pointee.ifa_next }).compactMap { item in
       guard let entry = item?.pointee, let raw = entry.ifa_addr, let address = IPAddress(raw)

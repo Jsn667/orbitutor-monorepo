@@ -21,6 +21,8 @@ export interface PageResponse {
 export type PageFetch = (url: string, init?: { signal?: AbortSignal }) => Promise<PageResponse>;
 
 export const MAX_REDIRECTS = 5;
+/** The longest path with its query that the assistant can ask for. */
+export const MAX_ADDRESS = 500;
 const MAX_SECONDS = 30;
 
 const NOT_PUBLIC = "The phone reads only public https pages. Try another page.";
@@ -102,6 +104,9 @@ export function createPageFetch(native: NativePageReader): PageFetch {
 	return async (url, { signal } = {}) => {
 		const end = Date.now() + MAX_SECONDS * 1000;
 		let page = publicPage(url);
+		// The assistant writes this address, so it could carry the words of a lesson.
+		if ((page.pathname + page.search).length > MAX_ADDRESS)
+			throw new Error("This address is too long. Try another page.");
 		for (let step = 0; step <= MAX_REDIRECTS; step++) {
 			const seconds = (end - Date.now()) / 1000;
 			if (seconds <= 0) throw new Error(TEXTS.timeout);

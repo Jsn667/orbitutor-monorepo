@@ -27,14 +27,16 @@ public struct ReadPage {
 struct PageReaderNetwork {
   var port: UInt16 = 443
   var lookup: (String) -> [IPAddress] = PageReader.lookup
+  /** The addresses that show the NAT64 prefix of the network. */
+  var nat64: () -> [IPAddress] = { PageReader.lookup("ipv4only.arpa") }
   var allowed: (IPAddress) -> Bool
   var roots: [SecCertificate]?
   var maxBytes = 5 * 1024 * 1024
   var connectSeconds = 8.0
 
-  static func live() -> PageReaderNetwork {
-    let own = OwnNetwork.all()
-    return PageReaderNetwork(allowed: { $0.isPublic && !$0.isNear(own) })
+  /** With no list of the phone's own networks, no address is allowed. */
+  static func live(own: [OwnNetwork]? = OwnNetwork.all()) -> PageReaderNetwork {
+    PageReaderNetwork(allowed: { address in own.map { address.isPublic && !address.isNear($0) } ?? false })
   }
 }
 
@@ -84,11 +86,13 @@ public final class PageReader: @unchecked Sendable {
       queue.asyncAfter(deadline: .now() + limit) { [weak self] in self?.finish(.failure(.timeout)) }
       DispatchQueue.global(qos: .userInitiated).async { [self] in
         let found = network.lookup(host)
+        let known = found.contains { $0.bytes.count == 16 } ? network.nat64() : []
         queue.async { [self] in
           guard done != nil else { return }
           guard !found.isEmpty else { return finish(.failure(.network)) }
           // One address that is not public refuses the whole name.
-          guard found.allSatisfy(network.allowed) else { return finish(.failure(.notPublic)) }
+          guard found.allSatisfy({ network.allowed($0) && $0.isPublic(behind: known) })
+          else { return finish(.failure(.notPublic)) }
           addresses = found
           connectNext()
         }
@@ -160,6 +164,9 @@ public final class PageReader: @unchecked Sendable {
           SecTrustSetAnchorCertificates(trust, roots as CFArray)
           SecTrustSetAnchorCertificatesOnly(trust, true)
         }
+        // A certificate can name an address for its issuer, also one at home. The
+        // policies above set this value again, so this must come after them.
+        guard SecTrustSetNetworkFetchAllowed(trust, false) == errSecSuccess else { return complete(false) }
         complete(SecTrustEvaluateWithError(trust, nil))
       }, DispatchQueue.global(qos: .userInitiated))
     let parameters = NWParameters(tls: tls)

@@ -1,6 +1,7 @@
 import Foundation
 import Security
 
+setvbuf(stdout, nil, _IONBF, 0)
 var failures = 0
 func check(_ name: String, _ ok: Bool, _ detail: Any = "") {
   print(ok ? "ok   \(name)" : "FAIL \(name) \(detail)")
@@ -21,6 +22,21 @@ for text in [
 ] {
   check("not public: \(text)", !IPAddress(text)!.isPublic)
 }
+check("a network with no list refuses all", !PageReaderNetwork.live(own: nil).allowed(IPAddress("8.8.8.8")!))
+check("a network with a list allows a public address", PageReaderNetwork.live(own: []).allowed(IPAddress("8.8.8.8")!))
+
+// The name ipv4only.arpa (192.0.0.170) behind a NAT64 prefix of the network itself.
+for (known, target, ok) in [
+  ("2001:67c:2b0:db32:0:1:c000:aa", "2001:67c:2b0:db32:0:1:c0a8:101", false),
+  ("2001:67c:2b0:db32:0:1:c000:aa", "2001:67c:2b0:db32:0:1:808:808", true),
+  ("2a00:1111:c000:aa::", "2a00:1111:c0a8:101::", false),
+  ("2a00:1111:2222:3333:c0:0:aa00:0", "2a00:1111:2222:3333:c0:a801:100:0", false),
+  ("2a00:1111:2222:3333:c0:0:aa00:0", "2a00:1111:2222:4444:c0:a801:100:0", true),
+] {
+  let translated = [IPAddress("192.0.0.170")!, IPAddress(known)!]
+  check("NAT64 \(known) \(target)", IPAddress(target)!.isPublic(behind: translated) == ok)
+}
+
 let home = [
   OwnNetwork(address: IPAddress("2600:1700:abcd:1::5")!, prefix: 64),
   OwnNetwork(address: IPAddress("203.1.113.20")!, prefix: 24),
@@ -30,7 +46,7 @@ check("another IPv6 network", !IPAddress("2600:1700:abce:1::1")!.isNear(home))
 check("the phone's own public IPv4 network", IPAddress("203.1.113.1")!.isNear(home))
 check("another IPv4 network", !IPAddress("203.1.114.1")!.isNear(home))
 let own = OwnNetwork.all()
-check("reads the networks of this device", own.contains { $0.address == IPAddress("127.0.0.1") && $0.prefix == 8 }, own)
+check("reads the networks of this device", own?.contains { $0.address == IPAddress("127.0.0.1") && $0.prefix == 8 } == true, own as Any)
 check("the live rule refuses this device", !PageReaderNetwork.live().allowed(IPAddress("127.0.0.1")!))
 
 for name in ["example.com", "a-b.example.co.uk", "xn--bcher-kva.example"] {
@@ -48,6 +64,10 @@ for name in [
 let port = UInt16(CommandLine.arguments[1])!
 let root = SecCertificateCreateWithData(nil, try! Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[2])) as CFData)!
 let local = IPAddress("127.0.0.1")!
+/** A server whose certificate has no issuer: the certificate names an address for it. */
+let hostilePort = UInt16(CommandLine.arguments[3])!
+let hostile = SecCertificateCreateWithData(nil, try! Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[4])) as CFData)!
+func issuerLoads() -> Int { Int(try! String(contentsOf: URL(string: "http://127.0.0.1/count")!, encoding: .utf8))! }
 
 func network() -> PageReaderNetwork {
   var network = PageReaderNetwork(allowed: { _ in true })
@@ -118,6 +138,18 @@ check(
   failure(read("/page", { $0.allowed = { $0.isPublic }; $0.lookup = { _ in [IPAddress("8.8.8.8")!, local] } })) == .notPublic)
 check("refuses a certificate for another name", failure(read("/page", host: "other.example.com")) == .network)
 check("refuses an unknown certificate", failure(read("/page", { $0.roots = nil })) == .network)
+check("refuses a certificate with no issuer", failure(read("/page", { $0.port = hostilePort })) == .network)
+check("loads nothing from an address in a certificate", issuerLoads() == 0, issuerLoads())
+var ordinary: SecTrust?
+SecTrustCreateWithCertificates(hostile, SecPolicyCreateSSL(true, "pages.example.com" as CFString), &ordinary)
+_ = SecTrustEvaluateWithError(ordinary!, nil)
+check("control: an ordinary check loads from that address", issuerLoads() > 0)
+check(
+  "refuses a name behind the network's own NAT64",
+  failure(read("/page", {
+    $0.lookup = { _ in [IPAddress("2001:67c:2b0:db32:0:1:c0a8:101")!] }
+    $0.nat64 = { [IPAddress("2001:67c:2b0:db32:0:1:c000:aa")!] }
+  })) == .notPublic)
 check("refuses a path with a line break", failure(read("/page\r\nCookie: a=b")) == .badAddress)
 check("refuses a path that is a host", failure(read("page")) == .badAddress)
 check("refuses a name with no address", failure(read("/page", { $0.lookup = { _ in [] } })) == .network)
