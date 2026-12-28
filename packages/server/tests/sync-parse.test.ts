@@ -26,6 +26,23 @@ const refused = (action: () => unknown, code: RefusalCode, text = "") => {
 const parsed = (messages: unknown[], extra: object = {}) => parseVersion({ ...version([]), messages, ...extra }, "phone");
 const message = (value: object, code: RefusalCode) => refused(() => parsed([value]), code, JSON.stringify(value).slice(0, 200));
 
+describe("the saved form", () => {
+	it("the parser gives what the size check measures, and it does not change it again", () => {
+		const long = "x".repeat(900_000);
+		const steer = (n: number) => custom(`s${n}`, "subagent-steer", "x", { jobId: "j", kind: "demo", toolCallId: "c", result: { title: "t" }, ui: { text: long } });
+		const file = (n: number) => result(`f${n}`, "c", "read", "x", { details: { path: `/${long}/a.pdf` } });
+		const body = version([user("a"), ...Array.from({ length: 12 }, (_, n) => [steer(n), file(n)]).flat()]);
+		const saved = parseVersion(sent(body), "phone");
+		assert.ok(JSON.stringify(saved).length < 20_000);
+		assert.deepEqual(parseVersion(sent(saved), "phone"), saved);
+		assert.deepEqual(sent(wireVersion(saved, "phone")).messages, saved.messages);
+	});
+	it("a plan that is too large does not come in", () => {
+		const tree = { version: 1, nodes: Array.from({ length: 3 }, (_, n) => ({ id: `n${n}`, title: "x".repeat(300_000) })), edges: [] };
+		assert.equal(parseVersion(sent(version([user("a")], { tree } as object)), "computer").tree, undefined);
+	});
+});
+
 describe("real lessons", () => {
 	it("each golden lesson passes and does not change", () => {
 		for (const lesson of goldenLessons()) {

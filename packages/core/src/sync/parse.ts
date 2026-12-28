@@ -12,14 +12,14 @@ import { parsePracticeSource } from "../practice-source.ts";
 import { cleanStoredErrors } from "../saved-errors.ts";
 import { syncName } from "../lesson-name.ts";
 import { checkJson, fields, flag, idForm, isObject, json, list, number, object, oneOf, refuse, shortText, text, timeText, time, byField, type Check, type Json } from "./checks.ts";
-import { type Mark } from "./budget.ts";
+import { fits, type Mark } from "./budget.ts";
 import { deleteKey } from "./deletes.ts";
 import { LINE_KINDS, lineHash, type LineKind, type RemovalList, type SkippedLine, type SkipReason, type WireGraph, type WireNote } from "./graph-lines.ts";
 import { copyJson } from "./hash.ts";
 import { hasImageBytes } from "./images.ts";
 import { isArgumentId, isFolderId, isIdeaId, isImageId, isMessageId, isNoteId } from "./ids.ts";
-import { SYNC_LIMITS } from "./limits.ts";
-import { isLessonSize, withoutSignatures } from "./message.ts";
+import { BUDGETS, SYNC_LIMITS } from "./limits.ts";
+import { isLessonSize, wireMessage } from "./message.ts";
 import type { SyncFolder, SyncOrganization, SyncPlacement } from "./organization.ts";
 import { checkMessage } from "./parse-message.ts";
 import { planFrom } from "./plan.ts";
@@ -114,7 +114,8 @@ function parseMessages(raw: unknown): SyncVersion["messages"] {
 		if (hasNestedBytes(message)) refuse("shape");
 	}
 	noDoubles(messages.map((message) => message.id));
-	return messages.map(withoutSignatures);
+	// The size check measures this form, so the device must save the same form.
+	return messages.map((message) => wireMessage(message));
 }
 
 /** The bytes of a picture never travel in a lesson. In a free field, no other check sees them. */
@@ -165,7 +166,7 @@ export function parseVersion(input: unknown, from: DeviceKind): SyncVersion {
 		updatedAt: checked<string>(timeText)(own(raw, "updatedAt")),
 		...(kind === "practice" ? { kind } : {}),
 		...(practiceSource ? { practiceSource } : {}),
-		...(tree ? { tree } : {}),
+		...(tree && fits(tree, BUDGETS.plan) ? { tree } : {}),
 		...(snapshots === undefined ? {} : { imageSnapshots: parseSnapshots(snapshots) }),
 		turns,
 		extractions,

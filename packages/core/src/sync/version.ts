@@ -6,7 +6,7 @@ import type { ChatRecord, ImageSnapshot, SideChatMessage } from "../contracts/ch
 import { userFacingTextOf, type LhMarkerMessage, type LhMessage } from "../native-messages.ts";
 import { cleanStoredErrors } from "../saved-errors.ts";
 import { syncName } from "../lesson-name.ts";
-import { asOwn, cutToBudget, fits, isOwn, onWire, type Cut, type Marked } from "./budget.ts";
+import { cutToBudget, fits, isOwn, onWire, type Cut, type Marked } from "./budget.ts";
 import { copyJson, hashOf } from "./hash.ts";
 import type { ImageBytes } from "./images.ts";
 import { BUDGETS } from "./limits.ts";
@@ -110,8 +110,8 @@ export interface ItemsToSend extends Pick<SyncVersion, "turns" | "extractions" |
 export function itemsToSend(version: Pick<SyncVersion, "turns" | "extractions" | "sideChats" | "imageSnapshots">): ItemsToSend {
 	const turns = cutToBudget(version.turns, BUDGETS.usage);
 	const extractions = cutToBudget(version.extractions, BUDGETS.usage);
-	// A side chat with a message of the learner is a side chat of the learner.
-	const chats = cutToBudget<SyncSideChat>(version.sideChats.map((chat) => (!isOwn(chat) && chat.messages.some(isOwn) ? asOwn<SyncSideChat>(chat) : chat)), BUDGETS.sideChats);
+	// After the side chats of the learner come the ones where the learner wrote a message.
+	const chats = cutToBudget<SyncSideChat>(version.sideChats, BUDGETS.sideChats, (chat) => chat.messages.some(isOwn));
 	const messages = cutToBudget(chats.items.flatMap((chat) => chat.messages), BUDGETS.sideMessages);
 	const kept = new Set(messages.items);
 	const pictures = cutToBudget<ImageSnapshot & { id: string }>(Object.entries(version.imageSnapshots ?? {}).map(([id, image]) => ({ ...image, id })), BUDGETS.pictures);

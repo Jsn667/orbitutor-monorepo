@@ -10,6 +10,8 @@
  * (b) The items of the learner are here with their mark, and they travel first.
  * (c) No device has more than its share, in count, bytes and values.
  * (d) An update of a known item passed.
+ * (f) What a request adds is in the limits as the device saves it, and the parser
+ *     does not change a saved record.
  * At the end:
  * (e) The transfers end. The items of the learner are on each partner. When two
  *     devices are different, a limit is the reason, and the app can show it.
@@ -33,7 +35,7 @@ import { parseFamily, parseGraph, parseOrganization, parseVersion } from "@orbit
 import type { DeviceKind, SyncFamily, SyncVersion, WireDelete } from "@orbitutor/core/sync/types";
 import { coreIdsOf, unionThreads, versionsToSend, wireVersion } from "@orbitutor/core/sync/version";
 import { random } from "./helpers/sync-random.ts";
-import { clock, extraction, failed, iso, NOW, sent, thread, turn, user, version } from "./helpers/sync-records.ts";
+import { clock, custom, extraction, failed, iso, NOW, result, sent, thread, turn, user, version } from "./helpers/sync-records.ts";
 
 const RUNS = Math.min(Number(process.env.SYNC_RUNS ?? 40), 1000);
 const FIRST_SEED = Number(process.env.SYNC_SEED ?? 0);
@@ -126,6 +128,12 @@ function badBody(d: Device): string | null {
 /** (c) The items that each device sent, and the ones that it passed on, are at most two full lists. */
 function badShare(d: Device): string | null {
 	const versions = allVersions(d.family);
+	for (const v of versions) {
+		const saved = sent(v.messages.map((m) => ({ ...m, received: undefined })));
+		if (JSON.stringify(saved) !== JSON.stringify(v.messages.map((m) => wireMessage(m)))) return "a saved message is not the message that the size check measured";
+		const problem = isOwn(v) ? null : overLimit(saved, "lesson");
+		if (problem) return `a saved lesson is too large: ${problem}`;
+	}
 	const unique = <T>(pairs: (readonly [string, T])[]): T[] => [...new Map([...pairs].reverse()).values()];
 	const chats = [...unionThreads(versions).values()];
 	const lists: [Name, readonly Mark[], number][] = [
@@ -160,7 +168,9 @@ const wireOf = (item: object): object => ({ ...item, carrier: undefined, heldIds
 class World {
 	over = 0;
 	takeFamily(to: Device, body: unknown, carrier: string, from: DeviceKind): void {
-		const result = mergeFamily(L, to.family, parseFamily(sent(body), L, from), { from, carrier, now: NOW }, () => [to.family]);
+		const received = parseFamily(sent(body), L, from);
+		assert.deepEqual(parseFamily(sent(received), L, from), received);
+		const result = mergeFamily(L, to.family, received, { from, carrier, now: NOW }, () => [to.family]);
 		this.over += result.full;
 		to.family = result.family;
 	}
@@ -169,7 +179,9 @@ class World {
 		to.strange.set(id, result.family);
 	}
 	takeFolders(to: Device, body: unknown, carrier: string, from: DeviceKind): void {
-		const result = mergeOrganization(to.folders, parseOrganization(sent(body)), new Set(), { from, carrier, now: NOW });
+		const received = parseOrganization(sent(body));
+		assert.deepEqual(parseOrganization(sent(received)), received);
+		const result = mergeOrganization(to.folders, received, new Set(), { from, carrier, now: NOW });
 		this.over += result.full;
 		to.folders = result.organization;
 	}
@@ -322,7 +334,9 @@ function run(seed: number, small: boolean): string | null {
 		const pictures = () => Object.fromEntries(list(() => ({ mimeType: "image/png" as const, data: "", width: 1, height: 1 }), below(12)).map((image) => [next().toString(16).padStart(64, "0"), image]));
 		const all = list(
 			() => {
-				const end = pick([() => [user(`f${next()}`, { content: `text ${long()}` })], () => [failed(`e${next()}`)], () => [], () => [user(`f${next()}`), failed(`e${next()}`)]])();
+				const steer = () => custom(`c${next()}`, "subagent-steer", "x", { jobId: "j", kind: "demo", toolCallId: "c", result: { title: "t" }, ui: { text: long() } });
+				const file = () => result(`p${next()}`, "c", "read", "x", { details: { path: `/${long()}/a.pdf` } });
+				const end = pick([() => [steer()], () => [file()], () => [user(`f${next()}`, { content: `text ${long()}` })], () => [failed(`e${next()}`)], () => [], () => [user(`f${next()}`), failed(`e${next()}`)]])();
 				return version([...texts(pick(starts).messages), ...end], { sideChats: chats(), turns: list(() => turn(`u${next()}`, pick(["a", "none"])), below(20)), extractions: list(() => extraction(next()), below(20)), imageSnapshots: pictures() });
 			},
 			small ? below(12) : 2,
@@ -407,7 +421,9 @@ function run(seed: number, small: boolean): string | null {
 			const of = (versions: SyncVersion[]) => versions.flatMap((v) => v.sideChats.flatMap((chat) => chat.messages)).filter((message) => message.id === id);
 			const mine = of(allVersions(d.family));
 			if (mine.length === 0 || !mine.every(isOwn)) return `${when}: ${d.name} lost its side chat`;
-			if (of(versionsToSend(d.family)).length > 0 && of(familyBody(d).versions).length === 0) return `${when}: a side chat of ${d.name} does not travel`;
+			// A side chat of another device can have a large text at its start. When it has no place, the app shows it.
+			const inOwn = d.family.versions.some((v) => v.sideChats.some((chat) => isOwn(chat) && chat.messages.some((m) => m.id === id)));
+			if (of(versionsToSend(d.family)).length > 0 && of(familyBody(d).versions).length === 0 && (inOwn || leftOut(d.family).tooMany === 0)) return `${when}: a side chat of ${d.name} does not travel`;
 		}
 		return null;
 	};
@@ -452,6 +468,7 @@ function run(seed: number, small: boolean): string | null {
 	for (const [id, d] of own.chats) {
 		const has = (x: Device) => [...x.family.versions, ...x.family.trash.map((entry) => entry.version)].some((v) => v.sideChats.some((t) => t.messages.some((m) => m.id === id)));
 		if (!has(d)) return `${d.name} lost its side chat`;
+		if (!familyBody(d).versions.some((v) => v.sideChats.some((t) => t.messages.some((m) => m.id === id)))) continue;
 		const isLive = d.family.versions.some((v) => v.sideChats.some((t) => t.messages.some((m) => m.id === id)));
 		for (const other of partners(d)) if (isLive && !stopped(id, d, other) && !has(other)) return `a side chat of ${d.name} is not on ${other.name}`;
 	}
