@@ -23,7 +23,8 @@ const { PATHS, SOURCE_ORGANIZATION_FILE } = await import("#server/config.ts");
 const { stores } = await import("../src/server/stores.ts");
 const { deleteChatSession } = await import("../src/server/chats.ts");
 const { deleteSources } = await import("../src/server/source-deletion.ts");
-const { moveChatsToTrash } = await import("../src/server/trash.ts");
+const { moveChatsToTrash, startTrash } = await import("../src/server/trash.ts");
+const { versionOfRaw } = await import("../src/store/raw-lesson.ts");
 const { beginTurn, endTurn, isTurnRunning } = await import("../src/server/turn-liveness.ts");
 const { chatStore, jobStore, sourceOrganizationStore, syncStore } = stores;
 
@@ -173,6 +174,39 @@ describe("the delete of one version", () => {
 		syncStore.recoverFamilies(isTurnRunning);
 		assert.equal(state().waits, false);
 	});
+	it("the timer completes a delete that stopped with a late error", (t) => {
+		world();
+		t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+		const stop = startTrash();
+		try {
+			withDiskError("ENOSPC", (_writer, file) => file === SOURCE_ORGANIZATION_FILE, () => moveChatsToTrash([recordOf("a x")], "preserve-graph"));
+			assert.equal(state().waits, true);
+			t.mock.timers.tick(31_000);
+			assert.equal(state().waits, false);
+		} finally {
+			stop();
+		}
+	});
+	it("work that starts in another version during the wait stops the delete", async () => {
+		world();
+		const [first, other] = filesOf();
+		const before = state();
+		const outcome = deleteChatSession(first!, "preserve-graph");
+		beginTurn(other!);
+		try {
+			assert.partialDeepStrictEqual(await outcome, { ok: false, status: 409 });
+			assert.deepEqual(state(), before);
+		} finally {
+			endTurn(other!);
+		}
+	});
+	it("a job that changes during a selection is in the list of the selection", () => {
+		syncStore.readJobsOnce(() => {
+			assert.deepEqual(jobStore.listJobs(L), []);
+			doneJob(L, "t");
+			assert.deepEqual(jobStore.listJobs(L).map((job) => job.status), ["done"]);
+		});
+	});
 	it("a selection reads the jobs one time", () => {
 		const ids = Array.from({ length: 12 }, (_, n) => {
 			const { id } = chatStore.createChat(`Lesson ${n}`);
@@ -302,6 +336,12 @@ describe("a lesson that the rules cannot read", () => {
 			assert.deepEqual([syncStore.listTrash(), fs.existsSync(chatFile(L))], [[], false]);
 		});
 	}
+	it("each message of its version has its own id", () => {
+		for (const [name, list] of bad) {
+			const ids = versionOfRaw(write(list) as never, { value: null, change: 0, by: "computer" }).messages.map((m) => m.id);
+			assert.deepEqual([ids.length, new Set(ids).size], [list.length, list.length], name);
+		}
+	});
 	it("bad side chats, turns and extractions do not stop the delete", () => {
 		for (const extra of [{ sideChats: [null] }, { turns: {} }, { extractions: [3] }, { sideChats: [{ id: "s", messages: 4 }] }, { messages: 7 }]) {
 			write([user("a")], extra);
