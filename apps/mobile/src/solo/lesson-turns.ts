@@ -118,6 +118,7 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 
 	const assistants = createAssistants(deps.store, deps.assistants ?? NO_ASSISTANTS, {
 		running: (id) => live.has(id),
+		record: get,
 		steer: (id, message) => live.get(id)?.agent.steer(message),
 		run: (id, steers) => run(id, { type: "steers", steers }),
 	});

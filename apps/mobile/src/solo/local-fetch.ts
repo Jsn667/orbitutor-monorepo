@@ -135,7 +135,13 @@ export function createLocalFetch(
 		// The learner's plan pays, so no run has a price.
 		"/api/graph/costs": () =>
 			graphCostSummary(
-				{ chats: myChats().flatMap((c) => chats.getChat(c.id) ?? []), sources: [] },
+				{
+					// A lesson with no graph update has no `extractions`.
+					chats: myChats()
+						.flatMap((c) => chats.getChat(c.id) ?? [])
+						.filter((c) => c.extractions?.length),
+					sources: [],
+				},
 				() => null,
 			),
 		"/api/graph/status": () => ({
@@ -280,6 +286,11 @@ export function createLocalFetch(
 			case "POST /api/activity/abort":
 				if (body.kind === "extraction")
 					return json({ ok: true, found: abortExtraction(String(body.id)) });
+				if (body.kind === "job") {
+					const outcome = turns.assistants.abort(String(body.id));
+					if (outcome === "aborted") return json({ ok: true });
+					return error(outcome, outcome === "not_found" ? 404 : 409);
+				}
 				return typeof body.id === "string" && turns.abort(body.id)
 					? json({ ok: true })
 					: error("not_running", 409);

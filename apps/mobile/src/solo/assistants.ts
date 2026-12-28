@@ -6,13 +6,11 @@
  * - A running turn takes it between two messages. With no turn, one new turn
  *   takes all the results that wait.
  * - No turn starts while a question is open, after a dismissal, or after a
- *   failed reply. The learner's next turn takes the results then.
+ *   reply that failed or that the learner stopped. The learner's next turn
+ *   takes the results then.
  *
- * The phone adds one rule: iOS stops the app in the background. A failure
- * from that time is not a result, so the assistant starts again.
+ * assistant-work.ts does the work of the jobs, with the limits of the phone.
  */
-import { createJobRunner, fireJobAbort, type PiEngine } from "lh-solo-engine";
-
 import {
 	buildAbortSteer,
 	buildSubagentSteer,
@@ -21,31 +19,26 @@ import {
 	endsInQuestionRecovery,
 	hasUnresolvedQuestion,
 	steerDelivered,
+	type ChatRecord,
 	type JobRecord,
-	type JobStore,
 	type LhMessage,
-	type ModelSlotName,
-	type SearchProvider,
 } from "@/lib/shared";
-import { describeError } from "@/lib/user-error";
 import type { LocalStore } from "@/store/local-store";
 
-import { SoloRefusal } from "./solo-refusal";
+import { createAssistantWork, type AssistantWorkOptions } from "./assistant-work";
 
 /** The desktop's wait: a learner who just answered starts a turn first. */
 const GRACE_MS = 750;
 
-export interface AssistantsOptions {
-	/** The model of a slot. Throws a SoloRefusal. */
-	openEngine(slot: ModelSlotName): Promise<PiEngine>;
-	/** The search engine, or null when it has no key. */
-	search(): Promise<SearchProvider | null>;
+export interface AssistantsOptions extends AssistantWorkOptions {
 	graceMs?: number;
 }
 
 /** What the assistants need from the turns. */
 interface Lesson {
 	running(chatId: string): boolean;
+	/** The record. A reply that stopped with an earlier app run is a failed reply in it. */
+	record(chatId: string): ChatRecord | null;
 	/** Gives a message to the turn that runs now. */
 	steer(chatId: string, message: LhMessage): void;
 	/** Starts a turn with these messages. */
@@ -57,77 +50,24 @@ const steerOf = (job: JobRecord) =>
 		? buildAbortSteer(job)
 		: buildSubagentSteer(job, job.result as Parameters<typeof buildSubagentSteer>[1]);
 
+/** The learner stopped the last reply. */
+const endsInStop = (messages: LhMessage[]) =>
+	messages.findLast((m) => m.role === "assistant")?.stopReason === "aborted";
+
 export type Assistants = ReturnType<typeof createAssistants>;
 
 export function createAssistants(
 	store: Pick<LocalStore, "chats" | "jobs">,
-	{ openEngine, search, graceMs = GRACE_MS }: AssistantsOptions,
+	options: AssistantsOptions,
 	lesson: Lesson,
 ) {
 	const { chats, jobs } = store;
-	/** The jobs that work in this app run. */
-	const working = new Set<string>();
-	/** The jobs that worked while the app was in the background. */
-	const interrupted = new Set<string>();
+	const { graceMs = GRACE_MS } = options;
 	/** The results that the running turn of a session already has. */
 	const handed = new Map<string, Set<string>>();
 	const wakes = new Map<string, ReturnType<typeof setTimeout>>();
 	let away = false;
-
-	/** The job store of the runner, with the phone's two rules. */
-	const runnerJobs: JobStore = {
-		...jobs,
-		updateJob(id, patch) {
-			const job = jobs.getJob(id);
-			if (!job) return null;
-			if (chats.originOf(job.chatId) === null) {
-				// The session is deleted: stop, and drop the result.
-				fireJobAbort(id);
-				jobs.deleteJobsForChat(job.chatId);
-				return null;
-			}
-			const failed = patch.status === "error" || patch.error !== undefined;
-			return failed && interrupted.has(id) ? job : jobs.updateJob(id, patch);
-		},
-	};
-
-	/** The model of a job, or the text that refuses the job. */
-	async function open(kind: JobRecord["kind"]): Promise<{ engine?: PiEngine; error?: string }> {
-		try {
-			return { engine: await openEngine(kind === "visual" ? "vision" : "cheap") };
-		} catch (error) {
-			const code = error instanceof SoloRefusal ? error.code : null;
-			const setup = ["noModel", "keyMissing", "modelGone", "signIn"].includes(code ?? "");
-			return setup ? {} : { error: describeError(error) };
-		}
-	}
-
-	async function work(id: string, input?: unknown): Promise<void> {
-		const job = jobs.getJob(id);
-		if (!job || working.has(id)) return;
-		working.add(id);
-		if (away) interrupted.add(id);
-		try {
-			const { engine, error } = await open(job.kind);
-			const provider = job.kind === "research" ? await search() : null;
-			await createJobRunner({
-				chatStore: chats,
-				jobStore: runnerJobs,
-				deliver: async () => wake(job.chatId),
-				// The runner refuses a job with a model and a text, and one with no model.
-				engineFor: () => (error ? ({ model: { provider: "" } } as PiEngine) : engine),
-				providerKeyMissing: () => (error ? { error } : null),
-				searchProvider: () => provider,
-			}).runJob(id, input);
-		} catch (error) {
-			// The store did not save the end of the job. It starts again with the app.
-			console.warn("lesson: an assistant stopped", error);
-		} finally {
-			working.delete(id);
-		}
-		const again = interrupted.delete(id) && jobs.getJob(id)?.status === "running";
-		if (again && !away) void work(id);
-	}
+	const work = createAssistantWork(store, options, wake);
 
 	/** The results that the lesson does not have yet. */
 	function waiting(chatId: string, messages: LhMessage[]): LhMessage[] {
@@ -160,13 +100,14 @@ export function createAssistants(
 		wakes.delete(chatId);
 		if (away) return;
 		if (lesson.running(chatId)) return hand(chatId);
-		const messages = chats.getChat(chatId)?.messages;
+		const messages = lesson.record(chatId)?.messages;
 		if (
 			!messages ||
 			hasUnresolvedQuestion(messages) ||
 			endsInDismissal(messages) ||
 			endsInQuestionRecovery(messages) ||
-			endsInFailedTurn(messages)
+			endsInFailedTurn(messages) ||
+			endsInStop(messages)
 		)
 			return;
 		const steers = waiting(chatId, messages);
@@ -190,7 +131,9 @@ export function createAssistants(
 
 	return {
 		/** The tools of the teacher start a job with this. */
-		spawn: (job: JobRecord, input: unknown) => void work(job.id, input),
+		spawn: (job: JobRecord, input: unknown) => work.start(job.id, input),
+		/** The learner ends an assistant. */
+		abort: work.abort,
 		/** A turn starts: it takes the results that wait. */
 		turnStarted: hand,
 		/** A turn ended. After a stop or a failure, the results wait for the learner. */
@@ -202,14 +145,15 @@ export function createAssistants(
 		/** The app goes to the background. */
 		pause() {
 			away = true;
-			for (const id of working) interrupted.add(id);
+			work.pause();
 		},
 		/** The app opens or comes back: the jobs with no end start again. */
 		resume() {
 			away = false;
+			work.resume();
 			for (const job of jobs.openJobs()) {
 				if (chats.originOf(job.chatId) !== "local") continue;
-				if (job.status === "running") void work(job.id);
+				if (job.status === "running") work.restart(job.id);
 				else wake(job.chatId);
 			}
 		},

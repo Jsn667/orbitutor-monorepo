@@ -1,163 +1,34 @@
 /**
  * The assistants of a lesson on this phone (issue 12 F1), with the desktop's
  * job runner, a real SQLite store and scripted models. Each error state of
- * docs/ISSUES.md, slice F, that is not on a screen has its test here.
+ * docs/ISSUES.md, slice F, that is not on a screen has its test here or in
+ * assistant-limits.test.ts.
  */
-import { configureAssistants, keyEngine, providerModels } from "lh-solo-engine";
+import { keyEngine, providerModels } from "lh-solo-engine";
+
+import type { SearchProvider } from "@/lib/shared";
+import { createLessonTurns, SoloRefusal } from "@/solo/lesson-turns";
 
 import {
-	buildProbeHandoffSteer,
-	type JobRecord,
-	type LhMessage,
-	type SearchProvider,
-} from "@/lib/shared";
-import { createLessonTurns, SoloRefusal, type LessonTurnsDeps } from "@/solo/lesson-turns";
-import { createLocalFetch } from "@/solo/local-fetch";
-
-import { makeTestStore } from "../helpers/local-store";
-import { call, QUESTION, say, scriptedEngine, type Scripted } from "../helpers/scripted-engine";
-
-const CLEAN = { consoleErrors: [], pageErrors: [], failedRequests: [], ok: true };
-const page = (url: string) => ({
-	ok: true,
-	status: 200,
-	statusText: "",
-	url,
-	headers: { get: () => "text/html" },
-	text: async () => `<html><body><article><h1>Tides</h1><p>${"The Moon pulls. ".repeat(40)}</p>`,
-});
-const parts = {
-	runDemo: jest.fn(async (_html: string) => ({ ...CLEAN })),
-	renderSvg: jest.fn(async (_svg: string) => "AAAA"),
-	readPage: jest.fn(async (url: string): Promise<unknown> => page(url)),
-};
-const DEMO = { title: "Tides", brief: "Show the tides." };
-const FIGURE = { brief: "The Earth and the Moon." };
-const buildDemo = (html = "<p>x</p>"): Scripted[] => [
-	[call("write_demo", { html })],
-	[call("run_demo", {})],
-	[say("A slider for the Moon.")],
-];
-const drawFigure: () => Scripted[] = () => [
-	[call("write_svg", { svg: "<svg></svg>" })],
-	[call("render_svg", {})],
-	[say("Two circles.")],
-];
-
-let store: ReturnType<typeof makeTestStore>;
-beforeEach(() => {
-	store = makeTestStore();
-	jest.clearAllMocks();
-	parts.runDemo.mockImplementation(async () => ({ ...CLEAN }));
-	parts.renderSvg.mockImplementation(async () => "AAAA");
-	parts.readPage.mockImplementation(async (url) => page(url));
-	configureAssistants(parts);
-});
-const open: { pause(): void }[] = [];
-afterEach(() => {
-	for (const assistants of open.splice(0)) assistants.pause();
-	store.close();
-});
-
-type Assistants = NonNullable<LessonTurnsDeps["assistants"]>;
-function app(lesson: Scripted[], assistant: Scripted[], options: Partial<Assistants> = {}) {
-	const teacher = scriptedEngine(lesson);
-	const helper = scriptedEngine(assistant);
-	const slots: string[] = [];
-	const turns = createLessonTurns({
-		store,
-		openEngine: async () => teacher.engine,
-		updateFlushMs: 1,
-		assistants: {
-			openEngine: async (slot) => {
-				slots.push(slot);
-				return helper.engine;
-			},
-			search: async () => null,
-			graceMs: 5,
-			...options,
-		},
-	});
-	open.push(turns.assistants);
-	const fetch = createLocalFetch(store, turns);
-	const post = (path: string, body: unknown) =>
-		fetch(path, { method: "POST", body: JSON.stringify(body) });
-	return {
-		turns,
-		teacher,
-		helper,
-		slots,
-		fetch,
-		send: (chatId: string, input: unknown) => post("/api/chat", { chatId, input }),
-		post,
-		messages: (id: string) => store.chats.getChat(id)!.messages,
-		jobs: async (id: string) =>
-			(await (await fetch(`/api/jobs?chatId=${id}`)).json()) as {
-				jobs: JobRecord[];
-				turnInFlight: boolean;
-			},
-	};
-}
-const text = (content: string) => ({ type: "text", text: content });
-/** A session whose teacher already teaches. */
-function lesson(): string {
-	const { id } = store.chats.createChat("Tides");
-	const done = call("probe_done", {});
-	store.chats.saveMessages(id, [
-		{ id: "m1", role: "user", content: "Tides", timestamp: 1 },
-		{
-			id: "m2",
-			role: "assistant",
-			content: [done],
-			stopReason: "toolUse",
-			api: "openai-responses",
-			provider: "chatgpt",
-			model: "gpt-5.5",
-			usage: {},
-			timestamp: 2,
-		},
-		{
-			id: "m3",
-			role: "toolResult",
-			toolCallId: (done as { id: string }).id,
-			toolName: "probe_done",
-			content: [{ type: "text", text: "ok" }],
-			isError: false,
-			timestamp: 3,
-		},
-		buildProbeHandoffSteer(id),
-		{
-			id: "m5",
-			role: "assistant",
-			content: [{ type: "text", text: "Ready." }],
-			stopReason: "stop",
-			api: "openai-responses",
-			provider: "chatgpt",
-			model: "gpt-5.5",
-			usage: {},
-			timestamp: 5,
-		},
-	] as unknown as LhMessage[]);
-	return id;
-}
-const until = async (test: () => boolean, what = "the state did not come") => {
-	for (let i = 0; i < 1000 && !test(); i++) await new Promise((r) => setTimeout(r, 2));
-	if (!test()) throw new Error(what);
-};
-const wait = (ms = 60) => new Promise((r) => setTimeout(r, ms));
-const steers = (messages: LhMessage[]) =>
-	messages.filter((m) => m.role === "custom" && m.customType === "subagent-steer") as unknown as {
-		id: string;
-		content: string;
-		details: { kind: string; result: Record<string, unknown> };
-	}[];
-const lastText = (messages: LhMessage[]) => JSON.stringify(messages.at(-1));
-const jobOf = (id: string) => store.jobs.listJobs(id)[0]!;
-function later() {
-	let give!: (blocks: Exclude<Scripted, Promise<unknown>>) => void;
-	const reply = new Promise((done) => (give = done as never)) as Scripted;
-	return { reply, give };
-}
+	app,
+	buildDemo,
+	CLEAN,
+	DEMO,
+	drawFigure,
+	FIGURE,
+	jobOf,
+	lastText,
+	later,
+	lesson,
+	page,
+	parts,
+	steers,
+	store,
+	text,
+	until,
+	wait,
+} from "../helpers/assistants-app";
+import { call, QUESTION, say, scriptedEngine } from "../helpers/scripted-engine";
 
 it("builds a demo while the teacher teaches, and gives it to the lesson in a new turn", async () => {
 	const id = lesson();
@@ -357,7 +228,7 @@ it("the app stopped in the background: the failure is not shown, and the assista
 	await a.send(id, text("Show me."));
 	await until(() => a.helper.contexts.length === 1 && !a.turns.running(id));
 	a.turns.assistants.pause();
-	cut.give({ error: "The reply stopped before it was complete." });
+	cut.give({ error: "The provider stopped the reply because of an error. Try again." });
 	await wait();
 	expect(jobOf(id)).toMatchObject({ status: "running" });
 	expect(jobOf(id).error).toBeUndefined();
@@ -372,7 +243,7 @@ it("a failure after the return is not hidden", async () => {
 	const id = lesson();
 	const a = app(
 		[[call("demo", DEMO)], [say("Wait.")], [say("In words.")]],
-		[{ error: "The reply stopped before it was complete." }],
+		[{ error: "The provider stopped the reply because of an error. Try again." }],
 	);
 	a.turns.assistants.pause();
 	a.turns.assistants.resume();

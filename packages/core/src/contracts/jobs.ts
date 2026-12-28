@@ -57,6 +57,9 @@ export interface JobRecord {
 	 * inferred at read time (core/prices.ts). Absent on pre-2026-09 jobs and
 	 * until the runner's capture lands — renderers show "—", never zero. */
 	usage?: JobUsage;
+	/** How many times the phone started this job again (apps/mobile
+	 * src/solo/assistant-work.ts). The desktop does not write it. */
+	restarts?: number;
 	plugin?: PluginJobMetadata;
 }
 
