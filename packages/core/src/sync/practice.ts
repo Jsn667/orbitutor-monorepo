@@ -6,10 +6,11 @@
  */
 import { GRADE_RANK, parsePracticeEvent, stepCompletions, stepKey, type CompletedEvent, type PracticeEvent, type ReviewEvent } from "../practice-ledger.ts";
 import { parsePracticeSource, sessionStepGrades } from "../practice-source.ts";
+import { cutToBudget, Intake } from "./budget.ts";
 import { isTimeText } from "./checks.ts";
 import { canonicalJson } from "./hash.ts";
 import { isMessageId } from "./ids.ts";
-import { SYNC_LIMITS } from "./limits.ts";
+import { BUDGETS, SYNC_LIMITS } from "./limits.ts";
 import { SyncRefusal, type SyncFamily } from "./types.ts";
 
 export interface PracticeContext {
@@ -82,13 +83,21 @@ export function countedEvents(events: readonly PracticeEvent[], familyOf: (id: s
 const A_PHONE = "phone";
 type WireEvent = CompletedEvent | ReviewEvent;
 
-/** What a computer sends. */
-export const wireLedger = (events: readonly PracticeEvent[]): WireEvent[] =>
-	events.flatMap((event) => {
-		if (event.type === "backfill") return [];
-		const { device, carrier: _carrier, ...line } = event;
-		return [{ ...line, ...(device === undefined ? {} : { device: A_PHONE }) } as WireEvent];
-	});
+/** A line of the ledger with the mark of `budget.ts`. */
+const fromDevice = (event: PracticeEvent) => ({ event, ...(event.type === "backfill" || event.device === undefined ? {} : { carrier: event.device }) });
+const fromComputer = (event: PracticeEvent) => {
+	if (event.type === "backfill" || event.carrier === undefined) return { event };
+	return { event, carrier: event.carrier, ...(event.device === undefined ? {} : { relayed: true as const }) };
+};
+
+/** What a computer sends. The lines of the learner on this computer come first when the list is too long. */
+export const wireLedger = (events: readonly PracticeEvent[]): WireEvent[] => cutToBudget(events.map(fromDevice), BUDGETS.ledger).items.flatMap(({ event }) => withoutIds(event));
+
+const withoutIds = (event: PracticeEvent): WireEvent[] => {
+	if (event.type === "backfill") return [];
+	const { device, carrier: _carrier, ...line } = event;
+	return [{ ...line, ...(device === undefined ? {} : { device: A_PHONE }) } as WireEvent];
+};
 
 /** The ledger lines that a phone gets from a computer. A bad line and a line in the future do not count. */
 export function parseLedger(raw: unknown, now: number): WireEvent[] {
@@ -99,7 +108,7 @@ export function parseLedger(raw: unknown, now: number): WireEvent[] {
 		// The mark of the backfill is only for the ledger that has it.
 		if (!event || event.type === "backfill" || !isTimeText(event.at) || !isPast(Date.parse(event.at), now)) return [];
 		if (!isMessageId(event.lessonChatId) || event.stepId.length > SYNC_LIMITS.nameChars) return [];
-		return event.type === "review" && !isMessageId(event.practiceChatId) ? [] : wireLedger([event]);
+		return event.type === "review" && !isMessageId(event.practiceChatId) ? [] : withoutIds(event);
 	});
 }
 
@@ -107,10 +116,12 @@ export function parseLedger(raw: unknown, now: number): WireEvent[] {
 export function newLedgerLines(mine: readonly PracticeEvent[], theirs: readonly WireEvent[], carrier: string): PracticeEvent[] {
 	const keyOf = (event: PracticeEvent) => canonicalJson({ ...event, device: undefined, carrier: undefined });
 	const known = new Set(mine.map(keyOf));
-	return theirs
-		.filter((event) => {
-			const key = keyOf(event);
-			return !known.has(key) && known.add(key);
-		})
-		.map((event) => ({ ...event, carrier }));
+	const intake = new Intake(() => mine.map(fromComputer), BUDGETS.ledger, carrier);
+	return theirs.flatMap((event) => {
+		const key = keyOf(event);
+		const line = { ...event, carrier };
+		if (known.has(key) || !intake.take(fromComputer(line))) return [];
+		known.add(key);
+		return [line];
+	});
 }

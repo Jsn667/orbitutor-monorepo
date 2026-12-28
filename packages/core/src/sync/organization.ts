@@ -7,29 +7,26 @@
  */
 import type { SourceFolder, SourceOrganization, SourcePlacement } from "../source-organization.ts";
 import { cutName } from "../lesson-name.ts";
+import { cutToBudget, Intake, onWire, type Budget, type Mark } from "./budget.ts";
 import { hashOf } from "./hash.ts";
 import { compareNumbered, correctNumber, nextChange, receivedNumber } from "./lesson.ts";
-import { SYNC_LIMITS } from "./limits.ts";
-import { SyncRefusal, type Arrival, type Numbered, type SyncClock } from "./types.ts";
+import { BUDGETS, SYNC_LIMITS } from "./limits.ts";
+import { type Arrival, type Numbered, type SyncClock } from "./types.ts";
 
 export interface FolderState {
 	name: string;
 	parentId: string | null;
 	deleted: boolean;
 }
-export interface SyncFolder extends Numbered<FolderState> {
+export interface SyncFolder extends Numbered<FolderState>, Mark {
 	id: string;
 	createdAt: string;
 	/** The folder of an import on this device. It does not travel. */
 	importPath?: string;
-	/** The device that sent the folder. The learner's own folders have none. It does not travel. */
-	carrier?: string;
 }
 /** The folder of an imported note, and its display name. */
-export interface SyncPlacement extends Numbered<{ folderId: string | null; name?: string }> {
+export interface SyncPlacement extends Numbered<{ folderId: string | null; name?: string }>, Mark {
 	id: string;
-	/** As in a folder. */
-	carrier?: string;
 }
 export interface SyncOrganization {
 	folders: SyncFolder[];
@@ -37,46 +34,55 @@ export interface SyncOrganization {
 }
 export const emptyOrganization = (): SyncOrganization => ({ folders: [], placements: [] });
 
-/** The items that travel. The receiver refuses a longer list, so the learner's own items come first. */
-const firstOf = <T extends { carrier?: string }>(items: readonly T[], max: number): T[] =>
-	items.length <= max ? [...items] : [...items.filter((item) => item.carrier === undefined), ...items.filter((item) => item.carrier !== undefined)].slice(0, max);
-
 /** What travels: no import path and no carrier. */
 export const wireOrganization = ({ folders, placements }: SyncOrganization): SyncOrganization => ({
-	folders: firstOf(folders, SYNC_LIMITS.folders).map(({ importPath: _path, carrier: _carrier, ...folder }) => ({ ...folder, value: { ...folder.value, name: cutName(folder.value.name) } })),
-	placements: firstOf(placements, SYNC_LIMITS.places).map(({ carrier: _carrier, value, ...place }) => ({ ...place, value: value.name === undefined ? value : { ...value, name: cutName(value.name) } })),
+	folders: cutToBudget<SyncFolder>(folders, BUDGETS.folders).items.map((item) => {
+		const { importPath: _path, ...folder } = onWire<SyncFolder>(item);
+		return { ...folder, value: { ...folder.value, name: cutName(folder.value.name) } };
+	}),
+	placements: cutToBudget<SyncPlacement>(placements, BUDGETS.places).items.map((item) => {
+		const { value, ...place } = onWire<SyncPlacement>(item);
+		return { ...place, value: value.name === undefined ? value : { ...value, name: cutName(value.name) } };
+	}),
 });
 
 /** Two devices with the same hash have the same folders. The order does not matter. */
 export function organizationHash(organization: SyncOrganization): string {
 	const { folders, placements } = wireOrganization(organization);
-	const byId = <T extends { id: string }>(list: readonly T[]) => [...list].sort((a, b) => (a.id < b.id ? -1 : 1));
+	const byId = <T extends { id: string; relayed?: true }>(list: readonly T[]) => list.map((item) => ({ ...item, relayed: undefined })).sort((a, b) => (a.id < b.id ? -1 : 1));
 	return hashOf([byId(folders), byId(placements)]);
 }
 
-/** The union. `max` counts the items of one carrier, so a false device cannot use the limit of the learner. */
-function mergeById<T, R extends Numbered<T> & { id: string; carrier?: string }>(own: readonly R[], received: readonly R[], { now, carrier }: Arrival, max: number): Map<string, R> {
-	const out = new Map(own.map((item) => [item.id, { ...item, ...correctNumber<T>(item, now) }]));
+/** The union. A new item can be over the limit of its device. An update always passes. */
+function mergeById<T, R extends Numbered<T> & Mark & { id: string }>(own: readonly R[], received: readonly R[], { now, carrier }: Arrival, budget: Budget): { items: Map<string, R>; full: number } {
+	const items = new Map(own.map((item) => [item.id, { ...item, ...correctNumber<T>(item, now) }]));
+	const intake = new Intake(() => own, budget, carrier);
 	for (const item of received) {
-		const known = out.get(item.id);
+		const known = items.get(item.id);
 		const checked = { ...item, ...receivedNumber<T>(item, now) };
-		if (!known) out.set(item.id, { ...checked, carrier });
-		else if (compareNumbered(checked, known) > 0) out.set(item.id, { ...known, value: checked.value, change: checked.change, by: checked.by });
+		if (known) {
+			if (compareNumbered(checked, known) > 0) items.set(item.id, { ...known, value: checked.value, change: checked.change, by: checked.by });
+		} else if (intake.take(item)) items.set(item.id, { ...checked, carrier });
 	}
-	const count = (items: Iterable<R>) => [...items].filter((item) => item.carrier === carrier).length;
-	if (count(out.values()) > Math.max(max, count(own))) throw new SyncRefusal("too-many");
-	return out;
+	return { items, full: intake.full };
+}
+
+export interface OrganizationMergeResult {
+	organization: SyncOrganization;
+	/** The new items that this device did not take, because the other device sent too many. */
+	full: number;
 }
 
 /**
  * The union of the folders. `usedIds` has the folders with a lesson of this
  * device. A delete applies only to an empty folder. The other folder stays, with a new number.
  */
-export function mergeOrganization(own: SyncOrganization, received: SyncOrganization, usedIds: ReadonlySet<string>, arrival: Arrival): SyncOrganization {
+export function mergeOrganization(own: SyncOrganization, received: SyncOrganization, usedIds: ReadonlySet<string>, arrival: Arrival): OrganizationMergeResult {
 	const { from, now } = arrival;
 	const device: SyncClock["device"] = from === "phone" ? "computer" : "phone";
-	const folders = mergeById<FolderState, SyncFolder>(own.folders, received.folders, arrival, SYNC_LIMITS.folders);
-	const placements = [...mergeById<SyncPlacement["value"], SyncPlacement>(own.placements, received.placements, arrival, SYNC_LIMITS.places).values()];
+	const { items: folders, full } = mergeById<FolderState, SyncFolder>(own.folders, received.folders, arrival, BUDGETS.folders);
+	const places = mergeById<SyncPlacement["value"], SyncPlacement>(own.placements, received.placements, arrival, BUDGETS.places);
+	const placements = [...places.items.values()];
 
 	const used = new Set([...usedIds, ...placements.flatMap((place) => (place.value.folderId === null ? [] : [place.value.folderId]))]);
 	for (const folder of folders.values()) if (!folder.value.deleted && folder.value.parentId !== null) used.add(folder.value.parentId);
@@ -88,7 +94,7 @@ export function mergeOrganization(own: SyncOrganization, received: SyncOrganizat
 		folders.set(id, { ...folder, value: { ...folder.value, deleted: false }, change: nextChange(folder.change, now), by: device });
 		if (folder.value.parentId !== null) waiting.push(folder.value.parentId);
 	}
-	return { folders: [...folders.values()], placements };
+	return { organization: { folders: [...folders.values()], placements }, full: full + places.full };
 }
 
 /**

@@ -70,11 +70,14 @@ describe("the union", () => {
 	it("a computer never gets its own lines back, but another computer does", () => {
 		const lines = own({ nodes: [A, { ...B, carrier: "c1" }] });
 		assert.deepEqual(wireGraph(lines, [], undefined, "c1").nodes, [A]);
-		assert.deepEqual(wireGraph(lines, [], undefined, "c2").nodes, [A, B]);
+		assert.deepEqual(wireGraph(lines, [], undefined, "c2").nodes, [A, { ...B, relayed: true }]);
 	});
-	it("a line that the computer does not have any more loses its mark", () => {
+	it("a line that the computer does not have any more goes back to it, and it keeps its mark", () => {
 		const lines = own({ nodes: [{ ...A, carrier: "c1" }, { ...B, carrier: "c1" }, { ...C, carrier: "c2" }] });
-		assert.deepEqual(merge({ nodes: [A] }, lines, { from: "computer", carrier: "c1" }).lines.nodes, [{ ...A, carrier: "c1" }, B, { ...C, carrier: "c2" }]);
+		assert.deepEqual(merge({ nodes: [A] }, lines, { from: "computer", carrier: "c1" }).lines.nodes, [{ ...A, carrier: "c1" }, { ...B, carrier: "c1", sendBack: true }, { ...C, carrier: "c2" }]);
+		const back = merge({ nodes: [A] }, lines, { from: "computer", carrier: "c1" }).lines;
+		assert.deepEqual(wireGraph(back, [], undefined, "c1").nodes.map((line) => line.id), [B.id, C.id]);
+		assert.equal(lineHash("nodes", back.nodes[1]!), lineHash("nodes", B));
 	});
 	it("the lines of a copy get the family id", () => {
 		const lines = own({ nodes: [node(id(1), [...at("m", "fork_1"), ...at("n", M)])], chains: [chain(arg(1), [id(1)], id(2), at("m", M))], coverage: [coverage("fork_1", "a")], checkpoints: [{ chatId: "fork_1", foldedAt: iso(1) }] });
@@ -82,12 +85,6 @@ describe("the union", () => {
 		assert.deepEqual(next.nodes[0]!.provenance, [...at("m"), ...at("n", M)]);
 		assert.equal(next.chains[0], lines.chains[0]);
 		assert.deepEqual([next.coverage[0]!.chatId, next.checkpoints[0]!.chatId], [L, L]);
-	});
-	it("one other device has at most 100,000 lines here", () => {
-		const many = Array.from({ length: SYNC_LIMITS.graphLines }, (_, i) => ({ ...coverage(L, String(i)), carrier: "p" }));
-		const phone = coverage(L, messageFingerprint(lesson.versions[0]!.messages[1]!));
-		assert.throws(() => merge({ coverage: [phone] }, own({ coverage: many })), { code: "too-many" });
-		assert.equal(merge({ coverage: [phone] }, own({ coverage: many.map((line) => ({ ...line, carrier: "q" })) })).lines.coverage.length, many.length + 1);
 	});
 });
 

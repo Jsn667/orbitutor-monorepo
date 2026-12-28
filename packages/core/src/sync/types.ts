@@ -7,6 +7,7 @@
 import type { ChatDeleteMode } from "../graph-deletion.ts";
 import type { ChatRecord, ExtractionRunUsage, SideChatThread, TurnUsage } from "../contracts/chat.ts";
 import type { LhMessage } from "../native-messages.ts";
+import type { Mark, Marked } from "./budget.ts";
 
 export type DeviceKind = "computer" | "phone";
 
@@ -20,16 +21,15 @@ export interface Numbered<T> {
 }
 
 /** One version of a lesson. Two versions of a lesson are one family. */
-export interface SyncVersion extends Pick<ChatRecord, "createdAt" | "updatedAt" | "kind" | "practiceSource" | "tree" | "imageSnapshots"> {
+export interface SyncVersion extends Pick<ChatRecord, "createdAt" | "updatedAt" | "kind" | "practiceSource" | "tree" | "imageSnapshots">, Mark {
 	messages: LhMessage[];
 	/** The name and the folder belong to the version, not to its record id. */
 	name: Numbered<string>;
 	folder: Numbered<string | null>;
-	turns: TurnUsage[];
-	extractions: ExtractionRunUsage[];
-	sideChats: SideChatThread[];
-	/** The device that sent the version. A lesson that started on this device has none. It does not travel. */
-	carrier?: string;
+	/** An item from another device has a mark. A version that the learner continues on this device has none. */
+	turns: Marked<TurnUsage>[];
+	extractions: Marked<ExtractionRunUsage>[];
+	sideChats: Marked<SideChatThread>[];
 }
 
 /** A version in the Trash of this device. The Trash does not travel. */
@@ -48,14 +48,15 @@ export interface WireDelete {
 	mode: ChatDeleteMode;
 	/** "Restore" sets it to true. It never becomes false again. */
 	cancelled: boolean;
+	relayed?: true;
 }
 
-/** A delete record on this device. The two more fields do not travel. */
-export interface DeleteRecord extends WireDelete {
+/** A delete record on this device. The other fields do not travel. */
+export interface DeleteRecord extends WireDelete, Mark {
 	/** The messages that were in a version of this device when the record moved it. Only these hide ideas. */
 	heldIds: string[];
-	/** The device that sent the record. A delete by the learner on this device has none. */
-	carrier?: string;
+	/** The record deleted a version on its arrival, or a restore cancelled it here. The other devices must get it. */
+	applied?: true;
 }
 
 /** A different text for a message that this device has. */

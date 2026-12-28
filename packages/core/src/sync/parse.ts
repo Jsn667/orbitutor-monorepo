@@ -12,6 +12,7 @@ import { parsePracticeSource } from "../practice-source.ts";
 import { cleanStoredErrors } from "../saved-errors.ts";
 import { cutName } from "../lesson-name.ts";
 import { checkJson, fields, flag, idForm, isObject, json, list, number, object, oneOf, refuse, shortText, text, timeText, time, byField, type Check, type Json } from "./checks.ts";
+import type { Mark } from "./budget.ts";
 import { deleteKey } from "./deletes.ts";
 import { LINE_KINDS, lineHash, type LineKind, type RemovalList, type SkippedLine, type SkipReason, type WireGraph, type WireNote } from "./graph-lines.ts";
 import { copyJson } from "./hash.ts";
@@ -51,6 +52,10 @@ const checked =
 	};
 const folderId: Check = (value) => (value === null ? undefined : idForm(isFolderId)(value));
 
+/** The only part of a mark that travels. Each other field of a mark is unknown. */
+const relayed: Check = oneOf(true);
+const markIn = (raw: Json): Mark => (own(raw, "relayed") === true ? { relayed: true } : {});
+
 function noDoubles(ids: readonly unknown[]): void {
 	if (new Set(ids).size !== ids.length) refuse("double-id");
 }
@@ -77,12 +82,13 @@ const sideChat = fields({
 	createdAt: timeText,
 	messages: list(sideMessage, SYNC_LIMITS.messages),
 	"contextSnapshot?": list(sideMessage, SYNC_LIMITS.messages),
+	"relayed?": relayed,
 });
 /** Providers do not report each number. JSON has no field for `undefined`. */
 const count: Check = (value) => (value === null ? undefined : number(value));
 const step = fields({ "inputTokens?": count, "outputTokens?": count, "cacheReadTokens?": count, "cacheWriteTokens?": count, "cacheWrite1hTokens?": count, "reasoningTokens?": count });
-const turn = fields({ id: name, messageId, at: timeText, model: name, steps: list(step) });
-const extraction = fields({ startedAt: time, at: timeText, durationMs: number, "stats?": object, stages: object });
+const turn = fields({ id: name, messageId, at: timeText, model: name, steps: list(step, SYNC_LIMITS.messages), "relayed?": relayed });
+const extraction = fields({ startedAt: time, at: timeText, durationMs: number, "stats?": object, stages: object, "relayed?": relayed });
 const snapshot = fields({ mimeType: oneOf("image/png", "image/jpeg"), data: oneOf(""), width: number, height: number });
 
 function parseSideChats(raw: unknown): SyncVersion["sideChats"] {
@@ -144,8 +150,8 @@ export function parseVersion(input: unknown, from: DeviceKind): SyncVersion {
 	const plan = own(raw, "tree");
 	// The computer makes the plan again from the messages. It never takes one from a phone.
 	const tree = from === "phone" || plan === undefined ? null : (planFrom(plan) ?? refuse("shape"));
-	const turns = optional(own(raw, "turns"), checked<SyncVersion["turns"]>(list(turn)), []);
-	const extractions = optional(own(raw, "extractions"), checked<SyncVersion["extractions"]>(list(extraction)), []);
+	const turns = optional(own(raw, "turns"), checked<SyncVersion["turns"]>(list(turn, SYNC_LIMITS.usageLines)), []);
+	const extractions = optional(own(raw, "extractions"), checked<SyncVersion["extractions"]>(list(extraction, SYNC_LIMITS.usageLines)), []);
 	noDoubles(turns.map((item) => item.id));
 	noDoubles(extractions.map((item) => item.startedAt));
 	return {
@@ -161,6 +167,7 @@ export function parseVersion(input: unknown, from: DeviceKind): SyncVersion {
 		turns,
 		extractions,
 		sideChats: optional(own(raw, "sideChats"), parseSideChats, []),
+		...markIn(raw),
 	};
 }
 
@@ -170,6 +177,7 @@ const deleteRecord = fields({
 	messageIds: list(messageId, SYNC_LIMITS.messages),
 	mode: oneOf("preserve-graph", "delete-nodes"),
 	cancelled: flag,
+	"relayed?": relayed,
 });
 /** The delete records of a family. Two different records can have one id, because one of them can be false. */
 export function parseDeletes(raw: unknown, family: string): WireDelete[] {
@@ -186,7 +194,7 @@ export function parseFamily(raw: unknown, family: string, from: DeviceKind): Wir
 	if (!isObject(raw)) refuse("shape");
 	const versions = own(raw, "versions");
 	if (!Array.isArray(versions)) refuse("shape");
-	if (versions.length > SYNC_LIMITS.versions[from]) refuse("too-many");
+	if (versions.length > SYNC_LIMITS.versions) refuse("too-many");
 	const deletes = parseDeletes(own(raw, "deletes"), family);
 	if (versions.length + deletes.length === 0) refuse("shape");
 	return { versions: versions.map((version) => parseVersion(version, from)), deletes };
@@ -199,23 +207,23 @@ const point = fields({
 	chatId: messageId,
 	messageId: (value) => (value === "" ? undefined : messageId(value)),
 });
-const provenance = list(point);
+const provenance = list(point, SYNC_LIMITS.points);
 const LINES: Record<LineKind | "notes", Check> = {
-	nodes: fields({ id: idForm(isIdeaId), name: graphText, statement: graphText, aliases: list(graphText), createdAt: timeText, provenance }),
+	nodes: fields({ id: idForm(isIdeaId), name: graphText, statement: graphText, aliases: list(graphText, SYNC_LIMITS.aliases), createdAt: timeText, provenance, "relayed?": relayed }),
 	chains: (value) => {
-		fields({ id: idForm(isArgumentId), premises: list(idForm(isIdeaId), SYNC_LIMITS.premises), conclusion: idForm(isIdeaId), createdAt: timeText, provenance })(value);
+		fields({ id: idForm(isArgumentId), premises: list(idForm(isIdeaId), SYNC_LIMITS.premises), conclusion: idForm(isIdeaId), createdAt: timeText, provenance, "relayed?": relayed })(value);
 		if ((value as { premises: unknown[] }).premises.length === 0) refuse("shape");
 	},
-	coverage: fields({ chatId: messageId, fp: idForm(isImageId), tokens: number, foldedAt: timeText }),
-	checkpoints: fields({ chatId: messageId, foldedAt: timeText }),
+	coverage: fields({ chatId: messageId, fp: idForm(isImageId), tokens: number, foldedAt: timeText, "relayed?": relayed }),
+	checkpoints: fields({ chatId: messageId, foldedAt: timeText, "relayed?": relayed }),
 	notes: (value) => {
-		fields({ id: idForm(isNoteId), filePath: shortText(SYNC_LIMITS.fileNameChars), importedAt: timeText })(value);
+		fields({ id: idForm(isNoteId), filePath: shortText(SYNC_LIMITS.fileNameChars), importedAt: timeText, "relayed?": relayed })(value);
 		if (/[\\/]/.test((value as WireNote).filePath)) refuse("shape");
 	},
 };
 const removals = fields({
 	ids: list(idForm((id) => isIdeaId(id) || isArgumentId(id)), SYNC_LIMITS.graphLines),
-	notes: list(fields({ id: idForm(isNoteId), importedAt: timeText }), SYNC_LIMITS.graphLines),
+	notes: list(fields({ id: idForm(isNoteId), importedAt: timeText }), SYNC_LIMITS.removedNotes),
 });
 
 /** The graph of the other device. A bad line goes to `skipped`, and the others stay. */
@@ -241,10 +249,12 @@ export function parseGraph(raw: unknown, from: DeviceKind): { graph: WireGraph; 
 	const graph: WireGraph = { nodes: good("nodes"), chains: good("chains"), coverage: good("coverage"), checkpoints: good("checkpoints"), notes: good("notes"), removed: { ids: [], notes: [] } };
 	// The computer never takes a removal list from a phone.
 	if (from === "computer") graph.removed = optional(own(raw, "removed"), checked<RemovalList>(removals), graph.removed);
+	const cut = own(raw, "cut");
+	if (typeof cut === "number" && cut > 0) graph.cut = cut;
 	return { graph, skipped };
 }
 
-const REASONS: Record<SkipReason, true> = { waiting: true, removed: true, renamed: true, shape: true, circle: true, evidence: true, future: true };
+const REASONS: Record<SkipReason, true> = { waiting: true, removed: true, renamed: true, shape: true, circle: true, evidence: true, full: true, future: true };
 const needOf = byField(
 	"kind",
 	new Map<unknown, Check>([
@@ -294,7 +304,8 @@ export function parseOrganization(raw: unknown): SyncOrganization {
 			id: item.id as string,
 			createdAt: checked<SourceFolder["createdAt"]>(timeText)(own(item, "createdAt")),
 			...numbered(item, withShortName<SyncFolder["value"]>(folderState)),
+			...markIn(item),
 		})),
-		placements: items("placements", SYNC_LIMITS.places, isNoteId).map((item): SyncPlacement => ({ id: item.id as string, ...numbered(item, withShortName<SyncPlacement["value"]>(placement)) })),
+		placements: items("placements", SYNC_LIMITS.places, isNoteId).map((item): SyncPlacement => ({ id: item.id as string, ...numbered(item, withShortName<SyncPlacement["value"]>(placement)), ...markIn(item) })),
 	};
 }

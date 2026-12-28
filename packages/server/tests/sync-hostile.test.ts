@@ -10,7 +10,7 @@ import { simplifyChains } from "@orbitutor/core/graph";
 import type { LhMessage } from "@orbitutor/core/native-messages";
 import { createTree } from "@orbitutor/core/plan-tree";
 import { shownArguments } from "@orbitutor/core/sync/graph-arguments";
-import { wireGraph } from "@orbitutor/core/sync/graph-lines";
+
 import { receiveGraph } from "@orbitutor/core/sync/graph-merge";
 import { graphView } from "@orbitutor/core/sync/graph-view";
 import { attachImages, detachImages, imageIdOf } from "@orbitutor/core/sync/images";
@@ -22,7 +22,7 @@ import { newReviewLines } from "@orbitutor/core/sync/practice";
 import type { WireFamily } from "@orbitutor/core/sync/types";
 import { messagesHash, wireVersion } from "@orbitutor/core/sync/version";
 import { random } from "./helpers/sync-random.ts";
-import { call, clock, iso, NOW, reply, result, sent, user, version } from "./helpers/sync-records.ts";
+import { call, clock, iso, NOW, reply, result, sent, thread, user, version } from "./helpers/sync-records.ts";
 
 const L = "chat_mv27rrra_feff23b6";
 const idea = (n: number) => `n_${n.toString(16).padStart(12, "0")}`;
@@ -132,28 +132,15 @@ describe("two honest paths that join", () => {
 	});
 });
 
-describe("a graph with many false lines", () => {
-	const nodesOf = (from: number, n: number, carrier?: string, statement = "s") =>
-		Array.from({ length: n }, (_, i) => ({ id: idea(from + i), name: "n", statement, aliases: [], createdAt: iso(1), provenance: [{ chatId: L, messageId: "m" }], ...(carrier ? { carrier } : {}) }));
-	const lines = (nodes: ReturnType<typeof nodesOf>) => ({ nodes, chains: [], coverage: [], checkpoints: [] });
-	const onPhone = (raw: object) => receiveGraph(sent(raw), { lines: lines([]), notes: [] }, { from: "computer", carrier: "mac", now: NOW, familyOf: () => undefined, removed: { ids: [], notes: [] } });
-	it("the lines of the learner and of an honest phone still travel", () => {
-		const wire = wireGraph(lines([...nodesOf(0, SYNC_LIMITS.graphLines, "bad"), ...nodesOf(200_000, 100, "good"), ...nodesOf(300_000, 100)]), []);
-		const ids = new Set(onPhone(wire).lines.nodes.map((node) => node.id));
-		assert.ok(ids.size > 40_000 && ids.size < 60_000, String(ids.size));
-		for (const from of [0, 200_000, 300_000]) for (let i = 0; i < 100; i++) assert.equal(ids.has(idea(from + i)), true);
-	});
-	it("long texts leave a place for the learner too", () => {
-		for (const letter of ["x", "字"]) {
-			const wire = wireGraph(lines([...nodesOf(0, 6000, "bad", letter.repeat(5000)), ...nodesOf(300_000, 1)]), []);
-			assert.equal(wire.nodes.at(-1)!.id, idea(300_000));
-			assert.ok(Buffer.byteLength(JSON.stringify(wire)) < 15 * 1024 * 1024);
-		}
-	});
-	it("a new line of a false phone changes nothing that travels already", () => {
-		const some = nodesOf(0, SYNC_LIMITS.graphLines, "bad");
-		const first = wireGraph(lines(some), []).nodes;
-		assert.deepEqual(wireGraph(lines([...some, ...nodesOf(500_000, 10, "bad")]), []).nodes, first);
+describe("many versions with many side chats", () => {
+	it("the merge takes little time", () => {
+		const forks = (n: number) => Array.from({ length: 40 }, (_, i) => version([user("a"), user(`${n}-${i}`)], { sideChats: Array.from({ length: 100 }, (_x, k) => thread(`t${n}-${i}-${k}`, "a", ["1"])) }));
+		const body = [0, 1].map((n) => parseFamily(sent({ versions: forks(n), deletes: [] }), L, "phone"));
+		within(4000, () => {
+			let family = newFamily(L, [version([user("a")])]);
+			for (const received of [...body, ...body]) family = mergeFamily(L, family, received, { from: "phone", carrier: "bad", now: NOW }, () => []).family;
+			assert.equal(family.versions[0]!.sideChats.length, 2 * SYNC_LIMITS.sideChats);
+		});
 	});
 });
 

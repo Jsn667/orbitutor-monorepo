@@ -10,7 +10,11 @@ it("a new name is cut at 200 characters", async () => {
 	jest.spyOn(console, "info").mockImplementation(() => {});
 	const fetch = createLocalFetch(
 		store,
-		createLessonTurns({ store, openEngine: async () => scriptedEngine([]).engine, updateFlushMs: 1 }),
+		createLessonTurns({
+			store,
+			openEngine: async () => scriptedEngine([]).engine,
+			updateFlushMs: 1,
+		}),
 	);
 	const { id } = store.chats.createChat("Lesson");
 	const answer = await fetch(`/api/chats/${id}`, {

@@ -6,6 +6,7 @@
  * Do not export this file from `@orbitutor/core`: the web client does not sync.
  */
 export { SYNC_LIMITS } from "./limits.ts";
+export { asOwn, mustSync, type Mark, type Marked, type SettledHashes } from "./budget.ts";
 export { SyncRefusal } from "./types.ts";
 export type { Arrival, DeleteRecord, DeviceKind, Numbered, OtherText, RefusalCode, SyncClock, SyncFamily, SyncVersion, TrashedVersion, WireDelete, WireFamily } from "./types.ts";
 
@@ -18,7 +19,7 @@ export { parseFamily, parseOrganization, parseSkipped } from "./parse.ts";
 export { teacherTexts, type TeacherText } from "./teacher-text.ts";
 
 // Lessons, deletes and the Trash.
-export { messagesHash, versionOfRecord, wireVersion } from "./version.ts";
+export { messagesHash, versionOfRecord, versionsToSend, wireVersion } from "./version.ts";
 export {
 	correctNumbers,
 	deleteVersion,
@@ -59,5 +60,5 @@ export { graphStateAfter, graphToSend, mustGetGraph, skippedCounts, type AgreedF
 export { eraseAfterTrash, graphView, type GraphView } from "./graph-view.ts";
 
 // Folders and practice results.
-export { emptyOrganization, mergeOrganization, organizationHash, shownOrganization, wireOrganization, type SyncFolder, type SyncOrganization, type SyncPlacement } from "./organization.ts";
+export { emptyOrganization, mergeOrganization, organizationHash, shownOrganization, wireOrganization, type OrganizationMergeResult, type SyncFolder, type SyncOrganization, type SyncPlacement } from "./organization.ts";
 export { countedEvents, newCompletedLines, newLedgerLines, newReviewLines, parseLedger, wireLedger, type PracticeContext } from "./practice.ts";

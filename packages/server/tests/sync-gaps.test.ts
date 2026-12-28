@@ -104,7 +104,7 @@ describe("the graph", () => {
 	it("the removal list has a limit for the ids and for the notes", () => {
 		const n = SYNC_LIMITS.graphLines + 1;
 		refused("too-many", () => graph({ removed: { ids: list(n, () => idea.id), notes: [] } }));
-		refused("too-many", () => graph({ removed: { ids: [], notes: list(n, () => ({ id: NOTE, importedAt: iso(1) })) } }));
+		refused("too-many", () => graph({ removed: { ids: [], notes: list(SYNC_LIMITS.removedNotes + 1, () => ({ id: NOTE, importedAt: iso(1) })) } }));
 	});
 	it("a deep value refuses the graph and the folders", () => {
 		refused("too-deep", () => graph({ nodes: [{ ...idea, hidden: deep() }] }));
@@ -129,11 +129,12 @@ describe("the folders and the places", () => {
 });
 
 describe("a family", () => {
-	it("a sender has its own limit for the versions, and it must send something", () => {
+	it("a list of versions has a limit, and it is not empty", () => {
 		const versions = (n: number) => ({ versions: list(n, () => version([user("m")])), deletes: [] });
-		refused("too-many", () => parseFamily(versions(SYNC_LIMITS.versions.phone + 1), L, "phone"));
-		assert.equal(parseFamily(versions(SYNC_LIMITS.versions.phone + 1), L, "computer").versions.length, SYNC_LIMITS.versions.phone + 1);
-		refused("too-many", () => parseFamily(versions(SYNC_LIMITS.versions.computer + 1), L, "computer"));
+		for (const from of ["phone", "computer"] as const) {
+			refused("too-many", () => parseFamily(versions(SYNC_LIMITS.versions + 1), L, from));
+			assert.equal(parseFamily(versions(SYNC_LIMITS.versions), L, from).versions.length, SYNC_LIMITS.versions);
+		}
 		refused("shape", () => parseFamily(versions(0), L, "phone"));
 	});
 });

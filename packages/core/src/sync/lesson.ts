@@ -5,25 +5,16 @@
  */
 import type { ChatDeleteMode } from "../graph-deletion.ts";
 import type { LhMarkerMessage, LhMessage } from "../native-messages.ts";
-import { deleteKey, hasTooManyStrange, isDeleted, isStrange, markHeld, newDelete, recordHas, trashKey, unionDeletes, wireDeletes } from "./deletes.ts";
+import { asOwn, Intake, markOf } from "./budget.ts";
+import { deleteKey, isDeleted, isStrange, markApplied, markHeld, newDelete, recordHas, strangeDeletes, trashKey, unionDeletes, wireDeletes } from "./deletes.ts";
 import { canonicalJson, hashOf, hashOfSet } from "./hash.ts";
 import { copyId } from "./ids.ts";
-import { SYNC_LIMITS } from "./limits.ts";
+import { admitted } from "./intake.ts";
+import { BUDGETS, SYNC_LIMITS } from "./limits.ts";
 import { asReceived, contentOf } from "./message.ts";
 import { planOf } from "./plan.ts";
-import {
-	SyncRefusal,
-	type Arrival,
-	type DeleteRecord,
-	type Numbered,
-	type OtherText,
-	type SyncClock,
-	type SyncFamily,
-	type SyncVersion,
-	type TrashedVersion,
-	type WireFamily,
-} from "./types.ts";
-import { comparedOf, coreIdsOf, isCompaction, isStartOf, unionInOrder, unionThreads, wireName, type Compared } from "./version.ts";
+import type { Arrival, DeleteRecord, Numbered, OtherText, SyncClock, SyncFamily, SyncVersion, TrashedVersion, WireFamily } from "./types.ts";
+import { comparedOf, coreIdsOf, isCompaction, isStartOf, itemsToSend, unionInOrder, unionThreads, versionsToSend, wireName, type Compared } from "./version.ts";
 
 export const newFamily = (id: string, versions: SyncVersion[] = []): SyncFamily => ({ id, versions, trash: [], deletes: [], otherTexts: [] });
 
@@ -121,16 +112,22 @@ interface Known {
 type Items = Pick<SyncVersion, "turns" | "extractions" | "sideChats">;
 type Keep = (key: string, messageId?: string) => boolean;
 
-/** The union of these parts, with only the ones that `keep` selects. */
-function itemsOf(entries: readonly Entry[], keep: Keep): Items {
+/** The union of these parts of all versions. A merge calculates it one time, also with many versions. */
+function allItems(entries: readonly Entry[]): Items {
 	const versions = entries.map((entry) => entry.version);
 	const union = <T>(list: (v: SyncVersion) => readonly T[], keyOf: (item: T) => string) => versions.reduce<T[]>((all, v) => unionInOrder(all, list(v), keyOf), []);
 	return {
-		turns: union((v) => v.turns, (t) => t.id).filter((t) => keep(`turn ${t.id}`, t.messageId)),
-		extractions: union((v) => v.extractions, (e) => String(e.startedAt)).filter((e) => keep(`extraction ${e.startedAt}`)),
-		sideChats: [...unionThreads(versions).values()].filter((t) => keep(`side ${t.id}`, t.anchor.messageId)),
+		turns: union((v) => v.turns, (t) => t.id),
+		extractions: union((v) => v.extractions, (e) => String(e.startedAt)),
+		sideChats: [...unionThreads(versions).values()],
 	};
 }
+/** Only the items that `keep` selects. */
+const itemsOf = ({ turns, extractions, sideChats }: Items, keep: Keep): Items => ({
+	turns: turns.filter((t) => keep(`turn ${t.id}`, t.messageId)),
+	extractions: extractions.filter((e) => keep(`extraction ${e.startedAt}`)),
+	sideChats: sideChats.filter((t) => keep(`side ${t.id}`, t.anchor.messageId)),
+});
 const keysOf = ({ turns, extractions, sideChats }: Items): string[] => [
 	...turns.map((t) => `turn ${t.id}`),
 	...extractions.map((e) => `extraction ${e.startedAt}`),
@@ -144,19 +141,20 @@ const partsOf = (entry: Entry, entries: readonly Entry[]): Entry[] => entries.fi
  * lesson has the message, or the line has none, it goes to the first lesson.
  * Thus devices with the same family hash have each one at the same place.
  */
-function liveItems(live: readonly Entry[], entries: readonly Entry[]): (entry: Entry) => Items {
+function liveItems(live: readonly Entry[], entries: readonly Entry[], all: Items): (entry: Entry) => Items {
 	const lists = new Map(live.map((entry) => [entry, new Set(entry.ids)]));
 	const continued = new Set(live.flatMap((entry) => partsOf(entry, entries).flatMap((part) => keysOf(part.version))));
+	const everywhere = new Set(live.flatMap((entry) => entry.ids));
 	return (entry) =>
-		itemsOf(entries, (key, messageId) => {
-			if (messageId !== undefined && [...lists.values()].some((ids) => ids.has(messageId))) return lists.get(entry)!.has(messageId);
+		itemsOf(all, (key, messageId) => {
+			if (messageId !== undefined && everywhere.has(messageId)) return lists.get(entry)!.has(messageId);
 			return entry === live[0] && continued.has(key);
 		});
 }
 /** A version in the Trash keeps all that it had. */
-function trashedItems(entry: Entry, entries: readonly Entry[]): Items {
+function trashedItems(entry: Entry, entries: readonly Entry[], all: Items): Items {
 	const had = new Set(partsOf(entry, entries).flatMap((part) => keysOf(part.version)));
-	return itemsOf(entries, (key) => had.has(key));
+	return itemsOf(all, (key) => had.has(key));
 }
 
 /** A kept version with the newest name and all other parts of the versions that it continues. */
@@ -171,7 +169,6 @@ function complete(entry: Entry, items: Items, known: Known): SyncVersion {
 	const snapshots = Object.assign({}, ...entries.map((e) => e.version.imageSnapshots ?? {}).reverse()) as NonNullable<SyncVersion["imageSnapshots"]>;
 	const tree = treeOf(entry, own, known);
 	const { kind, practiceSource } = base;
-	const { carrier } = (own[0] ?? entry).version;
 	return {
 		messages: withCompactions(entry, entry.ids.map((id) => known.messages.get(id)!), entries.slice(0, mine)),
 		name: newest(parts.map((part) => part.version.name)),
@@ -182,7 +179,7 @@ function complete(entry: Entry, items: Items, known: Known): SyncVersion {
 		...(practiceSource ? { practiceSource } : {}),
 		...(tree ? { tree } : {}),
 		...(Object.keys(snapshots).length > 0 ? { imageSnapshots: snapshots } : {}),
-		...(carrier === undefined ? {} : { carrier }),
+		...markOf(entry.version),
 		...items,
 	};
 }
@@ -214,12 +211,13 @@ function settle(family: SyncFamily, received: readonly SyncVersion[], clock: Syn
 	// Each device puts only its own versions in its Trash.
 	const kept = longest(entries.filter((entry) => dead.has(entry) && entry.at < own.length)).filter((entry) => !live.some((other) => isStartOf(entry, other)));
 	const daysLeft = (entry: Entry) => family.trash[entry.at - family.versions.length]?.daysLeft ?? null;
-	const itemsFor = liveItems(live, entries);
+	const all = allItems(entries);
+	const itemsFor = liveItems(live, entries, all);
 	return {
 		...family,
 		deletes,
 		versions: live.map((entry) => complete(entry, itemsFor(entry), known)),
-		trash: kept.map((entry): TrashedVersion => ({ version: complete(entry, trashedItems(entry, entries), known), daysLeft: daysLeft(entry) })),
+		trash: kept.map((entry): TrashedVersion => ({ version: complete(entry, trashedItems(entry, entries, all), known), daysLeft: daysLeft(entry) })),
 	};
 }
 
@@ -232,10 +230,9 @@ export interface MergeResult {
 	knownIds: string[];
 	/** The versions that this merge moved to the Trash, for the notice. */
 	movedToTrash: SyncVersion[];
+	/** The new parts that this device did not take, because the other device sent too many. The rest is complete. */
+	full: number;
 }
-
-/** The versions that this device has from one other device, also in the Trash. */
-const countOf = ({ versions, trash }: SyncFamily, carrier: string): number => [...versions, ...trash.map((entry) => entry.version)].filter((version) => version.carrier === carrier).length;
 
 /**
  * Merges what the other device sent. `received` comes from the parser. A sync
@@ -249,18 +246,23 @@ export function mergeFamily(id: string, mine: SyncFamily | null, received: WireF
 	const family = correctNumbers(mine ?? newFamily(id), now);
 	const own = new Map<string, LhMessage>();
 	for (const v of [...family.versions, ...family.trash.map((entry) => entry.version)]) for (const m of v.messages) if (!own.has(m.id)) own.set(m.id, m);
-	const versions = received.versions.map(
-		(v): SyncVersion => ({ ...v, carrier, messages: v.messages.map((m) => (own.has(m.id) ? m : asReceived(m))), name: receivedNumber(v.name, now), folder: receivedNumber(v.folder, now) }),
+	const taken = admitted(family, own, received.versions, carrier);
+	const versions = taken.versions.map(
+		(v): SyncVersion => ({ ...v, messages: v.messages.map((m) => (own.has(m.id) ? m : asReceived(m))), name: receivedNumber(v.name, now), folder: receivedNumber(v.folder, now) }),
 	);
-	const deletes = unionDeletes(family.deletes, received.deletes, arrival, [...family.versions, ...versions]);
-	const next = settle({ ...family, deletes, otherTexts: otherTextsOf(family, own, versions, carrier) }, versions, clock);
-	if (countOf(next, carrier) > Math.max(SYNC_LIMITS.versions[from], countOf(family, carrier))) throw new SyncRefusal("too-many");
-	if (isStrange(next) && hasTooManyStrange(next, others(), carrier)) throw new SyncRefusal("too-many");
+	const intakes = [new Intake(() => family.deletes, BUDGETS.deletes, carrier)];
+	// The merge reads the other families only for a lesson that this device never had.
+	if (isStrange(family) && versions.length === 0) intakes.push(new Intake(() => strangeDeletes([...others()].filter((other) => other.id !== id).concat(family)), BUDGETS.strangeDeletes, carrier));
+	const all = [...family.versions, ...family.trash.map((entry) => entry.version), ...versions];
+	const deletes = unionDeletes(family.deletes, received.deletes, carrier, all, intakes);
+	const settled = settle({ ...family, deletes, otherTexts: otherTextsOf(family, own, versions, carrier) }, versions, clock);
+	const next = { ...settled, deletes: markApplied(settled.deletes, versions) };
 	const before = new Set(family.trash.map((entry) => trashKey(entry.version)));
 	return {
 		family: next,
 		knownIds: [...new Set(versions.flatMap((v) => v.messages.map((m) => m.id)))].filter((messageId) => own.has(messageId)),
 		movedToTrash: next.trash.filter((entry) => entry.daysLeft === null && !before.has(trashKey(entry.version))).map((entry) => entry.version),
+		full: taken.full + intakes.reduce((sum, intake) => sum + intake.full, 0),
 	};
 }
 
@@ -295,21 +297,25 @@ export function deleteVersion(family: SyncFamily, version: SyncVersion, mode: Ch
 	return { ...next, trash: next.trash.map((entry) => (isIt(entry) ? { ...entry, daysLeft: SYNC_LIMITS.trashDays } : entry)) };
 }
 
-/** Cancels each delete record that covers the version. The merge brings the lesson back on all devices. */
+/**
+ * Cancels each delete record that covers the version. The merge brings the
+ * lesson back on all devices, so each cancelled record must travel.
+ */
 export function restoreVersion(family: SyncFamily, version: SyncVersion, clock: SyncClock): SyncFamily {
 	const ids = coreIdsOf(version.messages);
-	return settle({ ...family, deletes: family.deletes.map((record) => (recordHas(record, ids) ? { ...record, cancelled: true } : record)) }, [], clock);
+	const deletes = family.deletes.map((record): DeleteRecord => (!record.cancelled && recordHas(record, ids) ? { ...record, cancelled: true, applied: true } : record));
+	return settle({ ...family, deletes }, [], clock);
 }
 
 /** A new name by the learner. */
 export const renameVersion = (version: SyncVersion, name: string, { now, device }: SyncClock): SyncVersion => ({
-	...version,
+	...asOwn<SyncVersion>(version),
 	name: { value: name, change: nextChange(version.name.change, now), by: device },
 });
 
 /** The learner moves a lesson to a folder. Null is the top level. */
 export const moveVersion = (version: SyncVersion, folderId: string | null, { now, device }: SyncClock): SyncVersion => ({
-	...version,
+	...asOwn<SyncVersion>(version),
 	folder: { value: folderId, change: nextChange(version.folder.change, now), by: device },
 });
 
@@ -336,13 +342,13 @@ export function recordsOf(family: Pick<SyncFamily, "id" | "versions">): VersionR
 }
 
 /**
- * Two devices with the same hash have the same versions, delete records, side
+ * The hash of what travels. Two devices with the same hash have the same versions, delete records, side
  * chats, turns and extractions. The texts are not in it. The Trash and the
  * order on a device do not matter.
  */
 export function familyHash(family: Pick<SyncFamily, "versions" | "deletes">): string {
-	const { versions } = family;
-	const each = (list: (v: SyncVersion) => string[]) => hashOfSet(versions.flatMap(list));
+	const versions = versionsToSend(family).map((v) => ({ messages: v.messages, ...itemsToSend(v) }));
+	const each = (list: (v: (typeof versions)[number]) => string[]) => hashOfSet(versions.flatMap(list));
 	return hashOf({
 		versions: each((v) => [joined(comparedOf(v.messages))]),
 		deletes: hashOfSet(wireDeletes(family).map((record) => `${deleteKey(record)} ${record.cancelled}`)),
@@ -354,5 +360,5 @@ export function familyHash(family: Pick<SyncFamily, "versions" | "deletes">): st
 
 /** The hash of the names and folders. They can stay different while a clock is wrong. */
 export function nameHash(family: Pick<SyncFamily, "versions">): string {
-	return hashOf(family.versions.map((v) => [joined(comparedOf(v.messages)), wireName(v.name), v.folder]).sort((a, b) => textOrder(a[0] as string, b[0] as string)));
+	return hashOf(versionsToSend(family).map((v) => [joined(comparedOf(v.messages)), wireName(v.name), v.folder]).sort((a, b) => textOrder(a[0] as string, b[0] as string)));
 }

@@ -22,7 +22,7 @@ const from = (from: DeviceKind, now = NOW, carrier = "other") => ({ from, carrie
 const folder = (id: string, change = 1, value: Partial<FolderState> = {}, by: DeviceKind = "phone"): SyncFolder => ({ id, createdAt: iso(1), value: { name: `name ${id}`, parentId: null, deleted: false, ...value }, change, by });
 const of = (folders: SyncFolder[], placements: SyncOrganization["placements"] = []): SyncOrganization => ({ folders, placements });
 const place = (folderId: string | null, change = 1, name?: string) => ({ id: NOTE, value: { folderId, ...(name ? { name } : {}) }, change, by: "phone" as const });
-const merge = (own: SyncOrganization, received: SyncOrganization, used: string[] = []) => mergeOrganization(own, received, new Set(used), from("phone"));
+const merge = (own: SyncOrganization, received: SyncOrganization, used: string[] = []) => mergeOrganization(own, received, new Set(used), from("phone")).organization;
 
 describe("folders", () => {
 	it("folders of only one device stay", () => assert.deepEqual(merge(of([folder("a")]), of([folder("b")])).folders.map((f) => f.id), ["a", "b"]));
@@ -67,28 +67,6 @@ describe("folders", () => {
 		assert.equal(merge(of([folder("a", 1)]), of([folder("a", NOW + DAY_MS, { name: "late" })])).folders[0]!.value.name, "late");
 		assert.equal(merge(of([folder("a", 2 ** 60)]), emptyOrganization()).folders[0]!.change, NOW);
 	});
-	it("a false device fills only its own limit, also with deleted folders", () => {
-		const many = (n: number, prefix: string) => Array.from({ length: n }, (_, i) => folder(`${prefix}${i}`, 1, { deleted: true }));
-		const max = SYNC_LIMITS.folders;
-		const full = merge(of([folder("mine")]), of(many(max, "x")));
-		assert.equal(full.folders.length, max + 1);
-		assert.throws(() => merge(full, of([folder("one more")])), { code: "too-many" });
-		assert.equal(merge(full, of([folder("x1", 5)])).folders.length, max + 1);
-		assert.equal(mergeOrganization(full, of([folder("true")]), new Set(), from("phone", NOW, "another")).folders.length, max + 2);
-		assert.equal(merge(of(many(max + 9, "own")), of([folder("one more")])).folders.length, max + 10);
-	});
-	it("the places of the notes have the same limit", () => {
-		const places = (n: number, prefix: string) => Array.from({ length: n }, (_, i) => ({ ...place(null), id: `${prefix}${i}` }));
-		const full = merge(emptyOrganization(), of([], places(SYNC_LIMITS.places, "x")));
-		assert.throws(() => merge(full, of([], places(1, "y"))), { code: "too-many" });
-		assert.equal(mergeOrganization(full, of([], places(1, "y")), new Set(), from("phone", NOW, "another")).placements.length, SYNC_LIMITS.places + 1);
-	});
-	it("the own folders of the learner travel first, and no carrier travels", () => {
-		const all = Array.from({ length: SYNC_LIMITS.folders }, (_, i) => ({ ...folder(`x${i}`), carrier: "p" }));
-		const wire = wireOrganization(of([...all, folder("mine")]));
-		assert.deepEqual([wire.folders.length, wire.folders[0]!.id, JSON.stringify(wire).includes("carrier")], [SYNC_LIMITS.folders, "mine", false]);
-		assert.equal(organizationHash(of([{ ...folder("a"), carrier: "p" }], [{ ...place("a"), carrier: "p" }])), organizationHash(of([folder("a")], [place("a")])));
-	});
 	it("a known folder keeps its own time", () => assert.equal(merge(of([folder("a")]), of([{ ...folder("a", 5), createdAt: iso(9) }])).folders[0]!.createdAt, iso(1)));
 
 	it("a missing parent and a circle go to the top level", () => {
@@ -123,7 +101,7 @@ describe("folders", () => {
 				else {
 					// The lessons sync before the folders.
 					for (const id of [...used[0], ...used[1]]) for (const set of used) set.add(id);
-					for (let round = 0; round < 2; round++) sides = [mergeOrganization(sides[0], wireOrganization(sides[1]), used[0], from("phone", 100 + step)), sides[1]].map((o, i, both) => (i === 0 ? o : mergeOrganization(o, wireOrganization(both[0]!), used[1], from("computer", 100 + step)))) as typeof sides;
+					for (let round = 0; round < 2; round++) sides = [mergeOrganization(sides[0], wireOrganization(sides[1]), used[0], from("phone", 100 + step)).organization, sides[1]].map((o, i, both) => (i === 0 ? o : mergeOrganization(o, wireOrganization(both[0]!), used[1], from("computer", 100 + step)).organization)) as typeof sides;
 					assert.equal(organizationHash(sides[0]), organizationHash(sides[1]), `seed ${seed}`);
 					for (const id of used[0]) assert.equal(sides[0].folders.find((f) => f.id === id)?.value.deleted, false, `seed ${seed}`);
 					assert.deepEqual([...shownFolders(sides[0])].sort((a, b) => (a.id < b.id ? -1 : 1)), [...shownFolders(sides[1])].sort((a, b) => (a.id < b.id ? -1 : 1)));

@@ -248,10 +248,10 @@ describe("the sizes", () => {
 		message(user("a", { content: "x".repeat(1_000_001) }), "too-large");
 		refused(() => checkJson({ ["x".repeat(1_000_001)]: 1 }), "too-large");
 	});
-	it("500 side chats", () => {
+	it("1,000 side chats", () => {
 		const chats = (n: number) => Array.from({ length: n }, (_, i) => thread(`t${i}`, "a", []));
-		assert.equal(parsed([], { sideChats: chats(500) }).sideChats.length, 500);
-		refused(() => parsed([], { sideChats: chats(501) }), "side-chat");
+		assert.equal(parsed([], { sideChats: chats(1000) }).sideChats.length, 1000);
+		refused(() => parsed([], { sideChats: chats(1001) }), "side-chat");
 	});
 	it("40 levels of JSON, and a very deep value does not stop the app", () => {
 		const deep = (levels: number) => {
@@ -279,11 +279,11 @@ describe("a family", () => {
 		assert.equal(parseDeletes([record, { ...record, messageIds: ["b"] }], L).length, 2);
 		refused(() => parseDeletes(undefined, L), "shape");
 	});
-	it("has at most 20 versions and 1,000 delete records", () => {
+	it("has at most 40 versions and 1,000 delete records", () => {
 		const versions = (n: number): SyncVersion[] => Array.from({ length: n }, (_, i) => version([user(`m${i}`)]));
 		const deletes = (n: number) => Array.from({ length: n }, (_, i) => ({ ...record, id: `d${i}` }));
-		assert.equal(parseFamily({ versions: versions(20), deletes: deletes(1000) }, L, "phone").versions.length, 20);
-		refused(() => parseFamily({ versions: versions(21), deletes: [] }, L, "phone"), "too-many");
+		assert.equal(parseFamily({ versions: versions(40), deletes: deletes(1000) }, L, "phone").versions.length, 40);
+		refused(() => parseFamily({ versions: versions(41), deletes: [] }, L, "phone"), "too-many");
 		refused(() => parseFamily({ versions: [], deletes: deletes(1001) }, L, "phone"), "too-many");
 		for (const body of [null, [], {}, { versions: {} }, { versions: [] }, { versions: [], deletes: [] }]) refused(() => parseFamily(body, L, "phone"), "shape");
 	});

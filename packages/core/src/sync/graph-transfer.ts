@@ -127,7 +127,7 @@ export function graphStateAfter(mine: WireGraph, saved: GraphSyncState | null, s
 		});
 	}
 	const theirs = graph && new Set([...hashesOf(graph), ...waiting.map((line) => line.hash)]);
-	const isComplete = !theirs || [...hashesOf({ ...mine, notes: [] })].every((line) => theirs.has(line));
+	const isComplete = !theirs || (graph?.cut ?? 0) > 0 || [...hashesOf({ ...mine, notes: [] })].every((line) => theirs.has(line));
 	return { mine: isComplete ? graphHash(mine) : "", theirs: hash, skipped: waiting };
 }
 

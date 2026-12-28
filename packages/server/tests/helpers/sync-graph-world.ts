@@ -44,8 +44,8 @@ export const chain = (id: string, premises: string[], conclusion: string, proven
 export const coverage = (chatId: string, fp: string): CoverageEntry => ({ chatId, fp, tokens: 1, foldedAt: iso(1) });
 
 /** Each fault is a wrong rule. The random runs must find it. */
-export type GraphFault = "erase" | "stop-at-bad" | "own-last" | "no-empty-id" | "phone-removes" | "false-words" | "skip-forever" | "no-unmark" | "no-forget" | "endless";
-export const GRAPH_FAULTS: readonly GraphFault[] = ["erase", "stop-at-bad", "own-last", "no-empty-id", "phone-removes", "false-words", "skip-forever", "no-unmark", "endless"];
+export type GraphFault = "erase" | "stop-at-bad" | "own-last" | "no-empty-id" | "phone-removes" | "false-words" | "skip-forever" | "no-send-back" | "no-forget" | "endless";
+export const GRAPH_FAULTS: readonly GraphFault[] = ["erase", "stop-at-bad", "own-last", "no-empty-id", "phone-removes", "false-words", "skip-forever", "no-send-back", "endless"];
 
 const hashes = new WeakMap<object, string>();
 /** The checks after each step read the same lines again and again. */
@@ -111,9 +111,8 @@ export function syncGraph(phone: GraphDevice, computer: GraphDevice, extra: Part
 		graph = result.received;
 		phone.lists.set(computer.name, graph.removed);
 		const next = result.lines;
-		if (fault === "no-unmark") {
-			const marks = new Map(KINDS.flatMap((kind) => phone.lines[kind].map((line) => [lineHash(kind, line), line.carrier] as const)));
-			for (const kind of KINDS) (next[kind] as object[]) = (next[kind] as { carrier?: string }[]).map((line) => ({ ...line, carrier: marks.get(lineHash(kind, line)) ?? line.carrier }));
+		if (fault === "no-send-back") {
+			for (const kind of KINDS) (next[kind] as object[]) = (next[kind] as { sendBack?: true }[]).map(({ sendBack: _back, ...line }) => line);
 		}
 		phone.lines = next;
 	}

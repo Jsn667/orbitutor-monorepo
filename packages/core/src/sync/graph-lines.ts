@@ -4,14 +4,19 @@
  */
 import type { CoverageEntry, GraphChain, GraphNode, NotesSource, ProvenancePoint, SessionCheckpoint } from "../contracts/graph.ts";
 import { coverageSlots } from "../coverage.ts";
+import { cutToBudget, markOf, onWire, type Marked } from "./budget.ts";
 import { canonicalJson, hashOf, sha256Hex } from "./hash.ts";
 import { isImageId } from "./ids.ts";
-import { SYNC_LIMITS } from "./limits.ts";
+import { BUDGETS, SYNC_LIMITS } from "./limits.ts";
 import { fileNameOf } from "./message.ts";
 import type { SyncFamily } from "./types.ts";
 
-/** A line from another device keeps the id of the device that sent it. It is not in the hash. */
-export type Carried<T> = T & { carrier?: string };
+/** A line with its mark. The mark is not in the hash. */
+export type Carried<T> = Marked<T> & {
+	/** Only on the phone: the computer that sent the line does not have it any more. The phone gives it back. */
+	sendBack?: true;
+};
+const noMark = { carrier: undefined, relayed: undefined, sendBack: undefined };
 
 export interface GraphLines {
 	nodes: Carried<GraphNode>[];
@@ -33,8 +38,10 @@ export interface RemovalList {
 }
 
 export interface WireGraph extends GraphLines {
-	notes: WireNote[];
+	notes: Marked<WireNote>[];
 	removed: RemovalList;
+	/** How many lines of other devices had no place. Then a missing line says nothing. */
+	cut?: number;
 }
 
 /** A record that a skipped line waits for. */
@@ -52,6 +59,8 @@ export type SkipReason =
 	| "circle"
 	/** A phone sent words or an argument with no evidence, or it marked a lesson as complete. */
 	| "evidence"
+	/** This device has too many lines of the other device already. */
+	| "full"
 	/** The time of the note is in the future. */
 	| "future";
 export interface SkippedLine {
@@ -72,17 +81,17 @@ interface SavedHash {
 const known = new WeakMap<object, SavedHash>();
 
 /** The text that tells whether two lines are the same. */
-export const lineText = (line: object): string => canonicalJson({ ...line, carrier: undefined });
+export const lineText = (line: object): string => canonicalJson({ ...line, ...noMark });
 
 /** The same line has the same hash on each device. The device that sent it is not in the hash. */
 export function lineHash(kind: LineKind | "notes", line: object): string {
 	const saved = known.get(line);
 	if (saved?.kind === kind) return saved.hash;
-	const hash = hashOf([kind, { ...line, carrier: undefined }]);
+	const hash = hashOf([kind, { ...line, ...noMark }]);
 	known.set(line, { kind, hash });
 	return hash;
 }
-/** `copy` has the same fields as `line`, apart from `carrier`. Thus it has the same hash. */
+/** `copy` has the same fields as `line`, apart from the mark. Thus it has the same hash. */
 export function withHashOf<T extends object>(copy: T, line: object): T {
 	const saved = known.get(line);
 	if (saved) known.set(copy, saved);
@@ -90,7 +99,7 @@ export function withHashOf<T extends object>(copy: T, line: object): T {
 }
 export const hasHash = (line: object): boolean => known.has(line);
 
-/** A line as a store saves it. `carrier` and `hash` are two columns, or two fields of the line. */
+/** A line as a store saves it. The mark, `sendBack` and `hash` are columns, or fields of the line. */
 export type StoredLine<T> = Carried<T> & { hash: string };
 /** Call it when a store writes a line. */
 export const toStoredLine = <T extends object>(kind: LineKind | "notes", line: Carried<T>): StoredLine<T> => ({ ...line, hash: lineHash(kind, line) });
@@ -119,55 +128,26 @@ export function graphHash(graph: WireGraph): string {
 
 const wireNote = ({ id, filePath, importedAt }: NotesSource): WireNote => ({ id, filePath: fileNameOf(filePath) || "note", importedAt });
 
-export function withoutCarrier<T extends object>(line: Carried<T>): T {
-	const { carrier: _carrier, ...rest } = line;
-	return withHashOf(rest as unknown as T, line);
-}
-
-/** The size of a line in a body, or a little more. */
-function bytesOf(line: object): number {
-	const json = JSON.stringify(line);
-	return Math.max(SYNC_LIMITS.graphLineBytes, /[^\u0000-\u007f]/.test(json) ? json.length * 3 : json.length);
+/** A line as it travels, with the hash of the saved line. */
+function wireLine<T extends object>(line: Carried<T>): T {
+	const { sendBack: _sendBack, ...rest } = line;
+	return withHashOf(onWire(rest as unknown as Marked<T>), line);
 }
 
 /**
- * The lines of other devices that have no place in the body. The devices share
- * the place, so a false device with many lines does not push out another one.
- * The first lines of a device stay, so the result is the same in each sync.
+ * What a device sends. A phone gives `to`: a computer does not get its own lines
+ * back, apart from the ones that it does not have any more. A phone sends no removals.
  */
-function withoutPlace(lists: readonly (readonly Carried<object>[])[]): ReadonlySet<object> {
-	const byCarrier = new Map<string, { line: object; bytes: number }[]>();
-	for (const list of lists)
-		for (const line of list) {
-			if (line.carrier === undefined) continue;
-			const sent = byCarrier.get(line.carrier) ?? [];
-			sent.push({ line, bytes: bytesOf(line) });
-			byCarrier.set(line.carrier, sent);
-		}
-	const out = new Set<object>();
-	let left: number = SYNC_LIMITS.graphOtherBytes;
-	const sizes = [...byCarrier.values()].map((sent) => ({ sent, bytes: sent.reduce((sum, item) => sum + item.bytes, 0) })).sort((a, b) => a.bytes - b.bytes);
-	for (const [i, { sent }] of sizes.entries()) {
-		let share = Math.floor(left / (sizes.length - i));
-		for (const { line, bytes } of sent) {
-			if (bytes > share) share = 0;
-			if (share === 0) out.add(line);
-			else [share, left] = [share - bytes, left - bytes];
-		}
-	}
-	return out;
-}
-
-/**
- * What a device sends. A phone gives `to`: a computer never gets its own lines
- * back. A phone sends no removals. The learner's own lines always travel.
- */
-export function wireGraph(lines: GraphLines, notes: readonly Carried<NotesSource>[], removed: RemovalList = { ids: [], notes: [] }, to?: string): WireGraph {
-	const others = <T extends object>(list: readonly Carried<T>[]) => list.filter((line) => to === undefined || line.carrier !== to);
-	const [nodes, chains, coverage, checkpoints] = [others(lines.nodes), others(lines.chains), others(lines.coverage), others(lines.checkpoints)];
-	const cut = withoutPlace([notes, nodes, chains, coverage, checkpoints]);
-	const own = <T extends object>(list: readonly Carried<T>[]): T[] => list.filter((line) => !cut.has(line)).map((line) => withoutCarrier<T>(line));
-	return { nodes: own(nodes), chains: own(chains), coverage: own(coverage), checkpoints: own(checkpoints), notes: notes.filter((note) => !cut.has(note)).map(wireNote), removed };
+export function wireGraph(lines: GraphLines, notes: readonly Marked<NotesSource>[], removed: RemovalList = { ids: [], notes: [] }, to?: string): WireGraph {
+	const all = [
+		...notes.map((line) => ({ kind: "notes" as const, line, size: { ...wireNote(line), carrier: line.carrier, relayed: line.relayed } })),
+		...LINE_KINDS.flatMap((kind) => (lines[kind] as Carried<object>[]).filter((line) => to === undefined || line.carrier !== to || line.sendBack).map((line) => ({ kind, line, size: line }))),
+	];
+	const { items, cut } = cutToBudget<object>(all.map((item) => item.size), BUDGETS.graph);
+	const kept = new Set(items);
+	const out = { nodes: [], chains: [], coverage: [], checkpoints: [], notes: [] } as unknown as Record<LineKind | "notes", object[]>;
+	for (const { kind, line, size } of all) if (kept.has(size)) out[kind].push(kind === "notes" ? onWire({ ...wireNote(line as NotesSource), ...markOf(line) }) : wireLine(line));
+	return { ...(out as unknown as Omit<WireGraph, "removed">), removed: { ids: removed.ids.slice(-SYNC_LIMITS.graphLines), notes: removed.notes.slice(-SYNC_LIMITS.removedNotes) }, ...(cut > 0 ? { cut } : {}) };
 }
 
 /** Lines of a copy get the id of its lesson. Provenance and coverage always use the family id. */

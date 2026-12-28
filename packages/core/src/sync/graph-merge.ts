@@ -6,13 +6,14 @@
  */
 import type { CoverageEntry, GraphChain, GraphNode, NotesSource, ProvenancePoint, SessionCheckpoint } from "../contracts/graph.ts";
 import { chainKey } from "../graph.ts";
-import { familyEvidence, hasHash, LINE_KINDS, lineHash, lineText, withHashOf, withoutCarrier } from "./graph-lines.ts";
+import { Intake, type Marked } from "./budget.ts";
+import { familyEvidence, hasHash, LINE_KINDS, lineHash, lineText, withHashOf } from "./graph-lines.ts";
 import type { Carried, FamilyEvidence, GraphLines, LineKind, Need, RemovalList, SkippedLine, SkipReason, WireGraph, WireNote } from "./graph-lines.ts";
 import { sha256Hex } from "./hash.ts";
 import { isNoteId } from "./ids.ts";
-import { SYNC_LIMITS } from "./limits.ts";
+import { BUDGETS, SYNC_LIMITS } from "./limits.ts";
 import { parseGraph } from "./parse.ts";
-import { SyncRefusal, type Arrival, type SyncFamily } from "./types.ts";
+import { type Arrival, type SyncFamily } from "./types.ts";
 
 export interface GraphMergeContext extends Arrival {
 	/** All that this device knows of a lesson, also when it has only delete records. */
@@ -54,15 +55,16 @@ export function receiveGraph(raw: unknown, own: { lines: GraphLines; notes: read
 	return { ...merged, skipped: [...skipped, ...merged.skipped], received: graph };
 }
 
-/** Adds the received lines after the own lines. It throws only when one device sent too many lines. */
+/** Adds the received lines after the own lines. A line over the limit of its device stays out. */
 export function mergeGraph(own: GraphLines, ownNotes: readonly Carried<NotesSource>[], received: WireGraph, ctx: GraphMergeContext): GraphMergeResult {
 	const moved = { lines: emptyLines(), notes: [] as Carried<NotesSource>[] };
 	const restored = new Set(ctx.restored?.ids);
 	const removedIds = new Set(ctx.removed.ids.filter((id) => !restored.has(id)));
 	for (const kind of LINE_KINDS) findHashes(own[kind], received[kind]);
-	const mine = ctx.from === "computer" ? withoutLostMarks(withoutRemoved(own, removedIds, moved.lines), received, ctx.carrier) : own;
+	const mine = ctx.from === "computer" ? withLostLines(withoutRemoved(own, removedIds, moved.lines), received, ctx.carrier) : own;
 	const skipped: SkippedLine[] = [];
-	const notes = mergeNotes(ownNotes, received.notes, ctx, moved.notes, skipped);
+	const intake = new Intake(() => [...LINE_KINDS.flatMap((kind): Marked<object>[] => own[kind]), ...ownNotes], BUDGETS.graph, ctx.carrier);
+	const notes = mergeNotes(ownNotes, received.notes, ctx, { moved: moved.notes, skipped, intake });
 
 	const checks = new LineChecks(mine, new Set(notes.map((note) => note.id)), removedIds, ctx);
 	const added = emptyLines();
@@ -72,12 +74,13 @@ export function mergeGraph(own: GraphLines, ownNotes: readonly Carried<NotesSour
 			const hash = lineHash(kind, line);
 			if (known.has(hash)) return;
 			known.add(hash);
+			intake.add(line);
 			(added[kind] as Carried<object>[]).push(withHashOf({ ...line, carrier: ctx.carrier }, line));
 		};
 		for (const line of received[kind] as GraphLines[K]) {
 			const hash = lineHash(kind, line);
 			if (known.has(hash)) continue;
-			const problem = problemOf(line);
+			const problem = intake.hasPlace(line) ? problemOf(line) : never("full");
 			if (problem) skipped.push({ kind, hash, ...problem });
 			if (problem?.reason === "renamed") add(checks.renamed(line as GraphChain) as GraphLines[K][number]);
 			else if (!problem) add(line);
@@ -90,8 +93,6 @@ export function mergeGraph(own: GraphLines, ownNotes: readonly Carried<NotesSour
 
 	const lines = { ...mine };
 	for (const kind of LINE_KINDS) (lines[kind] as object[]) = [...mine[kind], ...added[kind]];
-	const carried = [...LINE_KINDS.flatMap((kind): { carrier?: string }[] => lines[kind]), ...notes].filter((line) => line.carrier === ctx.carrier).length;
-	if (carried > SYNC_LIMITS.graphLines) throw new SyncRefusal("too-many");
 	return { lines, notes, skipped, moved };
 }
 
@@ -228,20 +229,24 @@ function withoutRemoved(own: GraphLines, removed: ReadonlySet<string>, moved: Gr
 }
 
 /**
- * A computer can erase its own lines, when a lesson leaves its Trash. Then its
- * mark goes away here, so the phone sends the lines back after a "Restore".
+ * A computer can erase its own lines, when a lesson leaves its Trash. The phone
+ * gives them back, for a "Restore". The line keeps the mark of the computer, so
+ * it never counts as a line of the learner here. When the computer had no place
+ * for all lines, a missing line does not show that it was erased.
  */
-function withoutLostMarks(own: GraphLines, received: WireGraph, carrier: string): GraphLines {
+function withLostLines(own: GraphLines, received: WireGraph, carrier: string): GraphLines {
+	if (received.cut) return own;
 	const lines = { ...own };
 	for (const kind of LINE_KINDS) {
 		const theirs = new Set(received[kind].map((line) => lineHash(kind, line)));
-		(lines[kind] as object[]) = (own[kind] as Carried<object>[]).map((line) => (line.carrier === carrier && !theirs.has(lineHash(kind, line)) ? withoutCarrier(line) : line));
+		const isLost = (line: Carried<object>) => line.carrier === carrier && !line.sendBack && !theirs.has(lineHash(kind, line));
+		(lines[kind] as object[]) = (own[kind] as Carried<object>[]).map((line) => (isLost(line) ? withHashOf({ ...line, sendBack: true as const }, line) : line));
 	}
 	return lines;
 }
 
 /** The union of the notes. A new import of the same file has a later time and stays. */
-function mergeNotes(own: readonly Carried<NotesSource>[], received: readonly WireNote[], ctx: GraphMergeContext, moved: Carried<NotesSource>[], skipped: SkippedLine[]): Carried<NotesSource>[] {
+function mergeNotes(own: readonly Carried<NotesSource>[], received: readonly Marked<WireNote>[], ctx: GraphMergeContext, { moved, skipped, intake }: { moved: Carried<NotesSource>[]; skipped: SkippedLine[]; intake: Intake }): Carried<NotesSource>[] {
 	// A time in the future would hide each later import after a delete.
 	const last = ctx.now + SYNC_LIMITS.clockAheadMs;
 	const latest = (notes: RemovalList["notes"] = []) => {
@@ -264,7 +269,10 @@ function mergeNotes(own: readonly Carried<NotesSource>[], received: readonly Wir
 		const skip = (reason: SkipReason) => skipped.push({ kind: "notes", hash: lineHash("notes", note), reason });
 		if (isGone(note)) skip("removed");
 		else if (Date.parse(note.importedAt) > last) skip("future");
-		else if (!known) out.set(note.id, { ...note, carrier: ctx.carrier });
+		else if (!known) {
+			if (intake.take(note)) out.set(note.id, { ...note, carrier: ctx.carrier });
+			else skip("full");
+		}
 		// The path stays on its own device.
 		else if (Date.parse(note.importedAt) > Date.parse(known.importedAt)) out.set(note.id, { ...known, importedAt: note.importedAt });
 	}

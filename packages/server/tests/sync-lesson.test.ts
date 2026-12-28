@@ -286,9 +286,9 @@ describe("deletes and the Trash (section 4)", () => {
 
 	it("in a known record only `cancelled` changes, and only to true", () => {
 		const mine = [newDelete("d", L, users("a"), "delete-nodes")];
-		const union = (records: DeleteRecord[], ...received: WireDelete[]) => unionDeletes(records, received, { carrier: "p" }, []);
+		const union = (records: DeleteRecord[], ...received: WireDelete[]) => unionDeletes(records, received, "p", [], []);
 		assert.deepEqual(union(mine, record("d", "a")), mine);
-		assert.deepEqual(union(mine, record("d", "a", { cancelled: true })), [{ ...mine[0], cancelled: true }]);
+		assert.deepEqual(union(mine, record("d", "a", { cancelled: true })), [{ ...mine[0], cancelled: true, applied: true }]);
 		assert.equal(union([{ ...mine[0]!, cancelled: true }], record("d", "a"))[0]!.cancelled, true);
 		// With other messages or another mode it is another record, also with the same id.
 		assert.deepEqual(union(mine, record("d", "x"), record("d", "a", { mode: "preserve-graph" })).map((r) => [r.messageIds, r.mode, r.carrier]), [[["a"], "delete-nodes", undefined], [["x"], "delete-nodes", "p"], [["a"], "preserve-graph", "p"]]);
