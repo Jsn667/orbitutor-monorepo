@@ -79,7 +79,7 @@ export function probeDoneTool(ctx: ProbeDoneContext): Record<string, AgentTool<a
 					return { ok: false, error: "The probe is already concluded — probe_done fires exactly once." };
 				}
 				try {
-					ctx.deliver(buildProbeHandoffSteer(ctx.chatId));
+					ctx.deliver(buildProbeHandoffSteer(ctx.chatId, record.conflictOf));
 				} catch (err) {
 					console.error(`[chat ${ctx.chatId}] probe handoff queueing failed:`, err);
 					// The handoff is recoverable-by-design (the next client message
