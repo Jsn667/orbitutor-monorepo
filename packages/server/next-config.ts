@@ -2,13 +2,14 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import type { NextConfig } from "next";
 import { MAX_IMPORT_BODY_BYTES } from "@orbitutor/core/notes-import-limits";
+import { pageCsp } from "./src/server/page-csp.ts";
 
 /**
  * The Next config every app that serves @orbitutor/server's routes needs
  * (apps/desktop, apps/web): the native and runtime-loaded packages, the
  * tracing of files opened by path, the proxy body limit, the standalone
- * output and the monorepo roots. `appDir` is the consuming app's folder:
- * Next resolves tracing globs from the project root, so package-relative
+ * output, the network policy of the pages and the monorepo roots. `appDir`
+ * is the consuming app's folder: Next resolves tracing globs from the project root, so package-relative
  * paths are rebased onto it. Spread it first; the app adds its own keys.
  */
 const PACKAGE = import.meta.dirname;
@@ -39,6 +40,9 @@ export function orbitutorNextConfig(appDir: string): NextConfig {
 		// monorepo root (standalone output = .next/standalone/<repo layout>).
 		outputFileTracingRoot: REPO,
 		turbopack: { root: REPO },
+		// Model output becomes part of a page: the browser must not let it load
+		// from other hosts (docs/adr/0007-page-network-policy.md).
+		headers: async () => [{ source: "/:path*", headers: [{ key: "Content-Security-Policy", value: pageCsp() }] }],
 		// Leave multipart headroom above the 25 MiB file allowance. This is a
 		// proxy buffer, not a rejection gate: the import route also bounds reads,
 		// validates actual file bytes and handles incomplete multipart bodies.

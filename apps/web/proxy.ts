@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { pageCsp } from "@orbitutor/server/server/page-csp.ts";
 import { unservedApiRefusal } from "./server/api-routes.ts";
 import { hostedRouteRefusal } from "./server/capabilities.ts";
 import { noLoginEnabled, noLoginHostRefusal } from "./server/no-login.ts";
@@ -59,6 +60,9 @@ export async function proxy(request: NextRequest): Promise<Response> {
 	const { getSession } = await import("./server/auth.ts");
 	const session = await getSession(request.headers);
 	if (!session) return toSignIn();
+	const page = NextResponse.next();
+	// The policy of the shared Next config, plus this user's profile picture.
+	page.headers.set("Content-Security-Policy", pageCsp(session.user.image));
 	// Pages render on the user's owner machine. The ownership step runs here
 	// (replay, or claim and load) because a page render cannot set a status:
 	// a machine that cannot serve the user (owner busy after a replay, full,
@@ -72,10 +76,10 @@ export async function proxy(request: NextRequest): Promise<Response> {
 	} catch (error) {
 		// A failed load: the page's own step retries it and shows the error page.
 		console.error("[proxy] page ownership step failed:", error);
-		return NextResponse.next();
+		return page;
 	}
 	if (ownership.kind === "response") return pageUnavailableResponse(request, ownership.response);
-	return withOwnerHeaders(NextResponse.next(), ownership);
+	return withOwnerHeaders(page, ownership);
 }
 
 export const config = {

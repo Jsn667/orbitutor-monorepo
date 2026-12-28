@@ -22,6 +22,7 @@ Read by the security-guidance plugin (edit, turn and commit reviews) and by the 
 8. **Demos and figures** run in a sandbox with a strict CSP: no key, token or cookie, and no network except the allowed CDN (`apps/mobile/src/lib/artifact-html.ts` and the desktop equivalent).
 9. **CI and release.** Workflows have least-privilege `permissions`, no `pull_request_target` with a checkout of PR code, and no secret in a job that runs PR code. Never push a `v*` tag by hand. Signing keys stay out of the repo.
 10. **Dependencies.** A new dependency or a new install script needs a reason in the PR. Do not add one for a few lines of code.
+11. **App pages.** The page CSP (`packages/server/src/server/page-csp.ts`, ADR 0007) stops requests from model output in the page, such as a diagram. Never add a host that a model can choose.
 
 ## Practice ledger (slice L1, ADR 0003)
 

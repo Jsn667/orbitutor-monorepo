@@ -32,7 +32,24 @@ export function mermaidConfig(mode: RenderedMode): MermaidConfig {
 		fontSize: MERMAID_FONT_SIZE,
 		securityLevel: "strict",
 		theme: mode === "dark" ? "dark" : "default",
+		// "strict" lets a label or a directive load a remote resource. The page
+		// policy stops that in the browser (docs/adr/0007-page-network-policy.md);
+		// this second layer removes the usual ways, so the diagram still shows.
+		// `svg` stays: Mermaid's own icons go through the same filter.
+		dompurifyConfig: {
+			FORBID_TAGS: ["style", "img", "image", "feimage", "input", "picture", "video", "audio"],
+			FORBID_ATTR: ["background"],
+		},
+		// Keys that the diagram itself cannot set (Mermaid adds its own list).
+		secure: ["dompurifyConfig", "themeCSS", "fontFamily", "altFontFamily"],
 	};
+}
+
+/** Mermaid loads the picture of an image node (`A@{ img: "…" }`) while it
+ *  draws, before any filter of the SVG. Without the `img` key, the node is a
+ *  plain box with its label. A `data:` picture stays. */
+export function withoutRemotePictures(chart: string): string {
+	return chart.replace(/(@\{(?:[^{}]*[,\n])?[ \t]*["']?)img(?=["']?\s*:(?!\s*["']?data:))/g, "$1x");
 }
 
 const plugin = createMermaidPlugin();
@@ -42,6 +59,11 @@ const plugin = createMermaidPlugin();
  *  returns the stale svg (the bug streamdown's own id minting avoids). */
 export async function renderMermaid(chart: string, mode: RenderedMode): Promise<string> {
 	const id = `lh-mermaid-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
-	const { svg } = await plugin.getMermaid(mermaidConfig(mode)).render(id, chart);
-	return svg;
+	try {
+		return (await plugin.getMermaid(mermaidConfig(mode)).render(id, withoutRemotePictures(chart))).svg;
+	} catch (error) {
+		// The browser's error for a picture that it blocked or cannot read.
+		if (error instanceof DOMException) throw new Error("A picture in this diagram cannot be shown.");
+		throw error;
+	}
 }
