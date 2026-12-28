@@ -8,7 +8,12 @@ import { runInNewContext } from "node:vm";
 import { HiddenPageHost } from "@/components/hidden-page";
 import { allowIslandLoad } from "@/components/web-island";
 import { DEMO_CSP, DEMO_LOCK_SCRIPT, FIGURE_CSP } from "@/lib/artifact-html";
-import { createHiddenPages, PAGE_WAIT_MS } from "@/lib/hidden-pages";
+import {
+	createHiddenPages,
+	MAX_DEMO_MESSAGE,
+	MAX_FIGURE_MESSAGE,
+	PAGE_WAIT_MS,
+} from "@/lib/hidden-pages";
 
 import { resetWebviews, sendFromPage, webviews } from "./helpers/fake-webview";
 
@@ -29,7 +34,7 @@ afterEach(async () => {
 });
 
 async function host() {
-	const pages = createHiddenPages();
+	const pages = createHiddenPages(() => true);
 	made.push(pages);
 	await render(<HiddenPageHost pages={pages} />);
 	return pages;
@@ -55,8 +60,8 @@ it("tests a demo with the page rules of the lesson", async () => {
 	const { props } = shown();
 	expect(props).toMatchObject({ incognito: true, mediaCapturePermissionGrantType: "deny" });
 	expect(allowIslandLoad("https://example.com/")).toBe(false);
-	await answer(report({ probeResult: 2 }));
-	expect(await result).toEqual({ ...CLEAN, probeResult: 2, ok: true });
+	await answer(report({ probeResult: "2" }));
+	expect(await result).toEqual({ ...CLEAN, probeResult: "2", ok: true });
 	expect(screen.queryByTestId("hidden-page")).toBeNull();
 });
 
@@ -147,7 +152,7 @@ it("fails when the page stops", async () => {
 
 it("fails when no hidden page is on the screen", async () => {
 	jest.useFakeTimers();
-	const { result } = await start(() => createHiddenPages().runDemo("<p>x</p>"));
+	const { result } = await start(() => createHiddenPages(() => true).runDemo("<p>x</p>"));
 	const refused = expect(result).rejects.toThrow("did not answer");
 	await act(() => jest.advanceTimersByTimeAsync(PAGE_WAIT_MS));
 	await refused;
@@ -168,10 +173,43 @@ it.each([
 	expect(done).not.toHaveBeenCalled();
 });
 
+it("runs no demo when the phone cannot limit the network of a page", async () => {
+	const pages = createHiddenPages(() => false);
+	await expect(pages.runDemo("<p>x</p>")).rejects.toThrow("cannot test a demo");
+	expect(pages.current()).toBeNull();
+	void pages.renderSvg("<svg/>").catch(() => {});
+	expect(pages.current()).not.toBeNull(); // a figure has no script
+	pages.stopped(pages.current()!.id);
+});
+
+it.each([
+	["a demo", MAX_DEMO_MESSAGE, "runDemo", report({})],
+	["a figure", MAX_FIGURE_MESSAGE, "renderSvg", '{"type":"figure-png","data":"AAAA"}'],
+] as const)("refuses a message of %s that is too long", async (_, limit, run, ok) => {
+	const pages = await host();
+	const one = await start<unknown>(() => pages[run]("<svg/>"));
+	const refused = expect(one.result).rejects.toThrow("too much data");
+	await answer(ok.padEnd(limit + 1));
+	await refused;
+	const two = await start<unknown>(() => pages[run]("<svg/>"));
+	await answer(ok.padEnd(limit));
+	expect(await two.result).toBeTruthy();
+});
+
+it("takes the answer of a probe only as a text, and cuts it", async () => {
+	const pages = await host();
+	const object = await start(() => pages.runDemo("<p>x</p>", { probe: "1" }));
+	await answer(report({ probeResult: { a: [1] } }));
+	expect(await object.result).not.toHaveProperty("probeResult");
+	const long = await start(() => pages.runDemo("<p>x</p>", { probe: "1" }));
+	await answer(report({ probeResult: "x".repeat(9000) }));
+	expect((await long.result).probeResult).toBe("x".repeat(2000));
+});
+
 it("cuts long error texts of a page", async () => {
 	const pages = await host();
 	const { result } = await start(() => pages.runDemo("<p>x</p>"));
-	const many = Array.from({ length: 50 }, (_, i) => `${i}`.repeat(5000));
+	const many = Array.from({ length: 50 }, (_, i) => `${i}`.repeat(1000));
 	await answer(report({ pageErrors: many }));
 	const { pageErrors } = await result;
 	expect(pageErrors).toHaveLength(20);

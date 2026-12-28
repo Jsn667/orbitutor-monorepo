@@ -5,9 +5,10 @@
  * come from model code, so this file reads them as untrusted data. The errors
  * are fixed texts: the assistant reads them and tries again.
  */
+import { pagesLimited } from "./app-guards";
 import { demoPage, figurePage } from "./artifact-html";
 import { ARTIFACT_CDN_HOSTS, blockedSources, svgNaturalWidth } from "./artifacts";
-import { demoTestScript, MAX_ERROR_CHARS, MAX_ERRORS } from "./demo-test-script";
+import { demoTestScript, MAX_ERROR_CHARS, MAX_ERRORS, MAX_PROBE_CHARS } from "./demo-test-script";
 
 /** How long a page can take. The engine's tools stop after 30 s. */
 export const PAGE_WAIT_MS = 20_000;
@@ -16,9 +17,14 @@ const SETTLE_MS = 2000;
 /** The longest side of a figure's picture, in px. */
 const MAX_SIDE = 1400;
 
+/** The longest message of a page. The bridge gives it to the app as one text. */
+export const MAX_DEMO_MESSAGE = 200_000;
+/** A PNG of MAX_SIDE by MAX_SIDE with no compression is about 10.5 million characters. */
+export const MAX_FIGURE_MESSAGE = 11_000_000;
+
 const LIST_NAMES = ["consoleErrors", "pageErrors", "failedRequests"] as const;
 type Lists = Record<(typeof LIST_NAMES)[number], string[]>;
-export type DemoReport = Lists & { probeResult?: unknown; ok: boolean };
+export type DemoReport = Lists & { probeResult?: string; ok: boolean };
 
 export interface HiddenPage {
 	id: number;
@@ -28,6 +34,7 @@ export interface HiddenPage {
 }
 
 type Job = HiddenPage & {
+	maxMessage: number;
 	/** The value of a message, or undefined when the message is not an answer. */
 	read(message: Record<string, unknown>): unknown;
 	done(value: unknown): void;
@@ -92,7 +99,9 @@ function readDemo(message: Record<string, unknown>): DemoReport | undefined {
 	const { probeResult } = message;
 	return {
 		...lists,
-		...(probeResult === undefined ? {} : { probeResult }),
+		...(typeof probeResult === "string"
+			? { probeResult: probeResult.slice(0, MAX_PROBE_CHARS) }
+			: {}),
 		ok: LIST_NAMES.every((name) => lists[name].length === 0),
 	};
 }
@@ -107,7 +116,8 @@ function readFigure({ type, data }: Record<string, unknown>): string | Error | u
 
 export type HiddenPages = ReturnType<typeof createHiddenPages>;
 
-export function createHiddenPages() {
+/** `limited`: true when a page can reach only the CDN hosts (modules/app-guards). */
+export function createHiddenPages(limited = pagesLimited) {
 	const queue: Job[] = [];
 	const listeners = new Set<() => void>();
 	let timer: ReturnType<typeof setTimeout> | undefined;
@@ -128,9 +138,9 @@ export function createHiddenPages() {
 		if (value instanceof Error) job.fail(value);
 		else job.done(value);
 	}
-	function run<T>(html: string, script: string, read: Job["read"]): Promise<T> {
+	function run<T>(html: string, script: string, read: Job["read"], maxMessage: number): Promise<T> {
 		return new Promise<T>((done, fail) => {
-			queue.push({ id: ++ids, html, script, read, done: done as Job["done"], fail });
+			queue.push({ id: ++ids, html, script, read, maxMessage, done: done as Job["done"], fail });
 			if (queue.length === 1) next();
 		});
 	}
@@ -141,8 +151,10 @@ export function createHiddenPages() {
 			html: string,
 			{ probe, settleMs = SETTLE_MS }: { probe?: string; settleMs?: number } = {},
 		): Promise<DemoReport> {
+			// Model code runs here with no tap, so it must not reach another host.
+			if (!limited()) throw new Error("this version of iOS cannot test a demo");
 			const page = demoPage(html, demoTestScript(probe, settleMs));
-			const report = await run<DemoReport>(page, DEMO_BRIDGE, readDemo);
+			const report = await run<DemoReport>(page, DEMO_BRIDGE, readDemo, MAX_DEMO_MESSAGE);
 			const blocked = blockedSources(html).map(
 				(host) =>
 					`${host} (the phone blocks this host. Use only ${ARTIFACT_CDN_HOSTS.join(", ")}, or no file)`,
@@ -152,7 +164,12 @@ export function createHiddenPages() {
 		},
 		/** A PNG of the figure, as base64. */
 		renderSvg: (svg: string) =>
-			run<string>(figurePage(svg, svgNaturalWidth(svg)), FIGURE_BRIDGE, readFigure),
+			run<string>(
+				figurePage(svg, svgNaturalWidth(svg)),
+				FIGURE_BRIDGE,
+				readFigure,
+				MAX_FIGURE_MESSAGE,
+			),
 
 		// For the component that shows the page.
 		current: (): HiddenPage | null => queue[0] ?? null,
@@ -163,6 +180,7 @@ export function createHiddenPages() {
 		received(id: number, raw: string) {
 			const [job] = queue;
 			if (job?.id !== id) return;
+			if (raw.length > job.maxMessage) return end(id, new Error("the page sent too much data"));
 			let message: unknown;
 			try {
 				message = JSON.parse(raw);

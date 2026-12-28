@@ -10,7 +10,7 @@
  */
 export const MAX_ERRORS = 20;
 export const MAX_ERROR_CHARS = 500;
-const MAX_PROBE_CHARS = 2000;
+export const MAX_PROBE_CHARS = 2000;
 
 /** JSON that cannot end a script. */
 const literal = (value: unknown) => JSON.stringify(value).replace(/</g, "\\u003c");

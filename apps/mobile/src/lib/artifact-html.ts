@@ -102,7 +102,8 @@ export function figurePage(
  * The first script of the demo frame, before the demo's own scripts. It
  * reports page errors to the app's page (`DEMO_SCRIPT` forwards them). As a
  * second layer it also locks `alert`, `confirm` and `prompt` (the sandbox
- * blocks them) and removes WebRTC (the CSP does not cover it). A child
+ * blocks them), removes WebRTC (the CSP does not cover it) and stops the
+ * links to other pages (the guard is modules/app-guards, D-018). A child
  * frame of the demo gets fresh copies, so this lock alone is not a guard:
  * see the review, section 7.
  */
@@ -119,6 +120,20 @@ export const DEMO_LOCK_SCRIPT = `(function () {
 	["RTCPeerConnection", "webkitRTCPeerConnection", "RTCDataChannel", "RTCRtpSender",
 	 "RTCRtpReceiver", "RTCRtpTransceiver", "RTCIceCandidate", "RTCSessionDescription"]
 		.forEach(function (name) { lock(name, undefined); });
+	function leaves(element) {
+		if (!element || !/^(a|area)$/i.test(element.tagName || "")) return false;
+		var href = element.getAttribute("href");
+		return href !== null && href.charAt(0) !== "#";
+	}
+	try {
+		var click = w.HTMLElement.prototype.click;
+		w.HTMLElement.prototype.click = function () {
+			if (!leaves(this)) return click.call(this);
+		};
+		w.addEventListener("click", function (event) {
+			if (event.composedPath().some(leaves)) event.preventDefault();
+		}, true);
+	} catch (e) {}
 	var parent = w.parent;
 	var seen = {};
 	function send(text) {

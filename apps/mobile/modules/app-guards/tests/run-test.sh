@@ -1,0 +1,18 @@
+#!/bin/sh
+# The guards of the app on macOS (no iOS build needed): the URL cache and the
+# network of a page. Needs the Xcode command line tools, openssl, Node, a
+# desktop session and the internet (the name service nip.io).
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+out=$(mktemp -d)
+server=
+trap '[ -z "$server" ] || kill "$server" 2>/dev/null; rm -rf "$out"' EXIT
+swiftc -o "$out/test" "$here/../ios/NetworkCache.swift" "$here/../ios/PageNetwork.swift" "$here/guards/main.swift"
+cd "$out"
+openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 30 -subj "/CN=localhost" 2>/dev/null
+mkdir cache
+mkfifo port
+node "$here/server.cjs" key.pem cert.pem >port &
+server=$!
+read -r number <port
+"$out/test" "$number" "$out/cache"

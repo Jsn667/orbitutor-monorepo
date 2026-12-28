@@ -101,12 +101,13 @@ describe("figurePage", () => {
 });
 
 /** Runs the lock script in a fake page and returns the page. */
-function lockedPage() {
+function lockedPage(more: Record<string, unknown> = {}) {
 	const sent: unknown[] = [];
 	const listeners: Record<string, ((e: unknown) => void)[]> = {};
 	const original = { alert: jest.fn(), confirm: jest.fn(() => true), prompt: jest.fn(() => "pw") };
 	const page: Record<string, unknown> = {
 		...original,
+		...more,
 		RTCPeerConnection: function RTCPeerConnection() {},
 		webkitRTCPeerConnection: function webkit() {},
 		RTCDataChannel: function channel() {},
@@ -133,6 +134,34 @@ describe("DEMO_LOCK_SCRIPT", () => {
 		// The page cannot put them back.
 		page.prompt = () => "again";
 		expect((page.prompt as () => unknown)()).toBeNull();
+	});
+
+	it("stops a click on a link to another page, also a click by a script", () => {
+		const real = jest.fn();
+		class Element {
+			constructor(
+				public tagName: string,
+				private href: string | null,
+			) {}
+			getAttribute = () => this.href;
+			click() {
+				real(this.href);
+			}
+		}
+		const { fire } = lockedPage({ HTMLElement: Element });
+		const link = new Element("A", "https://example.com/");
+		const own = new Element("A", "#part");
+		const button = new Element("BUTTON", null);
+		for (const element of [link, own, button]) element.click();
+		expect(real.mock.calls).toEqual([["#part"], [null]]);
+		const stopped = (path: unknown[]) => {
+			const event = { composedPath: () => path, preventDefault: jest.fn() };
+			fire("click", event);
+			return event.preventDefault.mock.calls.length > 0;
+		};
+		expect(stopped([new Element("SPAN", null), link, {}])).toBe(true);
+		expect(stopped([own])).toBe(false);
+		expect(stopped([button])).toBe(false);
 	});
 
 	it("removes WebRTC", () => {
