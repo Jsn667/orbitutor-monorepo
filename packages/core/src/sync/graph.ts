@@ -138,7 +138,7 @@ const emptyLines = (): GraphLines => ({ nodes: [], chains: [], coverage: [], che
 export function mergeGraph(own: GraphLines, ownNotes: readonly NotesSource[], received: WireGraph, ctx: GraphMergeContext): GraphMergeResult {
 	const moved = { lines: emptyLines(), notes: [] as NotesSource[] };
 	const removedIds = new Set(ctx.removed.ids);
-	const mine = ctx.from === "computer" ? withoutRemoved(own, removedIds, moved.lines) : own;
+	const mine = ctx.from === "computer" ? withoutLostMarks(withoutRemoved(own, removedIds, moved.lines), received, ctx.carrier) : own;
 	const skipped: SkippedLine[] = [];
 	const notes = mergeNotes(ownNotes, received.notes, ctx, moved.notes, skipped);
 
@@ -258,6 +258,19 @@ function withoutRemoved(own: GraphLines, removed: ReadonlySet<string>, moved: Gr
 	return { ...own, nodes: own.nodes.filter((line) => !isGone.nodes(line)), chains: own.chains.filter((line) => !isGone.chains(line)) };
 }
 
+/**
+ * A computer can erase its own lines, when a lesson leaves its Trash. Then its
+ * mark goes away here, so the phone sends the lines back after a "Restore".
+ */
+function withoutLostMarks(own: GraphLines, received: WireGraph, carrier: string): GraphLines {
+	const lines = { ...own };
+	for (const kind of KINDS) {
+		const theirs = new Set(received[kind].map((line) => lineHash(kind, line)));
+		(lines[kind] as object[]) = (own[kind] as Carried<object>[]).map((line) => (line.carrier === carrier && !theirs.has(lineHash(kind, line)) ? withoutCarrier(line) : line));
+	}
+	return lines;
+}
+
 /** The union of the notes. A new import of the same file has a later time and stays. */
 function mergeNotes(own: readonly NotesSource[], received: readonly WireNote[], ctx: GraphMergeContext, moved: NotesSource[], skipped: SkippedLine[]): NotesSource[] {
 	const removed = new Map(ctx.removed.notes.map((note) => [note.id, Date.parse(note.importedAt)]));
@@ -373,16 +386,36 @@ export interface GraphSyncState {
  */
 export function graphToSend(mine: WireGraph, saved: GraphSyncState | null, isThere: (need: Need) => boolean): WireGraph | null {
 	if (!saved) return mine;
-	const waiting = new Set(saved.skipped.filter((line) => !line.needs || !isThere(line.needs)).map((line) => line.hash));
-	if (graphHash(mine) === saved.mine && waiting.size === saved.skipped.length) return null;
+	const canPass = ({ needs }: SkippedLine) => needs !== undefined && isThere(needs);
+	if (graphHash(mine) === saved.mine && !saved.skipped.some(canPass)) return null;
+	const waiting = new Set(saved.skipped.filter((line) => !canPass(line)).map((line) => line.hash));
 	const some = <T extends object>(kind: LineKind | "notes", list: readonly T[]): T[] => list.filter((line) => !waiting.has(lineHash(kind, line)));
 	return { ...mine, nodes: some("nodes", mine.nodes), chains: some("chains", mine.chains), coverage: some("coverage", mine.coverage), checkpoints: some("checkpoints", mine.checkpoints), notes: some("notes", mine.notes) };
 }
-/** The state after the answer of the computer. `sent` is the result of `graphToSend`. */
-export function graphStateAfter(mine: WireGraph, saved: GraphSyncState | null, sent: WireGraph, answer: { skipped: readonly SkippedLine[]; hash: string }): GraphSyncState {
-	const hashes = new Set([...KINDS.flatMap((kind) => sent[kind].map((line) => lineHash(kind, line))), ...sent.notes.map((note) => lineHash("notes", note))]);
-	return { mine: graphHash(mine), theirs: answer.hash, skipped: [...(saved?.skipped ?? []).filter((line) => !hashes.has(line.hash)), ...answer.skipped] };
+const hashesOf = (graph: WireGraph): Set<string> => new Set([...KINDS.flatMap((kind) => graph[kind].map((line) => lineHash(kind, line))), ...graph.notes.map((note) => lineHash("notes", note))]);
+
+/** What the computer gave in one sync. */
+export interface GraphAnswer {
+	skipped: readonly SkippedLine[];
+	hash: string;
+	/** The complete graph of the computer, when the phone got it. */
+	graph?: WireGraph;
 }
+/**
+ * The state after a complete sync. `sent` is the result of `graphToSend`. When
+ * the computer does not have a line any more, the next sync sends it again.
+ */
+export function graphStateAfter(mine: WireGraph, saved: GraphSyncState | null, sent: WireGraph | null, { skipped, hash, graph }: GraphAnswer): GraphSyncState {
+	const again = sent ? hashesOf(sent) : new Set<string>();
+	// A line that the phone does not have any more waits for nothing. A file can have the same line two times.
+	const own = hashesOf(mine);
+	const waiting = [...new Map([...(saved?.skipped ?? []).filter((line) => !again.has(line.hash)), ...skipped].filter((line) => own.has(line.hash)).map((line) => [line.hash, line])).values()];
+	const theirs = graph && new Set([...hashesOf(graph), ...waiting.map((line) => line.hash)]);
+	const isComplete = !theirs || [...hashesOf({ ...mine, notes: [] })].every((line) => theirs.has(line));
+	return { mine: isComplete ? graphHash(mine) : "", theirs: hash, skipped: waiting };
+}
+/** After `eraseHidden` on the phone. The next sync gets the graph again, because "Restore" can need the lines. */
+export const graphStateAfterErase = (saved: GraphSyncState): GraphSyncState => ({ ...saved, theirs: "" });
 /** The phone gets the graph only when the hash of the computer changed. */
 export const mustGetGraph = (saved: GraphSyncState | null, theirs: string): boolean => saved?.theirs !== theirs;
 
@@ -423,7 +456,8 @@ export function graphView(lines: Pick<GraphLines, "nodes" | "chains">, isHidden:
 
 /**
  * When a version leaves the Trash, its hidden lines leave the files. Evidence of
- * a version that is still in the Trash stays, because "Restore" needs it.
+ * a version that is still in the Trash stays, because "Restore" needs it. The
+ * phone then uses `graphStateAfterErase` for each computer.
  */
 export function eraseHidden(lines: GraphLines, familyOf: (id: string) => SyncFamily | undefined): GraphLines {
 	const isHidden = hiddenEvidence(familyOf);
