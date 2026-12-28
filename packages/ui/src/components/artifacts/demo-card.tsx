@@ -22,7 +22,7 @@ import { demoSandboxPage, type ArtifactPartProps, type DemoResult } from "@orbit
  * teacher" button that feeds the error back into the lesson — the fix loop),
  * {type:"demo-blocked",message?} (the same chip, with a plain explanation: the
  * network block broke the demo) and {type:"demo-partial"} (a small line: the
- * demo runs, and the block stopped a part of it).
+ * demo runs, and the block stopped a part of it, with the same button).
  *
  * Bridge message handling is a pure function (reduceDemoBridgeState) so
  * tests cover it without a DOM.
@@ -55,13 +55,18 @@ export function reduceDemoBridgeState(state: DemoBridgeState, data: unknown): De
 		const height = Math.min(Math.max(Math.round(message.height), MIN_HEIGHT), MAX_HEIGHT);
 		return height === state.height ? state : { ...state, height };
 	}
-	const text = typeof message.message === "string" && message.message.trim() ? message.message.slice(0, MAX_ERROR_CHARS) : null;
+	if (message.type === "demo-partial") return state.partial ? state : { ...state, partial: true };
+	// The card shows the same text for a blocked demo, so its hidden text must not change.
+	if (state.blocked) return state;
+	// One line with no quotes and no control characters: the message to the teacher quotes it.
+	const text = typeof message.message === "string"
+		? message.message.replace(/[\s\p{C}]+/gu, " ").replace(/"/g, "'").trim().slice(0, MAX_ERROR_CHARS) || null
+		: null;
 	if (message.type === "demo-error") {
 		const error = text ?? "unknown error";
 		return error === state.error ? state : { ...state, error };
 	}
-	if (message.type === "demo-blocked") return state.blocked ? state : { ...state, blocked: true, error: text ?? state.error };
-	if (message.type === "demo-partial") return state.partial ? state : { ...state, partial: true };
+	if (message.type === "demo-blocked") return { ...state, blocked: true, error: text ?? state.error };
 	return state;
 }
 
@@ -191,19 +196,7 @@ function DemoFrame({
 					</button>
 				</div>
 			</div>
-			{(state.blocked || state.error) && (
-				<DemoErrorChip
-					message={state.blocked ? null : state.error}
-					onSend={actions ? () => actions.sendText(state.blocked
-						? `The demo "${title}" does not work, because it uses something that OrbiTutor blocks, for example data from the internet. Please build it again with all of its data inside the demo.${state.error ? ` The error was: ${state.error}` : ""}`
-						: `The demo "${title}" threw an error: ${state.error}`) : undefined}
-				/>
-			)}
-			{state.partial && !state.blocked && !state.error && (
-				<p className="mt-2 text-xs text-muted-foreground" data-testid="demo-partial">
-					Some parts of this demo are blocked, for example content from the internet.
-				</p>
-			)}
+			<DemoProblem title={title} state={state} send={actions?.sendText} />
 			<iframe
 				ref={iframeRef}
 				title={title}
@@ -232,36 +225,42 @@ function DemoFrame({
 	);
 }
 
-/** `message`: the demo's own error text, or null when the network block broke the demo. */
-export function DemoErrorChip({
-	message,
-	onSend,
-}: {
-	message: string | null;
-	onSend?: () => void;
-}) {
+/** The text of the card and the first words to the teacher, for each state of a demo that has a problem. */
+const PROBLEMS = {
+	blocked: [
+		"This demo does not work here. It uses something that OrbiTutor blocks for your safety, for example data from the internet.",
+		(title: string) => `The demo "${title}" does not work, because it uses`,
+	],
+	partial: [
+		"Some parts of this demo are blocked, for example content from the internet.",
+		(title: string) => `Some parts of the demo "${title}" do not work, because they use`,
+	],
+	error: ["This demo threw an error", (title: string) => `The demo "${title}" threw an error.`],
+} as const;
+
+/** The learner can read all text of the demo that the button sends: a blocked demo has it in the tooltip. */
+function DemoProblem({ title, state, send }: { title: string; state: DemoBridgeState; send?: (text: string) => void }) {
+	const kind = state.blocked ? "blocked" : state.error ? "error" : state.partial ? "partial" : null;
+	if (!kind) return null;
+	const [text, start] = PROBLEMS[kind];
+	const message =
+		start(title) +
+		(kind === "error" ? "" : " something that OrbiTutor blocks, for example data from the internet. Please build it again with all of its data inside the demo.") +
+		(state.error ? ` Text from the demo: "${state.error}"` : "");
 	return (
 		<div
-			className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-error/10 px-3 py-2 text-sm text-error"
+			className={`mt-2 flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 ${kind === "partial" ? "text-xs text-muted-foreground" : "bg-error/10 text-sm text-error"}`}
 			data-testid="demo-error-chip"
 		>
-			{message === null ? (
-				<span className="min-w-0 flex-1">
-					This demo does not work here. It uses something that OrbiTutor blocks for your safety, for example data from the internet.
-				</span>
-			) : (
-				<>
-					<span className="font-medium">This demo threw an error</span>
-					<span className="min-w-0 flex-1 truncate font-mono text-xs" title={message}>
-						{message}
-					</span>
-				</>
-			)}
-			{onSend && (
+			<span className={kind === "error" ? "font-medium" : "min-w-0 flex-1"} title={state.error ?? undefined}>
+				{text}
+			</span>
+			{kind === "error" && <span className="min-w-0 flex-1 truncate font-mono text-xs" title={state.error!}>{state.error}</span>}
+			{send && (
 				<button
 					type="button"
-					onClick={onSend}
-					className="rounded-md border border-error/40 px-2 py-1 text-xs font-medium hover:bg-error/15"
+					onClick={() => send(message)}
+					className="rounded-md border border-current/40 px-2 py-1 text-xs font-medium hover:bg-error/15"
 					data-testid="demo-error-send"
 				>
 					Send to teacher

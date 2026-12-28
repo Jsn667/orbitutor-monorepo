@@ -35,7 +35,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { PATHS } from "@orbitutor/server/config.ts";
 import {
 	DemoCard,
-	DemoErrorChip,
 	INITIAL_DEMO_BRIDGE_STATE,
 	reduceDemoBridgeState,
 } from "@orbitutor/ui/components/artifacts/demo-card.tsx";

@@ -52,7 +52,8 @@ export function isDemoRequestAllowed(url: string): boolean {
  * known gaps are in docs/adr/0006-demo-network-block.md.
  *
  * Workers are undefined, because the CSP blocks them with a late event. A
- * library that looks for `Worker` then uses its fallback. A beacon does
+ * library that looks for `Worker` then uses its fallback, and a demo can use
+ * the name for its own class. A beacon does
  * nothing: the CSP would block it, and the learner cannot miss it.
  *
  * `dropped()` tells the bridge below about a removed frame. It runs after the
@@ -61,7 +62,7 @@ export function isDemoRequestAllowed(url: string): boolean {
 const GUARD = `var w=window,d=document,E=Element.prototype,apply=Reflect.apply,define=Object.defineProperty;
 Object.getOwnPropertyNames(w).forEach(function(n){
 var work=/^(Shared)?Worker$/.test(n);
-if(work||/RTC/.test(n))try{define(w,n,{configurable:false,set:function(){},get:function(){if(work)worker=Date.now()}})}catch(e){}});
+if(work||/RTC/.test(n))try{define(w,n,{configurable:work,set:function(v){if(work)define(w,n,{value:v,writable:true})},get:function(){if(work)worker=Date.now()}})}catch(e){}});
 define(Navigator.prototype,"sendBeacon",{value:function(){return true}});
 var getter=function(type,name){return Object.getOwnPropertyDescriptor(type.prototype,name).get};
 var nodeType=getter(Node,"nodeType"),added=getter(MutationRecord,"addedNodes"),size=getter(NodeList,"length");
@@ -99,6 +100,10 @@ define(E,"attachShadow",{writable:false,configurable:false,value:function(init){
  * nothing for "ResizeObserver loop", which is not an error of the demo. The
  * wait of 100 ms is necessary: the event of the policy can come after the
  * error, and a demo can hide an image that did not load.
+ *
+ * `link` runs on a click on a link, also with the middle button. It acts last,
+ * after the handlers of the demo, and does nothing when the demo has its own
+ * action for the link. A demo that stops the event gets no movement.
  */
 const BRIDGE = `var send=function(m){try{parent.postMessage(m,"*")}catch(e){}};
 var at=0,worker=0,told={},looking=false;
@@ -141,7 +146,7 @@ if(/^ResizeObserver loop/.test(text))return;
 setTimeout(function(){
 if(n){
 if(n==="SCRIPT"&&near(at))t.src?part():tell("blocked");
-if(/^ima?ge?$/i.test(n)&&/^http/.test(t.src||t.href.baseVal)){var r=t.getBoundingClientRect();if(r.width>2&&r.height>2)part()}
+if(/^ima?ge?$/i.test(n)&&/^http/.test(t.src||t.href?.baseVal)){var r=t.getBoundingClientRect();if(r.width>2&&r.height>2)part()}
 }else if(broken(text))tell("blocked",text);
 else send({type:"demo-error",message:text})
 },100)
@@ -151,16 +156,25 @@ var r=e.reason,text=String(r&&r.message||r);
 setTimeout(function(){if(broken(text)){if(!near(at)||/fetch|load failed|network ?error/i.test(text))part();else tell("blocked",text)}},100)
 });
 var link=function(e){
-var path=e.composedPath(),i=0,h;
+var path=e.composedPath(),i=0,h,top;
 while(i<path.length&&!(/^(a|area)$/i.test(path[i].tagName)&&(h=path[i].getAttribute("href")??path[i].getAttribute("xlink:href"))!==null))i++;
 if(i===path.length||e.defaultPrevented)return;
-if(h[0]!=="#")return e.preventDefault();
-if(e.eventPhase===1)return ["stopPropagation","stopImmediatePropagation"].forEach(function(n){var stop=e[n];e[n]=function(){e.preventDefault();stop.call(e)}});
+if(e.eventPhase===1){
+window.removeEventListener(e.type,link);
+window.addEventListener(e.type,link);
+return ["stopPropagation","stopImmediatePropagation"].forEach(function(n){var stop=e[n];e[n]=function(){e.preventDefault();stop.call(e)}})
+}
 e.preventDefault();
-if(h[1]){location.hash=h;var to=document.querySelector(":target");if(to)to.scrollIntoView()}
+if(e.type!=="click"||h[0]!=="#")return;
+location.hash=h;
+if(h[1])return document.querySelector(":target")?.scrollIntoView();
+top=document.createElement("i");
+document.documentElement.prepend(top);
+top.scrollIntoView({block:"nearest"});
+top.remove()
 };
 window.addEventListener("click",link,true);
-window.addEventListener("click",link);
+window.addEventListener("auxclick",link,true);
 setTimeout(post,50);
 setTimeout(post,400);`;
 
@@ -204,7 +218,7 @@ const escapeAttr = (text: string) => text.replace(/&/g, "&amp;").replace(/"/g, "
  * - A CSP does not stop a document that navigates itself. The outer page
  *   does: its `frame-src 'none'` applies to each navigation of the frame.
  *   A stopped navigation destroys the demo. Thus our script handles a click
- *   on a link: it goes to a `#place` in the demo and stops all other links.
+ *   on a link: it goes to a `#place` or the top and stops all other links.
  */
 export function demoSandboxPage(html: string): string {
 	const inner = `${HEAD}<script>${DEMO_FRAME_SCRIPT}</script>${html}`;

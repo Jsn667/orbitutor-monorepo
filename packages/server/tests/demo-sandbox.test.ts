@@ -271,6 +271,7 @@ describe("a demo in a real Chrome", { skip: chrome ? false : "no Chrome (set CHR
 			"a beacon": `<p>x</p><script>navigator.sendBeacon("https://example.com/","d")</script>`,
 			"a pixel": `<p>x</p><img width=1 height=1 src="https://example.com/a.png"><script>new Image().src="https://example.com/b.png"</script>`,
 			"an image that the demo hides": `<p>x</p><img src="https://example.com/a.png" onerror="this.remove()">`,
+			"an address of an image that is not text": `<p>x</p><image src="data:,x"></image><img srcset="data:image/png;base64,AAAA 1x">`,
 			"styles and prefetch": `<p>x</p><link rel=stylesheet href="https://example.com/a.css"><link rel=prefetch href="https://example.com/b">`,
 			"a local frame": `<p>x</p><iframe srcdoc="x"></iframe>`,
 			"a resize loop": `<p>x</p><div id=q>x</div><script>fetch("data:,x").catch(()=>{});dispatchEvent(new ErrorEvent("error",{message:"ResizeObserver loop completed with undelivered notifications."}))</script>`,
@@ -288,12 +289,26 @@ describe("a demo in a real Chrome", { skip: chrome ? false : "no Chrome (set CHR
 		const html = `<p id=a></p><script>
 			var can=!!(window.Worker&&window.Blob);
 			try{new Worker("data:,");a.textContent="worker"}catch(e){a.textContent=can+" fallback"}
-			window.Worker=1</script>`;
+			</script>`;
 		assert.deepEqual(await signs(html), []);
 		const page = await browser.newPage();
 		const result = await runDemoOnPage(page, html, { settleMs: 100, probe: "a.textContent" });
 		await page.close();
 		assert.deepEqual([result.ok, result.probeResult], [true, "false fallback"]);
+	});
+
+	it("lets a demo use its own thing with the name Worker", async () => {
+		for (const make of [
+			`class Worker{constructor(){this.wage=5}}`, `function Worker(){this.wage=5}`, `var Worker=function(){this.wage=5}`,
+			`window.SharedWorker=window.Worker=function(){this.wage=5}`,
+		]) {
+			const html = `<p id=a></p><script>${make};a.textContent=new Worker().wage</script><script>a.textContent+=" "+new Worker().wage</script>`;
+			assert.deepEqual(await signs(html), [], make);
+			const page = await browser.newPage();
+			const result = await runDemoOnPage(page, html, { settleMs: 100, probe: "a.textContent" });
+			await page.close();
+			assert.deepEqual([result.ok, result.probeResult], [true, "5 5"], make);
+		}
 	});
 
 	it("does not run a javascript: address, which a frame with no sandbox runs", async () => {
@@ -309,14 +324,17 @@ describe("a demo in a real Chrome", { skip: chrome ? false : "no Chrome (set CHR
 	});
 
 	const LINKS = `<body style="margin:0"><div id=top>
+		<a id=route href="/about">8</a> <a id=late href="/late">9</a> <a id=quiet href="${"https://example.com/"}"><b onclick="event.stopPropagation()">10</b></a>
 		<a id=hash href="#far">1</a> <a id=empty href="#">2</a> <a id=none href="">3</a> <a id=plain href="https://example.com/">4</a>
 		<a id=file href="page.html"><b>5</b></a> <a id=stop href="#far" onclick="event.stopPropagation()">6</a>
 		<a id=own href="#far" onclick="n=(window.n||0)+1;return false">7</a> <svg width=20 height=20><a id=svg href="https://example.com/"><rect width=20 height=20 /></a></svg></div>
-		<div style="height:3000px"></div><p id=far>far</p><div style="height:2000px"></div><script>window.alive=1</script>`;
+		<div style="height:3000px"></div><p id=far>far</p><div style="height:2000px"></div><script>window.alive=1;window.routes=[];
+		route.addEventListener("click",(e)=>{if(e.defaultPrevented)return;e.preventDefault();routes.push("route")});
+		addEventListener("click",(e)=>{if(e.defaultPrevented||e.target!==late)return;e.preventDefault();routes.push("late")})</script>`;
 
 	/** Clicks each link with the mouse. The demo must live, and only the first one moves. */
 	async function clickLinks(page: Page, demo: () => Frame) {
-		for (const id of ["empty", "none", "plain", "file", "stop", "own", "svg", "hash"]) {
+		for (const id of ["route", "late", "quiet", "empty", "none", "plain", "file", "stop", "own", "svg", "hash"]) {
 			const link = await demo().waitForSelector(`#${id}`, { timeout: 2_000 });
 			await link!.click();
 			await new Promise((resolve) => setTimeout(resolve, 250));
@@ -324,6 +342,7 @@ describe("a demo in a real Chrome", { skip: chrome ? false : "no Chrome (set CHR
 			assert.deepEqual(state, id === "hash" ? [1, "#far", "far"] : [1, "", null], id);
 		}
 		assert.equal(await demo().evaluate("window.n"), 1, "the handler of the demo ran");
+		assert.deepEqual(await demo().evaluate("routes"), ["route", "late"], "the demo's own routes work");
 	}
 
 	it("keeps the demo after a click on a link, and goes to a place in the demo", async () => {
@@ -332,12 +351,35 @@ describe("a demo in a real Chrome", { skip: chrome ? false : "no Chrome (set CHR
 		await page.goto(`${base}/card`, { waitUntil: "load" });
 		await clickLinks(page, () => page.frames().at(-1)!);
 		assert.ok(await page.evaluate("scrollY") as number > 2_000, "the lesson moves to the place");
+		await page.frames().at(-1)!.evaluate("empty.click()");
+		await new Promise((resolve) => setTimeout(resolve, 300));
+		assert.ok(await page.evaluate("scrollY") as number < 60, "and back to the top of the demo");
+		assert.equal(await page.frames().at(-1)!.evaluate("document.querySelectorAll('html>*').length"), 2, "nothing stays in the demo");
 		assert.deepEqual((await page.evaluate("got") as string[]).filter((type) => type !== "demo-resize"), []);
 		// The hidden test loads the same page.
 		await page.goto("about:blank");
 		await page.setContent(demoSandboxPage(LINKS));
 		await clickLinks(page, () => page.mainFrame().childFrames()[0]!);
 		await page.close();
+	});
+
+	it("opens no tab after a middle click on a link", async () => {
+		const html = `<a id=c href="${base}/middle/a">x</a> <a id=s href="${base}/middle/b" onauxclick="event.stopPropagation()">x</a> <a id=h href="#h">x</a>`;
+		const middle = async (build: (html: string) => string) => {
+			hits.clear();
+			card.html = `<!doctype html><link rel="icon" href="data:,"><iframe sandbox="allow-scripts" srcdoc="${build(html).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"></iframe>`;
+			const page = await browser.newPage();
+			await page.goto(`${base}/card`, { waitUntil: "load" });
+			const before = (await browser.pages()).length;
+			for (const id of ["c", "s", "h"]) await (await page.frames().at(-1)!.waitForSelector(`#${id}`))!.click({ button: "middle" });
+			await new Promise((resolve) => setTimeout(resolve, 600));
+			const pages = await browser.pages();
+			for (const tab of pages.slice(before)) await tab.close();
+			await page.close();
+			return { tabs: pages.length > before, requests: [...hits].filter((name) => name !== "favicon.ico") };
+		};
+		assert.deepEqual(await middle((plain) => plain), { tabs: true, requests: ["middle"] }, "a frame with no script of ours");
+		assert.deepEqual(await middle(demoSandboxPage), { tabs: false, requests: [] });
 	});
 
 	it("sends the content height to the card", async () => {

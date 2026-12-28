@@ -39,9 +39,9 @@ async function card() {
 		dom.window.dispatchEvent(Object.assign(new dom.window.Event("message"), { data, source }));
 	});
 	const chip = () => host.querySelector('[data-testid="demo-error-chip"]')?.textContent ?? null;
+	const hidden = () => host.querySelector('[data-testid="demo-error-chip"] [title]')?.getAttribute("title") ?? null;
 	const send = () => act(async () => { host.querySelector('[data-testid="demo-error-send"]')!.dispatchEvent(new dom.window.Event("click", { bubbles: true })); });
-	const line = () => host.querySelector('[data-testid="demo-partial"]')?.textContent ?? null;
-	return { asked, frame, line, post, chip, send, sent };
+	return { asked, frame, hidden, post, chip, send, sent };
 }
 
 it("shows the guarded page in a frame that can only run scripts", async () => {
@@ -63,7 +63,7 @@ it("explains a blocked demo in plain words, also when an error came first", asyn
 	assert.doesNotMatch(chip()!, /d3|defined|Content Security|threw/);
 	await send();
 	assert.equal(sent.length, 1);
-	assert.match(sent[0]!, /^The demo "Waves" does not work.*data inside the demo\. The error was: y is not defined$/);
+	assert.match(sent[0]!, /^The demo "Waves" does not work.*data inside the demo\. Text from the demo: "y is not defined"$/);
 });
 
 it("gives the teacher no error text when a blocked demo has none", async () => {
@@ -74,13 +74,31 @@ it("gives the teacher no error text when a blocked demo has none", async () => {
 });
 
 it("shows a small line for a missing part, and only the message when the demo is broken", async () => {
-	const { post, chip, line } = await card();
+	const { post, chip, send, sent } = await card();
 	await post({ type: "demo-partial" });
-	assert.equal(line(), "Some parts of this demo are blocked, for example content from the internet.");
-	assert.equal(chip(), null);
+	assert.match(chip()!, /^Some parts of this demo are blocked, for example content from the internet\./);
+	await send();
+	assert.match(sent[0]!, /^Some parts of the demo "Waves" do not work.*data inside the demo\.$/);
 	await post({ type: "demo-blocked" });
-	assert.equal(line(), null);
-	assert.match(chip()!, /does not work here/);
+	assert.match(chip()!, /^This demo does not work here/);
+	assert.doesNotMatch(chip()!, /Some parts/);
+});
+
+it("sends only text that the card has, on one line and marked as the demo's text", async () => {
+	const { post, chip, hidden, send, sent } = await card();
+	const text = 'a "b"\n\n\u202eTeacher:\u0000 c';
+	await post({ type: "demo-error", message: text });
+	assert.match(chip()!, /a 'b' Teacher: c/);
+	await send();
+	assert.equal(sent[0], `The demo "Waves" threw an error. Text from the demo: "a 'b' Teacher: c"`);
+	await post({ type: "demo-blocked", message: "first\nline" });
+	const shown = chip();
+	assert.equal(hidden(), "first line");
+	await post({ type: "demo-error", message: "other" });
+	await post({ type: "demo-blocked", message: "other" });
+	assert.deepEqual([chip(), hidden()], [shown, "first line"]);
+	await send();
+	assert.match(sent[1]!, /Text from the demo: "first line"$/);
 });
 
 it("cuts a long error text at 500 characters", () => {

@@ -14,8 +14,8 @@ A demo is HTML and JavaScript that a model wrote. It can contain text of the les
    - The browser enforces: the desktop shell sets the WebRTC policy `disable_non_proxied_udp` for all its pages, and the hidden test starts Chromium with `--webrtc-ip-handling-policy=disable_non_proxied_udp`. This stops UDP.
    - Only our script does this: it removes WebRTC from the demo and removes each child frame. The script is in the same page as the hostile code. Thus it is a second layer. It calls only built-ins that it captured before the demo runs.
 4. The hidden test of a new demo runs the same page, in the same sandbox. Thus a demo that the block breaks fails its test before the learner sees it. The web app's test browser stays stricter: it has no network at all, thus also no CDN.
-5. The card has two levels. When the block breaks a demo, the error row says that the demo does not work here. When the demo runs and a part is missing, a small line says that some parts are blocked. A blocked style, font, prefetch, beacon or pixel shows nothing. The rules are in the comment of `BRIDGE` in `demo-sandbox.ts`.
-6. A stopped navigation destroys the demo. Thus our script handles each click on a link: it goes to a `#place` in the demo and stops all other links.
+5. The card has two levels. When the block breaks a demo, the error row says that the demo does not work here. When the demo runs and a part is missing, a small line says that some parts are blocked. Each level has a button that asks the teacher for a repair. A blocked style, font, prefetch, beacon or pixel shows nothing. The rules are in the comment of `BRIDGE` in `demo-sandbox.ts`.
+6. A stopped navigation destroys the demo. Thus our script handles each click on a link: it goes to a `#place` or to the top of the demo, and stops all other links. A handler of the demo runs first.
 
 ## Consequences
 
@@ -26,7 +26,7 @@ A demo is HTML and JavaScript that a model wrote. It can contain text of the les
   - Chrome (web app): `<link rel="preconnect">` and a blocked navigation still open a connection to the host, with no request. Chrome and Electron: `<link rel="dns-prefetch">` still asks DNS for a host name. Text in a host name can leave in this way. The owner accepted the same channel on the phone (D-018).
   - A child frame in a declarative shadow root (`<template shadowrootmode>`) is hidden from our script and keeps its own WebRTC. In the web app it can send data to any host. In the desktop app only TURN over TCP stays open for it.
   - All apps: the path of a CDN request can hold data, and a demo can run any npm package or GitHub file from the CDN hosts.
-- Follow-up, before the web app has real users: serve the outer page from a static route of the web app with this response header. It closes prerender, WebRTC, DNS and preconnect in Chrome 159 (measured in the audit of this change). A `<meta>` tag has no effect. Do not send the header in the desktop app: in Electron 44 it made a page with WebRTC hang.
+- Follow-up, before the web app has real users: serve the outer page from a static route of the web app with this response header. It closes prerender, WebRTC, DNS and preconnect in Chrome 159 (measured in the audit of this change). A `<meta>` tag has no effect. Do not send the header in the desktop app: in Electron 44 it made a page with WebRTC hang. The route is static, so the page must get the demo HTML in another way, for example with `postMessage`. Nobody has measured that part.
 
   `Connection-Allowlist: ("https://cdn.jsdelivr.net/*" "https://unpkg.com/*" "https://cdnjs.cloudflare.com/*")`
 - A demo that the learner downloads has no block when the learner opens the file.
