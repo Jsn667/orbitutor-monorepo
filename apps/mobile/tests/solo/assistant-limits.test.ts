@@ -2,6 +2,8 @@
  * The limits of the assistants on this phone (D-031): Stop, the time, the
  * number of requests, the trips to the background, and when no turn starts.
  */
+import { chatGPTStreamError } from "lh-solo-engine";
+
 import type { ChatRecord, LhMessage } from "@/lib/shared";
 import { NO_ANSWER, TOO_MANY_REQUESTS, TOO_MANY_STARTS } from "@/solo/assistant-work";
 
@@ -169,6 +171,49 @@ describe("the app goes to the background", () => {
 		await until(() => a.teacher.replies.length === 0 && !a.turns.running(id));
 		expect(jobOf(id)).toMatchObject({ status: "error", error: CUT.error });
 		expect(a.helper.contexts).toHaveLength(1);
+	});
+
+	/** The connection ends `after` ms after the app came back. */
+	async function cutAfterReturn(after: number, cut: { error: string }) {
+		const id = lesson();
+		const slow = later();
+		const a = app(demoLesson([say("So.")]), [slow.reply, ...buildDemo()], {
+			limits: { nearMs: 60 },
+		});
+		await a.send(id, text("Show me."));
+		await until(() => a.helper.contexts.length === 1 && !a.turns.running(id));
+		a.turns.assistants.pause();
+		a.turns.assistants.resume();
+		await wait(after);
+		slow.give(cut);
+		await until(() => a.teacher.replies.length === 0 && !a.turns.running(id));
+		return { job: jobOf(id), requests: a.helper.contexts.length };
+	}
+
+	it("starts again when the app gets the end just after the return", async () => {
+		const { job } = await cutAfterReturn(0, CUT);
+		expect(job).toMatchObject({ status: "done", restarts: 1 });
+	});
+
+	it("fails when the connection ends later than that", async () => {
+		const { job, requests } = await cutAfterReturn(150, CUT);
+		expect(job).toMatchObject({ status: "error", error: CUT.error });
+		expect(requests).toBe(1);
+	});
+
+	it.each([
+		"Software caused connection abort",
+		"The connection was closed",
+		"The network connection was lost.",
+		"stream ended with an incomplete reply",
+	])("knows a lost connection of ChatGPT: %s", async (raw) => {
+		const { job } = await cutAfterReturn(0, { error: chatGPTStreamError(raw) });
+		expect(job).toMatchObject({ status: "done", restarts: 1 });
+	});
+
+	it("does not start again after a limit of ChatGPT", async () => {
+		const { job } = await cutAfterReturn(0, { error: chatGPTStreamError("429") });
+		expect(job.status).toBe("error");
 	});
 
 	it("does not start the work again without an end", async () => {

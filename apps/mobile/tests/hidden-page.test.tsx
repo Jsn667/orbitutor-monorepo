@@ -66,6 +66,66 @@ it("tests a demo with the page rules of the lesson", async () => {
 	expect(screen.queryByTestId("hidden-page")).toBeNull();
 });
 
+const allow = (url: string, isTopFrame = false) =>
+	(shown().props.onShouldStartLoadWithRequest as (r: object) => boolean)({ url, isTopFrame });
+
+it("gives each frame of a demo the lock, and lets the page load one frame", async () => {
+	const pages = await host();
+	await start(() => pages.runDemo("<p>x</p>"));
+	const { props } = shown();
+	expect(props.injectedJavaScriptBeforeContentLoadedForMainFrameOnly).toBe(false);
+	const window: Record<string, unknown> = { RTCPeerConnection: class {}, WebTransport: class {} };
+	runInNewContext(props.injectedJavaScriptBeforeContentLoaded as string, { window });
+	for (const name of [
+		"RTCPeerConnection",
+		"webkitRTCPeerConnection",
+		"RTCDataChannel",
+		"WebTransport",
+	])
+		expect(Object.getOwnPropertyDescriptor(window, name)).toMatchObject({
+			value: undefined,
+			writable: false,
+			configurable: false,
+		});
+	expect(allow("about:blank", true)).toBe(true);
+	expect(allow("https://cdn.jsdelivr.net/")).toBe(false);
+	expect(allow("about:srcdoc")).toBe(true);
+	expect(allow("about:srcdoc")).toBe(false);
+	// The page loads one more time after its process stops: the new page has its own frame.
+	await act(async () => (props.onContentProcessDidTerminate as () => void)());
+	expect(allow("about:srcdoc")).toBe(true);
+	expect(allow("about:srcdoc")).toBe(false);
+});
+
+it("lets a figure load no frame", async () => {
+	const pages = await host();
+	await start(() => pages.renderSvg("<svg/>"));
+	expect(shown().props.injectedJavaScriptBeforeContentLoadedForMainFrameOnly).toBe(true);
+	expect(allow("about:srcdoc")).toBe(false);
+});
+
+it("counts no time in the background", async () => {
+	jest.useFakeTimers();
+	const pages = await host();
+	const one = await start(() => pages.renderSvg("<svg/>"));
+	const done = jest.fn();
+	void one.result.then(done, done);
+	await act(async () => pages.pause());
+	const two = await start(() => pages.renderSvg("<svg/>"));
+	void two.result.then(done, done);
+	await act(() => jest.advanceTimersByTimeAsync(PAGE_WAIT_MS * 3));
+	expect(done).not.toHaveBeenCalled();
+	await answer(JSON.stringify({ type: "figure-png", data: "AAAA" }));
+	expect(await one.result).toBe("AAAA");
+	await act(() => jest.advanceTimersByTimeAsync(PAGE_WAIT_MS * 3));
+	expect(done).toHaveBeenCalledTimes(1);
+	await act(async () => pages.resume());
+	await act(() => jest.advanceTimersByTimeAsync(PAGE_WAIT_MS - 1));
+	expect(done).toHaveBeenCalledTimes(1);
+	await act(() => jest.advanceTimersByTimeAsync(1));
+	await expect(two.result).rejects.toThrow("did not answer");
+});
+
 it("cannot be seen, touched or read", async () => {
 	const pages = await host();
 	await start(() => pages.renderSvg("<svg/>"));

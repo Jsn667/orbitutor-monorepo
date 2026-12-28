@@ -72,7 +72,10 @@ interface StreamEvent {
 /** The errors of a connection that ended: each layer has its own fixed text. */
 const LOST = new Set([savedProviderError("fetch failed"), savedProviderError("terminated")]);
 const isLost = (error: string) =>
-	LOST.has(error) || /^ChatGPT (returned an incomplete response|request failed)/.test(error);
+	LOST.has(error) ||
+	/^ChatGPT (returned an incomplete response|request failed|request cancelled or connection closed)/.test(
+		error,
+	);
 
 type Usage = NonNullable<JobRecord["usage"]>;
 const TOKENS = [

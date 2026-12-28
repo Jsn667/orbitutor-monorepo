@@ -116,14 +116,20 @@ function Seconds({ since }: { since: string }) {
 }
 
 const NOT_ENDED = userMessage("Abort failed. Try again.");
-/** The width of the text of a setup row, for each step of the text size. With less space, the button goes under it. */
-const SETUP_TEXT = 170;
+/** The accessibility text sizes of iOS start above this. A row then has no space for a text and a button. */
+const LARGE_TEXT = 1.5;
 const END_TEXT: Record<Exclude<AssistantState, "running">, string> = {
 	finished: "finished",
 	failed: "failed",
 	setup: "needs model setup",
+	aborted: "aborted by the learner",
 };
-const END_ICON = { finished: "checkmark", failed: "xmark", setup: "gearshape" } as const;
+const END_ICON = {
+	finished: "checkmark",
+	failed: "xmark",
+	setup: "gearshape",
+	aborted: "xmark",
+} as const;
 
 export function AssistantCard({ row }: { row: Extract<AssistantRows, { kind: "assistant" }> }) {
 	const c = usePalette();
@@ -133,38 +139,17 @@ export function AssistantCard({ row }: { row: Extract<AssistantRows, { kind: "as
 	const job = row.toolCallId ? jobs.find((j) => j.toolCallId === row.toolCallId) : undefined;
 	const state = assistantState(job, row.end);
 	const name = ASSISTANT_NAMES[row.what];
-	const text = [styles.text, { color: c.muted }];
 	const testID = `assistant-${row.id}`;
-	if (state === "running")
-		return (
-			<View
-				style={[styles.card, { borderColor: c.line, backgroundColor: c.panel }]}
-				testID={testID}
-			>
-				<View style={styles.line}>
-					<Spinner color={c.muted} />
-					<Text style={[...text, styles.fill]}>
-						{name}
-						{job ? <Seconds since={job.createdAt} /> : null}
-					</Text>
-					{job ? <EndButton id={job.id} name={name} /> : null}
-				</View>
-				<Text style={text} numberOfLines={1}>
-					{job?.activity || "Dispatched…"}
-				</Text>
-			</View>
-		);
+	if (state === "running") return <RunningCard job={job} name={name} testID={testID} />;
 	const setup = state === "setup" && onPhone;
+	const stacked = setup && fontScale > LARGE_TEXT;
 	return (
-		<View style={[styles.line, setup && styles.wrap]} testID={testID}>
-			<View
-				style={[
-					styles.line,
-					setup ? { ...styles.fill, flexBasis: SETUP_TEXT * fontScale } : styles.shrink,
-				]}
-			>
+		<View style={stacked ? styles.stack : styles.line} testID={testID}>
+			<View style={[styles.line, !stacked && styles.shrink]}>
 				<Icon name={END_ICON[state]} size={12} color={c.muted} />
-				<Text style={[...text, styles.shrink]}>{`${name} ${END_TEXT[state]}`}</Text>
+				<Text style={[styles.text, styles.shrink, { color: c.muted }]}>
+					{`${name} ${END_TEXT[state]}`}
+				</Text>
 			</View>
 			{setup ? (
 				<Button
@@ -179,29 +164,49 @@ export function AssistantCard({ row }: { row: Extract<AssistantRows, { kind: "as
 	);
 }
 
-/** The desktop's END control of a background process (packages/ui activity-dock.tsx). */
-function EndButton({ id, name }: { id: string; name: string }) {
+/** What an assistant does now, with the desktop's END control (packages/ui activity-dock.tsx). */
+function RunningCard({ job, name, testID }: { job?: JobRecord; name: string; testID: string }) {
 	const c = usePalette();
 	const end = useContext(EndContext);
 	const [state, setState] = useState<"stopping" | "failed" | null>(null);
+	const stopping = state === "stopping";
+	const text = [styles.text, { color: c.muted }];
 	return (
-		<>
-			{state === "failed" ? <ErrorText testID={`end-${id}-error`}>{NOT_ENDED}</ErrorText> : null}
-			<Pressable
-				onPress={() => {
-					setState("stopping");
-					void end(id).then((ok) => setState(ok ? "stopping" : "failed"));
-				}}
-				disabled={state === "stopping"}
-				hitSlop={SPACE.lg}
-				accessibilityRole="button"
-				accessibilityLabel={`End ${name}`}
-				accessibilityState={{ disabled: state === "stopping", busy: state === "stopping" }}
-				testID={`end-${id}`}
-			>
-				<Icon name="square.fill" size={12} color={state === "stopping" ? c.line : c.muted} />
-			</Pressable>
-		</>
+		<View style={[styles.card, { borderColor: c.line, backgroundColor: c.panel }]} testID={testID}>
+			<View style={styles.line}>
+				<View style={styles.work}>
+					<View style={styles.line}>
+						<Spinner color={c.muted} />
+						<Text style={[...text, styles.shrink]}>
+							{name}
+							{job ? <Seconds since={job.createdAt} /> : null}
+						</Text>
+					</View>
+					<Text style={text} numberOfLines={1}>
+						{job?.activity || "Dispatched…"}
+					</Text>
+				</View>
+				{job ? (
+					<Pressable
+						onPress={() => {
+							setState("stopping");
+							void end(job.id).then((ok) => setState(ok ? "stopping" : "failed"));
+						}}
+						disabled={stopping}
+						style={styles.end}
+						accessibilityRole="button"
+						accessibilityLabel={`End ${name}`}
+						accessibilityState={{ disabled: stopping, busy: stopping }}
+						testID={`end-${job.id}`}
+					>
+						<Icon name="square.fill" size={12} color={stopping ? c.line : c.muted} />
+					</Pressable>
+				) : null}
+			</View>
+			{job && state === "failed" ? (
+				<ErrorText testID={`end-${job.id}-error`}>{NOT_ENDED}</ErrorText>
+			) : null}
+		</View>
 	);
 }
 
@@ -267,7 +272,9 @@ const styles = StyleSheet.create({
 	brief: { gap: SPACE.sm },
 	text: { ...TYPE.sm, fontFamily: FONT.ui },
 	shrink: { flexShrink: 1 },
-	fill: { flexGrow: 1, flexShrink: 1 },
-	wrap: { flexWrap: "wrap" },
+	stack: { gap: SPACE.xs, alignItems: "flex-start" },
+	work: { flex: 1, gap: SPACE.xs },
+	/** The smallest touch area of iOS. */
+	end: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
 	prose: { ...TYPE.base, fontFamily: FONT.prose },
 });

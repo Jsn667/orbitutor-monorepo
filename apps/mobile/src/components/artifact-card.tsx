@@ -515,6 +515,7 @@ function DemoCard({
 								data={data}
 								live
 								fill
+								demo
 								minHeight={MIN_HEIGHT}
 								maxHeight={MAX_HEIGHT}
 								onOtherMessage={(raw) => {

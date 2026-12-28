@@ -6,6 +6,7 @@
 import { useEffect } from "react";
 import { AppState } from "react-native";
 
+import { hiddenPages } from "@/lib/hidden-pages";
 import { phoneLessons } from "@/solo";
 
 import { HiddenPageHost } from "./hidden-page";
@@ -16,8 +17,13 @@ export function AssistantsHost() {
 		if (!assistants) return;
 		if (AppState.currentState !== "background") assistants.resume();
 		const sub = AppState.addEventListener("change", (state) => {
-			if (state === "active") assistants.resume();
-			else if (state === "background") assistants.pause();
+			if (state === "active") {
+				hiddenPages.resume();
+				assistants.resume();
+			} else if (state === "background") {
+				hiddenPages.pause();
+				assistants.pause();
+			}
 		});
 		return () => {
 			sub.remove();

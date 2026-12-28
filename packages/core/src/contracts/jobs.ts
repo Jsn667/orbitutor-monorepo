@@ -381,13 +381,11 @@ function steerText(kind: JobKind, result: JobResult): string {
 	if (kind === "plugin") return (result as PluginBackgroundResult).text;
 	if (isSubagentFailure(kind, result)) {
 		if (kind === "research")
-			return `${(result as ResearchResult).brief}\n\nContinue with what you can establish and flag the uncertainty to the learner.`;
+			return `The research has no usable result. Continue with what you can establish and flag the uncertainty to the learner. ${quoted("research-brief", (result as ResearchResult).brief)}`;
 		if (kind === "demo")
-			return `The demo "${(result as DemoResult).title}" could not be built: ${
-				(result as DemoResult).notes ?? "unknown reason"
-			}. Fall back to explaining in prose; if the brief was the problem, re-call demo with a tighter one.`;
+			return `The demo "${(result as DemoResult).title}" could not be built. Fall back to explaining in prose; if the brief was the problem, re-call demo with a tighter one. ${quoted("demo-notes", (result as DemoResult).notes ?? "unknown reason", "report")}`;
 		if (kind === "pdf")
-			return `${(result as PdfResult).brief}\n\nContinue with what you can establish from the session and flag the gap to the learner.`;
+			return `The PDF reading has no usable result. Continue with what you can establish from the session and flag the gap to the learner. ${quoted("pdf-brief", (result as PdfResult).brief)}`;
 		return `The figure could not be made: ${(result as VisualResult).notes ?? "unknown reason"}. Fall back to prose or mermaid, or re-call visual with a tighter brief.`;
 	}
 	if (kind === "research")

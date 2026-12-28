@@ -3,6 +3,7 @@ import { act, render } from "@testing-library/react-native";
 import { AppState } from "react-native";
 
 import { AssistantsHost } from "@/components/assistants-host";
+import { hiddenPages } from "@/lib/hidden-pages";
 
 const mockCalls: string[] = [];
 const mockLessons = {
@@ -22,10 +23,12 @@ it("starts the open work with the app, stops in the background, and goes on afte
 		change = f;
 		return { remove };
 	}) as never);
+	jest.spyOn(hiddenPages, "pause").mockImplementation(() => void mockCalls.push("page pause"));
+	jest.spyOn(hiddenPages, "resume").mockImplementation(() => void mockCalls.push("page resume"));
 	await render(<AssistantsHost />);
 	expect(mockCalls).toEqual(["resume"]);
 	await act(async () => ["inactive", "background", "inactive", "active"].forEach((s) => change(s)));
-	expect(mockCalls).toEqual(["resume", "pause", "resume"]);
+	expect(mockCalls).toEqual(["resume", "page pause", "pause", "page resume", "resume"]);
 	const { screen } = jest.requireActual("@testing-library/react-native");
 	await screen.unmount();
 	expect(mockCalls.at(-1)).toBe("pause");

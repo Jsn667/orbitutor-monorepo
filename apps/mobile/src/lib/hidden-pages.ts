@@ -29,6 +29,7 @@ export type DemoReport = Lists & { probeResult?: string; ok: boolean };
 export interface HiddenPage {
 	id: number;
 	html: string;
+	demo: boolean;
 	/** Runs in our own page after it loads, not in the demo. */
 	script: string;
 }
@@ -122,13 +123,18 @@ export function createHiddenPages(limited = pagesLimited) {
 	const listeners = new Set<() => void>();
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let ids = 0;
+	let away = false;
 
-	/** Shows the first page of the queue. */
-	function next() {
+	/** The time of the first page. iOS stops a page in the background, so no time runs there. */
+	function wait() {
 		clearTimeout(timer);
 		const [job] = queue;
-		if (job)
+		if (job && !away)
 			timer = setTimeout(() => end(job.id, new Error("the page did not answer")), PAGE_WAIT_MS);
+	}
+	/** Shows the first page of the queue. */
+	function next() {
+		wait();
 		for (const listener of listeners) listener();
 	}
 	function end(id: number, value: unknown) {
@@ -138,9 +144,24 @@ export function createHiddenPages(limited = pagesLimited) {
 		if (value instanceof Error) job.fail(value);
 		else job.done(value);
 	}
-	function run<T>(html: string, script: string, read: Job["read"], maxMessage: number): Promise<T> {
+	function run<T>(
+		html: string,
+		demo: boolean,
+		script: string,
+		read: Job["read"],
+		maxMessage: number,
+	): Promise<T> {
 		return new Promise<T>((done, fail) => {
-			queue.push({ id: ++ids, html, script, read, maxMessage, done: done as Job["done"], fail });
+			queue.push({
+				id: ++ids,
+				html,
+				demo,
+				script,
+				read,
+				maxMessage,
+				done: done as Job["done"],
+				fail,
+			});
 			if (queue.length === 1) next();
 		});
 	}
@@ -154,7 +175,7 @@ export function createHiddenPages(limited = pagesLimited) {
 			// Model code runs here with no tap, so it must not reach another host.
 			if (!limited()) throw new Error("this version of iOS cannot test a demo");
 			const page = demoPage(html, demoTestScript(probe, settleMs));
-			const report = await run<DemoReport>(page, DEMO_BRIDGE, readDemo, MAX_DEMO_MESSAGE);
+			const report = await run<DemoReport>(page, true, DEMO_BRIDGE, readDemo, MAX_DEMO_MESSAGE);
 			const blocked = blockedSources(html).map(
 				(host) =>
 					`${host} (the phone blocks this host. Use only ${ARTIFACT_CDN_HOSTS.join(", ")}, or no file)`,
@@ -166,10 +187,22 @@ export function createHiddenPages(limited = pagesLimited) {
 		renderSvg: (svg: string) =>
 			run<string>(
 				figurePage(svg, svgNaturalWidth(svg)),
+				false,
 				FIGURE_BRIDGE,
 				readFigure,
 				MAX_FIGURE_MESSAGE,
 			),
+
+		/** The app goes to the background. */
+		pause() {
+			away = true;
+			clearTimeout(timer);
+		},
+		/** The app comes back: the page goes on, and gets its whole time again. */
+		resume() {
+			away = false;
+			wait();
+		},
 
 		// For the component that shows the page.
 		current: (): HiddenPage | null => queue[0] ?? null,

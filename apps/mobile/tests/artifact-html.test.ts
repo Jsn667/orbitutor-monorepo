@@ -205,7 +205,8 @@ describe("allowIslandLoad", () => {
 		expect(allowIslandLoad("about:blank", true)).toBe(true);
 		expect(allowIslandLoad("about:blank", false)).toBe(false);
 		// The demo's own sandboxed frame (srcdoc): no fetch, no network.
-		expect(allowIslandLoad("about:srcdoc", false)).toBe(true);
+		expect(allowIslandLoad("about:srcdoc", false, 1)).toBe(true);
+		expect(allowIslandLoad("about:srcdoc", false, 0)).toBe(false);
 		expect(allowIslandLoad("about:srcdoc", true)).toBe(false);
 		expect(allowIslandLoad("https://cdn.jsdelivr.net/", true)).toBe(false);
 		expect(allowIslandLoad("https://example.com/", false)).toBe(false);

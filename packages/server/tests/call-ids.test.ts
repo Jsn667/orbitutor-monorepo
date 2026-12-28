@@ -147,7 +147,8 @@ describe("collectToolCallIds (the seen-set seed)", () => {
 });
 
 describe("job tools with a provider that repeats its call ids", () => {
-	it("each call starts its own job, under the id that the record has", async () => {
+	/** Runs one turn of a teacher that gives these calls, each list in its own message. */
+	async function turn(...messages: [name: string, args: object][][]) {
 		const jobs: JobRecord[] = [];
 		const jobStore = {
 			findJobByToolCallId: (_chat: string, id: string) => jobs.find((job) => job.toolCallId === id) ?? null,
@@ -156,8 +157,7 @@ describe("job tools with a provider that repeats its call ids", () => {
 		const spawned: string[] = [];
 		const faux = createFauxCore({});
 		faux.setResponses([
-			fauxAssistantMessage([fauxToolCall("demo", { title: "One", brief: "one" }, { id: "call_0" })], { stopReason: "toolUse" }),
-			fauxAssistantMessage([fauxToolCall("visual", { brief: "two" }, { id: "call_0" })], { stopReason: "toolUse" }),
+			...messages.map((calls) => fauxAssistantMessage(calls.map(([name, args]) => fauxToolCall(name, args, { id: "call_0" })), { stopReason: "toolUse" })),
 			fauxAssistantMessage("Done."),
 		]);
 		const agent = new Agent({
@@ -170,10 +170,33 @@ describe("job tools with a provider that repeats its call ids", () => {
 		} as never);
 		const settled = await new Promise<unknown[]>((done) => {
 			// An earlier turn already used the id.
-			runPiTurn({ agent, usedToolCallIds: new Set(["call_0"]), onFinish: (messages: unknown[]) => done(messages) } as never);
+			runPiTurn({ agent, usedToolCallIds: new Set(["call_0"]), onFinish: (settledMessages: unknown[]) => done(settledMessages) } as never);
 		});
+		return { jobs, spawned, settled: settled as { role: string; isError?: boolean; content: { text?: string }[] }[] };
+	}
+	const DEMO: [string, object] = ["demo", { title: "One", brief: "one" }];
+	const VISUAL: [string, object] = ["visual", { brief: "two" }];
+
+	it("each call starts its own job, under the id that the record has", async () => {
+		const { jobs, spawned, settled } = await turn([DEMO], [VISUAL]);
 		assert.deepEqual(spawned, ["demo", "visual"]);
 		assert.deepEqual(jobs.map((job) => job.toolCallId), ["call_0~2", "call_0~3"]);
 		assert.deepEqual([...new Set(collectToolCallIds(settled))], ["call_0~2", "call_0~3"]);
+	});
+
+	it("two calls with one id in one message: the teacher hears that the second did not start", async () => {
+		for (const second of [VISUAL, ["demo", { title: "Two", brief: "two" }] as [string, object]]) {
+			const { spawned, settled } = await turn([DEMO, second]);
+			assert.deepEqual(spawned, ["demo"]);
+			const errors = settled.filter((m) => m.role === "toolResult" && m.isError);
+			assert.equal(errors.length, 1);
+			assert.match(errors[0]!.content[0]!.text!, new RegExp(`Not started: .* Call ${second[0]} again`));
+		}
+	});
+
+	it("the same call two times starts one job", async () => {
+		const { spawned, settled } = await turn([DEMO, DEMO]);
+		assert.deepEqual(spawned, ["demo"]);
+		assert.equal(settled.some((m) => m.isError), false);
 	});
 });

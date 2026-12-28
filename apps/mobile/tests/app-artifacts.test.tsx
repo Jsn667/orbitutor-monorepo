@@ -272,6 +272,9 @@ describe("the demo", () => {
 			isTopFrame: boolean;
 		}) => boolean;
 		expect(allow({ url: "about:srcdoc", isTopFrame: false })).toBe(true);
+		// A frame that the demo makes does not load (D-031).
+		expect(allow({ url: "about:srcdoc", isTopFrame: false })).toBe(false);
+		expect(w.props.injectedJavaScriptBeforeContentLoadedForMainFrameOnly).toBe(false);
 		expect(allow({ url: "https://cdn.jsdelivr.net/", isTopFrame: false })).toBe(false);
 		expect(w.props.mediaCapturePermissionGrantType).toBe("deny");
 		// Done closes the sheet and ends the WebView.

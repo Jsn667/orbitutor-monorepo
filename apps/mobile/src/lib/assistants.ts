@@ -22,7 +22,7 @@ export type AssistantKind = keyof typeof ASSISTANT_NAMES;
 export const isAssistant = (name: unknown): name is AssistantKind =>
 	typeof name === "string" && Object.hasOwn(ASSISTANT_NAMES, name);
 
-export type AssistantState = "running" | "finished" | "failed" | "setup";
+export type AssistantState = "running" | "finished" | "failed" | "setup" | "aborted";
 
 export type AssistantRows =
 	| { kind: "assistant"; id: string; toolCallId: string; what: AssistantKind; end?: AssistantState }
@@ -49,7 +49,9 @@ export function assistantEnds(messages: readonly LhViewMessage[]): Map<string, A
 			?.subagentResult?.toolCallId;
 		if (typeof call !== "string") continue;
 		const data = m.parts.find((p) => p.type === "data-subagent-artifact")?.data as Data;
-		ends.set(call, data && !failed(data) ? "finished" : "failed");
+		const stop = m.parts.find((p) => p.type === "data-subagent-aborted")?.data as Data;
+		if (stop && typeof stop.failure !== "string") ends.set(call, "aborted");
+		else ends.set(call, data && !failed(data) ? "finished" : "failed");
 	}
 	return ends;
 }
@@ -85,6 +87,7 @@ export function assistantState(
 ): AssistantState {
 	if (!job) return end ?? "running";
 	if (job.status === "running") return "running";
+	if (end === "aborted" || job.activity === "aborted") return "aborted";
 	if (isModelsRefusal(job.error) || isProviderKeyRefusal(job.error)) return "setup";
 	return job.status === "error" ? "failed" : "finished";
 }

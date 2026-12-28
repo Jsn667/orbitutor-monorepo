@@ -181,23 +181,58 @@ describe("the button that ends an assistant", () => {
 		expect(screen.queryByText("Abort failed. Try again.")).toBeNull();
 	});
 
+	it("has a touch area of 44 by 44 points", async () => {
+		await draw([start("demo")], [job({})]);
+		const { width, height } = StyleSheet.flatten(button().props.style);
+		expect([width, height]).toEqual([44, 44]);
+	});
+
 	it("is not there before the job is known", async () => {
 		await draw([start("demo")]);
 		expect(screen.queryByRole("button")).toBeNull();
 	});
 });
 
-it("puts the setup button under the text when the text is large", async () => {
+it("the setup button is under the text at the accessibility text sizes", async () => {
+	const window = Dimensions.get("window");
 	const jobs = [job({ status: "error", error: "No model configured — set up your models first" })];
-	await draw([start("visual")], jobs);
-	const row = screen.getByTestId(/^assistant-.*(?<!-setup)$/);
-	expect(StyleSheet.flatten(row.props.style).flexWrap).toBe("wrap");
-	const line = row.children[0] as typeof row;
-	const { flexGrow, flexBasis } = StyleSheet.flatten(line.props.style);
-	const { fontScale } = Dimensions.get("window");
-	expect(flexGrow).toBe(1);
-	// The text keeps this width, so the button goes to the next line.
-	expect(flexBasis).toBe(170 * fontScale);
+	for (const [fontScale, direction] of [
+		[1.353, "row"],
+		[1.786, undefined],
+	] as const) {
+		await act(async () => Dimensions.set({ window: { ...window, fontScale } }));
+		await draw([start("visual")], jobs);
+		const [row] = screen.getAllByTestId(/^assistant-/);
+		expect(StyleSheet.flatten(row!.props.style).flexDirection).toBe(direction);
+		expect(screen.getByText("Figure agent needs model setup")).toBeTruthy();
+		await screen.unmount();
+	}
+	await act(async () => Dimensions.set({ window }));
+});
+
+it("after an end there is one row, before and after the teacher knows it", async () => {
+	const ended = [job({ status: "error", activity: "aborted", error: "Aborted by learner" })];
+	const steer = result(
+		{ kind: "demo", toolCallId: "call_1", aborted: true },
+		"data-subagent-aborted",
+	);
+	for (const [messages, jobs] of [
+		[[start("demo")], ended],
+		[[start("demo"), steer], ended],
+		[[start("demo"), steer], []],
+	] as const) {
+		await draw([...messages], [...jobs]);
+		expect(screen.getAllByText(/Demo agent/)).toHaveLength(1);
+		expect(screen.getByText("Demo agent aborted by the learner")).toBeTruthy();
+		await screen.unmount();
+	}
+});
+
+it("an assistant that the computer lost is one row too", async () => {
+	const lost = { kind: "demo", toolCallId: "call_1", failure: RAW };
+	await draw([start("demo"), result(lost, "data-subagent-aborted")]);
+	expect(screen.getAllByText(/Demo agent/)).toHaveLength(1);
+	expect(screen.getByText("Demo agent failed")).toBeTruthy();
 });
 
 it("a start that the tool refused stays the quiet tool line", () => {

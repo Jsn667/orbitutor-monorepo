@@ -169,7 +169,10 @@ export function transcriptRows(
 		}
 		const aborted = m.parts.find((p) => p.type === "data-subagent-aborted");
 		if (aborted) {
-			rows.push(abortedRow(aborted, aborted.id ?? `${m.id}-aborted`));
+			// The card of its call shows the end already.
+			const call = (aborted.data as { toolCallId?: unknown } | null)?.toolCallId;
+			if (!rows.some((row) => row.kind === "assistant" && row.toolCallId === call))
+				rows.push(abortedRow(aborted, aborted.id ?? `${m.id}-aborted`));
 			return;
 		}
 		if (m.role === "user" && m.parts.some((p) => p.type === "data-probe-handoff")) {
