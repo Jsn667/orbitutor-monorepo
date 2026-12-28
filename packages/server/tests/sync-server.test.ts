@@ -117,6 +117,16 @@ describe("one lesson with two versions", () => {
 	});
 });
 
+describe("the probe handoff", () => {
+	it("has the same id in each version of a lesson, and goes to its own record", async () => {
+		const { buildProbeHandoffSteer } = await import("@orbitutor/core/contracts");
+		const { copy } = twoVersions();
+		const steer = buildProbeHandoffSteer(copy, chatStore.getChat(copy)!.conflictOf);
+		assert.deepEqual([steer.id, steer.details], [`steer_probe_${L}`, { chatId: copy }]);
+		assert.equal(buildProbeHandoffSteer(L, chatStore.getChat(L)!.conflictOf).id, steer.id);
+	});
+});
+
 describe("the ledger lines of another device", () => {
 	it("do not count while their lesson is deleted here, and count again after a restore", async () => {
 		twoVersions();

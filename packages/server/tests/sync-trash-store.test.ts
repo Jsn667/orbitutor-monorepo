@@ -22,6 +22,7 @@ const { readFamily, updateFamily } = await import("../src/store/sync-records.ts"
 const { syncStore } = await import("../src/store/sync-store.ts");
 const { moveChatsToTrash } = await import("../src/server/trash.ts");
 const { keepsRedundantChains, shownGraphStore } = await import("../src/server/shown-graph.ts");
+const { strangeFamilies } = await import("../src/store/sync-trash.ts");
 const { countReceived, receivedTotals, versionsThatFit } = await import("../src/store/sync-received.ts");
 
 const clean = () => { for (const name of fs.readdirSync(root)) fs.rmSync(path.join(root, name), { recursive: true, force: true }); };
@@ -191,7 +192,7 @@ describe("delete records of other devices", () => {
 	it("a record of an unknown lesson hides nothing, and it is in the list of the unknown families", () => {
 		graphStore.appendNode(node("n", [[unknown, "a"]]));
 		strange(unknown, "p1");
-		assert.deepEqual([shownIds(), syncStore.strangeFamilies().map((f) => f.id), syncStore.knowsFamily(unknown)], [["n"], [unknown], false]);
+		assert.deepEqual([shownIds(), strangeFamilies().map((f) => f.id), syncStore.knowsFamily(unknown)], [["n"], [unknown], false]);
 	});
 	it("after the learner removes the device, a lesson that its record blocked can arrive", () => {
 		strange(unknown, "p1");
@@ -291,6 +292,20 @@ describe("the limits of the received data", () => {
 		assert.equal(all.totalLessons, 1);
 		assert.deepEqual(receivedTotals(NOW + 25 * 60 * 60 * 1000), { ...all, dayBytes: 0 });
 		assert.equal(receivedTotals(NOW - 60 * 60 * 1000).dayBytes, all.dayBytes, "a clock that goes back gives no more place");
+	});
+	it("a request over the limit of a family: the delete records and the versions that fit come in, and the lesson of the learner stays", () => {
+		const id = lesson("Tides");
+		const record = { id: "d", family: id, messageIds: ["q"], mode: "delete-nodes" as const, cancelled: false };
+		const arrival = { from: "phone" as const, carrier: "p", now: NOW };
+		const answer = syncStore.receiveFamily(id, { versions: [version([user("a"), user("z")]), version([user("k", { content: "x".repeat(50_000) })])], deletes: [record] }, arrival, 20_000);
+		assert.deepEqual([answer.tooLarge, answer.full, family(id).versions.map(idsOf).sort(), family(id).deletes.map((d) => d.id)], [1, 0, ["a b", "a z"], ["d"]]);
+		assert.ok(receivedTotals(NOW).totalBytes > 0);
+		const total = receivedTotals(NOW);
+		syncStore.receiveFamily(id, { versions: [version([user("a"), user("z")])], deletes: [record] }, arrival, 20_000);
+		assert.deepEqual(receivedTotals(NOW), total, "the same request again costs nothing");
+		// The learner continues a lesson over the limit.
+		chatStore.saveMessages(id, [user("a"), user("b"), user("c", { content: "y".repeat(50_000) })]);
+		assert.equal(family(id).versions.some((v) => idsOf(v) === "a b c"), true);
 	});
 	it("damaged numbers start again from 0", () => {
 		countReceived(null, { ...mine, versions: [{ ...version([user("z")]), carrier: "p" }] }, NOW);

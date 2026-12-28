@@ -8,9 +8,10 @@ import { graphStamp, readGraphLines, startGraphSync, writeSyncedSources } from "
 import { readSyncedOrganization, writeSyncedOrganization } from "./source-organization.ts";
 import { familiesChangedAt } from "./sync-files.ts";
 import { familyIdOf, knowsFamily, lessonIndex, readFamily, recordIdsOf, recoverFamilies, updateFamily } from "./sync-records.ts";
-import { countReceived, receivedTotals } from "./sync-received.ts";
+import { receivedTotals } from "./sync-received.ts";
+import { receiveFamily } from "./sync-receive.ts";
 import { addRemoved, checkRemoved, readRemoved } from "./sync-removed.ts";
-import { eraseFromTrash, finishErasing, forgetDevice, hidingFamilies, hidingStamp, isDeletedHere, listTrash, passDay, restoreFromTrash, startDays, strangeFamilies } from "./sync-trash.ts";
+import { eraseFromTrash, finishErasing, forgetDevice, hidingFamilies, hidingStamp, isDeletedHere, listTrash, passDay, restoreFromTrash, startDays } from "./sync-trash.ts";
 
 const files = {
 	/** False: a delete is final, and the other functions have no data. */
@@ -25,8 +26,9 @@ const files = {
 	},
 	knowsFamily,
 	readFamily,
+	/** What the learner does. For the data of another device, use `receiveFamily`. */
 	updateFamily,
-	strangeFamilies,
+	receiveFamily,
 	isDeletedHere,
 	recoverFamilies,
 	forgetDevice,
@@ -56,7 +58,6 @@ const files = {
 
 	// The limits.
 	receivedTotals,
-	countReceived,
 };
 export type SyncStore = typeof files;
 export const syncStore: SyncStore = files;
@@ -72,7 +73,7 @@ export const noSyncStore: SyncStore = {
 	knowsFamily: () => false,
 	readFamily: noSync,
 	updateFamily: noSync,
-	strangeFamilies: () => [],
+	receiveFamily: noSync,
 	isDeletedHere: () => false,
 	recoverFamilies: () => 0,
 	forgetDevice: () => 0,
@@ -96,5 +97,4 @@ export const noSyncStore: SyncStore = {
 	readSyncedOrganization: noSync,
 	writeSyncedOrganization: noSync,
 	receivedTotals: () => ({ dayBytes: 0, totalBytes: 0, totalLessons: 0 }),
-	countReceived: noSync,
 };
