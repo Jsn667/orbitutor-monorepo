@@ -14,6 +14,7 @@ import {
 	CLAUDE_CODE_PROVIDER,
 	MODELS_NOT_CONFIGURED_CODE,
 	PROVIDER_KEY_MISSING_CODE,
+	savedProviderError,
 } from "./shared";
 
 declare const userMessageBrand: unique symbol;
@@ -149,6 +150,7 @@ const SOLO_TEXTS: Record<string, UserMessage> = {
 		"The API key of this model is not on the phone. Open Settings, add it in Providers, and then try again.",
 	),
 	"solo:modelGone": MODEL_GONE,
+	// An older version of the app saved these texts with a failed reply.
 	"The provider's usage limit is reached.": userMessage(
 		"You reached the usage limit of your provider. Check your account there, or try again later.",
 	),
@@ -216,6 +218,10 @@ function fromPattern(message: string): UserMessage | null {
 	}
 	return null;
 }
+
+/** A fixed text of the shared rule for provider errors: it stays the same. */
+const fromProvider = (message: string): UserMessage | null =>
+	savedProviderError(message) === message ? userMessage(message) : null;
 
 const SLOT_LABELS: Record<string, string> = { strong: "Strong", cheap: "Cheap", vision: "Vision" };
 
@@ -311,6 +317,7 @@ export function describeError(
 				SOLO_TEXTS[e.message] ??
 				GATEWAY_BODIES[e.message] ??
 				fromPattern(e.message) ??
+				fromProvider(e.message) ??
 				fromEnvelope(parseJson(e.message));
 			if (known) return known;
 		}

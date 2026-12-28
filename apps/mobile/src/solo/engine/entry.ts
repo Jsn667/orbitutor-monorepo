@@ -10,11 +10,12 @@ import { streamSimple as mistral } from "@earendil-works/pi-ai/api/mistral-conve
 import { streamSimple as completions } from "@earendil-works/pi-ai/api/openai-completions";
 import { streamSimple as responses } from "@earendil-works/pi-ai/api/openai-responses";
 import { streamSimple as piMessages } from "@earendil-works/pi-ai/api/pi-messages";
-import { AssistantMessageEventStream } from "@earendil-works/pi-ai/utils/event-stream";
 import { MODELS } from "lh-model-catalog";
 import { chatGPTStream } from "@orbitutor/server/agent/chatgpt-stream.ts";
+import { savedProviderError } from "@orbitutor/core/provider-error-text";
 import { DEFAULT_THINKING_ORDER } from "@orbitutor/core/settings";
 import type { PiEngine } from "@orbitutor/server/agent/models.ts";
+import { withSavedErrors } from "@orbitutor/server/agent/saved-provider-errors.ts";
 import { phoneChatGPTBridge } from "./chatgpt-bridge";
 import { configureGoogle } from "./google-fetch";
 import {
@@ -41,6 +42,8 @@ export {
 } from "@orbitutor/server/server/compaction.ts";
 export { graphSnapshot } from "@orbitutor/core/graph";
 export { graphCostSummary } from "@orbitutor/core/cost-summary";
+/** The rules of the two-way sync (ADR 0005). The desktop uses the same file. */
+export * as sync from "@orbitutor/core/sync/index";
 export type { AgentBuildOptions, TeachingAgent } from "@orbitutor/server/agent/teacher-agent.ts";
 export type { PiEngine } from "@orbitutor/server/agent/models.ts";
 export { chatGPTStreamError } from "@orbitutor/server/agent/chatgpt-stream.ts";
@@ -53,12 +56,22 @@ export {
 } from "@orbitutor/server/server/turn-service.ts";
 export { configureChatGPT } from "./chatgpt-bridge";
 
-/** Tools that cannot run on the phone (no files, no sub-agents). */
+// The assistants (issue 12 F1)
+export { createJobRunner } from "@orbitutor/server/agent/subagents/runner.ts";
+export { fireJobAbort } from "@orbitutor/server/agent/subagents/aborts.ts";
+export {
+	braveProvider,
+	exaProvider,
+	firecrawlProvider,
+	ollamaProvider,
+	resolveSearchEngineFor,
+	tavilyProvider,
+} from "@orbitutor/server/server/search.ts";
+export { configureAssistants } from "./assistant-parts";
+
+/** Tools that cannot run on the phone (no files, no PDFs until F2). */
 export const PHONE_TOOLS_OFF: Record<string, boolean> = Object.fromEntries(
-	["read", "ls", "find", "grep", "show_image", "research", "pdf", "demo", "visual"].map((t) => [
-		t,
-		false,
-	]),
+	["read", "ls", "find", "grep", "show_image", "pdf"].map((t) => [t, false]),
 );
 
 /** The desktop's practice agent. It does not filter its own tools, so the phone does. */
@@ -101,62 +114,12 @@ function levelFor(model: Model, chosen?: string) {
 	);
 }
 
-/** The status at the start of a provider's error ("401 …", "OpenAI API error
- *  (401): …", after "Error: " or not), or the code in Google's JSON body. A
- *  number elsewhere in the text is not a status. */
-const ERROR_STATUS =
-	/^(?:\w*Error: )?(?:[\w .-]{1,60} error \(([45]\d\d)\)|([45]\d\d)\b)|"code":\s*([45]\d\d)\b/;
-
 /**
  * The saved text of a provider's error. The provider's own text can have a part
- * of the key, so it is not saved. src/lib/user-error.ts has the message of each.
- * The rules are the desktop's (packages/ui lib/provider-error-text.ts): a 403
- * or a 404 can have another cause, so only the provider's words name the key or
- * the model.
+ * of the key, so it is not saved. The rule is the desktop's
+ * (packages/core/src/provider-error-text.ts), and its texts are for the learner.
  */
-export function providerStreamError(message: string): string {
-	const found = ERROR_STATUS.exec(message);
-	const status = Number(found?.[1] ?? found?.[2] ?? found?.[3]);
-	if (
-		status === 402 ||
-		status === 429 ||
-		/quota|\brate.?limit|billing|credit balance|insufficient (?:balance|credit|funds)/i.test(
-			message,
-		)
-	)
-		return "The provider's usage limit is reached.";
-	if (status === 401 || /api.?key|unauthori[sz]ed|authentication/i.test(message))
-		return "The provider refused the API key.";
-	// "404 status code (no body)" and "404 model: x" name a model, "404 Not Found" does not.
-	if (status === 404 && /model|status code/i.test(message))
-		return "The provider does not offer this model.";
-	if (status >= 500 || /overloaded/i.test(message)) return "The provider is not available.";
-	if (status === 403) return "The provider refused the request.";
-	return "The reply stopped before it was complete.";
-}
-
-/** The same stream, with the saved text in place of the provider's error. */
-function withSavedError(stream: Stream): Stream {
-	return (model, context, options) => {
-		const output = new AssistantMessageEventStream();
-		void (async () => {
-			for await (const event of await stream(model, context, options))
-				output.push(
-					event.type === "error" && event.reason === "error"
-						? {
-								...event,
-								error: {
-									...event.error,
-									errorMessage: providerStreamError(event.error.errorMessage ?? ""),
-								},
-							}
-						: event,
-				);
-			output.end();
-		})();
-		return output;
-	};
-}
+export const providerStreamError = savedProviderError;
 
 /** A provider's model with the learner's key (the desktop's piEngineForSpec). */
 export function keyEngine(
@@ -172,7 +135,7 @@ export function keyEngine(
 		model,
 		level,
 		streamFn: (requestModel, context, options) =>
-			withSavedError(STREAMS[model.api]!)(
+			withSavedErrors(STREAMS[model.api]!)(
 				requestModel.provider === "anthropic"
 					? ({
 							...requestModel,

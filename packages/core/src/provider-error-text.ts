@@ -2,7 +2,7 @@
  * The texts for an error of a model's provider. The provider's own words can
  * have a part of the learner's key, and a custom endpoint can write anything.
  * Thus the app saves and shows only the fixed texts of this file (threat model,
- * rule 2). The phone has the same rule (apps/mobile/src/solo/engine/entry.ts).
+ * rule 2). The phone uses this file too (apps/mobile/src/solo/engine/entry.ts).
  */
 const KEY = "The provider refused your API key. Check it in Settings, Providers.";
 const NO_KEY = "This provider has no API key. Add one in Settings, Providers.";

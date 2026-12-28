@@ -4,7 +4,6 @@ import {
 	AccessibilityInfo,
 	ActivityIndicator,
 	Pressable,
-	ScrollView,
 	StyleSheet,
 	Text,
 	TextInput,
@@ -21,6 +20,7 @@ import Svg, { Circle } from "react-native-svg";
 import { chosenTheme, useAppearance } from "@/lib/appearance";
 import { PALETTES, paletteOf, type Palette } from "@/lib/palette";
 import type { UserMessage } from "@/lib/user-error";
+import { RevealScroll } from "./keyboard-reveal";
 import { SPACE } from "./spacing";
 
 export type { Palette };
@@ -115,14 +115,9 @@ export function Screen({
 			edges={["bottom", "left", "right"]}
 		>
 			{scroll ? (
-				<ScrollView
-					contentContainerStyle={styles.scroll}
-					keyboardShouldPersistTaps="handled"
-					automaticallyAdjustKeyboardInsets
-					refreshControl={refreshControl}
-				>
+				<RevealScroll contentContainerStyle={styles.scroll} refreshControl={refreshControl}>
 					{body}
-				</ScrollView>
+				</RevealScroll>
 			) : (
 				body
 			)}

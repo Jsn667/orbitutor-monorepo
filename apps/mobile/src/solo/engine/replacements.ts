@@ -1,13 +1,15 @@
 /**
  * Phone versions of the desktop-only engine files (scripts/solo-engine/build.cjs
- * puts this file in their place). The phone has no files, no sub-agents and
- * no debug recorder. The file tools must exist, because the engine's tool
+ * puts this file in their place). The phone has no files and no debug recorder.
+ * assistant-parts.ts has the parts of the assistants. The file tools must exist, because the engine's tool
  * lists name them; `PHONE_TOOLS_OFF` (entry.ts) removes them from each turn.
  */
 declare const __PROMPTS__: Record<
 	"prober" | "teacher" | "practice",
 	{ path: string; text: string }[]
 >;
+
+export * from "./assistant-parts";
 
 const unavailable = (): never => {
 	throw new Error("This tool is not available on the phone.");

@@ -24,15 +24,28 @@ jest.mock("@expo/ui/swift-ui", () => {
 			onPress,
 			testID,
 			systemImage,
-		}: MockProps & { label: string; onPress?: () => void; systemImage?: string }) =>
+			modifiers,
+		}: MockProps & {
+			label: string;
+			onPress?: () => void;
+			systemImage?: string;
+			modifiers?: { disabled?: boolean }[];
+		}) =>
 			React.createElement(
 				Pressable,
-				{ testID, onPress, accessibilityRole: "button", accessibilityHint: systemImage },
+				{
+					testID,
+					onPress,
+					disabled: modifiers?.some((m) => m.disabled) ?? false,
+					accessibilityRole: "button",
+					accessibilityHint: systemImage,
+				},
 				React.createElement(Text, null, label),
 			),
 	};
 });
 jest.mock("@expo/ui/swift-ui/modifiers", () => ({
+	disabled: (disabled = true) => ({ disabled }),
 	font: () => ({}),
 	foregroundStyle: () => ({}),
 }));

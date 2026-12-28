@@ -19,10 +19,11 @@ import {
 	resolveConversationSpec,
 	resolveSettings,
 	type ChatRecord,
+	type ModelSlotName,
 	type UserSettings,
 } from "@/lib/shared";
 
-import { SoloRefusal, type SoloCode } from "./lesson-turns";
+import { SoloRefusal, type SoloCode } from "./solo-refusal";
 
 const BY_STATUS: Record<number, SoloCode> = { 401: "signIn", 403: "notAllowed", 429: "limit" };
 /** With one of these, another saved model can still answer. */
@@ -150,6 +151,12 @@ export function createPhoneModels(deps: PhoneModelsDeps) {
 			} catch (error) {
 				throw refused ?? error;
 			}
+		},
+		/** The model of a slot, for an assistant. There is no other model in its place. */
+		async forSlot(slot: ModelSlotName): Promise<PiEngine> {
+			const spec = resolveSettings(deps.settings()).models[slot];
+			if (!spec) throw new SoloRefusal("noModel");
+			return open(spec);
 		},
 		/** The Cheap model, or null when it is not set or cannot be used now. */
 		async cheap(): Promise<PiEngine | null> {

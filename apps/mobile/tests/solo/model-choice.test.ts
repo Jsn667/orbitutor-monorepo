@@ -3,7 +3,7 @@ import { chatGPTStreamError, providerStreamError } from "lh-solo-engine";
 
 import { ChatGPTError } from "@/lib/chatgpt-auth";
 import type { ChatGPTPhone } from "@/lib/chatgpt-native";
-import type { ChatRecord, UserSettings } from "@/lib/shared";
+import { savedProviderError, type ChatRecord, type UserSettings } from "@/lib/shared";
 import { describeError } from "@/lib/user-error";
 import { phoneLessonFetch } from "@/solo/phone-lessons";
 import { createPhoneModels } from "@/solo/phone-models";
@@ -37,7 +37,12 @@ function choice(
 		keys: async () => keys,
 		fetchFor: () => jest.fn(),
 	});
-	return { pick: phoneModels.forSession, cheap: phoneModels.cheap, fetch };
+	return {
+		pick: phoneModels.forSession,
+		cheap: phoneModels.cheap,
+		forSlot: phoneModels.forSlot,
+		fetch,
+	};
 }
 const CLAUDE = { provider: "anthropic", id: "claude-opus-4-5" };
 const GEMINI = { provider: "google", id: "gemini-2.5-pro" };
@@ -122,35 +127,26 @@ it("has its own message for each error text of a provider, with no part of the k
 	expect(shown.join()).not.toContain("sk-");
 });
 
+// The rule itself has its tests in packages/server/tests/provider-error-table.test.ts.
+it("uses the shared rule for the error of a provider", () => {
+	const raw = "OpenAI API error (401): Incorrect API key provided: sk-abcd";
+	expect(providerStreamError(raw)).toBe(savedProviderError(raw));
+	expect(describeError({ message: providerStreamError(raw) })).toBe(
+		"The provider refused your API key. Check it in Settings, Providers.",
+	);
+});
+
 it.each([
-	["The provider refused the API key.", "OpenAI API error (401): 401 Unauthorized"],
-	["The provider refused the API key.", 'Error: 401 {"error":{"message":"no"}}'],
-	[
-		"The provider refused the API key.",
-		'403 {"error":{"type":"permission_error","message":"Your API key does not have permission."}}',
-	],
-	[
-		"The provider refused the API key.",
-		'{"error":{"code":400,"message":"API key not valid. Pass a valid API key."}}',
-	],
-	[
-		"The provider refused the request.",
-		'403 {"error":{"type":"permission_error","message":"Your region is not supported."}}',
-	],
-	["The provider refused the request.", "Error: OpenAI API error (403): 403 Blocked topic"],
-	["The provider refused the request.", "403 Blocked topic: credit unions, balance of power"],
-	[
-		"The provider's usage limit is reached.",
-		'400 {"error":{"message":"Your credit balance is too low to access the API."}}',
-	],
-	["The provider does not offer this model.", "404 status code (no body)"],
-	["The provider is not available.", 'got status: UNAVAILABLE. {"error":{"code":503}}'],
-	["The provider is not available.", '{"type":"error","error":{"type":"overloaded_error"}}'],
-	["The reply stopped before it was complete.", "404 Not Found"],
-	["The reply stopped before it was complete.", "You have no permission to read this file"],
-	["The reply stopped before it was complete.", "The stream ended after 512 tokens"],
-])("saves %p for the provider's text %p", (saved, raw) => {
-	expect(providerStreamError(raw)).toBe(saved);
+	"The provider's usage limit is reached.",
+	"The provider refused the API key.",
+	"The provider does not offer this model.",
+	"The provider refused the request.",
+	"The provider is not available.",
+	"The reply stopped before it was complete.",
+])("still knows %p of an older version", (message) => {
+	const log = jest.fn();
+	expect(describeError({ message }, log)).not.toMatch(/went wrong/);
+	expect(log).not.toHaveBeenCalled();
 });
 
 it("has its own message for each error text of the engine", () => {
@@ -173,4 +169,13 @@ it("refuses each request when the phone's store does not open", async () => {
 		/saved lessons/,
 	);
 	expect(log).not.toHaveBeenCalled();
+});
+
+it("an assistant uses the model of its slot, and no other model in its place", async () => {
+	const models = { strong: { model: CLAUDE }, vision: { model: GEMINI } };
+	const a = choice(ok(MODELS), undefined, models, KEYS);
+	expect((await a.forSlot("vision")).model).toMatchObject(GEMINI);
+	await expect(a.forSlot("cheap")).rejects.toMatchObject({ code: "noModel" });
+	const noKey = choice(ok(MODELS), undefined, models);
+	await expect(noKey.forSlot("vision")).rejects.toMatchObject({ code: "keyMissing" });
 });

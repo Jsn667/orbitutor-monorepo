@@ -68,17 +68,17 @@ function freePort() {
 	});
 }
 
-/** One GET; resolves the status code (0 = connection refused/failed). */
+/** One GET; resolves the status code (0 = connection refused/failed) and the headers. */
 function get(url) {
 	return new Promise((resolve) => {
 		const req = http.get(url, (res) => {
 			res.resume();
-			resolve(res.statusCode ?? 0);
+			resolve({ status: res.statusCode ?? 0, headers: res.headers });
 		});
-		req.on("error", () => resolve(0));
+		req.on("error", () => resolve({ status: 0, headers: {} }));
 		req.setTimeout(5000, () => {
 			req.destroy();
-			resolve(0);
+			resolve({ status: 0, headers: {} });
 		});
 	});
 }
@@ -178,19 +178,25 @@ registerHooks({resolve(specifier,context,next){ const result=next(specifier,cont
 	try {
 		// 1) Boot: poll GET / until 200 (or timeout / early exit).
 		let boot = 0;
+		let policy = "";
 		const deadline = Date.now() + BOOT_TIMEOUT_MS;
 		while (Date.now() < deadline) {
 			if (exited) throw new Error(`server exited before answering on ${url}`);
-			boot = await get(url);
+			const page = await get(url);
+			boot = page.status;
+			policy = String(page.headers["content-security-policy"] ?? "");
 			if (boot === 200) break;
 			await new Promise((r) => setTimeout(r, POLL_MS));
 		}
 		if (boot !== 200) throw new Error(`server never answered 200 on ${url} (last status: ${boot})`);
 		console.log(`[smoke-server] boot ok: GET / → 200 (${url})`);
+		// The browser's stop for remote content in model output (docs/adr/0007-page-network-policy.md).
+		if (!/^img-src 'self' data: blob:;.*\bstyle-src 'self'/.test(policy)) throw new Error(`GET / has no page network policy (Content-Security-Policy: ${policy || "none"})`);
+		console.log("[smoke-server] GET / has the page network policy");
 
 		// 2) API surface: every probe must be 200.
 		for (const route of PROBES) {
-			const status = await get(url + route);
+			const { status } = await get(url + route);
 			if (status !== 200) throw new Error(`GET ${route} → ${status} (expected 200)`);
 			console.log(`[smoke-server] GET ${route} → 200`);
 		}

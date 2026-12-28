@@ -96,7 +96,7 @@ Supporting declaration used by a public type. This is not an additional runtime 
 A record message: a native pi message (or our marker) plus the record id.
 
 ```ts
-export type LhMessage = (UserMessage | AssistantMessage | ToolResultMessage | LhMarkerMessage) & {
+export type LhMessage = (UserMessage | AssistantMessage | ToolResultMessage | LhMarkerMessage) & MessageOrigin & {
     id: string;
     cliContextWindow?: number;
     lhQuestions?: PluginQuestionOccurrenceMap;
@@ -104,7 +104,7 @@ export type LhMessage = (UserMessage | AssistantMessage | ToolResultMessage | Lh
 };
 ```
 
-**Related types:** [LhMarkerMessage](native-messages.md#lhmarkermessage), [PluginQuestionOccurrence](plugin-questions.md#pluginquestionoccurrence), [PluginQuestionOccurrenceMap](plugin-questions.md#pluginquestionoccurrencemap).
+**Related types:** [LhMarkerMessage](native-messages.md#lhmarkermessage), [MessageOrigin](contracts-chat.md#messageorigin), [PluginQuestionOccurrence](plugin-questions.md#pluginquestionoccurrence), [PluginQuestionOccurrenceMap](plugin-questions.md#pluginquestionoccurrencemap).
 
 **Member index** (including nested object members; inherited members are defined in the linked base types):
 

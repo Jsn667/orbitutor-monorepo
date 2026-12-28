@@ -82,6 +82,7 @@ export function ArtifactActionsProvider({
 /** The height of a figure WebView: between these, as the desktop demo. */
 const MIN_HEIGHT = 80;
 const MAX_HEIGHT = 2400;
+const HEIGHTS = { minHeight: MIN_HEIGHT, maxHeight: MAX_HEIGHT };
 
 /**
  * The invert switch, saved on the Mac (`POST /api/chats/:id/artifact-ui`).
@@ -373,8 +374,7 @@ function Figure({
 							html={zoomHtml}
 							script={FIGURE_SCRIPT}
 							data={data}
-							minHeight={MIN_HEIGHT}
-							maxHeight={MAX_HEIGHT}
+							{...HEIGHTS}
 							onFail={() => setViewing(false)}
 							fill
 							testID={`${testID}-zoom`}
@@ -515,8 +515,8 @@ function DemoCard({
 								data={data}
 								live
 								fill
-								minHeight={MIN_HEIGHT}
-								maxHeight={MAX_HEIGHT}
+								demo
+								{...HEIGHTS}
 								onOtherMessage={(raw) => {
 									const message = parseDemoMessage(raw);
 									if (message) setError((old) => old ?? message.text);

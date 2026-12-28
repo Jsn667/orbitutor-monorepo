@@ -124,7 +124,7 @@ function scenario(stores: GraphFamilyStores, chatStore: ChatStore, chatId: strin
 				},
 				{ links: [] },
 				deps,
-				{ foldedAt: "2026-11-01T10:00:00.000Z", coverage: [{ chatId, fp: "fp-1", tokens: 40, foldedAt: "2026-11-01T10:00:00.000Z" }] },
+				{ keepRedundantChains: false, foldedAt: "2026-11-01T10:00:00.000Z", coverage: [{ chatId, fp: "fp-1", tokens: 40, foldedAt: "2026-11-01T10:00:00.000Z" }] },
 			),
 		);
 		const alpha = stores.graphStore.readNodes().find((n) => n.statement === "Alpha intuition")!.id;
@@ -143,7 +143,7 @@ function scenario(stores: GraphFamilyStores, chatStore: ChatStore, chatId: strin
 				},
 				{ links: [{ id: "q1", linkTo: alpha }] },
 				deps,
-				{ foldedAt: "2026-11-01T11:00:00.000Z" },
+				{ keepRedundantChains: false, foldedAt: "2026-11-01T11:00:00.000Z" },
 			),
 		);
 		stores.graphStore.appendSourceUsage("src_notes", { startedAt: 7, at: "2026-11-01T11:01:00.000Z", durationMs: 9, stages: {} } as never);

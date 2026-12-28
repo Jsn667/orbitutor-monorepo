@@ -1074,7 +1074,7 @@ Error states (each has a test in `tests/solo/`):
 Not built yet:
 
 - GitHub Copilot and Grok. The desktop's sign-ins use the identity of other apps (GitHub's uses that of VS Code, Grok's that of the Grok command-line tool). In an App Store app this is a risk for the learner's account and for the review. The user decides.
-- The search keys, and the switches of the research, demo, visual and pdf tools. They come with those tools (slice F).
+- The switch of the pdf tool. It comes with that tool (slice F2). Slice F1 built the search keys and the other switches.
 
 ### Slice E4: Appearance, General and Where lessons run (approved and built 2026-12-04)
 
@@ -1106,9 +1106,9 @@ Good to know:
 - Checked on 2026-12-04 on the iPhone SE Simulator (Release build), alone and with the test computer. Found and fixed: the text of the iOS status bar did not follow the theme, the switches of all settings were too high, and "Set up your models" opened at each start of the app.
 - Not checked: the iPhone, and the web pages inside a lesson (math, charts, demos) in the new themes.
 
-### Slice F: figures, demos, research and PDFs (planned 2026-12-04, waits for the user's approval)
+### Slice F: figures, demos, research and PDFs (planned 2026-12-04, approved by the user on 2026-12-27)
 
-The mockup is `first-screen-mockup/assistants.html` and `.png` (session notes folder). Branch: `feat/12-f-assistants`, on `feat/12-e4-appearance`.
+The mockup is `first-screen-mockup/assistants.html` and `.png` (session notes folder). The user approved the four screens and the network rule. Branch for F1: `feat/phone-assistants`, into `feat/learning`.
 
 Approach: the phone runs the desktop's own assistants (fork `src/agent/subagents/runner.ts`). Only the desktop-only parts get a phone version:
 
@@ -1121,7 +1121,7 @@ Two parts, each with its own PR:
 - **F1.** Research, demos and figures. The assistant cards in the lesson. The Tools switches, Search engine and the Search keys.
 - **F2.** Attached pictures and PDFs: the paperclip, `pdf`, `show_image`, and a figure on a learner's picture or PDF page. It needs new native packages, so it needs a new build. The paperclip shows only while lessons run on this phone.
 
-Network decision to write before the code (D-028): research must read pages of any site, and D-026 allows only provider addresses. Proposal: a second fetch, only for research. It sends no key and no cookie, uses HTTPS only, and refuses local names and IP addresses, also after a redirect. Search keys use the provider rule of D-026.
+Network decision (approved, write it as D-030 before the code): research must read pages of any site, and D-026 allows only provider addresses. The rule: a second fetch, only for research. It sends no key and no cookie, uses HTTPS only, and refuses local names and IP addresses, also after a redirect. Search keys use the provider rule of D-026.
 
 Error states (each gets a test):
 
@@ -1143,6 +1143,33 @@ Error states (each gets a test):
 | The file type or size does not work (F2)            | The same                                                    | The phone can attach pictures and PDFs of up to 25 MB.      |
 | A PDF is damaged or has a password (F2)             | The PDF reader fails, and the teacher says it               | PDF reader failed                                           |
 | An attached file is gone (F2)                       | The teacher gets the failure                                | None                                                        |
+
+State of F1 (2026-12-27): built in `feat/phone-assistants`. Jest and the tests of the native modules pass. The first Simulator check found faults, and they are corrected. A second Simulator check is necessary. It needs a new native build (`modules/page-reader` and `modules/app-guards`).
+
+Where the code is:
+
+- `src/solo/assistant-work.ts`: the runs, their limits and the new starts. `src/solo/assistants.ts`: the results into the lesson, the pause in the background. `src/solo/phone-search.ts`: the web search. `src/store/job-store.ts`: the saved jobs.
+- `src/lib/hidden-pages.ts` and `src/components/hidden-page.tsx`: the hidden page (D-031). `src/components/assistants-host.tsx` starts it while lessons run on this phone.
+- `src/lib/page-fetch.ts` and `modules/page-reader`: the pages of research (D-030).
+- `src/lib/assistants.ts` and `src/components/assistant-cards.tsx`: the cards. They also show the assistants of a lesson on the computer. `src/components/search-settings.tsx`: the search keys and Search engine.
+
+Tests of the F1 error states (in the order of the table):
+
+- An assistant fails: `tests/solo/assistants.test.ts`, `tests/assistant-cards.test.tsx`.
+- No model, or no key: the same files, and `tests/solo/app-solo.test.tsx` (the button in the app).
+- The app closes or stops in the background: `tests/solo/assistants.test.ts`, `tests/assistants-host.test.tsx`.
+- A question is open, the turn does not start, the session is deleted: `tests/solo/assistants.test.ts`.
+- The hidden page stops, or the phone blocks a file: `tests/hidden-page.test.tsx`, `tests/solo/assistants.test.ts`.
+- No search key, or no key of the chosen engine: `tests/solo/phone-search.test.ts`, `tests/solo/phone-settings.test.tsx`.
+- A page that is not public, not HTTPS or too large: `tests/page-fetch.test.ts`, `npm run test:native-page-reader`.
+
+- The model gives no answer, an assistant repeats without end, or the app loses its connection many times: `tests/solo/assistant-limits.test.ts`.
+- The learner ends an assistant, and the end does not work: `tests/assistant-cards.test.tsx`, `tests/solo/assistant-limits.test.ts`.
+- A phone with iOS 16 cannot test a demo: `tests/solo/app-solo.test.tsx`.
+
+Not in F1:
+
+- The setting "Concurrent worker requests" of the desktop. The phone has no limit for the number of assistants that work at one time.
 
 ### Slice A: built (2026-12-04), waits for the user's real lesson
 

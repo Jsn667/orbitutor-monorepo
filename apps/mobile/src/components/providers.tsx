@@ -14,7 +14,9 @@ import { providerKeys } from "@/lib/provider-keys";
 import { AUTH_PROVIDER_KEYS } from "@/lib/shared";
 import { settingsChanged } from "@/lib/use-phone-settings";
 import { describeError, userMessage, type UserMessage } from "@/lib/user-error";
+import { AboveKeyboard } from "./keyboard-reveal";
 import { PickSheet, SettingRow } from "./setting-controls";
+import { SPACE } from "./spacing";
 import { Body, Button, ErrorText, Field, StatusLine } from "./ui";
 
 const notice = (name: string) =>
@@ -111,16 +113,23 @@ export function KeyRow({
 			{open ? (
 				<>
 					<Body muted>{hint ?? notice(label)}</Body>
-					<Field
-						label={`${label} key`}
-						placeholder="Paste key…"
-						value={draft}
-						onChangeText={setDraft}
-						secret
-						testID={`${id}-field`}
-					/>
-					{error ? <ErrorText testID={`${id}-error`}>{error}</ErrorText> : null}
-					<Button title="Save key" disabled={!draft.trim()} onPress={save} testID={`${id}-save`} />
+					<AboveKeyboard gap={SPACE.lg}>
+						<Field
+							label={`${label} key`}
+							placeholder="Paste key…"
+							value={draft}
+							onChangeText={setDraft}
+							secret
+							testID={`${id}-field`}
+						/>
+						{error ? <ErrorText testID={`${id}-error`}>{error}</ErrorText> : null}
+						<Button
+							title="Save key"
+							disabled={!draft.trim()}
+							onPress={save}
+							testID={`${id}-save`}
+						/>
+					</AboveKeyboard>
 					{masked ? (
 						<Button
 							title="Remove key"

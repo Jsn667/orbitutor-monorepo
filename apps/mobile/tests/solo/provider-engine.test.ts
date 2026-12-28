@@ -13,7 +13,11 @@ const origins = (provider: string) => [
 ];
 
 it("each provider's addresses are those of the desktop's catalog", () => {
-	const { chatgpt: _plan, deepgram: _speech, ...hosts } = PROVIDER_HOSTS;
+	const { chatgpt: _plan, deepgram: _speech, ...rest } = PROVIDER_HOSTS;
+	// tests/solo/phone-search.test.ts checks the search services.
+	const hosts = Object.fromEntries(
+		Object.entries(rest).filter(([id]) => !id.startsWith("search-")),
+	);
 	const withModels = AUTH_PROVIDER_KEYS.filter((p) => providerModels(p.id).length > 0);
 	expect(hosts).toEqual(Object.fromEntries(withModels.map((p) => [p.id, origins(p.id)])));
 });
@@ -146,7 +150,9 @@ it.each(Object.keys(REPLIES))("%s: a refused key has a saved text of ours", asyn
 		() => new Response('{"error":{"message":"Incorrect API key: sk-test"}}', { status: 401 }),
 	);
 	expect(reply.stopReason).toBe("error");
-	expect(reply.errorMessage).toBe("The provider refused the API key.");
+	expect(reply.errorMessage).toBe(
+		"The provider refused your API key. Check it in Settings, Providers.",
+	);
 });
 
 // Each SDK writes the status in its own way, so the raw text comes from the SDK.
@@ -157,6 +163,6 @@ it.each(Object.keys(REPLIES))("%s: a 403 for a region does not name the key", as
 	);
 	expect(reply.stopReason).toBe("error");
 	const shown = describeError({ message: reply.errorMessage }, () => {});
-	expect(shown).toMatch(/refused this request.*region/);
+	expect(shown).toMatch(/not offer this model in your region/);
 	expect(shown).not.toMatch(/key/i);
 });

@@ -66,7 +66,7 @@ import {
 	usePalette,
 	useReading,
 } from "@/components/ui";
-import { ArtifactActionsProvider } from "@/components/artifact-card";
+import { LessonProvider } from "@/components/assistant-cards";
 import { useMacFetch } from "@/lib/connection-context";
 import { appendDictation } from "@/lib/dictation";
 import { perf } from "@/lib/perf";
@@ -498,11 +498,11 @@ function SessionBody({
 						<EarlierLine shown={start > 0} />
 						<IslandViewportContext.Provider value={viewport}>
 							<RevealProvider onIdle={onRevealIdle} hold={false}>
-								<ArtifactActionsProvider value={artifactActions}>
+								<LessonProvider value={artifactActions}>
 									<SpotlightContext.Provider value={inChat.spotlight}>
 										<Transcript rows={rows} start={start} end={end} onOpenPlan={openPlan} />
 									</SpotlightContext.Provider>
-								</ArtifactActionsProvider>
+								</LessonProvider>
 							</RevealProvider>
 						</IslandViewportContext.Provider>
 						{end !== null ? <LaterLine /> : null}

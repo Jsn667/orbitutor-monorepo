@@ -1,8 +1,6 @@
-/**
- * Settings, "Agent" (issue 12 E). The switches of the research, demo, visual
- * and pdf tools come with those tools (slice F).
- */
+/** Settings, "Agent" (issue 12 E, F1). The switch of the pdf tool comes with that tool (F2). */
 import { ModelSlots } from "@/components/model-slots";
+import { SearchEngineRow } from "@/components/search-settings";
 import { MenuButton, SettingRow, SwitchRow, TokensRow } from "@/components/setting-controls";
 import { ErrorText, Screen, Section } from "@/components/ui";
 import { COMPACTION_THRESHOLD_FLOOR, FACTORY_SETTINGS } from "@/lib/shared";
@@ -12,6 +10,9 @@ const QUIZZING = [
 	{ value: "choice", label: "Multiple choice" },
 	{ value: "free", label: "Free recall" },
 ] as const;
+
+/** The desktop's list (packages/ui agent-section.tsx), without pdf. */
+const TOOLS = ["research", "demo", "visual"] as const;
 
 export default function AgentScreen() {
 	const { settings, save, error } = usePhoneSettings();
@@ -48,6 +49,16 @@ export default function AgentScreen() {
 						testID="quizzing"
 					/>
 				</SettingRow>
+				{TOOLS.map((tool) => (
+					<SwitchRow
+						key={tool}
+						label={`Tool: ${tool}`}
+						value={agent?.tools?.[tool] ?? true}
+						onChange={(on) => save({ agent: { ...agent, tools: { ...agent?.tools, [tool]: on } } })}
+						testID={`tool-${tool}`}
+					/>
+				))}
+				<SearchEngineRow agent={agent} onChange={(next) => save({ agent: next })} />
 			</Section>
 			<Section title="Context">
 				<TokensRow

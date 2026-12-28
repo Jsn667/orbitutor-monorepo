@@ -1,6 +1,7 @@
 /** Settings, "Providers" (issue 12 E): the keys and the sign-ins of this phone. */
 import { DictationSection } from "@/components/dictation-settings";
 import { ChatGPTRow, ModelKeys } from "@/components/providers";
+import { SearchKeys } from "@/components/search-settings";
 import { Screen, Section } from "@/components/ui";
 
 export default function ProvidersScreen() {
@@ -13,6 +14,7 @@ export default function ProvidersScreen() {
 				<ChatGPTRow />
 			</Section>
 			<DictationSection />
+			<SearchKeys />
 		</Screen>
 	);
 }

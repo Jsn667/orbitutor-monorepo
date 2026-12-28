@@ -1,0 +1,9 @@
+{
+  "name": "app-guards",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Expo module: keeps keys out of the URL cache and limits the network of the lesson pages.",
+  "license": "MIT",
+  "author": "OrbiTutor Mobile",
+  "main": "src/index.ts"
+}

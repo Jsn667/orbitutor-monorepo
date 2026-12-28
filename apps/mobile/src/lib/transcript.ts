@@ -18,6 +18,13 @@
  *   step (teachStepIndex), after the plan text.
  */
 import { artifactOf, type Artifact } from "./artifacts";
+import {
+	abortedRow,
+	assistantEnds,
+	isAssistant,
+	researchRow,
+	type AssistantRows,
+} from "./assistants";
 import { presentAnswer, type AnsweredCard } from "./answer-card";
 import { planPartTree } from "./plan";
 import {
@@ -83,6 +90,7 @@ export type TranscriptRow =
 	| { kind: "compaction"; id: string; at: "moment" | "cut"; tokensBefore?: number }
 	/** A sub-agent's figure or demo (issue 19), from a steer message. */
 	| { kind: "artifact"; id: string; messageId: string; artifact: Artifact }
+	| AssistantRows
 	| ToolRowData;
 
 const isQuestionTool = (name: string) => (QUESTION_TOOLS as readonly string[]).includes(name);
@@ -142,17 +150,29 @@ export function transcriptRows(
 ): TranscriptRow[] {
 	const rows: TranscriptRow[] = [];
 	const phases = phaseTimeline(messages);
+	const ends = assistantEnds(messages);
 	messages.forEach((m, mi) => {
 		// A steer message (issue 19): its text part is for the teacher model,
 		// so the row is the artifact, as on the desktop (steer-card.tsx).
 		const artifactPart = m.parts.find((p) => p.type === "data-subagent-artifact");
 		if (artifactPart) {
-			rows.push({
-				kind: "artifact",
-				id: artifactPart.id ?? `${m.id}-artifact`,
-				messageId: m.id,
-				artifact: artifactOf(artifactPart),
-			});
+			const id = artifactPart.id ?? `${m.id}-artifact`;
+			rows.push(
+				researchRow(artifactPart, id) ?? {
+					kind: "artifact",
+					id,
+					messageId: m.id,
+					artifact: artifactOf(artifactPart),
+				},
+			);
+			return;
+		}
+		const aborted = m.parts.find((p) => p.type === "data-subagent-aborted");
+		if (aborted) {
+			// The card of its call shows the end already.
+			const call = (aborted.data as { toolCallId?: unknown } | null)?.toolCallId;
+			if (!rows.some((row) => row.kind === "assistant" && row.toolCallId === call))
+				rows.push(abortedRow(aborted, aborted.id ?? `${m.id}-aborted`));
 			return;
 		}
 		if (m.role === "user" && m.parts.some((p) => p.type === "data-probe-handoff")) {
@@ -215,6 +235,9 @@ export function transcriptRows(
 							? { kind: "problem", id, ...problemCardData(part) }
 							: { kind: "conclude", id, data: concludeCardData(part) },
 					);
+				} else if (isAssistant(name) && part.toolCallId && part.state !== "output-error") {
+					const { toolCallId } = part;
+					rows.push({ kind: "assistant", id, toolCallId, what: name, end: ends.get(toolCallId) });
 				} else if (name === "probe_done") {
 					rows.push({ kind: "probe", id, ...probeCardData(part) });
 				} else if (name.startsWith("plan_")) {

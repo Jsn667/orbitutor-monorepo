@@ -12,8 +12,12 @@ declare module "lh-solo-engine" {
 		GraphNode,
 		GraphSnapshot,
 		GraphStore,
+		JobRecord,
 		JobStore,
 		LhMessage,
+		SearchEngineId,
+		SearchProvider,
+		SearchStatus,
 	} from "@/lib/shared";
 
 	export interface EngineModel {
@@ -49,11 +53,14 @@ declare module "lh-solo-engine" {
 			reasoning?: number;
 		}): void;
 	}
-	interface AgentContext {
+	/** What the tools need to start an assistant. */
+	interface JobContext {
 		chatId: string;
-		chatStore: ChatStore;
 		jobStore: JobStore;
-		spawn(): void;
+		spawn(job: JobRecord, input: unknown): void;
+	}
+	interface AgentContext extends JobContext {
+		chatStore: ChatStore;
 	}
 	/** The learner's graph, for the agents that may read it. */
 	interface Stores {
@@ -72,6 +79,7 @@ declare module "lh-solo-engine" {
 			chatStore: ChatStore;
 			graphNodes(): readonly GraphNode[];
 			graph?: Stores;
+			jobs?: JobContext;
 		},
 		options: AgentOptions,
 	): LessonAgent;
@@ -105,6 +113,9 @@ declare module "lh-solo-engine" {
 		input: { chats: Pick<ChatRecord, "title" | "extractions">[]; sources: never[] },
 		price: () => null,
 	): GraphCostSummary;
+
+	/** The rules of the two-way sync (ADR 0005). */
+	export const sync: typeof import("@orbitutor/core/sync/index");
 
 	// Long lessons
 	export interface CompactionDeps {
@@ -170,5 +181,47 @@ declare module "lh-solo-engine" {
 		doFetch: typeof fetch,
 		thinking?: string,
 	): PiEngine;
+
+	// The assistants (F1)
+	export interface JobRunner {
+		/** Runs one job to its end. */
+		runJob(jobId: string, input?: unknown): Promise<void>;
+	}
+	export function createJobRunner(deps: {
+		chatStore: ChatStore;
+		jobStore: JobStore;
+		/** The result is saved and waits for the lesson. */
+		deliver(steer: LhMessage): Promise<void>;
+		/** Undefined: the job is refused, because it has no model. */
+		engineFor(): PiEngine | undefined;
+		searchProvider?(): SearchProvider | null;
+		/** A text refuses the job. */
+		providerKeyMissing?(): { error: string } | null;
+	}): JobRunner;
+	export function fireJobAbort(jobId: string): boolean;
+	type MakeSearch = (key: string, doFetch: typeof fetch) => SearchProvider;
+	export const tavilyProvider: MakeSearch;
+	export const braveProvider: MakeSearch;
+	export const exaProvider: MakeSearch;
+	export const firecrawlProvider: MakeSearch;
+	export const ollamaProvider: MakeSearch;
+	export function resolveSearchEngineFor(
+		pinned: SearchEngineId | undefined,
+		keys: Partial<Record<SearchEngineId, string>>,
+	): SearchStatus & { key: string | null };
+	export function configureAssistants(parts: {
+		runDemo(
+			html: string,
+			options?: { probe?: string; settleMs?: number },
+		): Promise<{
+			consoleErrors: string[];
+			pageErrors: string[];
+			failedRequests: string[];
+			probeResult?: unknown;
+			ok: boolean;
+		}>;
+		renderSvg(svg: string): Promise<string>;
+		readPage(url: string, init?: { signal?: AbortSignal }): Promise<unknown>;
+	}): void;
 	export type { CallUsage };
 }

@@ -11,13 +11,14 @@
 /** The hosts that a demo can load scripts, style sheets and fonts from. */
 export const DEMO_CDN_HOSTS = ["cdn.jsdelivr.net", "unpkg.com", "cdnjs.cloudflare.com"] as const;
 
-const CDN = DEMO_CDN_HOSTS.map((host) => `https://${host}`).join(" ");
+/** The same hosts as CSP sources. The policy of the app's pages uses them too. */
+export const DEMO_CDN_SOURCES = DEMO_CDN_HOSTS.map((host) => `https://${host}`).join(" ");
 
 export const DEMO_CSP = [
 	"default-src 'none'",
-	`script-src 'unsafe-inline' 'unsafe-eval' ${CDN}`,
-	`style-src 'unsafe-inline' ${CDN}`,
-	`font-src data: ${CDN}`,
+	`script-src 'unsafe-inline' 'unsafe-eval' ${DEMO_CDN_SOURCES}`,
+	`style-src 'unsafe-inline' ${DEMO_CDN_SOURCES}`,
+	`font-src data: ${DEMO_CDN_SOURCES}`,
 	"img-src data: blob:",
 	"media-src data: blob:",
 	"connect-src 'none'",

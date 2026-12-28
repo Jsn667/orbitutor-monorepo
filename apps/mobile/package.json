@@ -66,6 +66,8 @@
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "test:native-guards": "sh modules/app-guards/tests/run-test.sh",
+    "test:native-page-reader": "sh modules/page-reader/tests/run-test.sh",
     "test:native-pin": "sh modules/pinned-fetch/tests/run-pin-check-test.sh",
     "e2e:mac": "tsx scripts/e2e-mac.ts",
     "e2e:test": "sh scripts/e2e-test.sh e2e/first-turn.yaml",

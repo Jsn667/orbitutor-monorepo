@@ -92,6 +92,14 @@ describe("hosted pages when this machine cannot serve the user", () => {
 		aliceId = alice.userId;
 	});
 
+	it("the page policy permits the user's own profile picture and no other remote image", async () => {
+		const alice = await sessions.signIn(USER_A);
+		const images = async () => /img-src ([^;]*)/.exec((await proxy(page(alice))).headers.get("content-security-policy") ?? "")?.[1];
+		assert.equal(await images(), "'self' data: blob:");
+		await db.appPool.query('UPDATE "user" SET image = $1 WHERE id = $2', ["https://pictures.example/a/alice.png?size=96", alice.userId]);
+		assert.equal(await images(), "'self' data: blob: https://pictures.example/a/alice.png");
+	});
+
 	it("draining: a navigation gets the self-refreshing 503 page, an RSC fetch the JSON 503", async () => {
 		const bob = await sessions.signIn(USER_B);
 		shutdownState.draining = true;

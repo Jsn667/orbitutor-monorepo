@@ -1,5 +1,5 @@
 /**
- * The address of each model provider (D-026). A provider's key or token goes
+ * The address of each provider and search service (D-026). A provider's key or token goes
  * only to the addresses of that provider. A test checks this list against the
  * desktop's model catalog. Providers with no entry are not on the phone.
  */
@@ -8,6 +8,12 @@ export const PROVIDER_HOSTS: Readonly<Record<string, readonly string[]>> = {
 	chatgpt: ["https://auth.openai.com", "https://api.openai.com"],
 	/** Dictation: the token for one run. */
 	deepgram: ["https://api.deepgram.com"],
+	/** The web search of the research assistant. */
+	"search-tavily": ["https://api.tavily.com"],
+	"search-brave": ["https://api.search.brave.com"],
+	"search-exa": ["https://api.exa.ai"],
+	"search-firecrawl": ["https://api.firecrawl.dev"],
+	"search-ollama": ["https://ollama.com"],
 	"ant-ling": ["https://api.ant-ling.com"],
 	anthropic: ["https://api.anthropic.com"],
 	baseten: ["https://inference.baseten.co"],

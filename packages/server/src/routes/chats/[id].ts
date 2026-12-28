@@ -1,5 +1,6 @@
 import { compactionInFlight, deleteChatSession, foreignChatRefusal, getChat, isTurnRunning, sessionCoverage, sessionCost, stores, turnFailure, type ChatDeleteMode, pluginQuestionAvailabilityOf, reconcilePluginQuestionCompatibility, type QuestionTypeResolver, getPluginQuestionTypeResolver, getPluginHost, pluginProblemAvailabilityOf, type ProblemTypeResolver } from "#server/server/index.ts";
 import { pendingPluginQuestionOf, activeProblemOf } from "@orbitutor/core";
+import { cutName } from "@orbitutor/core/lesson-name";
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
 	const { id } = await params;
@@ -54,7 +55,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 /**
  * Rename (2026-09-17): the header's click-to-edit title commits here.
  * Validation is a single rule — a non-empty string after trim (the store's
- * "Untitled session" floor is never reached from this route). updatedAt is
+ * "Untitled session" floor is never reached from this route). A title over the
+ * limit of the sync is cut. updatedAt is
  * deliberately NOT bumped: a rename must not reorder the sidebar (same
  * rule as the settings PUT).
  */
@@ -65,7 +67,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 	if (typeof body?.title !== "string" || body.title.trim() === "") {
 		return Response.json({ error: "title must be a non-empty string" }, { status: 400 });
 	}
-	const title = body.title.trim();
+	const title = cutName(body.title.trim());
 	const record = stores.chatStore.renameChat(id, title);
 	return Response.json({ title: record.title });
 }
