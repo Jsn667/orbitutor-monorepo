@@ -186,3 +186,23 @@ export function parseCliLine(text: string): CliEvent | null {
 			return null;
 	}
 }
+
+const KNOWN_CAUSES = ["ENOENT", "EACCES", "EPERM", "ENOSPC", "EMFILE", "ENOMEM", "ECONNREFUSED", "ECONNRESET", "ENOTFOUND", "ETIMEDOUT", "heap out of memory", "unknown option", "unknown command", "command not found", "permission denied"];
+
+/** 128 + SIGTERM: a tool that handles the stop signal of the app. */
+const STOPPED_BY_SIGNAL = 143;
+
+/** The log line for the end of the process. The output can have a part of a key,
+ *  so the line has only its size and the causes of a fixed list. No line after a
+ *  normal end, or when the app stopped the process, without output. */
+export function cliExitLog(message: string, code: number | null, output: string): string | undefined {
+	const text = output.trim();
+	if (!text && (!code || code === STOPPED_BY_SIGNAL)) return undefined;
+	const causes = KNOWN_CAUSES.filter((cause) => text.includes(cause));
+	return `${message} (${text.length} characters of error output, ${causes.length ? `known cause: ${causes.join(", ")}` : "no known cause"})`;
+}
+
+export function logCliExit(message: string, code: number | null, output: string): void {
+	const line = cliExitLog(message, code, output);
+	if (line) console.error(line);
+}
