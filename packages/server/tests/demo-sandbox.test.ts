@@ -57,7 +57,7 @@ describe("the demo policy", () => {
 		]) {
 			const page = demoSandboxPage(html);
 			const policy = `<meta http-equiv="Content-Security-Policy" content="${DEMO_CSP}">`;
-			const head = `<!doctype html><html><head><meta charset="utf-8">${policy}`;
+			const head = `<!doctype html><html><head><meta charset="utf-8">${policy}<meta name="viewport" content="width=device-width, initial-scale=1">`;
 			assert.ok(page.startsWith(head), "the outer page has the policy");
 			const frame = frameOf(page);
 			assert.ok(frame.startsWith(head), "the frame has the policy");
