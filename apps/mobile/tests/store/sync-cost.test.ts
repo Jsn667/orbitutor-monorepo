@@ -172,6 +172,18 @@ describe("the check of the pictures", () => {
 		expect(store.files.names()).toEqual([`${PICTURE}.png`]);
 	});
 
+	it("finds a used picture after many other texts with pictures", () => {
+		const others = Array.from({ length: 50 }, (_, i) =>
+			user(`m${i}`, { content: [block(i.toString(16).padStart(64, "c"))] }),
+		);
+		receive(body([version([...others, user("last", { content: [block(PICTURE)] })])]), OTHER);
+		receive(body([version([user("a", { content: [block(PICTURE)] })])]));
+		store.sync.pictures.save(PICTURE, "image/png", PNG);
+		store.chats.deleteChat(FAMILY);
+		store.sync.emptyTrash();
+		expect(store.files.names()).toEqual([`${PICTURE}.png`]);
+	});
+
 	it("keeps a picture that comes back into a lesson in the same transaction", () => {
 		receive(body([version([user("a", { content: [block(PICTURE)] })])]));
 		store.sync.pictures.save(PICTURE, "image/png", PNG);
@@ -189,6 +201,7 @@ describe("a day of the Trash", () => {
 		const [waits, runs, ends] = [lesson("a"), lesson("b"), lesson("c")];
 		for (const id of [runs, ends]) store.chats.deleteChat(id);
 		receive(body([], [deleteOf(waits, ["a"])]), waits);
+		store.db.run("UPDATE lesson_trash SET days_left = 2 WHERE family_id = ?", runs);
 		store.db.run("UPDATE lesson_trash SET days_left = 1 WHERE family_id = ?", ends);
 		const texts = () => store.db.all("SELECT rowid, json FROM lesson_trash ORDER BY rowid");
 		const before = texts();
@@ -198,7 +211,7 @@ describe("a day of the Trash", () => {
 		expect(load).toHaveLength(1);
 		expect(
 			Object.fromEntries(store.sync.families.trash().map((t) => [t.family, t.daysLeft])),
-		).toEqual({ [waits]: null, [runs]: 29 });
+		).toEqual({ [waits]: null, [runs]: 1 });
 		// The other rows are the same rows, not new ones.
 		expect(texts()).toEqual(before.filter((_, i) => i !== 1));
 	});

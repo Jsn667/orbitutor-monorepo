@@ -262,7 +262,11 @@ describe("the change from version 1 to version 2", () => {
 		/** The files as the phone has them, with a stop or a full disk at one step. */
 		const storeFiles = (fault: Partial<StoreFiles> = {}): StoreFiles => ({
 			copyStore: (end) => fs.copyFileSync(file, file + end),
-			rename: (end, next) => fs.renameSync(file + end, file + next),
+			rename(end, next) {
+				// The same rule as the native module: no rename over a file.
+				if (fs.existsSync(file + next)) throw new Error("The file exists.");
+				fs.renameSync(file + end, file + next);
+			},
 			remove: (end) => fs.rmSync(file + end, { force: true }),
 			...fault,
 		});
@@ -366,8 +370,15 @@ describe("the change from version 1 to version 2", () => {
 			db.close();
 			expect(names()).toContain(`store.db${COPY}`);
 			expectVersion1();
+			fs.writeFileSync(file + COPY, "the copy of the first try");
 			makeTestStore(file, { storeFiles: storeFiles() }).close();
 			expect(names()).toEqual(["store.db", `store.db${COPY}`]);
+			expect(
+				fs
+					.readFileSync(file + COPY)
+					.subarray(0, 15)
+					.toString(),
+			).toBe("SQLite format 3");
 		});
 
 		it("a new phone makes no copy", () => {

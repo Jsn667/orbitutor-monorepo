@@ -9,6 +9,7 @@ import { makeTestStore } from "../helpers/local-store";
 import {
 	body,
 	DAY,
+	deleteOf,
 	dump,
 	FAMILY,
 	iso,
@@ -321,6 +322,35 @@ describe("graph sync", () => {
 		expect(names()).toEqual(["Idea 2"]);
 		// The next sync gets the graph of each computer again.
 		expect(store.sync.graph.state("mac-2")!.theirs).toBe("");
+	});
+
+	it("an idea of a copy belongs to the family of its lesson", () => {
+		const { id } = store.chats.createChat("Mine");
+		store.chats.saveMessages(id, users("a", "b"));
+		store.sync.families.receive(id, body([version(users("a", "c"))]), MAC);
+		const copy = store.chats.listChats().find((chat) => chat.id !== id)!.id;
+		store.graph.appendNode(idea(1, { provenance: [{ chatId: copy, messageId: "a" }] }));
+		expect(store.sync.graph.read().lines.nodes[0]!.provenance).toEqual([
+			{ chatId: id, messageId: "a" },
+		]);
+	});
+
+	it.each([
+		["of the learner leaves with its ideas that have no message", "mine", 0],
+		["of a computer leaves, and such ideas stay hidden in the files", "theirs", 1],
+	])("a lesson %s", (_name, owner, left) => {
+		if (owner === "mine")
+			store.chats.importChat(
+				{ id: FAMILY, title: "x", createdAt: at, updatedAt: at, messages: users("a") },
+				"local",
+			);
+		else store.sync.families.receive(FAMILY, body([version(users("a"))]), MAC);
+		store.graph.appendNode(idea(1, { provenance: [{ chatId: FAMILY, messageId: "" }] }));
+		const record = deleteOf(FAMILY, ["a"], { mode: "delete-nodes" });
+		store.sync.families.receive(FAMILY, body([], [record]), MAC);
+		expect(store.sync.graph.view()!.nodes).toEqual([]);
+		store.sync.emptyTrash();
+		expect(store.graph.readNodes()).toHaveLength(left);
 	});
 
 	it("calculates the view again only after a write", () => {
