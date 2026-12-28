@@ -132,6 +132,6 @@ A test demo (a fixture of the scripted Mac) tries each escape. A local HTTPS ser
 ## 10. Follow-ups (not in issue 19)
 
 - The other steer kinds (research, pdf, plugin, abort, delivery failure) also show as learner bubbles. They need the desktop's badges and cards.
-- Decided (user, 2026-11-23): accept the host-name channel of a `target="_blank"` link (section 8) for now; see D-018. Follow-up: a native block in react-native-webview.
+- Decided (user, 2026-11-23): accept the host-name channel of a `target="_blank"` link (section 8) for now; see D-018. Follow-up: a native block in react-native-webview. Done on 2026-12-27 with a limit on the network of the WebView (D-031).
 - Earlier text: accept the host-name channel of a `target="_blank"` link (section 8), or block it. A block in the lock script (cancel each click on such a link) is only a second layer, because a script-made child frame has no lock. A native block needs a change in react-native-webview.
 - Download of an SVG or HTML file (the desktop has it): a share sheet on the phone. Not in issue 19.

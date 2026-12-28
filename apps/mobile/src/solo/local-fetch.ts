@@ -19,6 +19,7 @@ import {
 	parseDismissInput,
 	parseUserSteerInput,
 	sessionCost,
+	setSteerUiInverted,
 	subscribe,
 	titleFromPrompt,
 	type ChatRecord,
@@ -109,13 +110,8 @@ function eventStream(): ReadableStream<Uint8Array> {
 	});
 }
 
-/** Features with no data on the phone. */
-const READS: Record<string, unknown> = {
-	"/api/jobs": { jobs: [] },
-};
-
 export function createLocalFetch(
-	store: Pick<LocalStore, "chats" | "graph" | "settings">,
+	store: Pick<LocalStore, "chats" | "graph" | "jobs" | "settings">,
 	turns: LessonTurns,
 	dictationToken?: () => Promise<{ status: number; body: object }>,
 ): typeof globalThis.fetch {
@@ -139,7 +135,13 @@ export function createLocalFetch(
 		// The learner's plan pays, so no run has a price.
 		"/api/graph/costs": () =>
 			graphCostSummary(
-				{ chats: myChats().flatMap((c) => chats.getChat(c.id) ?? []), sources: [] },
+				{
+					// A lesson with no graph update has no `extractions`.
+					chats: myChats()
+						.flatMap((c) => chats.getChat(c.id) ?? [])
+						.filter((c) => c.extractions?.length),
+					sources: [],
+				},
 				() => null,
 			),
 		"/api/graph/status": () => ({
@@ -213,6 +215,13 @@ export function createLocalFetch(
 					? json({ ok: true })
 					: error("no live turn to steer", 409);
 			}
+			case "POST artifact-ui": {
+				const { messageId, inverted } = (body.input ?? {}) as Record<string, unknown>;
+				if (typeof messageId !== "string" || typeof inverted !== "boolean")
+					return error("The switch is not valid.", 400);
+				chats.saveMessages(id, setSteerUiInverted(record.messages, messageId, inverted));
+				return json({ ok: true });
+			}
 			case "POST dismiss":
 				return turns.dismiss(id, parseDismissInput(body.input))
 					? json({ ok: true, parked: true }, 202)
@@ -229,12 +238,18 @@ export function createLocalFetch(
 			unknown
 		>;
 		const path = url.pathname;
-		if (method === "GET" && path in READS) return json(READS[path]);
 		if (method === "GET" && path in GRAPH) return json(GRAPH[path]!());
 		const found = /^\/api\/chats\/([A-Za-z0-9_-]+)(?:\/([a-z-]+))?$/.exec(path);
 		if (found)
 			return session(found[1]!, found[2] ?? "", method, url.searchParams, body, init.signal);
 		switch (`${method} ${path}`) {
+			case "GET /api/jobs": {
+				const id = url.searchParams.get("chatId") ?? "";
+				return json({
+					jobs: mine(id) ? store.jobs.listJobs(id) : [],
+					turnInFlight: turns.running(id),
+				});
+			}
 			case "GET /api/events":
 				return new LocalResponse(200, until(init.signal, eventStream()));
 			case "GET /api/settings":
@@ -271,6 +286,11 @@ export function createLocalFetch(
 			case "POST /api/activity/abort":
 				if (body.kind === "extraction")
 					return json({ ok: true, found: abortExtraction(String(body.id)) });
+				if (body.kind === "job") {
+					const outcome = turns.assistants.abort(String(body.id));
+					if (outcome === "aborted") return json({ ok: true });
+					return error(outcome, outcome === "not_found" ? 404 : 409);
+				}
 				return typeof body.id === "string" && turns.abort(body.id)
 					? json({ ok: true })
 					: error("not_running", 409);

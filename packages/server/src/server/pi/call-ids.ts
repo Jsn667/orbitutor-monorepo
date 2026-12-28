@@ -127,6 +127,11 @@ export class ToolCallIdUniquifier {
 		return changed ? { ...(message as object), content } : message;
 	}
 
+	/** The id that the record has for a call of the current message. */
+	idFor(orig: string): string {
+		return this.epoch?.get(orig) ?? orig;
+	}
+
 	/** Every AgentEvent, ids uniquified. Structural and total: unknown
 	 *  event shapes pass through untouched. */
 	event(event: AgentEvent): AgentEvent {

@@ -55,29 +55,10 @@ import {
 } from "@/lib/shared";
 import type { LocalStore } from "@/store/local-store";
 
-/** Why this phone refuses a request. src/lib/user-error.ts has the message of each. */
-export type SoloCode =
-	| "signIn"
-	| "network"
-	| "limit"
-	| "notAllowed"
-	| "unavailable"
-	| "noModel"
-	| "keyMissing"
-	| "modelGone"
-	| "store"
-	| "save"
-	| "notYet";
+import { createAssistants, type AssistantsOptions } from "./assistants";
+import { SoloRefusal, type SoloCode } from "./solo-refusal";
 
-export class SoloRefusal extends Error {
-	constructor(
-		readonly code: SoloCode,
-		cause?: unknown,
-	) {
-		super(`solo:${code}`, { cause });
-		this.name = "SoloRefusal";
-	}
-}
+export { SoloRefusal, type SoloCode };
 
 /** The same session already has a turn. */
 export class TurnRunningError extends Error {}
@@ -93,6 +74,8 @@ export interface LessonTurnsDeps {
 	openEngine(record: ChatRecord): Promise<PiEngine>;
 	/** The Cheap model, for the graph updates. Null: they use the model of the lesson. */
 	openCheapEngine?(): Promise<PiEngine | null>;
+	/** Research, demos and figures. Without it, they have no model. */
+	assistants?: AssistantsOptions;
 	now?: () => string;
 	/** How often a live reply updates the screen. Default: the engine's 100 ms. */
 	updateFlushMs?: number;
@@ -101,7 +84,17 @@ export interface LessonTurnsDeps {
 }
 
 /** Messages of the learner (or of the app for them) that a reply must follow. */
-const NEEDS_REPLY = ["probe-handoff", "practice-thinking", "practice-next"];
+const NEEDS_REPLY = [
+	"probe-handoff",
+	"practice-thinking",
+	"practice-next",
+	"subagent-steer",
+	"subagent-abort",
+];
+const NO_ASSISTANTS: AssistantsOptions = {
+	openEngine: () => Promise.reject(new SoloRefusal("noModel")),
+	search: async () => null,
+};
 
 export type LessonTurns = ReturnType<typeof createLessonTurns>;
 
@@ -122,6 +115,13 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 	const handoffs = new Map<string, LhMessage>();
 	/** Sessions that this app run already checked for a reply that stopped. */
 	const checked = new Set<string>();
+
+	const assistants = createAssistants(deps.store, deps.assistants ?? NO_ASSISTANTS, {
+		running: (id) => live.has(id),
+		record: get,
+		steer: (id, message) => live.get(id)?.agent.steer(message),
+		run: (id, steers) => run(id, { type: "steers", steers }),
+	});
 
 	function save(id: string, messages: LhMessage[]) {
 		try {
@@ -215,8 +215,8 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 		} as const;
 	}
 
-	/** The turn ended and its record is saved (or could not be saved). */
-	function end(id: string) {
+	/** The turn ended and its record is saved (or could not be saved). `done`: with a complete reply. */
+	function end(id: string, done: boolean) {
 		const engine = live.get(id)?.engine;
 		try {
 			applyDismissal(id);
@@ -229,6 +229,7 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 		if (left.length > 0) waiting.set(id, left);
 		else waiting.delete(id);
 		emit("turn-settled", { chatId: id });
+		assistants.turnEnded(id, done);
 		// The summary starts now, while the learner reads.
 		kickCompaction(() => {
 			const record = chats.getChat(id);
@@ -252,6 +253,8 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 		const merged = [...record.messages, ...appends];
 		// An answer that leaves another question open starts no turn yet.
 		const open = input.type === "answer" && hasUnresolvedQuestion(merged);
+		// The learner was faster: their turn took the results, or it asked a question.
+		if (input.type === "steers" && (appends.length === 0 || hasUnresolvedQuestion(merged))) return;
 		if (!open && live.has(id)) throw new TurnRunningError();
 		if (appends.length > 0) save(id, merged);
 		if (open) return emit("record-changed", { chatId: id });
@@ -264,7 +267,7 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 		// The failed replies stay in the record. Only the agent does not see them.
 		const messages = drops ? merged.filter((m) => !drops.has(m.id)) : merged;
 		const steps: CallUsage[] = [];
-		const context = { chatId: id, chatStore: chats, jobStore: jobs, spawn: () => {} };
+		const context = { chatId: id, chatStore: chats, jobStore: jobs, spawn: assistants.spawn };
 		const options = {
 			engine,
 			messages,
@@ -289,6 +292,7 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 						chatStore: chats,
 						graphNodes: () => graph.readNodes(),
 						...(graphTools ? { graph: stores } : {}),
+						jobs: context,
 					},
 					options,
 				)
@@ -307,6 +311,7 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 		newest = cheap ?? engine;
 		failures.delete(id);
 		for (const message of waiting.get(id) ?? []) agent.steer(message);
+		assistants.turnStarted(id);
 		const turnId = crypto.randomUUID();
 		const errorText = (error: unknown) =>
 			error instanceof TurnPersistenceError ? error.message : REPLY_STOPPED;
@@ -320,7 +325,7 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 				onSettleError: errorText,
 				onSettleFailure: (error, reported) => {
 					failures.set(id, reported ?? errorText(error));
-					end(id);
+					end(id, false);
 				},
 				onFinish: (all, aborted) => {
 					const added = persistTurn(chats, id, messages.length, all, aborted);
@@ -340,7 +345,7 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 							id,
 							deps.limits?.graph ?? effective.graph.extractionChunkTokens,
 						);
-					end(id);
+					end(id, !aborted);
 				},
 			});
 		} catch (error) {
@@ -381,6 +386,7 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 	return {
 		get,
 		run,
+		assistants,
 		running: (id: string) => live.has(id),
 		failure: (id: string) => failures.get(id),
 		/** The live turn's events, or null when no turn runs. */

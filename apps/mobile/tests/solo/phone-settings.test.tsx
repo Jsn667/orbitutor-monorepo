@@ -240,3 +240,57 @@ it("a start with no model does not open the setup: only a move to this phone doe
 	await act(() => jest.advanceTimersByTimeAsync(500));
 	expect(screen).toHavePathname("/");
 });
+
+it("Agent: the switches of the assistants, and no switch for pdf", async () => {
+	await open("/agent");
+	for (const tool of ["research", "demo", "visual"]) {
+		expect(await screen.findByText(`Tool: ${tool}`)).toBeTruthy();
+		expect(screen.getByTestId(`tool-${tool}`)).toHaveProp("value", true);
+	}
+	expect(screen.queryByText("Tool: pdf")).toBeNull();
+	await fireEvent(screen.getByTestId("tool-demo"), "valueChange", false);
+	expect(settings()?.agent).toEqual({ tools: { demo: false } });
+	expect(screen.getByTestId("tool-demo")).toHaveProp("value", false);
+});
+
+it("Providers: the search keys, in the desktop's order", async () => {
+	await open("/providers");
+	await fireEvent.press(await screen.findByTestId("key-TAVILY_API_KEY"));
+	expect(screen.getByText(/sends its search words to Tavily/)).toBeTruthy();
+	await addKey("TAVILY_API_KEY", "tvly-0123456789");
+	expect(await screen.findByText("…6789 · 15 chars")).toBeTruthy();
+	const names = screen.getAllByText(/^(Tavily|Brave|Exa|Firecrawl|Ollama)$/);
+	expect(names.map((n) => n.props.children)).toEqual([
+		"Tavily",
+		"Brave",
+		"Exa",
+		"Firecrawl",
+		"Ollama",
+	]);
+});
+
+const NO_SEARCH = "Add a search key in Providers to search the web";
+
+it("Agent: Search engine with no key says what to do", async () => {
+	await open("/agent");
+	expect(await screen.findByText(NO_SEARCH)).toBeTruthy();
+	expect(screen.getByText("Search engine")).toBeTruthy();
+});
+
+it("Agent: Search engine saves the choice, and says when its key is gone", async () => {
+	mockKeychain.set("lh.keys.v1", JSON.stringify({ BRAVE_API_KEY: KEY }));
+	await open("/agent");
+	const brave = await screen.findByTestId("search-engine-brave");
+	// An engine with no key cannot be chosen.
+	expect(screen.getByTestId("search-engine-tavily")).toBeDisabled();
+	await fireEvent.press(brave);
+	expect(settings()?.agent).toEqual({ search: { engine: "brave" } });
+	expect(screen.queryByText(NO_SEARCH)).toBeNull();
+	await fireEvent.press(screen.getByTestId("search-engine-auto"));
+	expect(settings()?.agent).toEqual({});
+	expect(screen.queryByText(NO_SEARCH)).toBeNull();
+	await screen.unmount();
+	mockPhone.store!.settings.writeSettings({ version: 1, agent: { search: { engine: "tavily" } } });
+	await open("/agent");
+	expect(await screen.findByText(NO_SEARCH)).toBeTruthy();
+});

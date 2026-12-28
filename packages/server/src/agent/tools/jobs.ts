@@ -102,6 +102,9 @@ function dispatch(
 	input: ResearchInput | DemoInput | VisualInput | PdfInput,
 ): string {
 	const existing = ctx.jobStore.findJobByToolCallId(ctx.chatId, toolCallId);
+	// Some providers give two calls of one message the same id. A replay has the same input.
+	if (existing && (existing.kind !== kind || JSON.stringify(existing.input) !== JSON.stringify(input)))
+		throw new Error(`Not started: this call has the same id as another call, and only one job can have it. Call ${kind} again in your next message.`);
 	const job = existing ?? ctx.jobStore.createJob({ kind, chatId: ctx.chatId, toolCallId, input });
 	if (!existing) ctx.spawn(job, input);
 	return `Dispatched (job ${job.id}). ${ack}`;

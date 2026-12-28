@@ -18,6 +18,7 @@ import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { StyleSheet, View } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 
+import { DEMO_FRAME_LOCK } from "@/lib/demo-frame-lock";
 import { parseIslandMessage, type IslandMessage } from "@/lib/island-messages";
 import { perf } from "@/lib/perf";
 
@@ -47,12 +48,14 @@ export function islandDataScript(data: object): string {
 }
 
 /**
- * The page's own HTML loads as `about:blank` in the top frame. A frame may
- * load only `about:srcdoc` (the demo's sandboxed frame, issue 19): no fetch,
- * no network. Every other load is refused.
+ * The page's own HTML loads as `about:blank` in the top frame. `frames` is the
+ * number of frames that the page can still load: a demo page has one, the
+ * sandboxed frame of the demo, and each other page has none. A frame that the
+ * demo makes would have its own copy of each browser function (D-031). Every
+ * other load is refused.
  */
-export function allowIslandLoad(url: string, isTopFrame = true): boolean {
-	return isTopFrame ? url === "about:blank" : url === "about:srcdoc";
+export function allowIslandLoad(url: string, isTopFrame = true, frames = 0): boolean {
+	return isTopFrame ? url === "about:blank" : url === "about:srcdoc" && frames > 0;
 }
 
 export type WebIslandProps = {
@@ -76,6 +79,8 @@ export type WebIslandProps = {
 	/** The full-screen viewer: fill the space, scroll and zoom in the page,
 	 *  and wait for no height. */
 	fill?: boolean;
+	/** The page runs a demo: it has one frame, and each frame gets the lock (D-031). */
+	demo?: boolean;
 	testID?: string;
 };
 
@@ -92,6 +97,7 @@ export function WebIsland({
 	onFail,
 	onOtherMessage,
 	fill = false,
+	demo = false,
 	testID,
 }: WebIslandProps) {
 	const [height, setHeight] = useState<number | null>(initialHeight);
@@ -101,6 +107,8 @@ export function WebIsland({
 	const loaded = useRef(false);
 	const sent = useRef<object | null>(null);
 	const gotHeight = useRef(false);
+	/** The load whose demo frame is there. */
+	const framed = useRef(-1);
 	// The island count of the perf panel (issue 21 slice A).
 	useEffect(() => {
 		perf.islandStarted();
@@ -170,7 +178,10 @@ export function WebIsland({
 				source={{ html }}
 				originWhitelist={["*"]}
 				injectedJavaScript={script}
-				injectedJavaScriptBeforeContentLoaded={islandDataScript(load.data)}
+				injectedJavaScriptBeforeContentLoaded={
+					(demo ? `${DEMO_FRAME_LOCK}\n` : "") + islandDataScript(load.data)
+				}
+				injectedJavaScriptBeforeContentLoadedForMainFrameOnly={!demo}
 				onMessage={handleMessage}
 				onLoadEnd={() => {
 					loaded.current = true;
@@ -179,7 +190,15 @@ export function WebIsland({
 				onError={onFail}
 				onContentProcessDidTerminate={handleStop}
 				onRenderProcessGone={handleStop}
-				onShouldStartLoadWithRequest={(request) => allowIslandLoad(request.url, request.isTopFrame)}
+				onShouldStartLoadWithRequest={({ url, isTopFrame }) => {
+					const allowed = allowIslandLoad(
+						url,
+						isTopFrame,
+						demo && framed.current !== load.n ? 1 : 0,
+					);
+					if (allowed && !isTopFrame) framed.current = load.n;
+					return allowed;
+				}}
 				onOpenWindow={() => {}}
 				javaScriptCanOpenWindowsAutomatically={false}
 				mediaCapturePermissionGrantType="deny"

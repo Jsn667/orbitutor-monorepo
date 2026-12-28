@@ -150,6 +150,8 @@ describe("the graph", () => {
 			{ limits },
 		);
 		const id = await a.create();
+		// A new lesson has no graph update yet.
+		expect(parseGraphCosts(await a.read("/api/graph/costs")).runs).toEqual([]);
 		await a.send(id, text());
 		await a.quiet(id);
 		expect(toolsOf(a.contexts[0])).toContain("list_propositions");

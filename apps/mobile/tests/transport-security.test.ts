@@ -79,11 +79,13 @@ test("the pinned policy is safe only while app code has no other way to the netw
 test("native network code is only in the audited files", () => {
 	// docs/TRANSPORT-SECURITY.md: the pinned session to the Mac, and the
 	// Deepgram socket (issue 07), and the return address of the ChatGPT sign-in,
-	// which listens only on 127.0.0.1 (issue 16). A new native path needs an audit first.
+	// which listens only on 127.0.0.1 (issue 16), and the research pages (D-030).
+	// A new native path needs an audit first.
 	const allowed = new Set([
 		"modules/pinned-fetch/ios/PinnedSession.swift",
 		"modules/dictation/ios/DeepgramRun.swift",
 		"modules/loopback-auth/ios/LoopbackServer.swift",
+		"modules/page-reader/ios/PageReader.swift",
 	]);
 	const root = path.join(__dirname, "..");
 	const network = /URLSession\(|URLSession\.shared|NWConnection|CFStreamCreate|nw_connection/;
@@ -134,4 +136,30 @@ test("only the provider network file may go around the pinned transport", () => 
 	expect(open.map((entry: { files: string[] }) => entry.files)).toEqual([
 		["src/lib/provider-network.ts"],
 	]);
+});
+
+test("the page reader takes no header, port or address from the app (D-030)", () => {
+	const read = (file: string) =>
+		fs.readFileSync(path.join(__dirname, "..", "modules/page-reader/ios", file), "utf8");
+	expect(read("PageReader.swift")).toMatch(
+		/public convenience init\(\s*host: String, path: String, seconds: Double,/,
+	);
+	expect(read("PageReader.swift").match(/public (convenience )?init/g)).toEqual([
+		"public convenience init",
+	]);
+	expect(read("PageReader.swift")).not.toMatch(/HTTPCookieStorage|URLSession|Authorization/);
+	expect(read("PageReaderModule.swift")).toContain(
+		"(id: String, host: String, path: String, seconds: Double, promise: Promise)",
+	);
+});
+
+test("only the page fetch uses the page reader, and only the research tool uses the page fetch", () => {
+	const src = path.join(__dirname, "..", "src");
+	const files = (fs.readdirSync(src, { recursive: true }) as string[]).filter((f) =>
+		/\.tsx?$/.test(f),
+	);
+	const using = (text: RegExp) =>
+		files.filter((f) => text.test(fs.readFileSync(path.join(src, f), "utf8"))).sort();
+	expect(using(/modules\/page-reader|"PageReader"/)).toEqual(["lib/page-fetch.ts"]);
+	expect(using(/lib\/page-fetch"/)).toEqual(["solo/phone-lessons.ts"]);
 });

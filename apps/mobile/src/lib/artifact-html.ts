@@ -58,12 +58,15 @@ const escapeAttr = (text: string) =>
  * The demo page: the app's own page with one sandboxed frame. The frame's
  * document keeps its head open, so the demo's own head elements go into it;
  * the parser ignores the demo's own doctype and `<head>` tag. The white
- * background is the desktop's (the iframe has `bg-white`).
+ * background is the desktop's (the iframe has `bg-white`). `testScript` is
+ * our own script for the hidden test of a demo (hidden-pages.ts).
  */
-export function demoPage(html: string): string {
+export function demoPage(html: string, testScript?: string): string {
 	const inner =
 		`<!doctype html><html><head>${meta(DEMO_CSP, "width=device-width, initial-scale=1")}` +
-		`<script>${DEMO_LOCK_SCRIPT}</script><style>html{background:#fff}</style>` +
+		`<script>${DEMO_LOCK_SCRIPT}</script>` +
+		(testScript ? `<script>${testScript}</script>` : "") +
+		`<style>html{background:#fff}</style>` +
 		html;
 	return (
 		`<!doctype html><html><head>${meta(DEMO_CSP, "width=device-width, initial-scale=1")}` +
@@ -99,7 +102,8 @@ export function figurePage(
  * The first script of the demo frame, before the demo's own scripts. It
  * reports page errors to the app's page (`DEMO_SCRIPT` forwards them). As a
  * second layer it also locks `alert`, `confirm` and `prompt` (the sandbox
- * blocks them) and removes WebRTC (the CSP does not cover it). A child
+ * blocks them), removes WebRTC (the CSP does not cover it) and stops the
+ * links to other pages (the guard is modules/app-guards, D-018). A child
  * frame of the demo gets fresh copies, so this lock alone is not a guard:
  * see the review, section 7.
  */
@@ -116,6 +120,20 @@ export const DEMO_LOCK_SCRIPT = `(function () {
 	["RTCPeerConnection", "webkitRTCPeerConnection", "RTCDataChannel", "RTCRtpSender",
 	 "RTCRtpReceiver", "RTCRtpTransceiver", "RTCIceCandidate", "RTCSessionDescription"]
 		.forEach(function (name) { lock(name, undefined); });
+	function leaves(element) {
+		if (!element || !/^(a|area)$/i.test(element.tagName || "")) return false;
+		var href = element.getAttribute("href");
+		return href !== null && href.charAt(0) !== "#";
+	}
+	try {
+		var click = w.HTMLElement.prototype.click;
+		w.HTMLElement.prototype.click = function () {
+			if (!leaves(this)) return click.call(this);
+		};
+		w.addEventListener("click", function (event) {
+			if (event.composedPath().some(leaves)) event.preventDefault();
+		}, true);
+	} catch (e) {}
 	var parent = w.parent;
 	var seen = {};
 	function send(text) {

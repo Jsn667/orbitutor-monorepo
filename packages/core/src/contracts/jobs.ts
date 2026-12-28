@@ -8,6 +8,7 @@
  */
 import type { CallUsage } from "./chat.ts";
 import type { PluginBackgroundResult } from "../plugin-workers.ts";
+import { quoted } from "../quoted-text.ts";
 import type { LhMessage, LhMarkerMessage } from "../native-messages.ts";
 import { newHandoffMessage } from "../native-messages.ts";
 
@@ -57,6 +58,8 @@ export interface JobRecord {
 	 * inferred at read time (core/prices.ts). Absent on pre-2026-09 jobs and
 	 * until the runner's capture lands — renderers show "—", never zero. */
 	usage?: JobUsage;
+	/** How many times the phone started this job again. The desktop does not write it. */
+	restarts?: number;
 	plugin?: PluginJobMetadata;
 }
 
@@ -378,19 +381,17 @@ function steerText(kind: JobKind, result: JobResult): string {
 	if (kind === "plugin") return (result as PluginBackgroundResult).text;
 	if (isSubagentFailure(kind, result)) {
 		if (kind === "research")
-			return `${(result as ResearchResult).brief}\n\nContinue with what you can establish and flag the uncertainty to the learner.`;
+			return `The research has no usable result. Continue with what you can establish and flag the uncertainty to the learner. ${quoted("research-brief", (result as ResearchResult).brief)}`;
 		if (kind === "demo")
-			return `The demo "${(result as DemoResult).title}" could not be built: ${
-				(result as DemoResult).notes ?? "unknown reason"
-			}. Fall back to explaining in prose; if the brief was the problem, re-call demo with a tighter one.`;
+			return `The demo "${(result as DemoResult).title}" could not be built. Fall back to explaining in prose; if the brief was the problem, re-call demo with a tighter one. ${quoted("demo-notes", (result as DemoResult).notes ?? "unknown reason", "report")}`;
 		if (kind === "pdf")
-			return `${(result as PdfResult).brief}\n\nContinue with what you can establish from the session and flag the gap to the learner.`;
+			return `The PDF reading has no usable result. Continue with what you can establish from the session and flag the gap to the learner. ${quoted("pdf-brief", (result as PdfResult).brief)}`;
 		return `The figure could not be made: ${(result as VisualResult).notes ?? "unknown reason"}. Fall back to prose or mermaid, or re-call visual with a tighter brief.`;
 	}
 	if (kind === "research")
-		return `Research complete — the researcher's full brief follows. Weave it into the lesson and cite its sources when you use its findings:\n\n${(result as ResearchResult).brief}`;
+		return `Research complete — the researcher's full brief follows. Weave it into the lesson and cite its sources when you use its findings. ${quoted("research-brief", (result as ResearchResult).brief)}`;
 	if (kind === "pdf")
-		return `PDF reading complete — the reader's brief on "${(result as PdfResult).path}" follows, with page citations. Weave it into the lesson and cite pages when you use it:\n\n${(result as PdfResult).brief}`;
+		return `PDF reading complete — the reader's brief on "${(result as PdfResult).path}" follows, with page citations. Weave it into the lesson and cite pages when you use it. ${quoted("pdf-brief", (result as PdfResult).brief)}`;
 	if (kind === "demo")
 		return `The demo "${(result as DemoResult).title}" is built, headlessly tested, and rendered in the lesson. Builder notes: ${
 			(result as DemoResult).notes ?? "(none)"

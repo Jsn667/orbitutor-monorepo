@@ -6,6 +6,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState } from "react";
 import { LogBox } from "react-native";
 
+import { AssistantsHost } from "@/components/assistants-host";
 import { useStackOptions } from "@/components/stack-options";
 import { Loading } from "@/components/ui";
 import { startAppearance } from "@/lib/appearance";
@@ -69,31 +70,34 @@ function RootStack() {
 	const due = phoneOnboardingDue(onboarding, { setUp: setUpAtStart || setUpNow });
 	const firstScreen = due ? "/onboarding" : choice ? "/welcome" : "/pair";
 	return (
-		<Stack screenOptions={options}>
-			<Stack.Protected guard={paired && !due} redirectTo={firstScreen}>
-				{/* The tab bar; each tab has its own Stack and header. */}
-				<Stack.Screen name="(tabs)" options={{ headerShown: false, title: "OrbiTutor" }} />
-				<Stack.Screen name="settings" options={{ title: "Settings" }} />
-				<Stack.Screen name="where-lessons-run" options={{ title: "Where lessons run" }} />
-				<Stack.Screen name="setup-models" options={{ title: "Set up your models" }} />
-				<Stack.Screen name="providers" options={{ title: "Providers" }} />
-				<Stack.Screen name="agent" options={{ title: "Agent" }} />
-				<Stack.Screen name="appearance" options={{ title: "Appearance" }} />
-				<Stack.Screen name="general" options={{ title: "General" }} />
-				<Stack.Screen name="graph-settings" options={{ title: "Graph" }} />
-				<Stack.Screen name="new-session" options={{ title: "New session" }} />
-				<Stack.Screen name="session/[id]" options={{ title: "Session" }} />
-			</Stack.Protected>
-			<Stack.Protected guard={!paired && choice && !due}>
-				<Stack.Screen name="welcome" options={{ title: "", headerShadowVisible: false }} />
-			</Stack.Protected>
-			{/* Settings opens the pairing too, while lessons run on this phone. */}
-			<Stack.Protected guard={(!paired && !due) || status === "onPhone"}>
-				<Stack.Screen name="pair" options={{ title: "Pair with your computer" }} />
-			</Stack.Protected>
-			{/* Not protected: the first run ends on it, and Settings opens it again. */}
-			<Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
-		</Stack>
+		<>
+			{status === "onPhone" ? <AssistantsHost /> : null}
+			<Stack screenOptions={options}>
+				<Stack.Protected guard={paired && !due} redirectTo={firstScreen}>
+					{/* The tab bar; each tab has its own Stack and header. */}
+					<Stack.Screen name="(tabs)" options={{ headerShown: false, title: "OrbiTutor" }} />
+					<Stack.Screen name="settings" options={{ title: "Settings" }} />
+					<Stack.Screen name="where-lessons-run" options={{ title: "Where lessons run" }} />
+					<Stack.Screen name="setup-models" options={{ title: "Set up your models" }} />
+					<Stack.Screen name="providers" options={{ title: "Providers" }} />
+					<Stack.Screen name="agent" options={{ title: "Agent" }} />
+					<Stack.Screen name="appearance" options={{ title: "Appearance" }} />
+					<Stack.Screen name="general" options={{ title: "General" }} />
+					<Stack.Screen name="graph-settings" options={{ title: "Graph" }} />
+					<Stack.Screen name="new-session" options={{ title: "New session" }} />
+					<Stack.Screen name="session/[id]" options={{ title: "Session" }} />
+				</Stack.Protected>
+				<Stack.Protected guard={!paired && choice && !due}>
+					<Stack.Screen name="welcome" options={{ title: "", headerShadowVisible: false }} />
+				</Stack.Protected>
+				{/* Settings opens the pairing too, while lessons run on this phone. */}
+				<Stack.Protected guard={(!paired && !due) || status === "onPhone"}>
+					<Stack.Screen name="pair" options={{ title: "Pair with your computer" }} />
+				</Stack.Protected>
+				{/* Not protected: the first run ends on it, and Settings opens it again. */}
+				<Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
+			</Stack>
+		</>
 	);
 }
 
