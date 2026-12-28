@@ -17,6 +17,7 @@
 
 export * from "./contracts.ts";
 export { embedLearnerImage } from "./learner-image-svg.ts";
+export { DEMO_CDN_HOSTS, DEMO_CSP, demoSandboxPage } from "./demo-sandbox.ts";
 export * from "./ports.ts";
 export * from "./chains.ts";
 export * from "./source-organization.ts";

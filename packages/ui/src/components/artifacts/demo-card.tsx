@@ -7,8 +7,7 @@ import { InvertDiscIcon } from "#ui/components/artifacts/invert-disc.tsx";
 import { ChatActionsContext } from "#ui/components/chat.tsx";
 import { downloadFile, slugFilename } from "#ui/components/artifacts/download.ts";
 import { DispatchCard } from "#ui/components/artifacts/dispatch-card.tsx";
-import type { ArtifactPartProps, DemoResult } from "@orbitutor/core";
-import { demoSandboxPage } from "@orbitutor/core/demo-sandbox";
+import { demoSandboxPage, type ArtifactPartProps, type DemoResult } from "@orbitutor/core";
 
 /**
  * Demo artifact card (W6): while the part is input-available, a job activity

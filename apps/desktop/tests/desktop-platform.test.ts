@@ -111,7 +111,7 @@ describe("desktop appearance boot and IPC", () => {
 		const context = {
 			require: (id: string) => {
 				if (id === "electron") return {
-					app: { setName() {}, on() {}, getPath: () => "/fixture/shell", setPath() {}, requestSingleInstanceLock: () => false,
+					app: { setName() {}, getPath: () => "/fixture/shell", setPath() {}, requestSingleInstanceLock: () => false,
 						quit() {}, on() {}, once() {}, removeListener() {}, whenReady: async () => {} },
 					BrowserWindow: FakeWindow, nativeTheme,
 					Menu: { buildFromTemplate() {}, setApplicationMenu() {} },

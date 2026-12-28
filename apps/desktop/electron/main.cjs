@@ -115,8 +115,7 @@ if (process.argv.includes("--browser-service")) {
 			// A hidden window keeps the app lifecycle ordinary (no window-all-closed handler).
 			const win = new BrowserWindow({ show: false });
 			await win.loadURL("about:blank");
-			// Window load is not a DevTools HTTP readiness barrier. Confirm the
-			// endpoint before both production and smoke clients see the handshake.
+			// Window load is not a DevTools HTTP readiness barrier: confirm the endpoint before the handshake.
 			await waitForBrowserService(port, { signal: lifetime.signal });
 			if (!lifetime.signal.aborted) console.log(`BROWSER_SERVICE_CDP ${port}`);
 		} catch (err) {
