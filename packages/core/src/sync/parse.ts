@@ -10,15 +10,15 @@
 import type { SourceFolder } from "../source-organization.ts";
 import { parsePracticeSource } from "../practice-source.ts";
 import { cleanStoredErrors } from "../saved-errors.ts";
-import { cutName } from "../lesson-name.ts";
+import { syncName } from "../lesson-name.ts";
 import { checkJson, fields, flag, idForm, isObject, json, list, number, object, oneOf, refuse, shortText, text, timeText, time, byField, type Check, type Json } from "./checks.ts";
-import type { Mark } from "./budget.ts";
+import { fits, type Mark } from "./budget.ts";
 import { deleteKey } from "./deletes.ts";
 import { LINE_KINDS, lineHash, type LineKind, type RemovalList, type SkippedLine, type SkipReason, type WireGraph, type WireNote } from "./graph-lines.ts";
 import { copyJson } from "./hash.ts";
 import { hasImageBytes } from "./images.ts";
 import { isArgumentId, isFolderId, isIdeaId, isImageId, isMessageId, isNoteId } from "./ids.ts";
-import { SYNC_LIMITS } from "./limits.ts";
+import { BUDGETS, SYNC_LIMITS } from "./limits.ts";
 import { withoutSignatures } from "./message.ts";
 import type { SyncFolder, SyncOrganization, SyncPlacement } from "./organization.ts";
 import { checkMessage } from "./parse-message.ts";
@@ -31,7 +31,7 @@ const name = shortText(512);
 /** A long name must not stop a lesson. An older app does not cut it. */
 const shortName = (raw: unknown): string => {
 	text(raw);
-	return cutName(raw as string);
+	return syncName(raw as string);
 };
 
 /** A wrong number refuses only the number. It counts as 0, so each other value wins. */
@@ -74,6 +74,7 @@ const sideMessage = fields({
 	"stopped?": flag,
 	"pending?": flag,
 	"error?": text,
+	"relayed?": relayed,
 });
 const sideChat = fields({
 	id: messageId,
@@ -89,7 +90,7 @@ const count: Check = (value) => (value === null ? undefined : number(value));
 const step = fields({ "inputTokens?": count, "outputTokens?": count, "cacheReadTokens?": count, "cacheWriteTokens?": count, "cacheWrite1hTokens?": count, "reasoningTokens?": count });
 const turn = fields({ id: name, messageId, at: timeText, model: name, steps: list(step, SYNC_LIMITS.messages), "relayed?": relayed });
 const extraction = fields({ startedAt: time, at: timeText, durationMs: number, "stats?": object, stages: object, "relayed?": relayed });
-const snapshot = fields({ mimeType: oneOf("image/png", "image/jpeg"), data: oneOf(""), width: number, height: number });
+const snapshot = fields({ mimeType: oneOf("image/png", "image/jpeg"), data: oneOf(""), width: number, height: number, "relayed?": relayed });
 
 function parseSideChats(raw: unknown): SyncVersion["sideChats"] {
 	try {
@@ -154,8 +155,10 @@ export function parseVersion(input: unknown, from: DeviceKind): SyncVersion {
 	const extractions = optional(own(raw, "extractions"), checked<SyncVersion["extractions"]>(list(extraction, SYNC_LIMITS.usageLines)), []);
 	noDoubles(turns.map((item) => item.id));
 	noDoubles(extractions.map((item) => item.startedAt));
+	const messages = parseMessages(own(raw, "messages"));
+	if (!fits({ list: messages, practiceSource }, BUDGETS.lesson)) refuse("too-large");
 	return {
-		messages: parseMessages(own(raw, "messages")),
+		messages,
 		name: numbered(own(raw, "name"), shortName),
 		folder: numbered(own(raw, "folder"), checked<string | null>(folderId)),
 		createdAt: checked<string>(timeText)(own(raw, "createdAt")),
@@ -286,7 +289,7 @@ const placement = fields({ folderId, "name?": folderName });
 const withShortName = <T extends { name?: string }>(check: Check) => (raw: unknown): T => {
 	check(raw);
 	const value = raw as T;
-	return value.name === undefined ? value : { ...value, name: cutName(value.name) };
+	return value.name === undefined ? value : { ...value, name: syncName(value.name) };
 };
 
 export function parseOrganization(raw: unknown): SyncOrganization {

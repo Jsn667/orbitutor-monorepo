@@ -6,7 +6,7 @@
  * and the places of the imported notes are here.
  */
 import type { SourceFolder, SourceOrganization, SourcePlacement } from "../source-organization.ts";
-import { cutName } from "../lesson-name.ts";
+import { syncName } from "../lesson-name.ts";
 import { cutToBudget, Intake, onWire, type Budget, type Mark } from "./budget.ts";
 import { hashOf } from "./hash.ts";
 import { compareNumbered, correctNumber, nextChange, receivedNumber } from "./lesson.ts";
@@ -38,13 +38,16 @@ export const emptyOrganization = (): SyncOrganization => ({ folders: [], placeme
 export const wireOrganization = ({ folders, placements }: SyncOrganization): SyncOrganization => ({
 	folders: cutToBudget<SyncFolder>(folders, BUDGETS.folders).items.map((item) => {
 		const { importPath: _path, ...folder } = onWire<SyncFolder>(item);
-		return { ...folder, value: { ...folder.value, name: cutName(folder.value.name) } };
+		return { ...folder, value: { ...folder.value, name: syncName(folder.value.name) || "?" } };
 	}),
 	placements: cutToBudget<SyncPlacement>(placements, BUDGETS.places).items.map((item) => {
 		const { value, ...place } = onWire<SyncPlacement>(item);
-		return { ...place, value: value.name === undefined ? value : { ...value, name: cutName(value.name) } };
+		return { ...place, value: value.name === undefined ? value : { ...value, name: syncName(value.name) || "?" } };
 	}),
 });
+
+/** How many folders and places have no place in the body. */
+export const placesLeftOut = ({ folders, placements }: SyncOrganization): number => cutToBudget<SyncFolder>(folders, BUDGETS.folders).cut + cutToBudget<SyncPlacement>(placements, BUDGETS.places).cut;
 
 /** Two devices with the same hash have the same folders. The order does not matter. */
 export function organizationHash(organization: SyncOrganization): string {

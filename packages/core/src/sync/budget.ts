@@ -1,15 +1,20 @@
 /**
  * One rule for each limit of the sync (ADR 0005, section 9). Pure functions.
  *
- * - An item of the learner on this device never counts and never goes away. It
- *   travels first.
- * - An update of a known item always passes.
- * - The items of the other devices share the rest of each list that travels.
- * - A new item over the limit stays out. It stops no other item, and the result
- *   says how many items stayed out.
+ * With any input from any device, these are always true:
  *
- * Nothing goes away because of a limit. Thus the data of a device only grows, up
- * to the limit, and each sync comes to an end.
+ * 1. What a device sends passes the parser of each other device. The sum of the
+ *    costs of a list is at most one full list, with no exception.
+ * 2. A request never changes or removes an item of the learner or its mark. An
+ *    item of the learner travels before the items of the other devices.
+ * 3. No device can use more than its share. The cost of an item never changes
+ *    after its arrival, so an update cannot fill the share of another device.
+ * 4. An update of a known item passes.
+ * 5. The transfers end. When two devices stay different, `full` or `leftOut`
+ *    says so, and the learner sees it.
+ *
+ * A new item over the limit stays out and stops no other item. Nothing goes
+ * away because of a limit. `sync-budget-model.test.ts` checks these rules.
  */
 
 /**
@@ -59,12 +64,15 @@ function valuesIn(value: unknown): number {
 	for (const item of Array.isArray(value) ? value : Object.values(value)) count += valuesIn(item);
 	return count;
 }
-/** The fields that only this device has. The cost of an item is the same on each device, so all devices cut a list at the same place. */
-const LOCAL = { carrier: undefined, relayed: undefined, sendBack: undefined, heldIds: undefined, applied: undefined, importPath: undefined };
+/**
+ * These fields are not in the cost. Only this device has the first ones, and the
+ * messages of a side chat are items of their own. Thus the cost is the same on each device, and it never changes.
+ */
+const LOCAL = { carrier: undefined, relayed: undefined, sendBack: undefined, heldIds: undefined, applied: undefined, messages: undefined };
 /** The bytes in a body, or a little more: a comma, and the mark. */
 function bytesIn(item: object): number {
 	const json = JSON.stringify(item);
-	return (/[^\u0000-\u007f]/.test(json) ? json.length * 3 : json.length) + 20;
+	return (/[^\u0000-\u007f]/.test(json) ? json.length * 3 : json.length) + 40;
 }
 /** The costs of the objects in memory. No code changes an item in place, as for the hashes of the lines. */
 const costs = new WeakMap<Budget, WeakMap<object, number>>();
@@ -82,6 +90,9 @@ export function costOf(item: object, budget: Budget): number {
 	return cost;
 }
 
+/** True when one item alone is not larger than the budget. */
+export const fits = (item: object, budget: Budget): boolean => costOf(item, budget) <= FULL;
+
 /** The items of one device that it made, and the ones that it passed on, count alone. */
 const groupOf = ({ carrier, relayed }: Mark): string => `${relayed ? "relayed" : "made"} ${carrier}`;
 
@@ -93,31 +104,39 @@ export interface Cut<T> {
 }
 
 /**
- * The items that travel. First the items of the learner, and the ones that
- * `isFirst` selects. The other devices share the rest: a small list travels
- * complete, and a large one gets an equal part. The first items of a device
- * stay, so a later item changes nothing that travels already.
+ * The items that travel. First the items of the learner, then the ones that
+ * `isFirst` selects, then the others. In each of these two groups the devices
+ * share the place that is left: a small list travels complete, and a large one
+ * gets an equal part. The first items of a device stay, so a later item changes
+ * nothing that travels already.
  */
 export function cutToBudget<T extends object>(items: readonly Marked<T>[], budget: Budget, isFirst: (item: Marked<T>) => boolean = () => false): Cut<Marked<T>> {
-	const first = [...items.filter(isOwn), ...items.filter((item) => !isOwn(item) && isFirst(item))].slice(0, budget.items);
-	const kept = new Set<object>(first);
-	const groups = new Map<string, { item: object; cost: number }[]>();
-	for (const item of items) {
-		if (isOwn(item) || isFirst(item)) continue;
-		const group = groups.get(groupOf(item)) ?? [];
-		if (group.length === 0) groups.set(groupOf(item), group);
-		group.push({ item, cost: costOf(item, budget) });
-	}
-	if (groups.size === 0) return { items: items.filter((item) => kept.has(item)), cut: items.length - kept.size };
-	let left = Math.max(0, FULL - first.reduce((sum, item) => sum + costOf(item, budget), 0));
-	const sizes = [...groups.values()].map((group) => ({ group, cost: group.reduce((sum, { cost }) => sum + cost, 0) })).sort((a, b) => a.cost - b.cost);
-	for (const [i, { group }] of sizes.entries()) {
-		let share = Math.floor(left / (sizes.length - i));
-		for (const { item, cost } of group) {
-			if (cost > share) break;
-			kept.add(item);
-			share -= cost;
-			left -= cost;
+	const kept = new Set<object>();
+	let left = FULL;
+	const take = (item: object, share: number): number => {
+		const cost = costOf(item, budget);
+		if (cost > share) return 0;
+		kept.add(item);
+		left -= cost;
+		return cost;
+	};
+	for (const item of items) if (isOwn(item)) take(item, left);
+	const others = items.filter((item) => !isOwn(item));
+	for (const first of [true, false]) {
+		const groups = new Map<string, object[]>();
+		for (const item of others) if (isFirst(item) === first) {
+			const group = groups.get(groupOf(item));
+			if (group) group.push(item);
+			else groups.set(groupOf(item), [item]);
+		}
+		const sizes = [...groups.values()].map((group) => ({ group, cost: group.reduce((sum, item) => sum + costOf(item, budget), 0) })).sort((a, b) => a.cost - b.cost);
+		for (const [i, { group }] of sizes.entries()) {
+			let share = Math.floor(left / (sizes.length - i));
+			for (const item of group) {
+				const cost = take(item, share);
+				if (cost === 0) break;
+				share -= cost;
+			}
 		}
 	}
 	return { items: items.filter((item) => kept.has(item)), cut: items.length - kept.size };
@@ -142,17 +161,17 @@ export class Intake {
 		this.carrier = carrier;
 	}
 
-	/** Takes the item, or counts it as `full`. `mustHave` is for an item that has an effect here. */
+	/** Takes the item, or counts it as `full`. An item with an effect on this device (`mustHave`) has two more lists. */
 	take(item: Marked<object>, mustHave: () => boolean = () => false): boolean {
-		if (!this.hasPlace(item) && !mustHave()) {
+		if (!this.hasPlace(item) && !(this.hasPlace(item, 2 * KEPT) && mustHave())) {
 			this.full++;
 			return false;
 		}
 		this.add(item);
 		return true;
 	}
-	hasPlace(item: Marked<object>): boolean {
-		return this.sum(item) + costOf(item, this.budget) <= KEPT;
+	hasPlace(item: Marked<object>, limit = KEPT): boolean {
+		return this.sum(item) + costOf(item, this.budget) <= limit;
 	}
 	add(item: Marked<object>): void {
 		this.used!.set(this.groupOf(item), this.sum(item) + costOf(item, this.budget));
@@ -167,23 +186,6 @@ export class Intake {
 		}
 		return this.used.get(this.groupOf(item)) ?? 0;
 	}
-}
-
-/**
- * The new parts of a known item, for example the messages of a side chat. They
- * have no mark. Thus the ones of other devices fill only one half of the item,
- * and the learner always has a place.
- */
-export function partsWithPlace<T extends object>(known: readonly object[], more: readonly T[], budget: Budget): Cut<T> {
-	if (more.length === 0) return { items: [], cut: 0 };
-	let left = FULL / 2 - known.reduce<number>((sum, item) => sum + costOf(item, budget), 0);
-	const items = more.filter((item) => {
-		const cost = costOf(item, budget);
-		if (cost > left) return false;
-		left -= cost;
-		return true;
-	});
-	return { items, cut: more.length - items.length };
 }
 
 /** The hashes of the two devices after a complete sync of one record. The phone saves them for each computer. */

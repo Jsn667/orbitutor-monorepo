@@ -2,16 +2,16 @@
  * The comparison of two versions of a lesson, and the parts of a version
  * (ADR 0005, section 2). The comparison uses the message ids, never the texts.
  */
-import type { ChatRecord, SideChatMessage, SideChatThread } from "../contracts/chat.ts";
+import type { ChatRecord, ImageSnapshot, SideChatMessage } from "../contracts/chat.ts";
 import { userFacingTextOf, type LhMarkerMessage, type LhMessage } from "../native-messages.ts";
 import { cleanStoredErrors } from "../saved-errors.ts";
-import { cutName } from "../lesson-name.ts";
-import { cutToBudget, onWire } from "./budget.ts";
+import { syncName } from "../lesson-name.ts";
+import { asOwn, cutToBudget, fits, isOwn, onWire, type Marked } from "./budget.ts";
 import { copyJson, hashOf } from "./hash.ts";
 import type { ImageBytes } from "./images.ts";
 import { BUDGETS } from "./limits.ts";
 import { contentOf, wireMessage } from "./message.ts";
-import type { DeviceKind, Numbered, SyncFamily, SyncVersion } from "./types.ts";
+import type { DeviceKind, Numbered, SyncFamily, SyncSideChat, SyncVersion } from "./types.ts";
 
 export const isCompaction = (m: LhMessage): m is LhMarkerMessage => m.role === "custom" && m.customType === "compaction";
 
@@ -76,12 +76,12 @@ export function unionInOrder<T>(list: readonly T[], more: readonly T[], keyOf: (
 }
 
 /** The side chats of all versions, with the messages of each thread together. */
-export function unionThreads(versions: readonly SyncVersion[]): Map<string, SideChatThread> {
-	const out = new Map<string, SideChatThread>();
+export function unionThreads(versions: readonly SyncVersion[]): Map<string, SyncSideChat> {
+	const out = new Map<string, SyncSideChat>();
 	for (const { sideChats } of versions)
 		for (const thread of sideChats) {
 			const known = out.get(thread.id);
-			out.set(thread.id, known ? { ...known, messages: unionInOrder<SideChatMessage>(known.messages, thread.messages, (m) => m.id) } : thread);
+			out.set(thread.id, known ? { ...known, messages: unionInOrder<Marked<SideChatMessage>>(known.messages, thread.messages, (m) => m.id) } : thread);
 		}
 	return out;
 }
@@ -90,28 +90,44 @@ export function unionThreads(versions: readonly SyncVersion[]): Map<string, Side
 export const messagesHash = (messages: readonly LhMessage[]): string => hashOf(messages.filter((m) => !isCompaction(m)).map(contentOf));
 
 /** A name as it travels. Older app versions had no limit, and a long name must not stop a lesson. */
-export const wireName = (name: Numbered<string>): Numbered<string> => ({ ...name, value: cutName(name.value) });
+export const wireName = (name: Numbered<string>): Numbered<string> => ({ ...name, value: syncName(name.value) });
 
 /** The versions that travel. The first ones are the versions of the learner on this device. */
 export const versionsToSend = ({ versions }: Pick<SyncFamily, "versions">): SyncVersion[] => cutToBudget<SyncVersion>(versions, BUDGETS.versions).items;
 
-/** The side chats and the usage lines of a version that travel. The hash of the family has the same ones. */
-export const itemsToSend = ({ turns, extractions, sideChats }: Pick<SyncVersion, "turns" | "extractions" | "sideChats">): Pick<SyncVersion, "turns" | "extractions" | "sideChats"> => ({
-	turns: cutToBudget(turns, BUDGETS.usage).items,
-	extractions: cutToBudget(extractions, BUDGETS.usage).items,
-	sideChats: cutToBudget(sideChats, BUDGETS.sideChats).items,
-});
+/** The lists of a version that travel. The hash of the family has the same ones. */
+export interface ItemsToSend extends Pick<SyncVersion, "turns" | "extractions" | "sideChats"> {
+	pictures: Marked<ImageSnapshot & { id: string }>[];
+	/** How many items have no place. */
+	cut: number;
+}
+export function itemsToSend(version: Pick<SyncVersion, "turns" | "extractions" | "sideChats" | "imageSnapshots">): ItemsToSend {
+	const turns = cutToBudget(version.turns, BUDGETS.usage);
+	const extractions = cutToBudget(version.extractions, BUDGETS.usage);
+	// A side chat with a message of the learner is a side chat of the learner.
+	const chats = cutToBudget<SyncSideChat>(version.sideChats.map((chat) => (!isOwn(chat) && chat.messages.some(isOwn) ? asOwn<SyncSideChat>(chat) : chat)), BUDGETS.sideChats);
+	const messages = cutToBudget(chats.items.flatMap((chat) => chat.messages), BUDGETS.sideMessages);
+	const kept = new Set(messages.items);
+	const pictures = cutToBudget<ImageSnapshot & { id: string }>(Object.entries(version.imageSnapshots ?? {}).map(([id, image]) => ({ ...image, id })), BUDGETS.pictures);
+	return {
+		turns: turns.items,
+		extractions: extractions.items,
+		sideChats: chats.items.map((chat) => ({ ...chat, messages: chat.messages.filter((message) => kept.has(message)) })),
+		pictures: pictures.items,
+		cut: [turns, extractions, chats, messages, pictures].reduce((sum, { cut }) => sum + cut, 0),
+	};
+}
 
 /**
  * A version as it travels. `images` gets the bytes of each picture. A phone
  * sends no plan, because the computer makes it again from the messages.
  */
 export function wireVersion(version: SyncVersion, from: DeviceKind, images?: Map<string, ImageBytes>): SyncVersion {
-	const { tree, imageSnapshots, ...rest } = onWire(version);
-	const { turns, extractions, sideChats } = itemsToSend(version);
-	const snapshots = Object.entries(imageSnapshots ?? {}).map(([id, image]) => {
+	const { tree, imageSnapshots: _snapshots, ...rest } = onWire(version);
+	const { turns, extractions, sideChats, pictures } = itemsToSend(version);
+	const snapshots = pictures.map(({ id, ...image }) => {
 		if (image.data) images?.set(id, { mimeType: image.mimeType, data: image.data });
-		return [id, { ...image, data: "" }] as const;
+		return [id, { ...onWire<ImageSnapshot>(image), data: "" }] as const;
 	});
 	return cleanStoredErrors({
 		...rest,
@@ -119,9 +135,10 @@ export function wireVersion(version: SyncVersion, from: DeviceKind, images?: Map
 		messages: version.messages.filter((m) => !isCompaction(m)).map((m) => wireMessage(m, images)),
 		turns: turns.map(onWire),
 		extractions: extractions.map(onWire),
-		sideChats: copyJson(sideChats.map(onWire)),
+		sideChats: copyJson(sideChats.map((chat) => ({ ...onWire<SyncSideChat>(chat), messages: chat.messages.map(onWire) }))),
 		...(snapshots.length > 0 ? { imageSnapshots: Object.fromEntries(snapshots) } : {}),
-		...(tree && from === "computer" ? { tree } : {}),
+		// The phone makes the plan from the messages. It needs this one only when they have no good plan.
+		...(tree && from === "computer" && fits(tree, BUDGETS.plan) ? { tree } : {}),
 	});
 }
 

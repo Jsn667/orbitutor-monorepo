@@ -8,7 +8,7 @@
 export { SYNC_LIMITS } from "./limits.ts";
 export { asOwn, mustSync, type Mark, type Marked, type SettledHashes } from "./budget.ts";
 export { SyncRefusal } from "./types.ts";
-export type { Arrival, DeleteRecord, DeviceKind, Numbered, OtherText, RefusalCode, SyncClock, SyncFamily, SyncVersion, TrashedVersion, WireDelete, WireFamily } from "./types.ts";
+export type { Arrival, DeleteRecord, DeviceKind, Numbered, OtherText, RefusalCode, SyncClock, SyncFamily, SyncSideChat, SyncVersion, TrashedVersion, WireDelete, WireFamily } from "./types.ts";
 
 // Ids and pictures.
 export { acceptsFamilyId, handoffIdOf, isCopyId, sameFileId } from "./ids.ts";
@@ -24,6 +24,7 @@ export {
 	correctNumbers,
 	deleteVersion,
 	familyHash,
+	leftOut,
 	mergeFamily,
 	moveVersion,
 	nameHash,
@@ -60,5 +61,5 @@ export { graphStateAfter, graphToSend, mustGetGraph, skippedCounts, type AgreedF
 export { eraseAfterTrash, graphView, type GraphView } from "./graph-view.ts";
 
 // Folders and practice results.
-export { emptyOrganization, mergeOrganization, organizationHash, shownOrganization, wireOrganization, type OrganizationMergeResult, type SyncFolder, type SyncOrganization, type SyncPlacement } from "./organization.ts";
+export { emptyOrganization, mergeOrganization, organizationHash, placesLeftOut, shownOrganization, wireOrganization, type OrganizationMergeResult, type SyncFolder, type SyncOrganization, type SyncPlacement } from "./organization.ts";
 export { countedEvents, newCompletedLines, newLedgerLines, newReviewLines, parseLedger, wireLedger, type PracticeContext } from "./practice.ts";

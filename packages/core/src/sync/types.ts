@@ -5,7 +5,7 @@
  * and the tables of a store can have another shape.
  */
 import type { ChatDeleteMode } from "../graph-deletion.ts";
-import type { ChatRecord, ExtractionRunUsage, SideChatThread, TurnUsage } from "../contracts/chat.ts";
+import type { ChatRecord, ExtractionRunUsage, ImageSnapshot, SideChatMessage, SideChatThread, TurnUsage } from "../contracts/chat.ts";
 import type { LhMessage } from "../native-messages.ts";
 import type { Mark, Marked } from "./budget.ts";
 
@@ -20,8 +20,11 @@ export interface Numbered<T> {
 	by: DeviceKind;
 }
 
+/** A side chat. Each message has a mark of its own. */
+export type SyncSideChat = Marked<Omit<SideChatThread, "messages"> & { messages: Marked<SideChatMessage>[] }>;
+
 /** One version of a lesson. Two versions of a lesson are one family. */
-export interface SyncVersion extends Pick<ChatRecord, "createdAt" | "updatedAt" | "kind" | "practiceSource" | "tree" | "imageSnapshots">, Mark {
+export interface SyncVersion extends Pick<ChatRecord, "createdAt" | "updatedAt" | "kind" | "practiceSource" | "tree">, Mark {
 	messages: LhMessage[];
 	/** The name and the folder belong to the version, not to its record id. */
 	name: Numbered<string>;
@@ -29,7 +32,8 @@ export interface SyncVersion extends Pick<ChatRecord, "createdAt" | "updatedAt" 
 	/** An item from another device has a mark. A version that the learner continues on this device has none. */
 	turns: Marked<TurnUsage>[];
 	extractions: Marked<ExtractionRunUsage>[];
-	sideChats: Marked<SideChatThread>[];
+	sideChats: SyncSideChat[];
+	imageSnapshots?: Record<string, Marked<ImageSnapshot>>;
 }
 
 /** A version in the Trash of this device. The Trash does not travel. */

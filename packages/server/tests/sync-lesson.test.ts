@@ -166,7 +166,7 @@ describe("the merge (section 2)", () => {
 		it("keeps the own pictures and adds the new ones", () => {
 			const image = (data: string) => ({ mimeType: "image/png" as const, data, width: 1, height: 1 });
 			const next = merged(family(lesson("a", { imageSnapshots: { x: image("mine") } })), [lesson("a", { imageSnapshots: { x: image(""), y: image("") } })]);
-			assert.deepEqual(next.versions[0]!.imageSnapshots, { x: image("mine"), y: image("") });
+			assert.deepEqual(next.versions[0]!.imageSnapshots, { x: image("mine"), y: { ...image(""), carrier: "other" } });
 		});
 	});
 

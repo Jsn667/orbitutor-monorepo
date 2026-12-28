@@ -6,19 +6,19 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import type { GraphNode } from "@orbitutor/core/contracts/graph";
-import { asOwn, cutToBudget, mustSync, type Marked } from "@orbitutor/core/sync/budget";
-import { isStrange, wireDeletes } from "@orbitutor/core/sync/deletes";
+import { asOwn, cutToBudget, Intake, mustSync, type Marked } from "@orbitutor/core/sync/budget";
+import { isStrange, unionDeletes, wireDeletes } from "@orbitutor/core/sync/deletes";
 import { graphHash, wireGraph, type GraphLines } from "@orbitutor/core/sync/graph-lines";
 import { receiveGraph } from "@orbitutor/core/sync/graph-merge";
 import { graphStateAfter, graphToSend } from "@orbitutor/core/sync/graph-transfer";
-import { deleteVersion, familyHash, mergeFamily, newFamily, renameVersion, restoreVersion } from "@orbitutor/core/sync/lesson";
+import { deleteVersion, familyHash, leftOut, mergeFamily, newFamily, renameVersion, restoreVersion } from "@orbitutor/core/sync/lesson";
 import { BUDGETS, SYNC_LIMITS } from "@orbitutor/core/sync/limits";
 import { emptyOrganization, mergeOrganization, organizationHash, wireOrganization, type SyncFolder, type SyncOrganization } from "@orbitutor/core/sync/organization";
-import { parseFamily, parseOrganization } from "@orbitutor/core/sync/parse";
+import { parseDeletes, parseFamily, parseOrganization } from "@orbitutor/core/sync/parse";
 import { newLedgerLines, parseLedger, wireLedger } from "@orbitutor/core/sync/practice";
 import type { Arrival, DeviceKind, SyncFamily, SyncVersion, WireDelete } from "@orbitutor/core/sync/types";
 import { itemsToSend, versionsToSend, wireVersion } from "@orbitutor/core/sync/version";
-import { clock, extraction, idsOf, iso, NOW, sent, thread, turn, user, version } from "./helpers/sync-records.ts";
+import { clock, extraction, failed, idsOf, iso, NOW, sent, thread, turn, user, version } from "./helpers/sync-records.ts";
 
 const L = "chat_mv27rrra_feff23b6";
 const list = <T>(n: number, make: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => make(i));
@@ -60,7 +60,14 @@ describe("the one rule for a list", () => {
 // ─── The folders ─────────────────────────────────────────────────────────────
 
 describe("the folders", () => {
-	const folder = (i: number, extra: Partial<SyncFolder> = {}): SyncFolder => ({ id: `folder_00000000-0000-0000-0000-${i.toString(16).padStart(12, "0")}`, createdAt: iso(1), value: { name: "x", parentId: null, deleted: false }, change: 1, by: "phone", ...extra });
+	const folder = (i: number, extra: Partial<SyncFolder> = {}): SyncFolder => ({
+		id: `folder_00000000-0000-0000-0000-${i.toString(16).padStart(12, "0")}`,
+		createdAt: iso(1),
+		value: { name: "x", parentId: null, deleted: false },
+		change: 1,
+		by: "phone",
+		...extra,
+	});
 	const of = (folders: SyncFolder[]): SyncOrganization => ({ folders, placements: [] });
 	const give = (from: SyncOrganization, to: SyncOrganization, carrier: string, kind: DeviceKind) => mergeOrganization(to, parseOrganization(sent(wireOrganization(from))), new Set(), arrival(carrier, kind));
 	const max = short("folders", 500);
@@ -90,6 +97,14 @@ describe("the folders", () => {
 		assert.deepEqual(wireOrganization(all).folders, [folder(1), folder(2, { relayed: true }), folder(3, { relayed: true })]);
 		assert.equal(organizationHash(all), organizationHash(of(all.folders.map((f) => asOwn<SyncFolder>(f)))));
 	});
+	it("a name with many control characters or halves of a pair fits in the body", () => {
+		for (const bad of ["\u0001".repeat(300), "\uD800".repeat(300), ` ${" ".repeat(300)}a`]) {
+			const phone = give(of([folder(1, { value: { name: bad, parentId: null, deleted: false } })]), emptyOrganization(), "p", "phone").organization;
+			const next = give(phone, emptyOrganization(), "mac", "computer").organization;
+			assert.ok(Buffer.byteLength(JSON.stringify(next.folders[0]!.value.name)) <= 602);
+			assert.equal(organizationHash(next), organizationHash(phone));
+		}
+	});
 	it("the places of the notes have the same rule", () => {
 		const place = (i: number, carrier?: string) => ({ id: `src_${i.toString(16).padStart(12, "0")}`, value: { folderId: null }, change: 1, by: "phone" as const, ...(carrier ? { carrier } : {}) });
 		const phone = { folders: [], placements: [...list(places, (i) => place(i, "bad")), place(900_000)] };
@@ -100,12 +115,23 @@ describe("the folders", () => {
 
 // ─── The lessons ─────────────────────────────────────────────────────────────
 
-const lesson = (ids: string, extra: Partial<SyncVersion> = {}) => version(ids.split(" ").map((id) => user(id)), extra);
+const lesson = (ids: string, extra: Partial<SyncVersion> = {}) =>
+	version(
+		ids.split(" ").map((id) => user(id)),
+		extra,
+	);
 const record = (id: string, messageIds: string[], extra: Partial<WireDelete> = {}): WireDelete => ({ id, family: L, messageIds, mode: "delete-nodes", cancelled: false, ...extra });
 const merge = (mine: SyncFamily | null, carrier: string, versions: SyncVersion[], deletes: WireDelete[] = [], from: DeviceKind = "phone", others: SyncFamily[] = [], id = L) =>
 	mergeFamily(id, mine, parseFamily(sent({ versions, deletes }), id, from), arrival(carrier, from), () => others);
 /** `to` gets all that `from` has. */
-const give = (from: SyncFamily, to: SyncFamily | null, carrier: string, kind: DeviceKind) => merge(to, carrier, versionsToSend(from).map((v) => wireVersion(v, kind)), wireDeletes(from), kind);
+const give = (from: SyncFamily, to: SyncFamily | null, carrier: string, kind: DeviceKind) =>
+	merge(
+		to,
+		carrier,
+		versionsToSend(from).map((v) => wireVersion(v, kind)),
+		wireDeletes(from),
+		kind,
+	);
 
 describe("the delete records", () => {
 	const max = SYNC_LIMITS.deletes;
@@ -141,14 +167,69 @@ describe("the delete records", () => {
 	it("a record that stopped a lesson on its arrival travels, so the two devices agree", () => {
 		const full = merge(null, "bad", [], lies(max), "computer").family;
 		const phone = merge(full, "bad", [], [record("lie", ["a", "b"])], "computer").family;
-		assert.equal(wireDeletes(phone).some((r) => r.id === "lie"), false);
+		assert.equal(
+			wireDeletes(phone).some((r) => r.id === "lie"),
+			false,
+		);
 		const next = give(own(), phone, "mac", "computer").family;
 		assert.deepEqual([next.versions.length, next.trash.length, wireDeletes(next).some((r) => r.id === "lie")], [0, 0, true]);
 		assert.equal(give(next, own(), "p", "phone").family.trash.length, 1);
 	});
+	it("records with an effect stay in the limits of the parser", () => {
+		// Each record deletes a lesson of the learner, and it has 4,900 other ids.
+		let mine = newFamily(
+			L,
+			list(120, (i) => lesson(`a v${i}`)),
+		);
+		for (const carrier of ["bad", "worse"])
+			mine = merge(
+				mine,
+				carrier,
+				[],
+				list(60, (i) => record(`${carrier}${i}`, ["a", `v${carrier === "bad" ? i : 60 + i}`, ...list(4900, (k) => `x${i}_${k}`)])),
+			).family;
+		assert.equal(mine.versions.length, 0);
+		const wire = parseDeletes(sent(wireDeletes(mine)), L);
+		assert.ok(wire.length < 120 && leftOut(mine) === 120 - wire.length);
+		assert.deepEqual(
+			["bad", "worse"].map((name) => wire.filter((r) => r.id.startsWith(name)).length),
+			[Math.floor(wire.length / 2), Math.ceil(wire.length / 2)],
+		);
+	});
+	it("a device cannot send a version to get place for its own records", () => {
+		let mine = own();
+		for (const prefix of ["x", "y"]) mine = merge(mine, "bad", [], lies(max, prefix)).family;
+		const next = merge(
+			mine,
+			"bad",
+			list(20, (i) => lesson(`a n${i}`)),
+			list(20, (i) => record(`n${i}`, ["a", `n${i}`])),
+		);
+		assert.deepEqual([next.full, next.family.deletes.length], [20, 2 * max]);
+	});
+	it("the record of a lesson that is too long does not stop the family", () => {
+		const mine = {
+			...own(),
+			deletes: [
+				{
+					...record(
+						"long",
+						list(SYNC_LIMITS.messages + 1, (i) => `m${i}`),
+					),
+					heldIds: [],
+				},
+			],
+		};
+		assert.deepEqual([wireDeletes(mine), leftOut(mine)], [[], 1]);
+	});
 	it("the message ids count too", () => {
 		const ids = list(SYNC_LIMITS.messages, (i) => `x${i}`);
-		const full = merge(own(), "bad", [], list(SYNC_LIMITS.deleteIds / ids.length, (i) => record(`f${i}`, ids))).family;
+		const full = merge(
+			own(),
+			"bad",
+			[],
+			list(SYNC_LIMITS.deleteIds / ids.length, (i) => record(`f${i}`, ids)),
+		).family;
 		const next = merge(full, "bad", [], [record("one", ["x"])]).family;
 		assert.deepEqual([next.deletes.length, wireDeletes(next).length < next.deletes.length], [full.deletes.length + 1, true]);
 	});
@@ -166,7 +247,15 @@ describe("the delete records", () => {
 		const name = (i: number) => `chat_a${i}_feff23b6`;
 		const families: SyncFamily[] = [];
 		const add = (id: string, carrier: string, n: number) => {
-			const result = merge(null, carrier, [], list(n, (i) => record(`d${i}`, ["x"], { family: id })), "phone", families, id);
+			const result = merge(
+				null,
+				carrier,
+				[],
+				list(n, (i) => record(`d${i}`, ["x"], { family: id })),
+				"phone",
+				families,
+				id,
+			);
 			families.push(result.family);
 			return result.full;
 		};
@@ -176,6 +265,24 @@ describe("the delete records", () => {
 		assert.equal(families.every(isStrange), true);
 		// For a lesson that is here, the record comes in.
 		assert.equal(merge(newFamily(name(502), [lesson("a")]), "bad", [], [record("d", ["a"], { family: name(502) })], "phone", families, name(502)).family.trash.length, 1);
+	});
+});
+
+describe("the place for records with an effect", () => {
+	const max = short("deletes", 20);
+	it("the records with an effect have a limit too", () => {
+		let mine = newFamily(L, [lesson("a b")]);
+		for (const prefix of ["x", "y"])
+			mine = merge(
+				mine,
+				"bad",
+				[],
+				list(max, (i) => record(`${prefix}${i}`, ["a", "b", `x${i}`], { cancelled: true })),
+			).family;
+		// Each request deletes the lesson again and cancels the last delete.
+		for (let i = 0; i < 2 * max + 5; i++)
+			mine = { ...mine, deletes: unionDeletes(mine.deletes, [record(`e${i}`, ["a", "b"], { cancelled: false })], "bad", mine.versions, [new Intake(() => mine.deletes, BUDGETS.deletes, "bad")]).map((r) => ({ ...r, cancelled: true })) };
+		assert.equal(mine.deletes.length, 4 * max);
 	});
 });
 
@@ -195,10 +302,20 @@ describe("the versions of a lesson", () => {
 		const next = merge(newFamily(L, [lesson("a")]), "bad", forks(max, "x")).family;
 		assert.deepEqual([next.versions.length, next.versions.filter((v) => v.carrier === undefined).length], [max, 1]);
 	});
+	it("an entry of the app at the end does not change the mark of a lesson", () => {
+		const next = merge(newFamily(L, [lesson("a b")]), "bad", [version([user("a"), user("b"), failed("c")])]).family;
+		assert.deepEqual([next.versions.length, idsOf(next.versions[0]), next.versions[0]!.carrier], [1, "a b c", undefined]);
+		const foreign = merge(merge(null, "good", [lesson("a b")]).family, "bad", [version([user("a"), user("b"), failed("c")])]).family;
+		assert.equal(foreign.versions[0]!.carrier, "good");
+	});
 	it("two versions that continue one known version: the second one is new", () => {
 		let mine = newFamily(L, []);
 		for (const prefix of ["x", "y"]) mine = merge(mine, "bad", forks(max, prefix)).family;
-		const next = merge(mine, "bad", forks(max, "x").flatMap((v, i) => (i < 20 ? [lesson(`${idsOf(v)} 1`), lesson(`${idsOf(v)} 2`)] : [])));
+		const next = merge(
+			mine,
+			"bad",
+			forks(max, "x").flatMap((v, i) => (i < 20 ? [lesson(`${idsOf(v)} 1`), lesson(`${idsOf(v)} 2`)] : [])),
+		);
 		assert.deepEqual([next.full, next.family.versions.length], [20, 2 * max]);
 	});
 	it("the version of the learner travels also through a phone that is full", () => {
@@ -236,7 +353,10 @@ describe("the side chats and the usage lines", () => {
 		assert.ok(Math.max(v!.turns.length, v!.extractions.length) <= 2 * SYNC_LIMITS.usageLines);
 		v!.sideChats.push(thread("later", "a", ["1"]));
 		const second = give(mine, null, "mac", "computer").family;
-		assert.deepEqual(["own", "later"].map((id) => second.versions[0]!.sideChats.some((t) => t.id === id)), [true, true]);
+		assert.deepEqual(
+			["own", "later"].map((id) => second.versions[0]!.sideChats.some((t) => t.id === id)),
+			[true, true],
+		);
 		assert.equal(familyHash(second), familyHash(mine));
 		assert.ok(itemsToSend(v!).turns.length <= SYNC_LIMITS.usageLines);
 	});
@@ -247,19 +367,54 @@ describe("the side chats and the usage lines", () => {
 		for (const prefix of ["x", "y", "z"]) mine = merge(mine, "bad", [lesson("a", chats(9, prefix))]).family;
 		assert.ok(Buffer.byteLength(JSON.stringify(wireVersion(mine.versions[0]!, "computer"))) < 5 * 1024 * 1024);
 	});
-	it("a known side chat leaves one half of its place for the learner", () => {
+	it("the messages of a side chat have marks of their own, and the learner always has a place", () => {
 		const messages = (n: number, prefix: string) => list(n, (i) => `${prefix}${i}`);
 		let mine = newFamily(L, [lesson("a", { sideChats: [thread("t", "a", ["1"])] })]);
-		for (const prefix of ["x", "y"]) mine = merge(mine, "bad", [lesson("a", { sideChats: [thread("t", "a", messages(4000, prefix))] })]).family;
-		assert.equal(mine.versions[0]!.sideChats[0]!.messages.length, SYNC_LIMITS.messages / 2);
-		// The same request again changes nothing.
-		assert.equal(familyHash(merge(mine, "bad", [lesson("a", { sideChats: [thread("t", "a", messages(4000, "y"))] })]).family), familyHash(mine));
+		for (const prefix of ["x", "y", "z"]) mine = merge(mine, "bad", [lesson("a", { sideChats: [thread("t", "a", messages(4000, prefix))] })]).family;
+		const [chat] = mine.versions[0]!.sideChats;
+		assert.deepEqual([chat!.carrier, chat!.messages.length, chat!.messages.filter((m) => m.carrier === undefined).length], [undefined, 2 * SYNC_LIMITS.messages + 1, 1]);
+		// A message of the learner in a side chat of another device travels before all others.
+		const other = { ...thread("other", "a", messages(10, "o")), carrier: "good" };
+		const v = { ...mine.versions[0]!, sideChats: [chat!, { ...other, messages: [...other.messages.map((m) => ({ ...m, carrier: "good" })), ...thread("other", "a", ["later"]).messages] }] };
+		const wire = wireVersion(v, "phone").sideChats.flatMap((t) => t.messages);
+		assert.deepEqual([wire.length, wire.filter((m) => !(m as Marked<object>).relayed).map((m) => m.id)], [SYNC_LIMITS.messages, ["1", "later"]]);
+		assert.equal(JSON.stringify(wire).includes("carrier"), false);
+	});
+	it("the texts of two versions together cannot make the lesson too large", () => {
+		const large = (id: string) => list(10, (i) => user(`${id}${i}`, { content: "x".repeat(900_000) }));
+		const mine = merge(null, "bad", [version([user("a"), ...large("b")])]).family;
+		const small = large("b").map((m) => user(m.id));
+		const next = merge(mine, "bad", [version([user("a"), ...small, ...large("c")])]);
+		assert.deepEqual([next.full, next.family.versions.length], [1, 1]);
+		parseFamily(sent({ versions: [wireVersion(next.family.versions[0]!, "computer")], deletes: [] }), L, "computer");
+	});
+	it("a device has a limit for its other texts", () => {
+		const messages = (text: string) => list(12, (i) => user(`m${i}`, { content: text }));
+		let mine = newFamily(L, [version(messages("true"))]);
+		for (let part = 0; part < 4; part++) {
+			const body = messages("true").map((m, i) => (Math.floor(i / 3) === part ? user(m.id, { content: "x".repeat(999_000) }) : m));
+			for (const carrier of ["bad", "good"]) mine = merge(mine, carrier, [version(body)]).family;
+		}
+		assert.deepEqual(
+			["bad", "good"].map((carrier) => mine.otherTexts.filter((other) => other.carrier === carrier).length),
+			[12, 12],
+		);
+		assert.ok(
+			cutToBudget(
+				mine.otherTexts.map((other) => ({ ...other, carrier: "x" })),
+				BUDGETS.otherTexts,
+			).cut > 0,
+		);
 	});
 	it("pictures with new ids do not fill the lesson of the learner", () => {
 		const images = (n: number, prefix: string) => Object.fromEntries(list(n, (i) => [prefix + i.toString(16).padStart(63, "0"), { mimeType: "image/png" as const, data: "", width: 1, height: 1 }]));
 		let mine = newFamily(L, [lesson("a", { imageSnapshots: images(10, "a") })]);
 		for (const prefix of ["b", "c"]) mine = merge(mine, "bad", [lesson("a", { imageSnapshots: images(4000, prefix) })]).family;
-		assert.equal(Object.keys(mine.versions[0]!.imageSnapshots!).length, SYNC_LIMITS.messages / 2);
+		assert.equal(Object.keys(mine.versions[0]!.imageSnapshots!).length, 8010);
+		mine = merge(mine, "bad", [lesson("a", { imageSnapshots: images(4000, "d") })]).family;
+		assert.equal(Object.keys(mine.versions[0]!.imageSnapshots!).length, 2 * SYNC_LIMITS.messages + 10);
+		const wire = Object.keys(wireVersion(mine.versions[0]!, "computer").imageSnapshots!);
+		assert.deepEqual([wire.length, wire.filter((id) => id.startsWith("a")).length], [SYNC_LIMITS.messages, 10]);
 	});
 });
 
@@ -278,7 +433,10 @@ describe("the graph", () => {
 		const wire = wireGraph({ ...mine, nodes: [...mine.nodes, node(2)] }, []);
 		assert.ok((wire.cut ?? 0) > 0);
 		const phone = receive(wire, lines([]));
-		assert.deepEqual([1, 2].map((n) => phone.lines.nodes.some((line) => line.id === id(n))), [true, true]);
+		assert.deepEqual(
+			[1, 2].map((n) => phone.lines.nodes.some((line) => line.id === id(n))),
+			[true, true],
+		);
 		assert.equal(phone.skipped.length, 0);
 	});
 	it("a line that had no place is not lost, and it never counts as a line of the learner", () => {
@@ -287,24 +445,39 @@ describe("the graph", () => {
 		// Now a second device needs one half of the place.
 		const wire = wireGraph(lines([...bad, ...list(max, (i) => node(200_000 + i, { carrier: "worse" }))]), []);
 		const next = receive(wire, phone).lines;
-		assert.equal(next.nodes.every((line) => line.carrier === "mac" && line.relayed && !line.sendBack), true);
+		assert.equal(
+			next.nodes.every((line) => line.carrier === "mac" && line.relayed && !line.sendBack),
+			true,
+		);
 		assert.equal(wireGraph(next, [], undefined, "mac").nodes.length, 0);
 		// The computer did not have a place for a line of the phone. This starts no new transfer.
 		const own = wireGraph(lines([node(500_000)]), []);
 		const state = graphStateAfter(own, null, own, { skipped: [], hash: "h", graph: receive(wire, phone).received }, () => undefined);
-		assert.equal(graphToSend(own, state, () => undefined), null);
+		assert.equal(
+			graphToSend(own, state, () => undefined),
+			null,
+		);
 	});
 	it("an erased line goes back to its computer and keeps its mark", () => {
 		const phone = receive(wireGraph(lines([node(1), node(2)]), []), lines([])).lines;
 		const next = receive(wireGraph(lines([node(1)]), []), phone).lines;
-		assert.deepEqual(next.nodes.map((line) => [line.carrier, line.sendBack]), [["mac", undefined], ["mac", true]]);
+		assert.deepEqual(
+			next.nodes.map((line) => [line.carrier, line.sendBack]),
+			[
+				["mac", undefined],
+				["mac", true],
+			],
+		);
 		assert.deepEqual(wireGraph(next, [], undefined, "mac").nodes, [node(2, { relayed: true })]);
 	});
 	it("a line over the limit of its device has the reason `full`, and the others pass", () => {
 		let mine = lines([]);
 		for (let body = 1; body <= 2; body++) mine = receive({ ...wireGraph(lines(list(max, (i) => node(200_000 * body + i))), []) }, mine, "bad").lines;
 		const over = receive(wireGraph(lines([node(200_001), node(9)]), []), mine, "bad");
-		assert.deepEqual(over.skipped.map((line) => line.reason), ["full"]);
+		assert.deepEqual(
+			over.skipped.map((line) => line.reason),
+			["full"],
+		);
 		assert.equal(receive(wireGraph(lines([node(9)]), []), mine, "good").skipped.length, 0);
 		// What a device passes on has its own place.
 		assert.equal(receive(wireGraph(lines([node(9, { carrier: "x" })]), []), mine, "bad").skipped.length, 0);
@@ -335,14 +508,25 @@ it("the fullest lists of a hostile device fit in one body", () => {
 });
 
 describe("the ledger", () => {
-const max = short("ledger", 1000);
-it("the ledger of a computer with too many lines from a phone still brings the results of the learner", () => {
-	const line = (i: number, device?: string) => ({ type: "completed" as const, lessonChatId: L, stepId: `s${i}`, at: iso(1), ...(device ? { device } : {}) });
-	const events = [...list(max + 10, (i) => line(i, "bad")), line(900_000)];
-	const wire = parseLedger(sent(wireLedger(events)), NOW);
-	assert.deepEqual([wire.length, wire.at(-1)], [max, line(900_000)]);
-	let mine = newLedgerLines([], list(max, (i) => line(i)), "mac");
-	mine = [...mine, ...newLedgerLines(mine, list(max, (i) => line(200_000 + i)), "mac")];
-	assert.deepEqual([newLedgerLines(mine, [line(1), line(900_000)], "mac").length, newLedgerLines(mine, [line(900_000)], "other").length, newLedgerLines(mine, [line(900_000, "phone")], "mac").length], [0, 1, 1]);
-});
+	const max = short("ledger", 1000);
+	it("the ledger of a computer with too many lines from a phone still brings the results of the learner", () => {
+		const line = (i: number, device?: string) => ({ type: "completed" as const, lessonChatId: L, stepId: `s${i}`, at: iso(1), ...(device ? { device } : {}) });
+		const events = [...list(max + 10, (i) => line(i, "bad")), line(900_000)];
+		const wire = parseLedger(sent(wireLedger(events)), NOW);
+		assert.deepEqual([wire.length, wire.at(-1)], [max, line(900_000)]);
+		let mine = newLedgerLines(
+			[],
+			list(max, (i) => line(i)),
+			"mac",
+		);
+		mine = [
+			...mine,
+			...newLedgerLines(
+				mine,
+				list(max, (i) => line(200_000 + i)),
+				"mac",
+			),
+		];
+		assert.deepEqual([newLedgerLines(mine, [line(1), line(900_000)], "mac").length, newLedgerLines(mine, [line(900_000)], "other").length, newLedgerLines(mine, [line(900_000, "phone")], "mac").length], [0, 1, 1]);
+	});
 });

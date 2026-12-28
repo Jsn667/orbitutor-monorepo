@@ -6,7 +6,7 @@
 import type { ChatDeleteMode } from "../graph-deletion.ts";
 import type { LhMarkerMessage, LhMessage } from "../native-messages.ts";
 import { asOwn, Intake, markOf } from "./budget.ts";
-import { deleteKey, isDeleted, isStrange, markApplied, markHeld, newDelete, recordHas, strangeDeletes, trashKey, unionDeletes, wireDeletes } from "./deletes.ts";
+import { deleteKey, isDeleted, isStrange, cutDeletes, markApplied, markHeld, newDelete, recordHas, strangeDeletes, trashKey, unionDeletes, wireDeletes } from "./deletes.ts";
 import { canonicalJson, hashOf, hashOfSet } from "./hash.ts";
 import { copyId } from "./ids.ts";
 import { admitted } from "./intake.ts";
@@ -253,9 +253,10 @@ export function mergeFamily(id: string, mine: SyncFamily | null, received: WireF
 	const intakes = [new Intake(() => family.deletes, BUDGETS.deletes, carrier)];
 	// The merge reads the other families only for a lesson that this device never had.
 	if (isStrange(family) && versions.length === 0) intakes.push(new Intake(() => strangeDeletes([...others()].filter((other) => other.id !== id).concat(family)), BUDGETS.strangeDeletes, carrier));
-	const all = [...family.versions, ...family.trash.map((entry) => entry.version), ...versions];
-	const deletes = unionDeletes(family.deletes, received.deletes, carrier, all, intakes);
-	const settled = settle({ ...family, deletes, otherTexts: otherTextsOf(family, own, versions, carrier) }, versions, clock);
+	const deletes = unionDeletes(family.deletes, received.deletes, carrier, [...family.versions, ...family.trash.map((entry) => entry.version)], intakes);
+	const texts = new Intake(() => family.otherTexts, BUDGETS.otherTexts, carrier);
+	intakes.push(texts);
+	const settled = settle({ ...family, deletes, otherTexts: otherTextsOf(family, own, versions, texts, carrier) }, versions, clock);
 	const next = { ...settled, deletes: markApplied(settled.deletes, versions) };
 	const before = new Set(family.trash.map((entry) => trashKey(entry.version)));
 	return {
@@ -267,7 +268,7 @@ export function mergeFamily(id: string, mine: SyncFamily | null, received: WireF
 }
 
 /** This device keeps its own text. It keeps one different text for each message and each other device. */
-function otherTextsOf(family: SyncFamily, own: ReadonlyMap<string, LhMessage>, received: readonly SyncVersion[], carrier: string): OtherText[] {
+function otherTextsOf(family: SyncFamily, own: ReadonlyMap<string, LhMessage>, received: readonly SyncVersion[], intake: Intake, carrier: string): OtherText[] {
 	const out = [...family.otherTexts];
 	const hasOne = new Set(out.filter((other) => other.carrier === carrier).map((other) => other.message.id));
 	const first = new Map(own);
@@ -277,7 +278,8 @@ function otherTextsOf(family: SyncFamily, own: ReadonlyMap<string, LhMessage>, r
 			if (!known) first.set(message.id, message);
 			else if (known !== message && !hasOne.has(message.id) && contentOf(known) !== contentOf(message)) {
 				hasOne.add(message.id);
-				out.push({ carrier, message });
+				const other: OtherText = { carrier, message };
+				if (intake.take(other)) out.push(other);
 			}
 		}
 	return out;
@@ -357,6 +359,15 @@ export function familyHash(family: Pick<SyncFamily, "versions" | "deletes">): st
 		extractions: each((v) => v.extractions.map((e) => String(e.startedAt))),
 	});
 }
+
+/**
+ * How many items of the family do not travel, because a list is too long. When
+ * it is not 0, or when a merge gives `full`, two devices can stay different.
+ */
+export const leftOut = (family: Pick<SyncFamily, "versions" | "deletes">): number => {
+	const versions = versionsToSend(family);
+	return family.versions.length - versions.length + cutDeletes(family).cut + versions.reduce((sum, version) => sum + itemsToSend(version).cut, 0);
+};
 
 /** The hash of the names and folders. They can stay different while a clock is wrong. */
 export function nameHash(family: Pick<SyncFamily, "versions">): string {

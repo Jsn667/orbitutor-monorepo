@@ -16,13 +16,20 @@ export const SYNC_LIMITS = Object.freeze({
 	textChars: 1_000_000,
 	planSteps: 500,
 	planEdges: 2_000,
+	/** The messages of a lesson. The other bytes of a version are for the lists below and the plan. */
+	lessonBytes: 17 * MB,
+	lessonValues: 1_000_000,
+	planBytes: MB / 2,
+	/** The side chats of a version, without their messages. */
 	sideChats: 1_000,
-	sideChatBytes: 4 * MB,
+	sideChatBytes: 3 * MB,
+	/** The messages of all side chats of a version. */
+	sideMessageBytes: 2 * MB,
+	/** The JSON values in each list of a version. */
+	itemValues: 150_000,
 	/** The usage lines of a version, and the extraction lines. */
 	usageLines: 10_000,
 	usageBytes: MB,
-	/** The messages of one side chat. */
-	threadBytes: MB,
 
 	/** The versions of one family that travel. */
 	versions: 40,
@@ -50,13 +57,11 @@ export const SYNC_LIMITS = Object.freeze({
 	/** The steps of the calculation that hides redundant arguments. With more steps, the app shows all arguments. */
 	viewSteps: 2_000_000,
 
-	organizationBytes: 16 * MB,
+	organizationBytes: 26 * MB,
 	/** With the deleted folders. */
-	folders: 20_000,
+	folders: 10_000,
 	/** The folders and names of the imported notes. */
-	places: 50_000,
-	folderBytes: 6 * MB,
-	placeBytes: 9 * MB,
+	places: 20_000,
 	folderLevels: 20,
 	nameChars: LESSON_NAME_CHARS,
 	fileNameChars: 255,
@@ -88,12 +93,18 @@ export const BUDGETS = {
 	versions: { items: SYNC_LIMITS.versions },
 	deletes: { items: SYNC_LIMITS.deletes, bytes: SYNC_LIMITS.deleteBytes, values: SYNC_LIMITS.deleteIds },
 	strangeDeletes: { items: SYNC_LIMITS.strangeDeletes, values: SYNC_LIMITS.strangeDeleteIds },
-	sideChats: { items: SYNC_LIMITS.sideChats, bytes: SYNC_LIMITS.sideChatBytes },
-	usage: { items: SYNC_LIMITS.usageLines, bytes: SYNC_LIMITS.usageBytes },
-	thread: { items: SYNC_LIMITS.messages, bytes: SYNC_LIMITS.threadBytes },
-	snapshots: { items: SYNC_LIMITS.messages },
+	/** One lesson without its lists. */
+	lesson: { items: 1, bytes: SYNC_LIMITS.lessonBytes, values: SYNC_LIMITS.lessonValues },
+	plan: { items: 1, bytes: SYNC_LIMITS.planBytes, values: SYNC_LIMITS.itemValues },
+	sideChats: { items: SYNC_LIMITS.sideChats, bytes: SYNC_LIMITS.sideChatBytes, values: SYNC_LIMITS.itemValues },
+	sideMessages: { items: SYNC_LIMITS.messages, bytes: SYNC_LIMITS.sideMessageBytes, values: SYNC_LIMITS.itemValues },
+	usage: { items: SYNC_LIMITS.usageLines, bytes: SYNC_LIMITS.usageBytes, values: SYNC_LIMITS.itemValues },
+	pictures: { items: SYNC_LIMITS.messages },
+	/** The other texts do not travel. */
+	otherTexts: { items: SYNC_LIMITS.messages, bytes: SYNC_LIMITS.lessonBytes },
 	graph: { items: SYNC_LIMITS.graphLines, bytes: SYNC_LIMITS.graphBytes - 5 * MB, values: SYNC_LIMITS.jsonValues - 250_000 },
-	folders: { items: SYNC_LIMITS.folders, bytes: SYNC_LIMITS.folderBytes },
-	places: { items: SYNC_LIMITS.places, bytes: SYNC_LIMITS.placeBytes },
+	/** A rename changes the size of a folder. Thus only the count is a limit, and the longest names fit in one body. */
+	folders: { items: SYNC_LIMITS.folders },
+	places: { items: SYNC_LIMITS.places },
 	ledger: { items: SYNC_LIMITS.graphLines, bytes: SYNC_LIMITS.practiceBytes - MB },
 } as const satisfies Record<string, Budget>;

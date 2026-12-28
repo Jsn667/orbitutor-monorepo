@@ -3,15 +3,19 @@
  */
 import type { ChatDeleteMode } from "../graph-deletion.ts";
 import type { LhMessage } from "../native-messages.ts";
-import { cutToBudget, Intake, isOwn, onWire } from "./budget.ts";
+import { cutToBudget, isOwn, onWire, type Cut, type Intake } from "./budget.ts";
 import { hashOf } from "./hash.ts";
 import { BUDGETS, SYNC_LIMITS } from "./limits.ts";
 import type { DeleteRecord, SyncFamily, SyncVersion, TrashedVersion, WireDelete } from "./types.ts";
 import { coreIdsOf } from "./version.ts";
 
+/** A merge compares each record with each version. Thus the set of a record is made only one time. */
+const idSets = new WeakMap<readonly string[], ReadonlySet<string>>();
 /** True when the record has each message of the version. It ignores `cancelled`. */
-export function recordHas(record: WireDelete, coreIds: readonly string[]): boolean {
-	const ids = new Set(record.messageIds);
+export function recordHas({ messageIds }: WireDelete, coreIds: readonly string[]): boolean {
+	if (coreIds.length > messageIds.length) return false;
+	let ids = idSets.get(messageIds);
+	if (!ids) idSets.set(messageIds, (ids = new Set(messageIds)));
 	return coreIds.every((id) => ids.has(id));
 }
 
@@ -33,21 +37,22 @@ export const deleteKey = ({ id, messageIds, mode }: WireDelete): string => hashO
 /**
  * The union. In a known record, only `cancelled` can change, and only from false
  * to true. `intakes` has the limits. A new record that deletes a version with no
- * delete yet always comes in, also over a limit.
+ * delete yet has more place. `known` has only the versions that this device had
+ * before the request: a device cannot send a version to get place for its records.
  */
-export function unionDeletes(mine: readonly DeleteRecord[], theirs: readonly WireDelete[], carrier: string, versions: readonly SyncVersion[], intakes: readonly Intake[]): DeleteRecord[] {
+export function unionDeletes(mine: readonly DeleteRecord[], theirs: readonly WireDelete[], carrier: string, known: readonly SyncVersion[], intakes: readonly Intake[]): DeleteRecord[] {
 	const out = new Map(mine.map((record) => [deleteKey(record), record]));
-	const lists = versions.map((version) => coreIdsOf(version.messages));
+	const lists = known.map((version) => coreIdsOf(version.messages));
 	const isNew = (record: WireDelete) => {
 		const same = [...out.values()].filter((known) => known.mode === record.mode);
 		return !record.cancelled && lists.some((ids) => recordHas(record, ids) && !isDeleted(ids, same));
 	};
 	for (const record of theirs) {
 		const key = deleteKey(record);
-		const known = out.get(key);
-		if (!known) {
+		const same = out.get(key);
+		if (!same) {
 			if (intakes.every((intake) => intake.take(record, () => isNew(record)))) out.set(key, { ...record, heldIds: [], carrier });
-		} else if (record.cancelled && !known.cancelled) out.set(key, { ...known, cancelled: true, ...(known.heldIds.length > 0 ? { applied: true } : {}) });
+		} else if (record.cancelled && !same.cancelled) out.set(key, { ...same, cancelled: true, ...(same.heldIds.length > 0 ? { applied: true } : {}) });
 	}
 	return [...out.values()];
 }
@@ -78,10 +83,11 @@ export function markApplied(deletes: readonly DeleteRecord[], received: readonly
 }
 
 /**
- * The records that travel. The hash of a family has the same ones. After the
- * records of the learner come the ones that had an effect on this device.
+ * The records that travel. After the records of the learner come the ones that
+ * had an effect on this device. A lesson with too many messages never travels,
+ * so its record does not travel too.
  */
-export function wireDeletes({ deletes }: Pick<SyncFamily, "deletes">): WireDelete[] {
+export function cutDeletes({ deletes }: Pick<SyncFamily, "deletes">): Cut<DeleteRecord> {
 	const held = { "preserve-graph": new Set<string>(), "delete-nodes": new Set<string>() };
 	const holds = new Set<DeleteRecord>(deletes.filter((record) => record.applied));
 	for (const record of deletes) {
@@ -90,11 +96,19 @@ export function wireDeletes({ deletes }: Pick<SyncFamily, "deletes">): WireDelet
 		holds.add(record);
 		for (const id of record.heldIds) ids.add(id);
 	}
-	return cutToBudget<DeleteRecord>(deletes, BUDGETS.deletes, (record) => holds.has(record)).items.map((record) => {
+	const { items } = cutToBudget<DeleteRecord>(
+		deletes.filter((record) => record.messageIds.length <= SYNC_LIMITS.messages),
+		BUDGETS.deletes,
+		(record) => holds.has(record),
+	);
+	return { items, cut: deletes.length - items.length };
+}
+/** The records as they travel. The hash of a family has the same ones. */
+export const wireDeletes = (family: Pick<SyncFamily, "deletes">): WireDelete[] =>
+	cutDeletes(family).items.map((record) => {
 		const { heldIds: _held, applied: _applied, ...wire } = onWire<DeleteRecord>(record);
 		return wire;
 	});
-}
 
 /** The lesson was never on this device: it has only delete records of other devices. */
 export const isStrange = ({ versions, trash, deletes }: SyncFamily): boolean =>
