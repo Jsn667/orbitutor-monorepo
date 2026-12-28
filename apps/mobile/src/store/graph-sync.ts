@@ -5,26 +5,22 @@
  */
 import type {
 	GraphLines,
-	GraphSyncState,
 	GraphView,
 	LeftTrash,
 	LineKind,
 	ReceivedGraph,
-	RemovalList,
 	SyncFamily,
 } from "@orbitutor/core/sync/index";
 
 import type { NotesSource } from "@/lib/shared";
 
+import type { BrokenRow, ComputerRows } from "./computer-rows";
 import type { FamilyStore } from "./family-store";
-import { LEDGER_TABLES, LINE_KINDS, type GraphRows, type LineRecord } from "./graph-rows";
+import { isLine, LEDGER_TABLES, LINE_KINDS, type GraphRows, type LineRecord } from "./graph-rows";
+import { savedOrNull } from "./saved-json";
 import type { SqlDatabase } from "./sql";
 import { syncRules } from "./sync-rules";
 
-/** The days with a download only because of a false time. Then the phone waits for a change on the computer. */
-const EARLY_DAYS = 5;
-const RESTORED_KEY = "graph_restored";
-const SYNCED_KEY = "graph_synced";
 const TABLES = [...Object.values(LEDGER_TABLES), "graph_sources"] as const;
 
 /** An idea, an argument or a note that a computer removed. */
@@ -38,16 +34,39 @@ export interface TrashedLine {
 	daysLeft: number | null;
 }
 
+/** What one computer can have in the Trash of this phone. */
+export interface GraphTrashLimit {
+	lines: number;
+	/** The characters of the lines. */
+	chars: number;
+}
+/** The limit of one graph: a computer can remove a complete graph one time before the learner looks at the Trash. */
+const defaultLimit = (): GraphTrashLimit => {
+	const { graphLines, graphBytes } = syncRules().SYNC_LIMITS;
+	return { lines: graphLines, chars: graphBytes };
+};
+/**
+ * The Trash has no place for what this computer removes. The phone refuses its
+ * complete graph and changes nothing. It never erases a line to make space. The
+ * graph arrives again after the learner restores the lines or empties the Trash.
+ */
+export class GraphTrashFullError extends Error {
+	readonly code = "graph-trash-full";
+	constructor(readonly computer: string) {
+		super("The Trash has no place for the ideas that a computer removed.");
+		this.name = "GraphTrashFullError";
+	}
+}
+
 export type GraphSync = ReturnType<typeof createGraphSync>;
 
-export function createGraphSync(db: SqlDatabase, rows: GraphRows, families: FamilyStore) {
-	const metaJson = <T>(key: string): T | null => {
-		const row = db.first<{ value: string }>("SELECT value FROM meta WHERE key = ?", key);
-		return row ? (JSON.parse(row.value) as T) : null;
-	};
-	const saveMeta = (key: string, value: unknown) =>
-		db.run("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", key, JSON.stringify(value));
-
+export function createGraphSync(
+	db: SqlDatabase,
+	rows: GraphRows,
+	families: FamilyStore,
+	computers: ComputerRows,
+	trashLimit: () => GraphTrashLimit = defaultLimit,
+) {
 	function read(): { lines: GraphLines; notes: LineRecord<NotesSource>[] } {
 		const { fromStoredLine, withFamilyIds } = syncRules();
 		const good = <T extends object>(kind: LineKind | "notes", list: LineRecord<T>[]) =>
@@ -59,7 +78,7 @@ export function createGraphSync(db: SqlDatabase, rows: GraphRows, families: Fami
 			checkpoints: good("checkpoints", rows.read("checkpoints")),
 		};
 		return {
-			lines: withFamilyIds(lines, families.familyIdOf),
+			lines: withFamilyIds(lines, families.familyIds()),
 			notes: good("notes", rows.readNotes()) as LineRecord<NotesSource>[],
 		};
 	}
@@ -73,12 +92,6 @@ export function createGraphSync(db: SqlDatabase, rows: GraphRows, families: Fami
 			);
 	}
 
-	const lists = (): { computer: string; list: RemovalList }[] =>
-		db
-			.all<{ computer_id: string; json: string }>("SELECT computer_id, json FROM removal_lists")
-			.map((row) => ({ computer: row.computer_id, list: JSON.parse(row.json) as RemovalList }));
-	const restored = (): RemovalList => metaJson<RemovalList>(RESTORED_KEY) ?? { ids: [], notes: [] };
-
 	const familyReader = () => {
 		const found = new Map<string, SyncFamily | undefined>();
 		return (id: string): SyncFamily | undefined => {
@@ -90,7 +103,21 @@ export function createGraphSync(db: SqlDatabase, rows: GraphRows, families: Fami
 		};
 	};
 
-	function trashRows(): TrashedLine[] {
+	/** Only a delete with its ideas hides something. The view needs no other family. */
+	const hidingFamily = () => {
+		const hiding = new Set(
+			db
+				.all<{ id: string }>(
+					`SELECT DISTINCT family_id AS id FROM delete_records WHERE instr(json, '"delete-nodes"') > 0`,
+				)
+				.map(({ id }) => id),
+		);
+		const familyOf = familyReader();
+		return (id: string) => (hiding.has(id) ? familyOf(id) : undefined);
+	};
+
+	/** The rows of the Trash. The line of a broken row is null, and the row stays. */
+	function trashRows(): (Omit<TrashedLine, "line"> & { line: object | null })[] {
 		return db
 			.all<{
 				seq: number;
@@ -103,17 +130,34 @@ export function createGraphSync(db: SqlDatabase, rows: GraphRows, families: Fami
 				id: Number(row.seq),
 				computer: row.computer_id,
 				kind: row.kind as TrashedLine["kind"],
-				line: JSON.parse(row.json) as object,
+				line: savedOrNull(row.json, (value) => isLine(row.kind, value)),
 				daysLeft: row.days_left === null ? null : Number(row.days_left),
 			}));
 	}
+	const trash = (): TrashedLine[] =>
+		trashRows().filter((row): row is TrashedLine => row.line !== null);
 
-	function state(computer: string): GraphSyncState | null {
-		const row = db.first<{ json: string }>(
-			"SELECT json FROM graph_states WHERE computer_id = ?",
+	function moveToTrash(computer: string, moved: { kind: string; line: object }[]): void {
+		if (moved.length === 0) return;
+		const waiting = db.first<{ lines: number; chars: number | null }>(
+			"SELECT COUNT(*) AS lines, SUM(LENGTH(json)) AS chars FROM graph_trash WHERE computer_id = ?",
 			computer,
+		)!;
+		const texts = moved.map(({ line }) => JSON.stringify(line));
+		const limit = trashLimit();
+		if (
+			Number(waiting.lines) + texts.length > limit.lines ||
+			texts.reduce((sum, text) => sum + text.length, Number(waiting.chars ?? 0)) > limit.chars
+		)
+			throw new GraphTrashFullError(computer);
+		moved.forEach(({ kind }, i) =>
+			db.run(
+				"INSERT INTO graph_trash (computer_id, kind, json) VALUES (?, ?, ?)",
+				computer,
+				kind,
+				texts[i]!,
+			),
 		);
-		return row && (JSON.parse(row.json) as GraphSyncState);
 	}
 
 	let view: { changes: number; view: GraphView } | null = null;
@@ -123,12 +167,13 @@ export function createGraphSync(db: SqlDatabase, rows: GraphRows, families: Fami
 
 		/**
 		 * Merges the graph of a computer. What it removed goes to the Trash. A body
-		 * with a bad shape throws `SyncRefusal` and changes nothing.
+		 * with a bad shape throws `SyncRefusal`, and a full Trash throws
+		 * `GraphTrashFullError`. Then nothing changes.
 		 */
 		receive(raw: unknown, arrival: { carrier: string; now: number }): ReceivedGraph {
 			return db.transaction(() => {
 				const own = read();
-				const others = lists().filter(({ computer }) => computer !== arrival.carrier);
+				const others = computers.removals().filter(({ computer }) => computer !== arrival.carrier);
 				const result = syncRules().receiveGraph(raw, own, {
 					from: "computer",
 					...arrival,
@@ -137,66 +182,31 @@ export function createGraphSync(db: SqlDatabase, rows: GraphRows, families: Fami
 						ids: others.flatMap(({ list }) => list.ids),
 						notes: others.flatMap(({ list }) => list.notes),
 					},
-					restored: restored(),
+					restored: computers.restored(),
 				});
 				saveLines(result.lines);
 				rows.saveNotes(
 					result.notes.map((note) => syncRules().toStoredLine<NotesSource>("notes", note)),
 				);
-				const moved = [
+				moveToTrash(arrival.carrier, [
 					...LINE_KINDS.flatMap((kind) =>
 						(result.moved.lines[kind] as object[]).map((line) => ({ kind, line })),
 					),
 					...result.moved.notes.map((line) => ({ kind: "notes", line })),
-				];
-				for (const { kind, line } of moved)
-					db.run(
-						"INSERT INTO graph_trash (computer_id, kind, json) VALUES (?, ?, ?)",
-						arrival.carrier,
-						kind,
-						JSON.stringify(line),
-					);
-				db.run(
-					"INSERT OR REPLACE INTO removal_lists (computer_id, json) VALUES (?, ?)",
-					arrival.carrier,
-					JSON.stringify(result.received.removed),
-				);
-				saveMeta(SYNCED_KEY, true);
+				]);
+				computers.saveRemovals(arrival.carrier, result.received.removed);
+				computers.saveSynced();
 				return result;
 			});
 		},
 
 		/** After the first sync, no code removes a redundant argument: give it as `keepRedundantChains`. */
-		hasSynced: (): boolean => metaJson<boolean>(SYNCED_KEY) === true,
+		hasSynced: computers.hasSynced,
 
-		state,
-		/**
-		 * Saves the state after a complete sync. A false time in the graph of the
-		 * computer starts one download on each day. After some days with the same
-		 * graph, the phone waits until the graph of the computer changes.
-		 */
-		saveState(computer: string, next: GraphSyncState): void {
-			db.transaction(() => {
-				const before = state(computer);
-				const row = db.first<{ early_days: number }>(
-					"SELECT early_days FROM graph_states WHERE computer_id = ?",
-					computer,
-				);
-				const isSame = before !== null && before.theirs === next.theirs;
-				let days = isSame ? Number(row!.early_days) : 0;
-				if (next.triedOn !== undefined && !(isSame && before.triedOn === next.triedOn)) days++;
-				const { triedOn, ...rest } = next;
-				const saved = triedOn === undefined || days >= EARLY_DAYS ? rest : next;
-				db.run(
-					"INSERT OR REPLACE INTO graph_states (computer_id, json, early_days) VALUES (?, ?, ?)",
-					computer,
-					JSON.stringify(saved),
-					days,
-				);
-			});
-		},
+		state: computers.state,
+		saveState: computers.saveState,
 
-		trash: trashRows,
+		trash,
 		/** The learner selected "OK" on a notice with exactly these lines. */
 		startTrashDays(ids: readonly number[]): void {
 			db.transaction(() => {
@@ -212,11 +222,11 @@ export function createGraphSync(db: SqlDatabase, rows: GraphRows, families: Fami
 		restore(ids: readonly number[]): void {
 			db.transaction(() => {
 				const wanted = new Set(ids);
-				const back = trashRows().filter(({ id }) => wanted.has(id));
+				const back = trash().filter(({ id }) => wanted.has(id));
 				if (back.length === 0) return;
-				const all = lists().map(({ list }) => list);
+				const all = computers.removals().map(({ list }) => list);
 				const removedIds = new Set(all.flatMap((list) => list.ids));
-				const keep = restored();
+				const keep = computers.restored();
 				const { lines, notes } = read();
 				const next = { ...lines };
 				const nextNotes = new Map(notes.map((note) => [note.id, note]));
@@ -239,18 +249,20 @@ export function createGraphSync(db: SqlDatabase, rows: GraphRows, families: Fami
 					}
 					(next[kind] as object[]) = [...next[kind], line];
 					const { id, premises, conclusion } = line as {
-						id: string;
+						id?: string;
 						premises?: string[];
 						conclusion?: string;
 					};
+					// The computer can send the removal of this line again, also after an empty list.
+					// The ideas of an argument stay only when a computer removed them.
 					keep.ids.push(
 						...[id, conclusion, ...(premises ?? [])].filter(
-							(item): item is string => item !== undefined && removedIds.has(item),
+							(item): item is string => item !== undefined && (item === id || removedIds.has(item)),
 						),
 					);
 				}
 				keep.ids = [...new Set(keep.ids)];
-				saveMeta(RESTORED_KEY, keep);
+				computers.saveRestored(keep);
 				saveLines(next);
 				rows.saveNotes(
 					[...nextNotes.values()].map((note) =>
@@ -270,22 +282,11 @@ export function createGraphSync(db: SqlDatabase, rows: GraphRows, families: Fami
 		/** Erases the hidden ideas of the versions that left the Trash. The next sync gets each graph again. */
 		eraseAfterTrash(left: readonly LeftTrash[]): void {
 			if (!left.some((item) => item.left.length > 0)) return;
-			const computers = db
-				.all<{ computer_id: string }>("SELECT computer_id FROM graph_states")
-				.map((row) => row.computer_id);
-			const result = syncRules().eraseAfterTrash(
-				read().lines,
-				left,
-				computers.map((id) => state(id)!),
-			);
-			saveLines(result.lines);
-			result.states.forEach((next, i) =>
-				db.run(
-					"UPDATE graph_states SET json = ? WHERE computer_id = ?",
-					JSON.stringify(next),
-					computers[i]!,
-				),
-			);
+			computers.updateStates((states) => {
+				const result = syncRules().eraseAfterTrash(read().lines, left, states);
+				saveLines(result.lines);
+				return result.states;
+			});
 		},
 
 		/**
@@ -294,12 +295,11 @@ export function createGraphSync(db: SqlDatabase, rows: GraphRows, families: Fami
 		 */
 		view(): GraphView | null {
 			const isPlain =
-				metaJson<boolean>(SYNCED_KEY) !== true &&
-				db.first("SELECT 1 AS x FROM delete_records LIMIT 1") === null;
+				!computers.hasSynced() && db.first("SELECT 1 AS x FROM delete_records LIMIT 1") === null;
 			if (isPlain) return null;
 			const changes = Number(db.first<{ n: number }>("SELECT total_changes() AS n")!.n);
 			if (view?.changes !== changes)
-				view = { changes, view: syncRules().graphView(read().lines, familyReader()) };
+				view = { changes, view: syncRules().graphView(read().lines, hidingFamily()) };
 			return view.view;
 		},
 
@@ -348,11 +348,10 @@ export function createGraphSync(db: SqlDatabase, rows: GraphRows, families: Fami
 			return null;
 		},
 
-		/** The learner removed the computer. */
-		removeComputer(computer: string): void {
-			db.run("DELETE FROM removal_lists WHERE computer_id = ?", computer);
-			db.run("DELETE FROM graph_states WHERE computer_id = ?", computer);
-		},
+		brokenRows: (): BrokenRow[] =>
+			trashRows()
+				.filter(({ line }) => line === null)
+				.map(({ computer }) => ({ table: "graph_trash", computer })),
 	};
 }
 

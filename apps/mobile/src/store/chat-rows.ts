@@ -379,12 +379,16 @@ export function createChatRows(db: SqlDatabase, files: ImageFiles, pictures: Pic
 			)
 			.flatMap(({ json }) => pictures.idsIn(json)),
 	];
-	/** Removes a row with its messages. A picture file goes only when nothing uses it any more. */
-	function removeRow(id: string): boolean {
-		pictures.removeUnused(picturesOf(id));
+	/** Removes a row with its messages. The caller takes care of the picture files. */
+	function dropRow(id: string): boolean {
 		const removed = db.run("DELETE FROM chats WHERE id = ?", id).changes > 0;
 		const listed = db.run("DELETE FROM chat_summaries WHERE chat_id = ?", id).changes > 0;
 		return removed || listed;
+	}
+	/** Removes a row with its messages. A picture file goes only when nothing uses it any more. */
+	function removeRow(id: string): boolean {
+		pictures.removeUnused(picturesOf(id));
+		return dropRow(id);
 	}
 
 	return {
@@ -396,6 +400,7 @@ export function createChatRows(db: SqlDatabase, files: ImageFiles, pictures: Pic
 		writeImage,
 		writeListRow,
 		writeSummary,
+		dropRow,
 		removeRow,
 	};
 }

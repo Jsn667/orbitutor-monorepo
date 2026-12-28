@@ -18,7 +18,7 @@ export function testClock(start = "2026-11-23T10:00:00.000Z"): () => string {
 
 export function makeTestStore(
 	file?: string,
-	options: Pick<LocalStoreDeps, "familyBytes" | "storeFiles"> = {},
+	options: Pick<LocalStoreDeps, "familyBytes" | "graphTrash" | "storeFiles"> = {},
 ): LocalStore & {
 	files: ReturnType<typeof memoryImageFiles>;
 	close(): void;

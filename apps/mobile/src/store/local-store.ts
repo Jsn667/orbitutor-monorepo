@@ -9,10 +9,11 @@ import type { GraphStore, SettingsStore } from "@/lib/shared";
 
 import { createChatRows } from "./chat-rows";
 import { createChatStore, defaultRandomHex, type LocalChatStore } from "./chat-store";
+import { createComputerRows } from "./computer-rows";
 import { createFamilyStore } from "./family-store";
 import { createGraphRows } from "./graph-rows";
 import { createGraphStore } from "./graph-store";
-import { createGraphSync } from "./graph-sync";
+import { createGraphSync, type GraphTrashLimit } from "./graph-sync";
 import type { ImageFiles } from "./image-files";
 import { createJobStore, type LocalJobStore } from "./job-store";
 import { createOrganizationStore } from "./organization-store";
@@ -48,13 +49,14 @@ export interface LocalStoreDeps {
 	storeFiles?: StoreFiles;
 	now?: () => string;
 	randomHex?: () => string;
-	/** Only a test gives another limit. */
+	/** Only a test gives other limits. */
 	familyBytes?: number;
+	graphTrash?: GraphTrashLimit;
 }
 
 /** Migrates the database, then makes the stores. Throws when the migration fails. */
 export function createLocalStore(deps: LocalStoreDeps): LocalStore {
-	const { db, files, storeFiles } = deps;
+	const { db, files, storeFiles, graphTrash } = deps;
 	const now = deps.now ?? (() => new Date().toISOString());
 	const randomHex = deps.randomHex ?? defaultRandomHex;
 	const versionBefore = migrate(db, storeFiles);
@@ -62,6 +64,7 @@ export function createLocalStore(deps: LocalStoreDeps): LocalStore {
 	const pictures = createPictures(db, files);
 	const rows = createChatRows(db, files, pictures);
 	const graphRows = createGraphRows(db);
+	const computers = createComputerRows(db);
 	const families = createFamilyStore({ ...deps, rows, pictures, outbox, now, randomHex });
 	return {
 		db,
@@ -77,9 +80,9 @@ export function createLocalStore(deps: LocalStoreDeps): LocalStore {
 		jobs: createJobStore({ db, outbox, now, randomHex }),
 		settings: createSettingsStore(db, outbox),
 		outbox,
-		sync: createSyncStore(db, {
+		sync: createSyncStore(db, computers, {
 			families,
-			graph: createGraphSync(db, graphRows, families),
+			graph: createGraphSync(db, graphRows, families, computers, graphTrash && (() => graphTrash)),
 			organization: createOrganizationStore(db),
 			practice: createPracticeStore(db),
 			pictures,

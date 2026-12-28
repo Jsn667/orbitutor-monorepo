@@ -17,7 +17,7 @@ import {
 	type SearchProvider,
 } from "@/lib/shared";
 import { describeError } from "@/lib/user-error";
-import { isTrashId } from "@/store/family-store";
+import { isTrashId } from "@/store/family-rows";
 import type { LocalStore } from "@/store/local-store";
 
 import { SoloRefusal } from "./solo-refusal";

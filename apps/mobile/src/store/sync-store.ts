@@ -5,7 +5,8 @@
  */
 import type { SettledHashes } from "@orbitutor/core/sync/index";
 
-import type { FamilyStore } from "./family-store";
+import type { BrokenRow, ComputerRows } from "./computer-rows";
+import type { FamilyStore, SkippedFamily } from "./family-store";
 import type { GraphSync } from "./graph-sync";
 import type { OrganizationStore } from "./organization-store";
 import type { Pictures } from "./pictures";
@@ -32,61 +33,59 @@ export interface SyncStore {
 	saveSettled(computer: string, record: string, hashes: SettledHashes): void;
 	/** Counts at most one day of use for each calendar day. True when the day is new. */
 	passTrashDay(today: string): boolean;
-	/** The learner empties the Trash, with the ideas and the notes in it. */
-	emptyTrash(): void;
+	/**
+	 * The learner empties the Trash, with the ideas and the notes in it. It gives
+	 * the lessons that stay, because this app cannot read them.
+	 */
+	emptyTrash(): SkippedFamily[];
 	/** The learner removed the computer. No lesson, idea or note goes away. */
 	removeComputer(computer: string): void;
+	/** The rows that this app cannot read, for a message and a log. They stay in the store. */
+	brokenRows(): BrokenRow[];
 }
 
 export function createSyncStore(
 	db: SqlDatabase,
+	computers: ComputerRows,
 	stores: Pick<SyncStore, "families" | "graph" | "organization" | "practice" | "pictures">,
 ): SyncStore {
-	const { families, graph, practice } = stores;
+	const { families, graph, organization, practice } = stores;
 	return {
 		...stores,
-		settled(computer, record) {
-			const row = db.first<{ json: string }>(
-				"SELECT json FROM settled_hashes WHERE computer_id = ? AND record = ?",
-				computer,
-				record,
-			);
-			return row && (JSON.parse(row.json) as SettledHashes);
-		},
-		saveSettled: (computer, record, hashes) =>
-			void db.run(
-				"INSERT OR REPLACE INTO settled_hashes (computer_id, record, json) VALUES (?, ?, ?)",
-				computer,
-				record,
-				JSON.stringify(hashes),
-			),
+		settled: computers.settled,
+		saveSettled: computers.saveSettled,
 		passTrashDay(today) {
 			return db.transaction(() => {
 				const last = db.first<{ value: string }>(
 					"SELECT value FROM meta WHERE key = ?",
 					TRASH_DAY_KEY,
 				);
-				if (last && today <= last.value) return false;
+				if (!syncRules().isNewTrashDay(today, last?.value ?? null)) return false;
 				db.run("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", TRASH_DAY_KEY, today);
 				graph.passDay();
-				if (db.first("SELECT 1 AS x FROM lesson_trash LIMIT 1"))
-					graph.eraseAfterTrash(families.leaveTrash(syncRules().passTrashDay));
+				graph.eraseAfterTrash(families.passTrashDay().left);
 				return true;
 			});
 		},
 		emptyTrash() {
-			db.transaction(() => {
+			return db.transaction(() => {
 				graph.emptyTrash();
-				graph.eraseAfterTrash(families.leaveTrash(syncRules().emptyTrash));
+				const { left, skipped } = families.emptyTrash();
+				graph.eraseAfterTrash(left);
+				return skipped;
 			});
 		},
 		removeComputer(computer) {
 			db.transaction(() => {
-				graph.removeComputer(computer);
+				computers.removeComputer(computer);
 				practice.removeComputer(computer);
 				families.removeCarrier(computer);
-				db.run("DELETE FROM settled_hashes WHERE computer_id = ?", computer);
 			});
 		},
+		brokenRows: () => [
+			...computers.brokenRows(),
+			...graph.brokenRows(),
+			...organization.brokenRows(),
+		],
 	};
 }

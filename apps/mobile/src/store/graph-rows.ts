@@ -17,6 +17,7 @@ import {
 } from "@/lib/shared";
 
 import { markColumns, markOfRow } from "./chat-rows";
+import { isRecord } from "./saved-json";
 import type { SqlDatabase } from "./sql";
 
 export type LedgerTable = "graph_nodes" | "graph_chains" | "graph_checkpoints" | "graph_coverage";
@@ -40,9 +41,6 @@ export class NewerGraphFormatError extends Error {
 	}
 }
 
-function isRecord(v: unknown): v is Record<string, unknown> {
-	return typeof v === "object" && v !== null;
-}
 const isString = (v: unknown): v is string => typeof v === "string";
 const isProvenancePoint = (v: unknown) =>
 	isRecord(v) && isString(v.chatId) && isString(v.messageId);
@@ -89,6 +87,9 @@ const IS_LINE: Record<LineKind | "notes", (v: unknown) => boolean> = {
 	checkpoints: isCheckpoint,
 	notes: isNotesSource,
 };
+/** True for a line with the shape of its kind. */
+export const isLine = (kind: string, value: unknown): boolean =>
+	Object.hasOwn(IS_LINE, kind) && IS_LINE[kind as LineKind](value);
 const tableOf = (kind: LineKind | "notes") =>
 	kind === "notes" ? "graph_sources" : LEDGER_TABLES[kind];
 
