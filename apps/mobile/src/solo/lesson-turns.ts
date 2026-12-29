@@ -163,7 +163,7 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 		const record = chats.getChat(id);
 		if (!record || live.has(id)) return;
 		const { messages } = record;
-		const handoff = buildProbeHandoffSteer(id);
+		const handoff = buildProbeHandoffSteer(id, record.conflictOf);
 		if (hasProbeDone(messages) && !steerDelivered(messages, handoff.id))
 			return saveFailedReply(id, [...messages, handoff]);
 		const last = messages.findLast(
