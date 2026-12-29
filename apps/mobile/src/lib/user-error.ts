@@ -174,9 +174,16 @@ const SOLO_TEXTS: Record<string, UserMessage> = {
 	"solo:store": userMessage(
 		"The phone cannot open its saved lessons. Close the app and open it again.",
 	),
+	"solo:full": userMessage(
+		"This phone has no space for the lessons. Free some space, and then try again.",
+	),
+	"solo:newer": userMessage(
+		"A newer version of OrbiTutor saved these lessons. Update OrbiTutor on this phone.",
+	),
 	"solo:save": userMessage(
 		"The phone could not save this. Check the free space on the phone, and then try again.",
 	),
+	"solo:study": userMessage("The phone could not read your study days. Try again."),
 	"solo:notYet": userMessage("Lessons on this phone cannot do this yet."),
 	"The reply stopped before it was complete.": STOPPED,
 	"The reply could not be saved.": userMessage(
@@ -269,6 +276,12 @@ function fromEnvelope(body: unknown): UserMessage | null {
 	if (typeof b.error === "string" && GATEWAY_BODIES[b.error]) return GATEWAY_BODIES[b.error];
 	if (typeof b.error === "string" && MAC_INPUT_ERRORS[b.error]) return MAC_INPUT_ERRORS[b.error];
 	return null;
+}
+
+/** Why the lessons of this phone refused a request, or null. A computer never sends these codes. */
+export function phoneRefusal(error: unknown): UserMessage | null {
+	const code = (error as { body?: { error?: unknown } | null } | null)?.body?.error;
+	return typeof code === "string" && code.startsWith("solo:") ? (SOLO_TEXTS[code] ?? null) : null;
 }
 
 function parseJson(text: string): unknown {

@@ -4,8 +4,8 @@
  * The screens still read the Mac; issue 10 and the offline mode read the copy.
  *
  * Rules:
- * - A session that was made or changed on the phone (origin `local`, or a
- *   waiting outbox row) is never overwritten or removed by the mirror.
+ * - A lesson of this phone (made here, or here from a sync, or with a waiting
+ *   outbox row) is never overwritten or removed by the mirror.
  * - A list from the Mac removes the mirrored sessions that are not in it.
  * - A bad body is skipped. A store error turns the mirror off for this app
  *   run and is logged; the screens never see it.
@@ -116,7 +116,7 @@ export function createSessionMirror(deps: MirrorDeps): SessionMirror {
 	}
 
 	function isPhoneOwned(s: LocalStore, id: string): boolean {
-		return s.chats.originOf(id) === "local" || s.outbox.has("chat", id);
+		return s.chats.isPhoneLesson(id) || s.outbox.has("chat", id);
 	}
 
 	return {

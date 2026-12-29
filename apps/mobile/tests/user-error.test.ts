@@ -15,6 +15,18 @@ describe("describeError", () => {
 		log = jest.fn();
 	});
 
+	it.each([
+		["solo:full", "This phone has no space for the lessons. Free some space, and then try again."],
+		[
+			"solo:newer",
+			"A newer version of OrbiTutor saved these lessons. Update OrbiTutor on this phone.",
+		],
+		["solo:study", "The phone could not read your study days. Try again."],
+	])("says what the learner can do when the lessons do not open: %s", (code, text) => {
+		expect(describeError(new Error(code), log)).toBe(text);
+		expect(log).not.toHaveBeenCalled();
+	});
+
 	it("names the missing model slot for models_not_configured", () => {
 		const text = describeError(
 			envelope({

@@ -9,3 +9,5 @@ const load = () =>
 export const phoneLessonFetch = ((input: RequestInfo | URL, init?: RequestInit) =>
 	load().phoneLessonFetch(input, init)) as typeof globalThis.fetch;
 export const phoneLessons = () => load().phoneLessons();
+/** Why `phoneLessons` gives null. */
+export const storeRefusal = () => load().storeRefusal();

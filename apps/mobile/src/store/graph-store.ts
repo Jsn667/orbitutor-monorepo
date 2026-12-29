@@ -10,184 +10,79 @@
  *
  * Each local write adds an outbox row: one for each new ledger line, one
  * for a source, one for the positions, one for a whole-ledger rewrite.
+ *
+ * A line from another device has its mark also here (ADR 0005). Thus a rewrite
+ * of the read lines keeps the marks. `graph-rows.ts` has the rows.
  */
-import {
-	CURRENT_GRAPH_FORMAT_VERSION,
-	type CoverageEntry,
-	type GraphChain,
-	type GraphNode,
-	type GraphStore,
-	type NotesSource,
-	type Position,
-	type SessionCheckpoint,
-} from "@/lib/shared";
+import type { LineKind } from "@orbitutor/core/sync/index";
 
+import { type GraphStore, type NotesSource, type Position } from "@/lib/shared";
+
+import type { GraphRows, LineRecord } from "./graph-rows";
 import type { OutboxEntity, OutboxWriter } from "./outbox";
 import type { SqlDatabase } from "./sql";
 
-type Ledger = "graph_nodes" | "graph_chains" | "graph_checkpoints" | "graph_coverage";
+export { NewerGraphFormatError } from "./graph-rows";
 
-const LEDGER_ENTITY: Record<Ledger, OutboxEntity> = {
-	graph_nodes: "graph-node",
-	graph_chains: "graph-chain",
-	graph_checkpoints: "graph-checkpoint",
-	graph_coverage: "graph-coverage",
+const LEDGER_ENTITY: Record<LineKind, OutboxEntity> = {
+	nodes: "graph-node",
+	chains: "graph-chain",
+	checkpoints: "graph-checkpoint",
+	coverage: "graph-coverage",
 };
 
-const FORMAT_KEY = "graph_format";
+/** The hash of a line is only for the sync. */
+const withoutHash = <T extends object>({ hash: _hash, ...line }: LineRecord<T>): T =>
+	line as unknown as T;
+const withoutMark = (note: LineRecord<NotesSource>): NotesSource => {
+	const { carrier: _carrier, relayed: _relayed, sendBack: _sendBack, hash: _hash, ...rest } = note;
+	return rest;
+};
 
-/** The graph data was written by a newer build. The same text as the desktop's guard. */
-export class NewerGraphFormatError extends Error {
-	constructor(found: number) {
-		super(
-			`Graph data is stamped with format version ${found}, but this build understands only ${CURRENT_GRAPH_FORMAT_VERSION}.`,
-		);
-		this.name = "NewerGraphFormatError";
-	}
-}
-
-function isRecord(v: unknown): v is Record<string, unknown> {
-	return typeof v === "object" && v !== null;
-}
-const isString = (v: unknown): v is string => typeof v === "string";
-const isProvenancePoint = (v: unknown) =>
-	isRecord(v) && isString(v.chatId) && isString(v.messageId);
-
-const isGraphNode = (v: unknown): v is GraphNode =>
-	isRecord(v) &&
-	isString(v.id) &&
-	isString(v.name) &&
-	isString(v.statement) &&
-	Array.isArray(v.aliases) &&
-	v.aliases.every(isString) &&
-	isString(v.createdAt) &&
-	Array.isArray(v.provenance) &&
-	v.provenance.every(isProvenancePoint);
-
-const isGraphChain = (v: unknown): v is GraphChain =>
-	isRecord(v) &&
-	isString(v.id) &&
-	Array.isArray(v.premises) &&
-	v.premises.length > 0 &&
-	v.premises.every(isString) &&
-	isString(v.conclusion) &&
-	Array.isArray(v.provenance) &&
-	v.provenance.every(isProvenancePoint) &&
-	isString(v.createdAt);
-
-const isCheckpoint = (v: unknown): v is SessionCheckpoint =>
-	isRecord(v) && isString(v.chatId) && isString(v.foldedAt);
-
-const isCoverageEntry = (v: unknown): v is CoverageEntry =>
-	isRecord(v) &&
-	isString(v.chatId) &&
-	isString(v.fp) &&
-	typeof v.tokens === "number" &&
-	isString(v.foldedAt);
-
-const isNotesSource = (v: unknown): v is NotesSource =>
-	isRecord(v) && isString(v.id) && isString(v.filePath) && isString(v.importedAt);
-
-/** The id column of a node line. A line with no id gets "" (the read skips it). */
-function nodeIdOf(record: unknown): string {
-	const id = isRecord(record) ? record.id : undefined;
-	return typeof id === "string" ? id : "";
-}
-
-function parseLine(json: string): unknown {
-	try {
-		return JSON.parse(json);
-	} catch {
-		return undefined;
-	}
-}
-
-export function createGraphStore(db: SqlDatabase, outbox: OutboxWriter): GraphStore {
-	function assertFormat(): void {
-		const row = db.first<{ value: string }>("SELECT value FROM meta WHERE key = ?", FORMAT_KEY);
-		const version = row ? Number(row.value) : null;
-		if (version !== null && version > CURRENT_GRAPH_FORMAT_VERSION)
-			throw new NewerGraphFormatError(version);
-	}
-
-	function stampFormat(): void {
-		db.run(
-			"INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)",
-			FORMAT_KEY,
-			String(CURRENT_GRAPH_FORMAT_VERSION),
-		);
-	}
-
-	function append(ledger: Ledger, record: unknown): void {
+export function createGraphStore(
+	db: SqlDatabase,
+	rows: GraphRows,
+	outbox: OutboxWriter,
+): GraphStore {
+	function append(kind: LineKind, line: object): void {
 		db.transaction(() => {
-			stampFormat();
-			const json = JSON.stringify(record);
-			const result =
-				ledger === "graph_nodes"
-					? db.first<{ seq: number }>(
-							"INSERT INTO graph_nodes (id, json) VALUES (?, ?) RETURNING seq",
-							nodeIdOf(record),
-							json,
-						)
-					: db.first<{ seq: number }>(
-							`INSERT INTO ${ledger} (json) VALUES (?) RETURNING seq`,
-							json,
-						);
-			outbox.add(LEDGER_ENTITY[ledger], String(result!.seq), "put");
+			rows.stampFormat();
+			outbox.add(LEDGER_ENTITY[kind], String(rows.append(kind, line)), "put");
 		});
 	}
 
-	function read<T>(ledger: Ledger, isValid: (v: unknown) => v is T): T[] {
-		assertFormat();
-		return db
-			.all<{ json: string }>(`SELECT json FROM ${ledger} ORDER BY seq`)
-			.map((row) => parseLine(row.json))
-			.filter(isValid);
+	/** The next sync calculates the hash of a changed note again. */
+	function writeNote(note: LineRecord<NotesSource>): void {
+		rows.stampFormat();
+		const { hash: _hash, ...line } = note;
+		rows.writeNote(line);
+		outbox.add("graph-source", note.id, "put");
 	}
-
-	function readSourceMap(): Map<string, NotesSource> {
-		assertFormat();
-		const out = new Map<string, NotesSource>();
-		for (const row of db.all<{ id: string; json: string }>(
-			"SELECT id, json FROM graph_sources ORDER BY rowid",
-		)) {
-			const value = parseLine(row.json);
-			if (isNotesSource(value)) out.set(row.id, value);
-		}
-		return out;
-	}
-
-	function writeSource(source: NotesSource): void {
-		stampFormat();
-		db.run(
-			"INSERT INTO graph_sources (id, json) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET json = excluded.json",
-			source.id,
-			JSON.stringify(source),
-		);
-		outbox.add("graph-source", source.id, "put");
-	}
+	const noteOf = (id: string) => rows.readNotes().find((note) => note.id === id);
 
 	return {
-		appendNode: (node) => append("graph_nodes", node),
-		readNodes: () => read("graph_nodes", isGraphNode),
-		appendChain: (chain) => append("graph_chains", chain),
-		readChains: () => read("graph_chains", isGraphChain),
-		appendCheckpoint: (checkpoint) => append("graph_checkpoints", checkpoint),
-		readCheckpoints: () => read("graph_checkpoints", isCheckpoint),
-		appendCoverage: (entry) => append("graph_coverage", entry),
-		readCoverage: () => read("graph_coverage", isCoverageEntry),
+		appendNode: (node) => append("nodes", node),
+		readNodes: () => rows.read("nodes").map(withoutHash),
+		appendChain: (chain) => append("chains", chain),
+		readChains: () => rows.read("chains").map(withoutHash),
+		appendCheckpoint: (checkpoint) => append("checkpoints", checkpoint),
+		readCheckpoints: () => rows.read("checkpoints").map(withoutHash),
+		appendCoverage: (entry) => append("coverage", entry),
+		readCoverage: () => rows.read("coverage").map(withoutHash),
 
+		// The learner imports the note here, so it is a note of the learner.
 		upsertSource(source) {
 			db.transaction(() => {
-				const prev = readSourceMap().get(source.id);
-				writeSource(prev ? { ...source, extractions: prev.extractions } : source);
+				const known = noteOf(source.id);
+				const note = withoutMark(source);
+				writeNote(known ? { ...note, extractions: known.extractions } : note);
 			});
 		},
-		readSources: () => [...readSourceMap().values()],
+		readSources: () => rows.readNotes().map(withoutMark),
 		deleteSources(ids) {
 			if (ids.size === 0) return 0;
 			return db.transaction(() => {
-				const all = readSourceMap();
+				const all = new Set(rows.readNotes().map((note) => note.id));
 				let removed = 0;
 				for (const id of ids) {
 					if (!all.has(id)) continue;
@@ -200,10 +95,10 @@ export function createGraphStore(db: SqlDatabase, outbox: OutboxWriter): GraphSt
 		},
 		appendSourceUsage(id, entry) {
 			db.transaction(() => {
-				const source = readSourceMap().get(id);
+				const source = noteOf(id);
 				if (!source) return;
 				if (source.extractions?.some((r) => r.startedAt === entry.startedAt)) return;
-				writeSource({ ...source, extractions: [...(source.extractions ?? []), entry] });
+				writeNote({ ...source, extractions: [...(source.extractions ?? []), entry] });
 			});
 		},
 
@@ -229,25 +124,12 @@ export function createGraphStore(db: SqlDatabase, outbox: OutboxWriter): GraphSt
 		},
 
 		rewriteLedgers(next) {
-			const tables = {
-				nodes: "graph_nodes",
-				chains: "graph_chains",
-				coverage: "graph_coverage",
-				checkpoints: "graph_checkpoints",
-			} as const;
 			db.transaction(() => {
-				for (const [key, records] of Object.entries(next) as [keyof typeof tables, unknown[]][]) {
-					const table = tables[key];
-					db.run(`DELETE FROM ${table}`);
-					for (const record of records) {
-						const json = JSON.stringify(record);
-						if (table === "graph_nodes")
-							db.run("INSERT INTO graph_nodes (id, json) VALUES (?, ?)", nodeIdOf(record), json);
-						else db.run(`INSERT INTO ${table} (json) VALUES (?)`, json);
-					}
+				for (const [kind, lines] of Object.entries(next) as [LineKind, object[]][]) {
+					rows.save(kind, lines);
 					// The rewrite replaces the waiting lines of this ledger.
-					outbox.drop(LEDGER_ENTITY[table]);
-					outbox.add("graph-ledger", key, "rewrite");
+					outbox.drop(LEDGER_ENTITY[kind]);
+					outbox.add("graph-ledger", kind, "rewrite");
 				}
 			});
 		},

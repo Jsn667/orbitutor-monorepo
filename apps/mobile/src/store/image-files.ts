@@ -14,9 +14,19 @@ export interface ImageFiles {
 	remove(name: string): void;
 }
 
-const EXTENSION = { "image/png": "png", "image/jpeg": "jpg" } as const;
+/** The pictures of a lesson that came in a sync can have all these types. */
+const EXTENSION = {
+	"image/png": "png",
+	"image/jpeg": "jpg",
+	"image/webp": "webp",
+	"image/gif": "gif",
+} as const;
+export type ImageType = keyof typeof EXTENSION;
+export const IMAGE_TYPES = Object.keys(EXTENSION) as ImageType[];
 
-export function imageFileName(snapshotId: string, mimeType: keyof typeof EXTENSION): string {
+export const isImageId = (id: string): boolean => /^[a-f0-9]{64}$/.test(id);
+
+export function imageFileName(snapshotId: string, mimeType: ImageType): string {
 	return `${snapshotId}.${EXTENSION[mimeType]}`;
 }
 

@@ -192,7 +192,7 @@ describe("ChatStore on SQLite", () => {
 		expect(store.chats.getChat(id)!.imageSnapshots).toBeUndefined();
 	});
 
-	it("deletes a session with its messages, images and list row", () => {
+	it("moves a deleted session to the Trash, and the empty Trash removes its images", () => {
 		const { id } = store.chats.createChat("A");
 		store.chats.saveMessages(id, [user("m1", "x")]);
 		store.chats.saveImageSnapshot(id, sha256OfBase64(PNG), {
@@ -206,6 +206,10 @@ describe("ChatStore on SQLite", () => {
 		expect(store.chats.getChat(id)).toBeNull();
 		expect(store.chats.listChats()).toEqual([]);
 		expect(store.db.all("SELECT * FROM messages")).toEqual([]);
+		expect(store.sync.families.trash()).toMatchObject([{ family: id, daysLeft: 30 }]);
+		expect(store.files.names()).toHaveLength(1);
+		store.sync.emptyTrash();
+		expect(store.sync.families.trash()).toEqual([]);
 		expect(store.files.names()).toEqual([]);
 	});
 

@@ -9,7 +9,10 @@ export type SoloCode =
 	| "keyMissing"
 	| "modelGone"
 	| "store"
+	| "full"
+	| "newer"
 	| "save"
+	| "study"
 	| "notYet";
 
 export class SoloRefusal extends Error {
