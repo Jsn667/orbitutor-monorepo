@@ -71,8 +71,9 @@ export interface ChatStore {
 	/** All sessions, newest activity first (the sidebar's list view). */
 	listChats(): ChatSummary[];
 	/** Persist the full native message list (the record IS the agent
-	 * state — Wave B, owner-approved 2026-09-26). */
-	saveMessages(id: string, messages: LhMessage[]): void;
+	 * state — Wave B, owner-approved 2026-09-26). `byServer`: the learner did
+	 * nothing, so a lesson of another device stays one. */
+	saveMessages(id: string, messages: LhMessage[], options?: { byServer?: boolean }): void;
 	/** Save a processed picture once, without changing conversation activity/order. */
 	saveImageSnapshot(id: string, snapshotId: string, image: ImageSnapshot): void;
 	/** Persist the session plan tree (plan tools call this in execute). */

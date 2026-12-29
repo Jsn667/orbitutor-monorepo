@@ -34,6 +34,11 @@ export interface SyncVersion extends Pick<ChatRecord, "createdAt" | "updatedAt" 
 	extractions: Marked<ExtractionRunUsage>[];
 	sideChats: SyncSideChat[];
 	imageSnapshots?: Record<string, Marked<ImageSnapshot>>;
+	/**
+	 * Only for a version of the learner: another device added its last messages.
+	 * Thus nothing in it starts by itself until the learner continues it. It does not travel.
+	 */
+	waits?: true;
 }
 
 /** A version in the Trash of this device. The Trash does not travel. */

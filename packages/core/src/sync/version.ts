@@ -129,7 +129,7 @@ export function itemsToSend(version: Pick<SyncVersion, "turns" | "extractions" |
  * sends no plan, because the computer makes it again from the messages.
  */
 export function wireVersion(version: SyncVersion, from: DeviceKind, images?: Map<string, ImageBytes>): SyncVersion {
-	const { tree, imageSnapshots: _snapshots, ...rest } = onWire(version);
+	const { tree, imageSnapshots: _snapshots, waits: _waits, ...rest } = onWire(version);
 	const { turns, extractions, sideChats, pictures } = itemsToSend(version);
 	const snapshots = pictures.map(({ id, ...image }) => {
 		if (image.data) images?.set(id, { mimeType: image.mimeType, data: image.data });

@@ -71,6 +71,8 @@ export interface RecordSync {
 	name?: { value: string; change: number; by: "computer" | "phone" };
 	/** Counts only while the lesson has the same number of messages and the same last one. */
 	mark?: { carrier: string; relayed?: true; messages: number; last: string };
+	/** Another device added the last messages of a lesson of the learner. It counts like `mark`. */
+	waits?: { messages: number; last: string };
 }
 
 /** The chat record format this build writes and understands. */

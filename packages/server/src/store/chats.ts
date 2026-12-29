@@ -23,7 +23,7 @@ import { activeProblemOf, danglingQuestionOf, problemCountOf } from "@orbitutor/
 import { phaseAt3Lh } from "@orbitutor/core/phases";
 import { nextChange } from "@orbitutor/core/sync/index";
 import { putFileSync, removeLeftoverTemps, syncFolder, writeFileAtomicSync, type NewFile } from "./atomic-write.ts";
-import { nameOf } from "./record-sync.ts";
+import { nameOf, syncAfterServer } from "./record-sync.ts";
 
 function chatFile(id: string): string {
 	if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new Error(`Invalid chat id: ${id}`);
@@ -214,9 +214,11 @@ function listChats(): ChatSummary[] {
 /** Persist the full native message list (the record IS the agent state —
  *  Wave B: replay is state.messages = record.messages). SILENT by the
  *  events law — see the SILENCE LAW comment at createChat. */
-function saveMessages(id: string, messages: LhMessage[]): void {
+function saveMessages(id: string, messages: LhMessage[], { byServer = false } = {}): void {
 	const record = getChat(id);
 	if (!record) throw new Error(`Chat not found: ${id}`);
+	const sync = byServer ? syncAfterServer(record, messages) : undefined;
+	if (sync) record.sync = sync;
 	// Side-delivery watermarks are part of the appended native entries,
 	// so input + updates commit together without mutating thread history.
 	record.messages = messages;

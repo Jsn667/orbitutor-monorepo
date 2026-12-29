@@ -28,22 +28,41 @@ function lastOf(messages: ChatRecord["messages"]): { messages: number; last: str
 	return { messages: core, last: ids[core - 1] ?? "" };
 }
 
+const isLast = (record: ChatRecord, saved: { messages: number; last: string }): boolean => {
+	const now = lastOf(record.messages);
+	return saved.messages === now.messages && saved.last === now.last;
+};
+
 /** `{}` for a lesson of the learner. A lesson that the learner continued is one too. */
 export function markOf(record: ChatRecord): Mark {
 	const mark = record.sync?.mark;
-	if (typeof mark?.carrier !== "string") return {};
-	const now = lastOf(record.messages);
-	if (mark.messages !== now.messages || mark.last !== now.last) return {};
+	if (typeof mark?.carrier !== "string" || !isLast(record, mark)) return {};
 	return { carrier: mark.carrier, ...(mark.relayed ? { relayed: true as const } : {}) };
+}
+
+/**
+ * True while another device made the version, or added its last messages. Then
+ * nothing in it starts by itself: a phone can put own messages of the learner in
+ * a new sequence. Each new code that starts work without the learner must check this.
+ */
+export const waitsForLearner = (record: ChatRecord): boolean =>
+	markOf(record).carrier !== undefined || (typeof record.sync?.waits === "object" && isLast(record, record.sync.waits));
+
+/** The server itself added messages. The learner did not continue the lesson, so its marks stay. */
+export function syncAfterServer(record: ChatRecord, messages: ChatRecord["messages"]): RecordSync | undefined {
+	const { mark, waits, ...rest } = record.sync ?? {};
+	if (!waitsForLearner(record)) return record.sync;
+	const now = lastOf(messages);
+	return { ...rest, ...(mark && isLast(record, mark) ? { mark: { ...mark, ...now } } : {}), ...(waits && isLast(record, waits) ? { waits: now } : {}) };
 }
 
 /** The field `sync` for a version that goes into a lesson file. */
 export function recordSyncOf(version: SyncVersion): RecordSync | undefined {
-	const { name, carrier, relayed, messages } = version;
+	const { name, carrier, relayed, waits, messages } = version;
 	const mark = carrier === undefined ? undefined : { carrier, ...(relayed ? { relayed } : {}), ...lastOf(messages) };
 	const numbered = name.change !== 0 || name.by !== "computer";
-	if (!mark && !numbered) return undefined;
-	return { ...(numbered ? { name } : {}), ...(mark ? { mark } : {}) };
+	if (!mark && !numbered && !waits) return undefined;
+	return { ...(numbered ? { name } : {}), ...(mark ? { mark } : {}), ...(waits ? { waits: lastOf(messages) } : {}) };
 }
 
 export const threadWithoutMarks = (thread: SideChatThread): SideChatThread => ({ ...asOwn(thread), messages: thread.messages.map(asOwn) });

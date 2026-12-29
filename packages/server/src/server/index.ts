@@ -20,7 +20,7 @@ export * from "./jobs.ts";
 export { prepareSubmissionImages, prepareSubmissionImageChannels } from "./submission-images.ts";
 export * from "./stores.ts";
 export { shownGraphStore } from "./shown-graph.ts";
-export { withoutMarks } from "../store/record-sync.ts";
+export { waitsForLearner, withoutMarks } from "../store/record-sync.ts";
 export { refreshWorkerRequestAdmission } from "../agent/worker-request-admission.ts";
 export const { readRenderSettings, writeRenderSettings } = delegatingStores.renderSettingsStore;
 // The settings record + prompt overrides (settings-storage wave, 2026-09-19).

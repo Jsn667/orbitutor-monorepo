@@ -9,7 +9,7 @@ import { comparedOf, copyRecordId, isCopyId, isOwn, newFamily, sameFileId, settl
 import { chatIds, chatStamp, chatStore, readChat } from "./chats.ts";
 import { isGraphNewer } from "./graph-format.ts";
 import { isCleanLesson, versionOfRaw } from "./raw-lesson.ts";
-import { markOf, nameOf } from "./record-sync.ts";
+import { markOf, nameOf, waitsForLearner } from "./record-sync.ts";
 import { readLessonFolders, type LessonFolder } from "./source-organization.ts";
 import { daysLeftOf, readDays } from "./sync-days.ts";
 import { familyFileIds, familyStamp, isFileId, readBody, readHead, type FamilyBody, type FamilyHead, type LocalFields, type LocalParts } from "./sync-files.ts";
@@ -109,7 +109,7 @@ export const trashJobsId = (family: string, key: string): string => `trash_${cre
 /** The place of each field of a version in a lesson record. A new field of `SyncVersion` gives a type error here, so nothing loses it. */
 const FIELD_OF = {
 	messages: "messages", name: "title", createdAt: "createdAt", updatedAt: "updatedAt", kind: "kind", practiceSource: "practiceSource", tree: "tree",
-	turns: "turns", extractions: "extractions", sideChats: "sideChats", imageSnapshots: "imageSnapshots", carrier: "sync", relayed: "sync",
+	turns: "turns", extractions: "extractions", sideChats: "sideChats", imageSnapshots: "imageSnapshots", carrier: "sync", relayed: "sync", waits: "sync",
 	folder: null, // in the list of the folders
 } as const satisfies Record<keyof SyncVersion, keyof ChatRecord | null>;
 /** Also the fields that the store makes. All others stay on this computer. */
@@ -118,7 +118,10 @@ const localOf = (record: ChatRecord): LocalFields => Object.fromEntries(Object.e
 
 function keptOf(record: ChatRecord, { own, ...folder }: LessonFolder): Kept {
 	if (!isCleanLesson(record)) return { version: versionOfRaw(record, folder), local: {}, raw: record, jobsId: record.id, record };
-	return { version: versionOfRecord(record, nameOf(record), folder, own ? {} : markOf(record)), local: localOf(record), jobsId: record.id, record };
+	const version = versionOfRecord(record, nameOf(record), folder, own ? {} : markOf(record));
+	// The learner can move a lesson of another device to a folder. That is not a new message.
+	const waits = isOwn(version) && waitsForLearner(record);
+	return { version: waits ? { ...version, waits } : version, local: localOf(record), jobsId: record.id, record };
 }
 
 export const stampsOf = (id: string, records: readonly string[]): Stamps => ({ family: familyStamp(id), records: new Map(records.map((record) => [record, chatStamp(record)])) });

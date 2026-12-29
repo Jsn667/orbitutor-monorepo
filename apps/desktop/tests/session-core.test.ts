@@ -911,6 +911,25 @@ describe("automatic continuation after recovery failure", () => {
 		assert.equal(posts, 0);
 	});
 
+	it("a version of another device waits for the learner, also when only a later read says it", async () => {
+		let posts = 0;
+		const opened = model({ initialMessages: answered, waitsForLearner: true, fetch: dietFetch({ onPost: () => posts++, stream: () => sseResponse("[DONE]") }) });
+		await opened.continueIfOwed(answered);
+		let waitsForLearner = true;
+		const m = model({ initialMessages: answered, fetch: (async (_url: unknown, init?: RequestInit) => {
+			if (init?.method === "POST") posts++;
+			return Response.json({ messages: answered, waitsForLearner });
+		}) as typeof fetch });
+		await m.readRecord({ adoption: "none" });
+		await m.continueIfOwed(answered);
+		assert.equal(posts, 0);
+		assert.equal(m.getState().status, "ready", "the learner can write");
+		waitsForLearner = false;
+		await m.readRecord();
+		await m.continueIfOwed(answered);
+		assert.equal(posts, 1);
+	});
+
 	it("a healthy owed continuation still starts once through the normal send gate", async () => {
 		let posts = 0;
 		const m = model({ initialMessages: answered, fetch: dietFetch({ onPost: () => posts++, stream: () => sseResponse("[DONE]") }) });
