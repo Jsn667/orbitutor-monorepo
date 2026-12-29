@@ -3,9 +3,8 @@ import * as fs from "node:fs";
 import { PATHS } from "#server/config.ts";
 import { acceptsFamilyId } from "@orbitutor/core/sync/index";
 import { registryState } from "../../agent/registry-scope.ts";
-import { readyFolder, removeReady } from "../../store/sync-commit.ts";
+import { changesNothing, readyFolder, removeReady } from "../../store/sync-commit.ts";
 import type { MergeAnswer } from "../../store/sync-prepare.ts";
-import { ledgerStamp } from "../../store/practice-reviews.ts";
 import { removePicture } from "../../store/sync-pictures.ts";
 import { limitFor } from "../../store/sync-received.ts";
 import { forgetChat } from "../chat-memory.ts";
@@ -14,8 +13,9 @@ import { stores } from "../stores.ts";
 import { SyncServiceError } from "./answers.ts";
 import { isLessonBusy } from "./busy.ts";
 import { SERVICE_LIMITS } from "./limits.ts";
-import { runWork } from "./run-work.ts";
-import type { CheckOutput, FamilyState, ReceiveOutput } from "./work.ts";
+import { addPracticeLines, dropMark, saveMark } from "./practice-marks.ts";
+import { runWork, takePlace, type Place } from "./run-work.ts";
+import type { FamilyState, ReceiveOutput } from "./work.ts";
 
 const recordsOf = (family: string): string[] => stores.syncStore.lessonFinder()(family);
 
@@ -57,6 +57,16 @@ type Ready = Extract<ReceiveOutput, { state: "ready" }>;
  * the practice results are read. Nothing else starts.
  */
 export async function receiveLesson(family: string, body: Uint8Array, device: string): Promise<LessonAnswer> {
+	// The second read has its place before the save. Else a saved lesson could get "try-later".
+	const place = takePlace();
+	try {
+		return await receiveWith(place, family, body, device);
+	} finally {
+		place.release();
+	}
+}
+
+async function receiveWith(place: Place, family: string, body: Uint8Array, device: string): Promise<LessonAnswer> {
 	const now = Date.now();
 	const checkBusy = () => {
 		if (isLessonBusy(recordsOf(family))) throw new SyncServiceError("lesson-busy");
@@ -76,10 +86,13 @@ export async function receiveLesson(family: string, body: Uint8Array, device: st
 			}
 			if (prepared.state !== "ready") throw refusalOf(prepared);
 			checkBusy();
-			if (!save(prepared, now)) continue;
+			const saved = save(prepared, { family, carrier: device, now });
+			if (!saved) continue;
 			const known = new Set(prepared.answer.knownIds);
 			const newIds = (prepared.messageIds ?? []).filter((id) => !known.has(id));
-			return { ...prepared.answer, ...(await addPracticeLines(() => runWork("checkFamily", { family, newIds, carrier: device, now }))) };
+			const state = await addPracticeLines({ family, newIds, carrier: device, now }, place);
+			if (saved.mark) dropMark(saved.mark);
+			return { ...prepared.answer, ...state };
 		} finally {
 			removeReady(folder);
 		}
@@ -95,32 +108,18 @@ function refusalOf(prepared: Exclude<ReceiveOutput, Ready>): SyncServiceError {
 	return new SyncServiceError(reason === "too-large" || reason === "too-many" ? "too-large" : "bad-body", { reason });
 }
 
-/** The limits come before the save. False: the lesson changed after the preparation. */
-function save({ write, growth, pictures, replaced }: Ready, now: number): boolean {
-	const limit = limitFor(growth, now);
+/** The limits come before the save. Null: the lesson changed after the preparation. A changed lesson has a mark until its practice results are in the ledger. */
+function save({ write, growth, pictures, replaced }: Ready, from: { family: string; carrier: string; now: number }): { mark: string | null } | null {
+	const limit = limitFor(growth, from.now);
 	if (limit) throw new SyncServiceError(`${limit}-limit`);
-	if (!stores.syncStore.commitLesson(write, growth, now)) return false;
+	const mark = changesNothing(write) ? null : saveMark(from);
+	// After an error, a part of the lesson can be on the disk. Then the mark stays, and the app looks at the lesson again later.
+	if (!stores.syncStore.commitLesson(write, growth, from.now)) {
+		if (mark) dropMark(mark);
+		return null;
+	}
 	// The memory of the server can have an old failure of a lesson that has another version now.
 	for (const id of replaced) forgetChat(id);
 	for (const id of pictures) removePicture(id);
-	return true;
-}
-
-/**
- * Writes the practice results of the lesson, as after a turn on this computer.
- * A stop before it loses nothing: the phone repeats the request.
- */
-async function addPracticeLines(check: () => Promise<CheckOutput>): Promise<FamilyState & { messagesHash: string }> {
-	for (let tries = 0; ; tries++) {
-		const checked = await check();
-		if (checked.state !== "ok") throw new SyncServiceError(checked.state);
-		const { lines, ledger, state: _state, ...state } = checked;
-		// A new line in the ledger can be one of these.
-		const isCurrent = lines.length === 0 || ledgerStamp() === ledger;
-		if (isCurrent) {
-			stores.practiceReviewStore.appendEvents(lines);
-			return state;
-		}
-		if (tries === TRIES) throw new SyncServiceError("lesson-busy");
-	}
+	return { mark };
 }

@@ -10,7 +10,7 @@ export const SERVICE_LIMITS = Object.freeze({
 	unavailable: 5_000,
 	/** One work item of the worker. */
 	workMs: 60_000,
-	/** The work items that wait. */
+	/** The places in the line. A lesson from a phone takes two. */
 	queue: 16,
 	/** A worker with no work goes away, so it keeps no lesson in memory. */
 	idleMs: 60_000,
@@ -19,6 +19,10 @@ export const SERVICE_LIMITS = Object.freeze({
 	lessonRequestsMs: 10 * 60 * 1000,
 	/** The free place that stays on the disk. */
 	freeBytes: 1024 * MB,
-	/** The memory of the worker in MB. Over it, only the worker stops. */
-	workerMemory: 4_096,
+	/**
+	 * The memory of the worker in MB. Over it, only the worker stops. In Electron,
+	 * the server and its workers share one memory area of 4 GB. A larger number
+	 * would let the worker take the place of the server, and then both stop.
+	 */
+	workerMemory: 2_048,
 });

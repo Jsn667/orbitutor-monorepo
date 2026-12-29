@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { syncBuiltinESMExports } from "node:module";
+import type { Worker } from "node:worker_threads";
 import { after, beforeEach, describe, it } from "node:test";
 import { newFamily, type SyncFamily, type SyncVersion } from "@orbitutor/core/sync/index";
 import { DAY_MS, thread, user, version } from "./helpers/sync-records.ts";
@@ -14,7 +16,8 @@ process.env.LH_AUTH_FILE = path.join(root, "auth.json");
 const { body, diskOf, familyOf, L, manifest, PHONE, png, post, putImage, record, teach, wipe } = await import("./helpers/sync-service.ts");
 const { stores } = await import("../src/server/stores.ts");
 const { startTrash } = await import("../src/server/trash.ts");
-const { endWork } = await import("../src/server/sync/run-work.ts");
+const { finishPractice } = await import("../src/server/sync/practice-marks.ts");
+const { endWork, runWork } = await import("../src/server/sync/run-work.ts");
 const { WORK } = await import("../src/server/sync/work.ts");
 const { readyFolder } = await import("../src/store/sync-commit.ts");
 const { writeLessonFolders } = await import("../src/store/source-organization.ts");
@@ -34,6 +37,13 @@ const save = (...versions: SyncVersion[]) => syncStore.updateFamily(L, () => new
 const idsIn = (family: SyncFamily): Set<string> => new Set([...family.versions, ...family.trash.map((entry) => entry.version)].flatMap((item) => item.messages.map((message) => message.id)));
 /** The state without the times of the request. */
 const stateOf = (family: SyncFamily) => JSON.stringify({ ...family, trash: family.trash.map(({ version: item }) => item.messages.map((message) => message.id)) }, (key, value) => (key === "change" ? 0 : value));
+
+const receive = (request: object) => WORK.receive({ family: L, body: new TextEncoder().encode(JSON.stringify(request)), carrier: PHONE, now: Date.now(), folder: readyFolder() });
+function prepare(request: object) {
+	const prepared = receive(request);
+	assert.ok(prepared.state === "ready");
+	return prepared;
+}
 
 const one = png(1);
 const withPicture = () => {
@@ -100,6 +110,46 @@ describe("a stop of the server during a lesson request", () => {
 			});
 		}
 	}
+	it("each ready file is on the disk before it gets its name", () => {
+		const { before, request } = CASES["a delete record with another version, and jobs of the deleted one"]!;
+		before!();
+		const synced: number[] = [];
+		const { fsyncSync } = fs;
+		fs.fsyncSync = (fd) => void synced.push(fs.fstatSync(fd).ino);
+		syncBuiltinESMExports();
+		try {
+			const prepared = prepare(request());
+			const ready = [prepared.write.pending, prepared.write.last, ...prepared.write.records.map((item) => item.file)].flatMap((file) => (file && "ready" in file ? [fs.statSync(file.ready).ino] : []));
+			assert.ok(ready.length >= 3, `${ready.length} files`);
+			assert.deepEqual(ready.filter((ino) => !synced.includes(ino)), []);
+		} finally {
+			fs.fsyncSync = fsyncSync;
+			syncBuiltinESMExports();
+		}
+	});
+	it("a lesson with a stopped write waits for its end, and then the request works", async () => {
+		save(version([user("a"), user("mine")]));
+		const first = prepare(body(version([user("a"), user("x1")]), [record("d1", ["zz"])]));
+		const families = path.join(root, "sync", "families");
+		const waits = () => fs.existsSync(families) && fs.readdirSync(families).some((file) => fs.readFileSync(path.join(families, file), "utf8").includes('"pending"'));
+		for (let steps = 1; !waits(); steps++) stopAfter(steps, () => void syncStore.commitLesson(first.write, first.growth, Date.now()));
+		assert.equal(receive(body(version([user("a"), user("x2")]))).state, "pending");
+		assert.equal((await post(L, body(version([user("a"), user("x2")])))).status, 200);
+		assert.deepEqual([...idsIn(familyOf())].sort(), ["a", "mine", "x1", "x2"]);
+	});
+	it("a stop before the practice results: the next start writes them, with no second request", async () => {
+		const { before, request } = CASES["a longer version"]!;
+		before!();
+		// The answer of the second read never comes: the same as a stop after the save.
+		const { worker } = (await runWork("hashFamily", { family: L }), (globalThis as unknown as { __lhSyncWork: { worker: Worker } }).__lhSyncWork);
+		worker.on("message", (response: { output?: { answer?: unknown } }) => { if (response.output?.answer) setImmediate(() => void worker.terminate()); });
+		assert.ok((await post(L, request())).status >= 500);
+		const completed = () => practiceReviewStore.readEvents().filter((event) => event.type === "completed").map((event) => [event.stepId, event.device]);
+		assert.deepEqual([completed(), [...idsIn(familyOf())]], [[], ["a", "b"]]);
+		await finishPractice();
+		await finishPractice();
+		assert.deepEqual([completed(), fs.readdirSync(path.join(root, "sync", "practice"))], [[["a", PHONE]], []]);
+	});
 	it("a stop before the practice results: the repeated request writes them", async () => {
 		const { before, request } = CASES["a longer version"]!;
 		before!();

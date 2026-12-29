@@ -83,6 +83,30 @@ function get(url) {
 	});
 }
 
+/**
+ * One lesson from a false phone, and the manifest. A worker does this work, and
+ * only this check runs it from the packaged files. The device header is enough,
+ * because no gateway is between.
+ */
+async function verifySyncWorker(url) {
+	const headers = { "x-orbitutor-sync-device": "dev_smokeAAAAAAAA" };
+	const family = "chat_mv27rrra_feff23b6";
+	const time = "2026-01-01T00:00:00.000Z";
+	const lesson = {
+		messages: [{ id: "a", role: "user", content: "smoke", timestamp: Date.parse(time) }],
+		name: { value: "Smoke", change: 0, by: "phone" }, folder: { value: null, change: 0, by: "phone" },
+		createdAt: time, updatedAt: time, turns: [], extractions: [], sideChats: [],
+	};
+	const signal = () => AbortSignal.timeout(60_000);
+	const saved = await fetch(`${url}/api/sync/lessons/${family}`, { method: "POST", headers, body: JSON.stringify({ versions: [lesson], deletes: [] }), signal: signal() });
+	const answer = await saved.json();
+	if (saved.status !== 200 || answer.place !== "here") throw new Error(`POST /api/sync/lessons → ${saved.status} ${JSON.stringify(answer)}`);
+	const manifest = await (await fetch(`${url}/api/sync/manifest`, { headers, signal: signal() })).json();
+	const item = manifest.families?.find((entry) => entry.family === family);
+	if (item?.state !== "ok" || item.hash !== answer.hash) throw new Error(`GET /api/sync/manifest has not the saved lesson: ${JSON.stringify(manifest)}`);
+	console.log("[smoke-server] the sync worker saved a lesson, and the manifest has its hash");
+}
+
 async function main() {
 	// Optional source-free proof: run a copy outside the checkout, so missing
 	// dependencies cannot resolve upward into development node_modules.
@@ -200,6 +224,7 @@ registerHooks({resolve(specifier,context,next){ const result=next(specifier,cont
 			if (status !== 200) throw new Error(`GET ${route} → ${status} (expected 200)`);
 			console.log(`[smoke-server] GET ${route} → 200`);
 		}
+		await verifySyncWorker(url);
 		await verifyCorePlugins({ root: ROOT, standalone: payloadApp(standalone, ROOT), dataDirectory: dataDir, url });
 		await verifyPluginServer(url, home);
 		if (BROWSER_MODE) {

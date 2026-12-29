@@ -32,7 +32,7 @@ export interface Manifest {
 }
 
 type Known = { stamp: string; value: Omit<ManifestFamily, "family"> };
-/** The hash of each lesson until one of its files or its folder changes. */
+/** The hash of each lesson, or that a newer app saved it, until one of its files or its folder changes. */
 const known = () => registryState("__lhSyncHashes", () => new Map<string, Known>());
 
 /** One lesson with a problem does not stop the others. */
@@ -43,7 +43,8 @@ async function stateOf(family: string, stamp: string): Promise<Known["value"]> {
 		const read = await runWork("hashFamily", { family });
 		// "missing": the learner erased it after the list was made. The next manifest does not have it.
 		const value: Known["value"] = read.state === "ok" ? { state: "ok", hash: read.hash, nameHash: read.nameHash } : { state: read.state === "missing" ? "busy" : read.state };
-		known().set(family, { stamp, value });
+		// A read that failed can work the next time, also when the file does not change.
+		if (read.state === "ok" || read.state === "newer") known().set(family, { stamp, value });
 		return value;
 	} catch (error) {
 		console.error(`[sync] the hash of family ${family} is not known:`, error);

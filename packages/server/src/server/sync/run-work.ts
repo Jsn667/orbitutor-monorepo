@@ -24,6 +24,7 @@ interface Runner {
 	worker: Worker | null;
 	/** One item after the other, so two requests never prepare one lesson at the same time. */
 	line: Promise<unknown>;
+	/** The taken places. */
 	waits: number;
 	next: number;
 	idle?: NodeJS.Timeout;
@@ -85,17 +86,34 @@ async function runNow<K extends keyof Work>(name: K, input: Parameters<Work[K]>[
 	}
 }
 
-/** Runs one item after the items before it. Too many waiting items give "try-later". */
-export async function runWork<K extends keyof Work>(name: K, input: Parameters<Work[K]>[0], limitMs: number = SERVICE_LIMITS.workMs): Promise<ReturnType<Work[K]>> {
+/** A place in the line, for work that must not get "try-later". */
+export interface Place {
+	release(): void;
+}
+/** Too many taken places give "try-later". */
+export function takePlace(): Place {
 	const state = runner();
 	if (state.waits >= SERVICE_LIMITS.queue) throw new WorkError("try-later");
 	state.waits++;
+	let isTaken = true;
+	return {
+		release: () => {
+			if (isTaken) state.waits--;
+			isTaken = false;
+		},
+	};
+}
+
+/** Runs one item after the items before it. Without a `place`, it takes one. */
+export async function runWork<K extends keyof Work>(name: K, input: Parameters<Work[K]>[0], limitMs: number = SERVICE_LIMITS.workMs, place?: Place): Promise<ReturnType<Work[K]>> {
+	const own = place ? null : takePlace();
+	const state = runner();
 	const result = state.line.then(() => runNow(name, input, limitMs));
 	state.line = result.catch(() => undefined);
 	try {
 		return await result;
 	} finally {
-		state.waits--;
+		own?.release();
 	}
 }
 /** Forgets what the worker keeps in memory. */

@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import workerThreads, { type Worker } from "node:worker_threads";
+import { syncBuiltinESMExports } from "node:module";
 import { after, beforeEach, describe, it } from "node:test";
+import type { PracticeEvent } from "@orbitutor/core/practice-ledger";
 import { familyHash, isLessonSize, messagesHash, nameHash, newFamily, parseFamily, trashKey, type SyncVersion } from "@orbitutor/core/sync/index";
 import { call, custom, DAY_MS, idsOf, reply, result, thread, user, version } from "./helpers/sync-records.ts";
 
@@ -58,6 +61,7 @@ describe("a lesson from a phone", () => {
 		const answer = await post(L, body(version([user("a"), user("theirs")])));
 		assert.deepEqual([answer.json.place, familyOf().versions.map(idsOf).sort()], ["here", ["a mine", "a theirs"]]);
 		assert.deepEqual(answer.json.knownIds, ["a"]);
+		assert.equal(answer.json.messagesHash, messagesHash([user("theirs")]), "only the new messages");
 	});
 	it("a body with only delete records moves the version to the Trash and names it", async () => {
 		const mine = version([user("a"), user("b")]);
@@ -99,6 +103,19 @@ describe("a lesson from a phone", () => {
 		await post(P, session);
 		await post(L, next, OTHER_PHONE);
 		assert.equal(lines().length, 2);
+	});
+	it("a practice result that another writer adds after the read does not come twice", async () => {
+		const tree = { nodes: [{ id: "a", title: "A" }, { id: "b", title: "B" }], edges: [], version: 1 } as never;
+		save(L, version([teach("m1", "a", T0)], { tree }));
+		await runWork("hashFamily", { family: L });
+		const { worker } = (globalThis as unknown as { __lhSyncWork: { worker: Worker } }).__lhSyncWork;
+		let added = 0;
+		worker.prependListener("message", (response: { output?: { lines?: PracticeEvent[] } }) => {
+			const lines = response.output?.lines ?? [];
+			if (lines.length > 0 && added++ === 0) practiceReviewStore.appendEvents(lines);
+		});
+		assert.equal((await post(L, body(version([teach("m1", "a", T0), teach("m2", "b", T0 + 1000)])))).status, 200);
+		assert.deepEqual([added, practiceReviewStore.readEvents().filter((event) => event.type === "completed").length], [1, 1]);
 	});
 });
 
@@ -313,6 +330,27 @@ describe("the limits of the sync service", () => {
 		const many = await Promise.all(Array.from({ length: 30 }, (_, index) => runWork("hashFamily", { family: `x${index}` }).then(() => "ok", (error: { code: string }) => error.code)));
 		assert.deepEqual([many.filter((code) => code === "ok").length, many.filter((code) => code === "try-later").length], [16, 14]);
 	});
+	it("the worker gets the place of the data and no key of the learner", async () => {
+		const Real = workerThreads.Worker;
+		let env: object | undefined;
+		workerThreads.Worker = class extends Real {
+			constructor(...args: ConstructorParameters<typeof Real>) {
+				env = args[1]?.env as object;
+				super(...args);
+			}
+		} as typeof Real;
+		syncBuiltinESMExports();
+		process.env.OPENROUTER_API_KEY = "test-only";
+		try {
+			endWork();
+			await runWork("hashFamily", { family: L });
+			assert.deepEqual(env, { LH_DATA_DIR: root, NODE_ENV: "test" });
+		} finally {
+			workerThreads.Worker = Real;
+			syncBuiltinESMExports();
+			delete process.env.OPENROUTER_API_KEY;
+		}
+	});
 	it("work that takes too long stops, no lesson changes, and the next work goes on", async () => {
 		save(L, version([user("a")]));
 		const bytes = new TextEncoder().encode(JSON.stringify(body(version(Array.from({ length: 4000 }, (_, index) => user(`m${index}`, { content: "x".repeat(3000) }))))));
@@ -321,6 +359,19 @@ describe("the limits of the sync service", () => {
 		await assert.rejects(runWork("receive", input, 5), { code: "too-slow" });
 		assert.equal(idsOf(familyOf().versions[0]), "a");
 		assert.equal((await runWork("hashFamily", { family: L })).state, "ok");
+	});
+	it("a saved lesson always gets its answer, also when other work fills the queue during the save", async () => {
+		const queue = () => (globalThis as unknown as { __lhSyncWork: { line: Promise<unknown>; waits: number } }).__lhSyncWork;
+		await runWork("hashFamily", { family: L });
+		const others: Promise<unknown>[] = [];
+		const fill = () => { while (queue().waits < 16) others.push(runWork("hashFamily", { family: P })); };
+		const answer = post(L, body(version([user("a")])));
+		while (queue().waits === 0) await new Promise((resolve) => setImmediate(resolve));
+		void queue().line.then(fill);
+		fill();
+		assert.equal((await answer).status, 200);
+		await Promise.all(others);
+		assert.equal(queue().waits, 0, "no place stays taken");
 	});
 	it("a disk with little free place gets no new data", async () => {
 		const real = fs.statfsSync;

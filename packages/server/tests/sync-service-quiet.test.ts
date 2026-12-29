@@ -269,6 +269,15 @@ describe("the manifest", () => {
 		syncStore.updateFamily(id(2), (family) => ({ ...family!, versions: [{ ...family!.versions[0]!, folder: { value: "folder_0b7a2c4e-1111-4222-8333-944445555666", change: 1, by: "computer" } }] }));
 		assert.notEqual((await manifest()).json.families[1].nameHash, first[1].nameHash, "the folder is in another file");
 	});
+	it("a read that failed does not stay: the next manifest reads the lesson again", { skip: process.platform === "win32" || process.getuid?.() === 0 }, async () => {
+		save(L, version([user("a")]));
+		const file = path.join(root, "chats", `${L}.json`);
+		const state = async () => (await manifest()).json.families[0].state;
+		fs.chmodSync(file, 0o000);
+		assert.notEqual(await state(), "ok");
+		fs.chmodSync(file, 0o600);
+		assert.equal(await state(), "ok", "the file has the same time and the same size");
+	});
 	it("has pages, and a page can end early", async () => {
 		for (let index = 0; index < 5; index++) save(id(index), version([user("a")]));
 		const names = async (after: string | null, limits: { page: number; pageMs: number }) => {
