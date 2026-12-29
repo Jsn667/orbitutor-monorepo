@@ -13,7 +13,7 @@ import { admitted } from "./intake.ts";
 import { BUDGETS, SYNC_LIMITS } from "./limits.ts";
 import { asReceived, contentOf } from "./message.ts";
 import { planOf } from "./plan.ts";
-import type { Arrival, DeleteRecord, Numbered, OtherText, SyncClock, SyncFamily, SyncVersion, TrashedVersion, WireFamily } from "./types.ts";
+import type { Arrival, DeleteRecord, MergedVersion, Numbered, OtherText, SyncClock, SyncFamily, SyncVersion, TrashedVersion, WireFamily } from "./types.ts";
 import { comparedOf, coreIdsOf, cutVersions, isCompaction, isStartOf, itemsToSend, unionInOrder, unionThreads, versionsToSend, wireName, type Compared } from "./version.ts";
 
 export const newFamily = (id: string, versions: SyncVersion[] = []): SyncFamily => ({ id, versions, trash: [], deletes: [], otherTexts: [] });
@@ -181,7 +181,7 @@ function ownAfter(before: readonly Entry[], kept: readonly Entry[]): Set<Entry> 
 }
 
 /** The learner never had these messages in this sequence in a version of the learner. */
-const waits = (entry: Entry, own: readonly Entry[]): boolean => !own.some(({ core, version }) => core === entry.core && isOwn(version) && !version.waits);
+const waits = (entry: Entry, own: readonly Entry[]): boolean => !own.some(({ core, version }) => core === entry.core && isOwn(version) && !(version as MergedVersion).waits);
 
 /** A kept version with the newest name and all other parts of the versions that it continues. */
 function complete(entry: Entry, items: Items, known: Known): SyncVersion {
@@ -330,7 +330,7 @@ export const settleFamily = (family: SyncFamily, clock: SyncClock): SyncFamily =
  */
 export function continueVersion(family: SyncFamily, version: SyncVersion, changes: Partial<SyncVersion> & Pick<SyncVersion, "messages">, clock: SyncClock): SyncFamily {
 	if (!family.versions.includes(version)) throw new Error("This version is not in the family");
-	const { waits: _waits, ...next } = asOwn<SyncVersion>({ ...version, ...changes });
+	const { waits: _waits, ...next } = asOwn<MergedVersion>({ ...version, ...changes });
 	return settleFamily({ ...family, versions: family.versions.map((v) => (v === version ? next : v)) }, clock);
 }
 
@@ -354,7 +354,7 @@ export function restoreVersion(family: SyncFamily, version: SyncVersion, clock: 
 }
 
 /** A version of the learner now, but the learner did not continue its messages. */
-const asOwnWaiting = (version: SyncVersion): SyncVersion => ({ ...asOwn<SyncVersion>(version), ...(isOwn(version) ? {} : { waits: true as const }) });
+const asOwnWaiting = (version: SyncVersion): MergedVersion => ({ ...asOwn<SyncVersion>(version), ...(isOwn(version) ? {} : { waits: true as const }) });
 
 /** A new name by the learner. */
 export const renameVersion = (version: SyncVersion, name: string, { now, device }: SyncClock): SyncVersion => ({

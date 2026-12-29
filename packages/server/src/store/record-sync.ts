@@ -7,7 +7,7 @@
  * the lesson has the same last message.
  */
 import type { ChatRecord, RecordSync, SideChatThread } from "@orbitutor/core/contracts";
-import { asOwn, comparedOf, type Mark, type Numbered, type SyncVersion } from "@orbitutor/core/sync/index";
+import { asOwn, comparedOf, type Mark, type MergedVersion, type Numbered } from "@orbitutor/core/sync/index";
 
 const isNumbered = (value: unknown): value is { value: unknown; change: number; by: Numbered<unknown>["by"] } => {
 	const { change, by } = (value ?? {}) as { change?: unknown; by?: unknown };
@@ -57,7 +57,7 @@ export function syncAfterServer(record: ChatRecord, messages: ChatRecord["messag
 }
 
 /** The field `sync` for a version that goes into a lesson file. */
-export function recordSyncOf(version: SyncVersion): RecordSync | undefined {
+export function recordSyncOf(version: MergedVersion): RecordSync | undefined {
 	const { name, carrier, relayed, waits, messages } = version;
 	const mark = carrier === undefined ? undefined : { carrier, ...(relayed ? { relayed } : {}), ...lastOf(messages) };
 	const numbered = name.change !== 0 || name.by !== "computer";

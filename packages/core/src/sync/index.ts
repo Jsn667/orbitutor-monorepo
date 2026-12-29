@@ -9,7 +9,7 @@ export { SYNC_LIMITS } from "./limits.ts";
 export { asOwn, isOwn, type Mark, type Marked } from "./budget.ts";
 export { mustSync, settledHashes, type SettledHashes } from "./settled.ts";
 export { SyncRefusal } from "./types.ts";
-export type { Arrival, DeleteRecord, DeviceKind, Numbered, OtherText, RefusalCode, SyncClock, SyncFamily, SyncSideChat, SyncVersion, TrashedVersion, WireDelete, WireFamily } from "./types.ts";
+export type { Arrival, DeleteRecord, DeviceKind, MergedVersion, Numbered, OtherText, RefusalCode, SyncClock, SyncFamily, SyncSideChat, SyncVersion, TrashedVersion, WireDelete, WireFamily } from "./types.ts";
 
 // Ids and pictures.
 export { acceptsFamilyId, handoffIdOf, isCopyId, sameFileId } from "./ids.ts";

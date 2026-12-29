@@ -34,6 +34,10 @@ export interface SyncVersion extends Pick<ChatRecord, "createdAt" | "updatedAt" 
 	extractions: Marked<ExtractionRunUsage>[];
 	sideChats: SyncSideChat[];
 	imageSnapshots?: Record<string, Marked<ImageSnapshot>>;
+}
+
+/** A version as a merge gives it. The store of the computer saves `waits`. The store of the phone does not have it yet (S6). */
+export interface MergedVersion extends SyncVersion {
 	/**
 	 * Only for a version of the learner: another device added its last messages.
 	 * Thus nothing in it starts by itself until the learner continues it. It does not travel.

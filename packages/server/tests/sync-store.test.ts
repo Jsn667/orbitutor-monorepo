@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, beforeEach, describe, it } from "node:test";
 import type { ChatRecord } from "@orbitutor/core/contracts";
-import { continueVersion, deleteVersion, mergeFamily, moveVersion, newFamily, recordsOf, renameVersion, restoreVersion, startTrashDays, trashKey, type SyncFamily, type SyncVersion } from "@orbitutor/core/sync/index";
+import { continueVersion, deleteVersion, mergeFamily, moveVersion, newFamily, recordsOf, renameVersion, restoreVersion, startTrashDays, trashKey, type MergedVersion, type SyncFamily, type SyncVersion } from "@orbitutor/core/sync/index";
 import { clock, DAY_MS, extraction, goldenLessons, idsOf, iso, NOW, sent, thread, turn, user, version } from "./helpers/sync-records.ts";
 import { stopAfter, withDiskError, withoutDiskSync } from "./helpers/sync-disk.ts";
 
@@ -120,7 +120,7 @@ describe("each field stays the same after a save and a load", () => {
 	it("each field of a version, in the lessons, in the Trash and after a restore", () => {
 		const mark = { carrier: PHONE, relayed: true as const };
 		// `Required`: a new field of a version gives a type error here.
-		const { waits: _waits, ...full }: Required<SyncVersion> = {
+		const { waits: _waits, ...full }: Required<MergedVersion> = {
 			messages: messages("a b"), name: { value: "Full", change: NOW, by: "phone" }, folder: { value: null, change: NOW, by: "phone" }, createdAt: iso(NOW - DAY_MS), updatedAt: iso(NOW),
 			kind: "practice", practiceSource: { lessonChatId: "chat_source", stepIds: ["s1", "s2"], maxProblems: 3 } as never,
 			tree: { nodes: [{ id: "s1", title: "S", summary: "Sum" }], edges: [], version: 1 } as never,
@@ -137,14 +137,16 @@ describe("each field stays the same after a save and a load", () => {
 		assert.deepEqual([name.value, now], ["Full", rest]);
 	});
 	it("a version of the learner that waits: in the lessons, in the Trash, after a restore, and until the learner continues it", () => {
-		updateFamily(L, () => newFamily(L, [{ ...version(messages("a b")), waits: true }]));
-		assert.equal(family().versions[0]!.waits, true);
+		const waiting: MergedVersion = { ...version(messages("a b")), waits: true };
+		const waits = (one?: MergedVersion) => one?.waits;
+		updateFamily(L, () => newFamily(L, [waiting]));
+		assert.equal(waits(family().versions[0]), true);
 		updateFamily(L, (mine) => deleteVersion(mine!, mine!.versions[0]!, "preserve-graph", "d", clock()));
-		assert.equal(family().trash[0]!.version.waits, true);
+		assert.equal(waits(family().trash[0]!.version), true);
 		updateFamily(L, (mine) => restoreVersion(mine!, mine!.trash[0]!.version, clock()));
-		assert.equal(family().versions[0]!.waits, true);
+		assert.equal(waits(family().versions[0]), true);
 		chatStore.saveMessages(L, messages("a b c"));
-		assert.equal(family().versions[0]!.waits, undefined);
+		assert.equal(waits(family().versions[0]), undefined);
 	});
 	it("a mark counts only for the last message that it has", () => {
 		receive([version(messages("a b"))]);

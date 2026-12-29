@@ -5,7 +5,7 @@
  */
 import { createHash } from "node:crypto";
 import type { ChatRecord } from "@orbitutor/core/contracts";
-import { comparedOf, copyRecordId, isCopyId, isOwn, newFamily, sameFileId, settleFamily, trashKey, versionOfRecord, type SyncFamily, type SyncVersion } from "@orbitutor/core/sync/index";
+import { comparedOf, copyRecordId, isCopyId, isOwn, newFamily, sameFileId, settleFamily, trashKey, versionOfRecord, type MergedVersion, type SyncFamily, type SyncVersion } from "@orbitutor/core/sync/index";
 import { chatIds, chatStamp, chatStore, readChat } from "./chats.ts";
 import { isGraphNewer } from "./graph-format.ts";
 import { isCleanLesson, versionOfRaw } from "./raw-lesson.ts";
@@ -106,22 +106,22 @@ export const trashJobsId = (family: string, key: string): string => `trash_${cre
 
 // ─── Read ────────────────────────────────────────────────────────────────────
 
-/** The place of each field of a version in a lesson record. A new field of `SyncVersion` gives a type error here, so nothing loses it. */
+/** The place of each field of a version in a lesson record. A new field of `MergedVersion` gives a type error here, so nothing loses it. */
 const FIELD_OF = {
 	messages: "messages", name: "title", createdAt: "createdAt", updatedAt: "updatedAt", kind: "kind", practiceSource: "practiceSource", tree: "tree",
 	turns: "turns", extractions: "extractions", sideChats: "sideChats", imageSnapshots: "imageSnapshots", carrier: "sync", relayed: "sync", waits: "sync",
 	folder: null, // in the list of the folders
-} as const satisfies Record<keyof SyncVersion, keyof ChatRecord | null>;
+} as const satisfies Record<keyof MergedVersion, keyof ChatRecord | null>;
 /** Also the fields that the store makes. All others stay on this computer. */
 const VERSION_FIELDS: ReadonlySet<string | null> = new Set([...Object.values(FIELD_OF), "id", "conflictOf", "version"]);
 const localOf = (record: ChatRecord): LocalFields => Object.fromEntries(Object.entries(record).filter(([field]) => !VERSION_FIELDS.has(field)));
 
 function keptOf(record: ChatRecord, { own, ...folder }: LessonFolder): Kept {
 	if (!isCleanLesson(record)) return { version: versionOfRaw(record, folder), local: {}, raw: record, jobsId: record.id, record };
-	const version = versionOfRecord(record, nameOf(record), folder, own ? {} : markOf(record));
+	const version: MergedVersion = versionOfRecord(record, nameOf(record), folder, own ? {} : markOf(record));
 	// The learner can move a lesson of another device to a folder. That is not a new message.
-	const waits = isOwn(version) && waitsForLearner(record);
-	return { version: waits ? { ...version, waits } : version, local: localOf(record), jobsId: record.id, record };
+	if (isOwn(version) && waitsForLearner(record)) version.waits = true;
+	return { version, local: localOf(record), jobsId: record.id, record };
 }
 
 export const stampsOf = (id: string, records: readonly string[]): Stamps => ({ family: familyStamp(id), records: new Map(records.map((record) => [record, chatStamp(record)])) });
