@@ -209,7 +209,7 @@ describe("own messages in a new sequence", () => {
 			save(L, version(toolEnd));
 			chatStore.saveSettings(L, { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } });
 			const answer = handleChatInput(L, { type: "continue" }, (options) => {
-				seen.push(options.messages!.map((message) => message.id).join(" "));
+				seen.push((options.messages as LhMessage[]).map((message) => message.id).join(" "));
 				throw new Error("no turn in this test");
 			}).catch(() => null);
 			for (let i = 0; i < wait; i++) await null;
@@ -280,7 +280,7 @@ describe("own messages in a new sequence", () => {
 		learn();
 		let received = 0;
 		for (let i = 0; i < 60; i++) {
-			const family = syncStore.readFamily(L).family!;
+			const family = familyOf(L);
 			const versions = [...family.versions, ...family.trash.map((entry) => entry.version)];
 			const kind = random();
 			if (kind < 0.25 && records().length > 0) {

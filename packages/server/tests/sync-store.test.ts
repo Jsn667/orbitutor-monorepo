@@ -120,12 +120,12 @@ describe("each field stays the same after a save and a load", () => {
 	it("each field of a version, in the lessons, in the Trash and after a restore", () => {
 		const mark = { carrier: PHONE, relayed: true as const };
 		// `Required`: a new field of a version gives a type error here.
-		const full: Required<SyncVersion> = {
+		const { waits: _waits, ...full }: Required<SyncVersion> = {
 			messages: messages("a b"), name: { value: "Full", change: NOW, by: "phone" }, folder: { value: null, change: NOW, by: "phone" }, createdAt: iso(NOW - DAY_MS), updatedAt: iso(NOW),
 			kind: "practice", practiceSource: { lessonChatId: "chat_source", stepIds: ["s1", "s2"], maxProblems: 3 } as never,
 			tree: { nodes: [{ id: "s1", title: "S", summary: "Sum" }], edges: [], version: 1 } as never,
 			turns: [{ ...turn("t1", "b"), ...mark }] as never, extractions: [{ ...extraction(5), ...mark }] as never, sideChats: [{ ...thread("s1", "b", ["q"]), ...mark }] as never,
-			imageSnapshots: { ["a".repeat(64)]: { mimeType: "image/png", data: "AA==", ...mark } } as never, ...mark,
+			imageSnapshots: { ["a".repeat(64)]: { mimeType: "image/png", data: "AA==", ...mark } } as never, ...mark, waits: true, // the next test has it: only a version of the learner can wait
 		};
 		updateFamily(L, () => newFamily(L, [full]));
 		assert.deepEqual(family().versions, [sent(full)]);
@@ -135,6 +135,16 @@ describe("each field stays the same after a save and a load", () => {
 		const { name: _name, folder: _folder, carrier: _carrier, relayed: _relayed, updatedAt: _updatedAt, ...rest } = sent(full);
 		const { name, folder: _f, carrier: _c, relayed: _r, updatedAt: _u, ...now } = family().versions[0]!;
 		assert.deepEqual([name.value, now], ["Full", rest]);
+	});
+	it("a version of the learner that waits: in the lessons, in the Trash, after a restore, and until the learner continues it", () => {
+		updateFamily(L, () => newFamily(L, [{ ...version(messages("a b")), waits: true }]));
+		assert.equal(family().versions[0]!.waits, true);
+		updateFamily(L, (mine) => deleteVersion(mine!, mine!.versions[0]!, "preserve-graph", "d", clock()));
+		assert.equal(family().trash[0]!.version.waits, true);
+		updateFamily(L, (mine) => restoreVersion(mine!, mine!.trash[0]!.version, clock()));
+		assert.equal(family().versions[0]!.waits, true);
+		chatStore.saveMessages(L, messages("a b c"));
+		assert.equal(family().versions[0]!.waits, undefined);
 	});
 	it("a mark counts only for the last message that it has", () => {
 		receive([version(messages("a b"))]);
