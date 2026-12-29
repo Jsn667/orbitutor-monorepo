@@ -66,12 +66,14 @@ function cleanResult(result: unknown): Change[] {
 
 /** An id or a hash is not an error text, and other records use it. */
 const ID_FIELD = /^(?:ids?|sha256)$|I[dD]s?$|_ids?$/;
+/** The fields that tell why something failed, also in a good result. `cleanText` changes only the words of a provider. */
+const FAILURE_FIELD = /^(?:error|errorMessage|failure|message)$/;
 /** All texts of a failure. In a good value, only the parts that say that something failed. */
 function withoutRawErrors(value: unknown, isFailure: boolean): unknown {
 	if (typeof value === "string") return isFailure || FAILED_RESULT.test(value) ? cleanText(value) : value;
 	if (Array.isArray(value)) return value.map((item) => withoutRawErrors(item, isFailure));
 	if (typeof value !== "object" || value === null) return value;
-	return Object.fromEntries(Object.entries(value).map(([field, item]) => [field, ID_FIELD.test(field) ? item : withoutRawErrors(item, isFailure || field === "error" || field === "errorMessage")]));
+	return Object.fromEntries(Object.entries(value).map(([field, item]) => [field, ID_FIELD.test(field) ? item : withoutRawErrors(item, isFailure || FAILURE_FIELD.test(field))]));
 }
 /** The result of a tool, for another device. An old one can have the provider's own words in its text and its details. It gives a copy. */
 export function cleanToolResult<T extends { isError: boolean; content: readonly { type: string }[]; details?: unknown }>(message: T): T {

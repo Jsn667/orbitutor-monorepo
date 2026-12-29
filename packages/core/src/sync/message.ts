@@ -55,7 +55,12 @@ function wireDetails(message: LhMessage): LhMessage {
 export function wireMessage(message: LhMessage, images?: Map<string, ImageBytes>): LhMessage {
 	const { received: _received, ...rest } = wireDetails(withoutSignatures(message)) as LhMessage & Json;
 	const copy = detachImages(rest, images) as unknown as LhMessage;
-	if (copy.role === "toolResult") return cleanToolResult(copy);
+	if (copy.role === "toolResult") {
+		// The calls inside a tool can have the words of a provider, and no device shows them.
+		const { nestedCalls: _nestedCalls, ...result } = cleanToolResult(copy);
+		return result as LhMessage;
+	}
+	if (copy.role === "assistant") delete copy.rawStopReason;
 	cleanStoredErrors({ messages: [copy] });
 	return copy;
 }
