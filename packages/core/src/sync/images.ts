@@ -67,13 +67,14 @@ interface MessageParts {
  * A copy of a message with the bytes in place of `sha256`. `missing` gets the id
  * of each picture that this device does not have. Its block keeps the `sha256`.
  * `read` gets only ids with 64 hex characters: a tool input or a detail from the
- * other device can have any text at this place.
+ * other device can have any text at this place. It also gets the type that the
+ * message names, because the real type of the bytes can be another one.
  */
-export function attachImages<T extends object>(message: T, read: (id: string) => string | null, missing?: Set<string>): T {
+export function attachImages<T extends object>(message: T, read: (id: string, mimeType: string) => string | null, missing?: Set<string>): T {
 	const attach = (value: unknown) =>
 		mapImages(value, (image) => {
 			if (!isImageId(image.sha256) || !IMAGE_TYPES.includes(image.mimeType)) return image;
-			const data = read(image.sha256);
+			const data = read(image.sha256, image.mimeType as string);
 			if (data === null) {
 				missing?.add(image.sha256);
 				return image;

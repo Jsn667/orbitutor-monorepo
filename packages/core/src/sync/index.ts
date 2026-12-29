@@ -41,7 +41,7 @@ export {
 	type MergeResult,
 	type VersionRecord,
 } from "./lesson.ts";
-export { emptyTrash, isNewTrashDay, passTrashDay, startTrashDays, trashKey, wireDeletes, type LeftTrash } from "./deletes.ts";
+export { emptyTrash, isDeleted, isNewTrashDay, passTrashDay, startTrashDays, trashKey, wireDeletes, type LeftTrash } from "./deletes.ts";
 
 // The knowledge graph and the imported notes.
 export {
