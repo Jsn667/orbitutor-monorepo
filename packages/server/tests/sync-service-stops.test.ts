@@ -1,0 +1,135 @@
+/** The server stops after each change of a file during a lesson request, starts again, and the phone repeats the request (ADR 0005, S4). */
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { after, beforeEach, describe, it } from "node:test";
+import { newFamily, type SyncFamily, type SyncVersion } from "@orbitutor/core/sync/index";
+import { DAY_MS, thread, user, version } from "./helpers/sync-records.ts";
+import { stopAfter, withoutDiskSync } from "./helpers/sync-disk.ts";
+
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "lh-sync-stops-"));
+process.env.LH_DATA_DIR = root;
+process.env.LH_AUTH_FILE = path.join(root, "auth.json");
+const { body, diskOf, familyOf, L, manifest, PHONE, png, post, putImage, record, teach, wipe } = await import("./helpers/sync-service.ts");
+const { stores } = await import("../src/server/stores.ts");
+const { startTrash } = await import("../src/server/trash.ts");
+const { endWork } = await import("../src/server/sync/run-work.ts");
+const { WORK } = await import("../src/server/sync/work.ts");
+const { readyFolder } = await import("../src/store/sync-commit.ts");
+const { removePicture } = await import("../src/store/sync-pictures.ts");
+const { jobStore, practiceReviewStore, syncStore } = stores;
+
+withoutDiskSync();
+beforeEach(() => wipe(root));
+after(() => {
+	endWork();
+	fs.rmSync(root, { recursive: true, force: true });
+});
+
+const T0 = Date.now() - 40 * DAY_MS;
+const tree = { nodes: [{ id: "a", title: "A" }, { id: "b", title: "B" }], edges: [], version: 1 } as never;
+const save = (...versions: SyncVersion[]) => syncStore.updateFamily(L, () => newFamily(L, versions));
+const idsIn = (family: SyncFamily): Set<string> => new Set([...family.versions, ...family.trash.map((entry) => entry.version)].flatMap((item) => item.messages.map((message) => message.id)));
+/** The state without the times of the request. */
+const stateOf = (family: SyncFamily) => JSON.stringify({ ...family, trash: family.trash.map(({ version: item }) => item.messages.map((message) => message.id)) }, (key, value) => (key === "change" ? 0 : value));
+
+const one = png(1);
+const withPicture = () => {
+	const sent = body(version([user("a"), user("b")])) as { versions: { messages: object[] }[] };
+	sent.versions[0]!.messages[1] = { ...user("b"), content: [{ type: "image", mimeType: "image/png", sha256: one.id }] };
+	return sent;
+};
+const folder = { value: "folder_0b7a2c4e-1111-4222-8333-944445555666", change: 5, by: "phone" as const };
+const CASES: Record<string, { before?: () => void; request: () => object; mine: string[]; picture?: true }> = {
+	"a new lesson with a picture": { request: withPicture, mine: [], picture: true },
+	"a longer version": { before: () => save(version([teach("a", "a", T0)], { tree })), request: () => body(version([teach("a", "a", T0), teach("b", "b", T0 + 1000)])), mine: ["a"] },
+	"a fork with a folder": { before: () => save(version([user("a"), user("mine")])), request: () => body(version([user("a"), user("x1"), user("x2")], { folder, sideChats: [thread("s1", "a", ["text"])] })), mine: ["a", "mine"] },
+	"a delete record with another version, and jobs of the deleted one": {
+		before: () => {
+			save(version([user("a"), user("mine")]), version([user("a"), user("k1"), user("k2")]));
+			for (const chatId of syncStore.lessonFinder()(L)) jobStore.updateJob(jobStore.createJob({ kind: "research", chatId, toolCallId: `t-${chatId}` }).id, { status: "done" });
+		},
+		request: () => body(version([user("a"), user("k1"), user("k2"), user("k3")]), [record("d1", ["mine"])]),
+		mine: ["a", "mine", "k1", "k2"],
+	},
+};
+
+describe("a stop of the server during a lesson request", () => {
+	for (const [name, { before, request, mine, picture }] of Object.entries(CASES)) {
+		for (const half of [false, true]) {
+			it(`${name}${half ? ", with half of the last write" : ""}: nothing is lost, and the repeated request ends the same`, async () => {
+				const start = async () => {
+					wipe(root);
+					before?.();
+					if (picture) assert.equal((await putImage(one.id, one.bytes)).status, 200);
+				};
+				await start();
+				const good = await post(L, request());
+				assert.equal(good.status, 200, JSON.stringify(good.json));
+				const wanted = stateOf(familyOf());
+				const ledger = practiceReviewStore.readEvents().filter((event) => event.type !== "backfill").length;
+
+				let stops = 0;
+				for (let steps = 0; ; steps++) {
+					await start();
+					const now = Date.now();
+					const prepared = WORK.receive({ family: L, body: new TextEncoder().encode(JSON.stringify(request())), carrier: PHONE, now, folder: readyFolder() });
+					assert.ok(prepared.state === "ready");
+					const isDone = stopAfter(steps, () => {
+						syncStore.commitLesson(prepared.write, prepared.growth, now);
+						for (const id of prepared.pictures) removePicture(id);
+					}, half);
+					// Before the repair, each read has all messages of the learner.
+					if (mine.length > 0) for (const id of mine) assert.ok(idsIn(familyOf()).has(id), `stop ${steps}: ${id} is lost`);
+					startTrash()();
+					if (mine.length > 0) for (const id of mine) assert.ok(idsIn(familyOf()).has(id), `stop ${steps}, after the start: ${id} is lost`);
+					let again = await post(L, request());
+					// The picture is not here any more, and the lesson has it: no list. A stop between the two keeps it.
+					assert.equal(again.status, 200, `stop ${steps}: ${JSON.stringify(again.json)}`);
+					again = await post(L, request());
+					assert.deepEqual([again.json.hash, again.json.nameHash, stateOf(familyOf())], [good.json.hash, good.json.nameHash, wanted], `stop ${steps}`);
+					assert.equal(practiceReviewStore.readEvents().filter((event) => event.type !== "backfill").length, ledger, `stop ${steps}`);
+					assert.deepEqual((await manifest()).json.families.map((item: { hash: string }) => item.hash), [good.json.hash]);
+					assert.ok(!Object.keys(diskOf(root)).some((file) => file.endsWith(".tmp")), `stop ${steps}: ${Object.keys(diskOf(root))}`);
+					if (isDone) break;
+					stops++;
+				}
+				assert.ok(stops >= 2, `${stops} stops`);
+			});
+		}
+	}
+	it("a stop before the practice results: the repeated request writes them", async () => {
+		const { before, request } = CASES["a longer version"]!;
+		before!();
+		const now = Date.now();
+		const prepared = WORK.receive({ family: L, body: new TextEncoder().encode(JSON.stringify(request())), carrier: PHONE, now, folder: readyFolder() });
+		assert.ok(prepared.state === "ready" && syncStore.commitLesson(prepared.write, prepared.growth, now));
+		assert.equal((await post(L, request())).status, 200);
+		assert.deepEqual(practiceReviewStore.readEvents().filter((event) => event.type === "completed").map((event) => event.stepId), ["a"]);
+	});
+	it("the learner continues the lesson between the preparation and the save: the sync reads it again", async () => {
+		save(version([user("a")]));
+		const now = Date.now();
+		const prepared = WORK.receive({ family: L, body: new TextEncoder().encode(JSON.stringify(body(version([user("a"), user("theirs")])))), carrier: PHONE, now, folder: readyFolder() });
+		assert.ok(prepared.state === "ready");
+		save(version([user("a"), user("mine")]));
+		assert.equal(syncStore.commitLesson(prepared.write, prepared.growth, now), false);
+		assert.deepEqual([...idsIn(familyOf())], ["a", "mine"]);
+		assert.equal((await post(L, body(version([user("a"), user("theirs")])))).status, 200);
+		assert.deepEqual([...idsIn(familyOf())].sort(), ["a", "mine", "theirs"]);
+	});
+	it("ready files that a clean-up removed change nothing", () => {
+		save(version([user("a")]));
+		const prepared = WORK.receive({ family: L, body: new TextEncoder().encode(JSON.stringify(body(version([user("a"), user("b")])))), carrier: PHONE, now: Date.now(), folder: readyFolder() });
+		assert.ok(prepared.state === "ready");
+		const disk = diskOf(path.join(root, "chats"));
+		const ready = path.join(root, "sync", "ready");
+		const old = new Date(Date.now() - 2 * 60 * 60 * 1000);
+		for (const name of fs.readdirSync(ready)) fs.utimesSync(path.join(ready, name), old, old);
+		syncStore.cleanFolders();
+		assert.deepEqual(fs.readdirSync(ready), []);
+		assert.equal(syncStore.commitLesson(prepared.write, prepared.growth, Date.now()), false);
+		assert.deepEqual(diskOf(path.join(root, "chats")), disk);
+	});
+});
