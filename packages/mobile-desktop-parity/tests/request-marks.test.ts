@@ -37,6 +37,6 @@ it("the desktop sends a lesson of the phone to each provider with no mark", () =
 	for (const body of Object.values(bodies)) {
 		for (const part of ["The first question", "The first reply", "The second question"])
 			expect(body).toContain(part);
-		expect(body).not.toMatch(/"(madeOn|received)":/);
+		expect(body).not.toMatch(/madeOn|"received":/);
 	}
 }, 120_000);

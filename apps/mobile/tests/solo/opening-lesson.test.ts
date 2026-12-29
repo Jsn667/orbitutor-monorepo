@@ -173,13 +173,13 @@ describe("no provider gets a mark", () => {
 		// The request has the whole lesson, so a mark could be in it.
 		for (const part of ["The first question", "The second question", "Text of t2"])
 			expect(sent).toContain(part);
-		expect(sent).not.toMatch(/"(madeOn|received)":/);
+		expect(sent).not.toMatch(/madeOn|"received":/);
 	});
 
 	it("the ChatGPT plan", async () => {
 		configureChatGPT(async () => "test-token");
 		const sent = await bodyOf((doFetch) => chatGPTEngine(chatGPTModel("gpt-5.5")!, doFetch));
 		expect(sent).toContain("The second question");
-		expect(sent).not.toMatch(/"(madeOn|received)":/);
+		expect(sent).not.toMatch(/madeOn|"received":/);
 	});
 });

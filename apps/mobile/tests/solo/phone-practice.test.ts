@@ -262,6 +262,15 @@ it("a copy and its lesson are one lesson in the ledger, and a deleted lesson lea
 	for (const id of ids)
 		expect([...(await loadStepStrength(a.fetch, id)).views.keys()]).toEqual(["a"]);
 	expect((await readStudySummary(a.fetch, "UTC")).counts.total.stepsComplete).toBe(1);
+	// The first copy is broken: the steps are still due through the other one.
+	const seq = "chat_id = ? AND seq = 0";
+	const [{ json }] = store.db.all<{ json: string }>(
+		`SELECT json FROM messages WHERE ${seq}`,
+		FAMILY,
+	);
+	store.db.run(`UPDATE messages SET json = 'x' WHERE ${seq}`, FAMILY);
+	expect(await readPracticeDue(a.fetch)).toHaveLength(1);
+	store.db.run(`UPDATE messages SET json = ? WHERE ${seq}`, json, FAMILY);
 	for (const _ of ids) store.chats.deleteChat(store.chats.listChats()[0]!.id);
 	expect(await readPracticeDue(a.fetch)).toEqual([]);
 	expect((await readStudySummary(a.fetch, "UTC")).counts.total.stepsComplete).toBe(0);

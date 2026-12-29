@@ -14,7 +14,7 @@ import { deleteLesson } from "@/solo/delete-lesson";
 import { syncRules } from "@/store/sync-rules";
 
 import { makeTestStore } from "../helpers/local-store";
-import { say, type Scripted } from "../helpers/scripted-engine";
+import { call, say, scriptedEngine, type Scripted } from "../helpers/scripted-engine";
 import { learner, soloApp } from "../helpers/solo-app";
 import { body, dump, FAMILY, familyOf, MAC, users, version } from "../helpers/sync-records";
 
@@ -204,6 +204,83 @@ describe("a graph update of the lesson", () => {
 		a.turns.abort(id);
 		await a.settled(id);
 	});
+});
+
+it("a summary that runs keeps the lesson until its end", async () => {
+	let answer!: (blocks: ReturnType<typeof say>[]) => void;
+	const slow: Scripted = new Promise((done) => (answer = done));
+	const limits = { graph: 1_000_000, context: 20_000 };
+	const script = scriptedEngine([[say("One.")], [say("Two.")], slow]);
+	// The model says that the lesson is long, so the summary starts after the reply.
+	const engine = {
+		...script.engine,
+		streamFn: (...request: Parameters<typeof script.engine.streamFn>) => {
+			const stream = script.engine.streamFn(...request) as {
+				result(): Promise<{ usage: { input: number; totalTokens: number } }>;
+			};
+			void stream.result().then(({ usage }) => (usage.input = usage.totalTokens = 60_000));
+			return stream;
+		},
+	};
+	const a = soloApp(store, [], { limits, openEngine: async () => engine });
+	const { id } = store.chats.createChat("Long");
+	for (const _ of [1, 2]) {
+		await a.send(id, text("The sea moves. ".repeat(6_700)));
+		await a.settled(id);
+	}
+	expect(await a.read(`/api/chats/${id}`)).toMatchObject({ compacting: true });
+	const refused = await deleteLesson(store, a.turns, id, "preserve-graph", 0).catch(
+		(e: unknown) => e,
+	);
+	expect(describeError(refused)).toMatch(/^The phone still finishes its work/);
+	expect(isListed(id)).toBe(true);
+	const deleting = refusalOf(a, id);
+	answer([say("SUMMARY: the sea moves.")]);
+	expect(await deleting).toBe("deleted");
+});
+
+it("a copy that gets the id of the deleted lesson does not get its failure", async () => {
+	const two = [version(users("a", "b")), version(users("a", "c"))];
+	store.sync.families.receive(FAMILY, body(two), MAC);
+	const copy = JSON.stringify(
+		store.chats.getChat(store.chats.listChats().find((c) => c.id !== FAMILY)!.id)!.messages,
+	);
+	const failing: typeof store.chats.saveMessages = (id, messages) => {
+		if (messages.at(-1)!.role === "assistant") throw new Error("disk I/O error");
+		store.chats.saveMessages(id, messages);
+	};
+	const a = soloApp(store, [[say("Lost.")]], {
+		store: { ...store, chats: { ...store.chats, saveMessages: failing } },
+	});
+	await a.send(FAMILY, text());
+	await a.settled(FAMILY);
+	expect(a.turns.failure(FAMILY)).toBeDefined();
+	expect(await refusalOf(a, FAMILY)).toBe("deleted");
+	expect(JSON.stringify(store.chats.getChat(FAMILY)!.messages)).toBe(copy);
+	expect(a.turns.failure(FAMILY)).toBeUndefined();
+});
+
+it("no teacher sees the ideas that went with a deleted lesson", async () => {
+	const gone = lesson("Gone", "a");
+	store.graph.appendNode(idea("hidden", gone, "a"));
+	expect((await soloApp(store).remove(gone, "delete-nodes")).status).toBe(200);
+	const list = () => [call("list_propositions", { session: gone })];
+	const { id: practice } = store.chats.createChat("Practice", "practice");
+	const { id: fresh } = store.chats.createChat("Fresh");
+	const target = { statement: "Why?", mode: "recall", modelSolution: "x", target: ["hidden"] };
+	for (const [id, replies] of [
+		[fresh, [list(), [say("Done.")]]],
+		[practice, [list(), [call("problem", target)], [say("Done.")]]],
+	] as [string, Scripted[]][]) {
+		const a = soloApp(store, replies);
+		await a.send(id, text());
+		await a.settled(id);
+		const results = store.chats.getChat(id)!.messages.filter((m) => m.role === "toolResult");
+		expect(results.length).toBeGreaterThan(0);
+		expect(JSON.stringify(results[0])).toContain("No propositions born in session");
+		// The practice cannot have a problem for an idea that is gone.
+		if (id === practice) expect(results[1]).toMatchObject({ isError: true });
+	}
 });
 
 describe("error states", () => {
