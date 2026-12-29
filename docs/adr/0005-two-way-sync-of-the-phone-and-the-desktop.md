@@ -619,6 +619,29 @@ Acceptance:
 - **Hostile computer:** a delete of all lessons, ideas and notes goes to the Trash, and the pictures stay. False text for known messages changes nothing. A bad record, a bad id and a list over each limit change nothing.
 - A synced lesson shows without a computer and can continue. A change after a send keeps its outbox row. The mirror of a second computer changes no `synced` lesson, also with the same id and with an empty list.
 
+Decisions of S3 (2026-12-28):
+
+1. An old name has the change number 0, because its time is not known. Each name with a known time wins.
+2. A version becomes a version of the learner only when the `trashKey` of its messages changes. A failed reply at the end, a switch of a drawing and a compaction marker keep the mark.
+3. A merge can give a version another record id. The settings, the unknown fields and the jobs of the lesson stay with their version. The jobs of a version in the Trash wait with the id `trash_<key>`.
+4. The limit of 200 MB for one family counts characters, not bytes. When a request is over it, the phone takes the delete records and no new version. The answer has `tooLarge`.
+5. A false date: after 5 days with the same graph hash of the computer, the phone saves the state without `triedOn`. The daily download stops until that hash changes. The cost: when a clock is wrong by more than 5 days, the note arrives only after the next change of the graph on the computer.
+6. After "Restore" of an idea or an argument, the phone always saves its id. It saves the premises and the conclusion of an argument only when a computer removed them. For a note, it saves the removal times. Thus a later sync does not remove them again.
+7. When the learner removes a computer, the ideas that it removed stay in the Trash until their days end.
+8. The hash of a line is empty until the first use of the solo mode or the first sync. A paired phone does not calculate hashes when it starts.
+9. The phone writes the file again one time after the change to version 2, after the first screen. When this fails, the lessons open normally, and the next start tries again, with a maximum of 3 tries. A full disk is not a try.
+10. The view of the graph calculates again only after a write (`total_changes()`).
+11. An old outbox row `delete` and an old tombstone have no message ids. They delete nothing on a computer.
+12. One computer can have 100,000 lines and 26 MB in the Trash for ideas and notes. The limit applies only when lines of this computer wait there already. Over it, the phone refuses the graph of this computer and changes nothing. With no waiting line, it accepts each removal, because the learner has nothing to free. It never erases a line to make space.
+13. A broken row stays in the store and stops only its own lesson or list. "Restore all", "OK" and "Empty the Trash" return the lessons that they skipped. A broken job does not show, and a broken message does not count for a study day.
+14. Before the change to version 2, the phone makes a copy of the store file (`local-store.db.before-v2`). The next good start deletes it. With no space, the change goes on without the copy.
+15. An exception to "Delete records stay" (section 4): "Remove this computer" also drops the delete records of this computer that hold no message here, also when a record was applied. A lesson that this computer deleted can then come back from a second computer. Nothing is lost. S2 has the same rule.
+16. S6 gets a better rule than the 5 days of decision 5: save the earliest refused time, and download again when the clock passes it.
+
+Two texts of S3 are new. "A newer version of OrbiTutor saved these lessons. Update OrbiTutor on this phone." is not in "Error states". The study days of lessons on the phone show "The phone could not read your study days. Try again."
+
+A proposal of S3, not decided: keep the file protection of today (the default of iOS) and the iOS backup of the phone store. Before the sync, the phone can have the only copy of a lesson. A real iPhone must confirm the protection class of the files.
+
 **S4. Desktop sync service.** Files: new `packages/server/src/server/sync/` and `packages/server/src/routes/sync/`, `routes.json`, the mounts of both apps. The routes are not on the gateway allowlist yet.
 Acceptance:
 
@@ -672,6 +695,24 @@ Acceptance:
 - False text for a known message id arrives from a second computer before the true text: the phone shows the difference. A line that always fails starts no second graph transfer.
 - The time for the hash and the sync of 100 lessons and of a graph with 20,000 lines on the owner's iPhone is measured and recorded.
 
+Rules from S3 for S6:
+
+- Use `sync.families.receive`, `sync.graph.receive`, `sync.organization.receive` and `sync.practice.receive`. They get the body as it arrived.
+- Emit `chats-changed` after a sync. The stores do not emit it.
+- Do not merge a lesson while a reply or an assistant runs in it, because its record id can change.
+- Confirm and drop the outbox rows `delete` that have no family.
+- Save a picture before its lesson. After a stop between the two, the file stays with no user and needs a cleanup.
+- Save a picture only while its lesson is saved, or check the pictures again after the save. Without this, another lesson can remove the same file between the two steps.
+- Limit the number of families and the total bytes from one computer. S3 limits only one family.
+- Check the size of a picture before the download and before `atob`. Check its first bytes against its type. Get only pictures that a saved lesson uses.
+- Measure `strangeFamilies` with 10,000 delete records.
+- Catch each error for each lesson. `receive` and `deleteChat` can throw a `TypeError` for a lesson with a wrong part in its data.
+- Give an error state to `tooLarge`, `unreadable`, `newer`, a broken list (`brokenRows()`) and `graph-trash-full`. Proposed text for the last one: "The Trash is full. Restore or erase the ideas in it, and then sync again." The message must also name the computer and say that its new ideas wait.
+- The next sync repairs a broken removal list, graph state or last hash itself. Only the message is necessary.
+- After `graph-trash-full`, the refused sync saves no state, so each sync can download up to 26 MB again. Save the refusal and the graph hash of the computer. Get the graph again only when this hash changes, or when the Trash has fewer lines of this computer.
+- Use the rule of decision 16 of S3 for a false time.
+- Do the measurements of the Trash and the pictures again on the iPhone.
+
 **S7. Phone and desktop screens.** Files: `apps/mobile/src/app/` (Settings, "Where lessons run", lesson list, Trash), the Trash and the notice on the desktop (`packages/ui`), and `apps/mobile/src/lib/user-error.ts`.
 Acceptance:
 
@@ -682,8 +723,22 @@ Acceptance:
 - A name with HTML, Markdown, a link, a line break or right-to-left characters shows as plain text.
 - S6 can end before S5, so S7 tests the permission, the limits and a removed phone through the real gateway. The owner approves a mockup before the build.
 
+Added from S3 and by the owner (2026-12-28):
+
+- Use `families.trash()`, `startTrashDays`, `restore` and `sync.emptyTrash()`, and the same names in `sync.graph`. `startTrashDays`, `restore` and `emptyTrash` of the lessons return the lessons that did not change. Show them.
+- An `unreadable` lesson needs a clear text.
+- Tell the learner that the lessons and ideas of a removed computer stay.
+- The Practice tab of the phone gets a row menu for practice sessions.
+
 **S8. Practice, folders and delete on the phone alone.** Files: `apps/mobile/src/solo/` (also `lesson-turns.ts`), the delete and folder screens.
 Acceptance: a solo lesson writes `completed` and `review` events. The due list works without a computer. A lesson delete has the two modes of the desktop, writes a delete record with the message ids and uses the Trash. Opening a lesson with an unanswered message writes nothing. A move of a lesson to a folder goes through `moveVersion`, and a test shows that the lesson has no `carrier` after it. New messages have `madeOn: "phone"`. A test reads the real request body to each provider, on both apps, and finds no `madeOn`.
+
+Rules from S3 for S8:
+
+- Use `families.change(id, rule)` with `moveVersion` to move a lesson. A change of a folder needs `nextChange` (an export of the sync rules since S2).
+- The graph tools of the teacher must not see hidden ideas.
+- A broken lesson, or one of a newer app, cannot be deleted: `deleteChat` throws `LessonUnavailableError` with a `state`. Show a clear message.
+- The phone engine must give `keepRedundantChains` from the store to the extraction.
 
 **S9. Proof and release gate.** Files: tests and documents only.
 Acceptance: all data-loss tests of `apps/mobile/docs/PRD.md` on a real iPhone and a **copy** of a data folder, never the owner's real one. Both owner cases (phone first, computer first). A restored desktop backup and a restored iPhone backup. The export of all lessons works. Then the owner can permit the release of the phone alone.

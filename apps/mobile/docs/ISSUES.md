@@ -940,6 +940,8 @@ Each state gets a test. Messages for the screens come later (issue 11 and 12), t
 
 Blocked by: 09.
 
+The phone stores for the sync are built (ADR 0005, slice S3). A delete now moves a lesson to the Trash. Next: S6 (the transfer) and S7 (the screens).
+
 **Release gate (user, 2026-12-04): the standalone phone is not released without sync.** The place of sync in the build order is free. These two cases must work with no lost and no repeated lesson:
 
 1. Phone first: the learner has solo lessons, installs the desktop app later and pairs. All phone lessons and the knowledge graph come to the computer.

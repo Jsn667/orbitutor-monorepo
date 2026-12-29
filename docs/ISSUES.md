@@ -325,9 +325,17 @@ The slices S1 to S9 are in ADR 0005, "Slices". No slice shows sync to a learner 
   - Use `mustSync` with the saved `settledHashes({ sent, received, early, now })`.
   - Show a notice for each version in `movedToTrash`. Show `full`, `leftOut`, `placesLeftOut` and `cut` to the learner.
   - The long random run is `npm run test:sync -w @orbitutor/server`.
-- **S2, desktop stores:** in progress on `feat/sync-s2-desktop`.
-- **S3, phone stores:** in progress on `feat/sync-s3-phone`.
-- **S4 to S9:** not started.
+- **S2, desktop stores: done** (PR #68, with its audits and reviews). The rules for S4 are in ADR 0005.
+- **S3, phone stores: built** (PR #67). Open: check these on a real iPhone, with a Release build and a copy of a real store: the change to schema version 2, its copy, `VACUUM` and the time of the hashes.
+- **S4, desktop sync service:** in progress on `feat/sync-s4-desktop-service`.
+- **S5 and S6:** not started.
+  - **S6, added by S3:** the limits for families and bytes from one computer, the checks of a picture before the download, the cleanup of unused picture files, no merge of a busy lesson, a measurement of `strangeFamilies`, the error states of the stores, and the earliest refused time in place of the 5 days.
+- **S7:** not started.
+  - **Added by S3:** show the lessons that "Restore all", "OK" and "Empty the Trash" skipped. Say that the lessons and ideas of a removed computer stay.
+  - **Added by the owner (2026-12-28):** a row menu for practice sessions on the phone.
+- **S8, practice, folders and delete on the phone alone:** PR #69 is open.
+  - **Added by S3:** a message for a broken lesson that cannot be deleted. (The probe steer already uses the family id, since PR #68.)
+- **S9:** not started.
 - Not proven in S1: no real provider answer, and no time measurement on an iPhone. The mutation check did not run, because the change is over 300 lines.
 
 ## F. Assistants on the phone
@@ -381,7 +389,7 @@ Acceptance criteria:
 ## M. Small issues
 
 - **M1. Flaky test.** `packages/server/tests/atomic-write.test.ts`, "folders in the way fail at once" (from line 167), fails when the write takes 50 ms or more. Make the test independent of the machine speed.
-- **M2. Web client budget.** The client JavaScript is 3920.9 KB of 3921.0 KB (PR #62). The next change that adds code fails the check. Make the code smaller, or ask the owner to raise `scripts/quality/bundle-budget.json`.
+- **M2. Web client budget: done** (PR #68). The client JavaScript is 3796.9 KB (gzip) of 3921.0 KB.
 - **M3. Security guidance size.** `.claude/claude-security-guidance.md` has 8165 of 8192 bytes. Shorten it without the loss of a rule (ADR 0005, "Threat model", has a proposal).
 - **M4. Phone, setup text.** "Set up your models" at the largest text size: the words break in a narrow column, and the model name is cut. Put the value under the label at accessibility sizes.
 - **M5. Phone, pairing.** The keyboard covers the "Pair" button on "Pair with your computer" until the learner scrolls. Use the layout of the key screen.
@@ -389,3 +397,12 @@ Acceptance criteria:
 - **M7. Desktop, ended assistant.** The desktop shows two rows when the learner ends an assistant. The phone shows one.
 - **M8. Research pages.** A page can make research open another public HTTPS address with words of the research question in it. The phone limits the path and the query to 500 characters. The desktop has no limit (PR #60).
 - **M9. Checks not done for the network blocks** (PRs #62 and #64): Firefox and Safari, the packaged desktop app in its window (with `smoke-demo-runtime.mjs --browser`), the context menu and a drag of a link, the demo block on a real phone, and a real Google profile picture.
+- **M10. The delete of many lessons blocks the server.** A delete of 100 lessons with 400 jobs needs about 17 s, and the server answers no other request in this time. A running reply in another lesson stops too. Do these steps in this sequence:
+  1. Do not move the job files when the lesson has no other version. This removes about half of the time. The erase must then not delete the jobs of a lesson that came back with the same id.
+  2. Write the families in two phases: all family files with `pending`, one sync of `sync/families`, all removals, one sync of `chats`, and then the last family files. Test a stop between the phases.
+  3. Show "Deleting…" with the count. Consider parts with a pause between them. Each part must check again for running work.
+- **M11. Four weak points from the check of the real desktop app** (PR #68):
+  1. A lesson file that is damaged or from a newer app shows only "No such session". Say what is wrong with the file.
+  2. A damaged folder file empties the graph with no message. Show an error.
+  3. Ideas of a deleted lesson show as "unlabeled". Give them a clear name.
+  4. The label of the study days is old after a delete. Read it again after each delete.

@@ -470,3 +470,13 @@ Status values: `proposed`, `accepted`, `done`, `reverted`, `replaced by D-NNN`.
 - Impact: a demo test runs its CDN requests (D-018: three fixed hosts) with no tap from the learner.
 - Validation: `tests/hidden-page.test.tsx`, `tests/solo/assistants.test.ts`, `tests/solo/assistant-limits.test.ts`, `tests/solo/app-solo.test.tsx`, `npm run test:native-guards` (a real WebView on macOS with counters for TCP, UDP and name lookups, and a control for each way that WebKit itself does not stop).
 - Links: D-018, D-025, `docs/reviews/2026-11-23-artifact-sandbox.md`.
+
+## D-032 The phone store keeps lesson families, a Trash and marks (2026-12-28) `accepted`
+
+- Area: phone
+- Problem: a sync needs to know where each part of a lesson came from, and a delete must not lose data.
+- Options: (a) one JSON file for each family, as on the desktop; (b) columns and tables in the SQLite store of D-017.
+- Decision and why: (b). One transaction saves a lesson, its Trash and its delete records, so a crash cannot divide them. The migration only adds columns and tables.
+- Impact: an older version of the app cannot open the store. The phone makes a copy of the file before the change, and the next good start deletes it.
+- Validation: `tests/store/migration-v2.test.ts` with a real version 1 database, `tests/store/family-store.test.ts`, `tests/store/graph-sync.test.ts`. Not measured on an iPhone.
+- Links: ADR 0005, D-017.
