@@ -133,7 +133,9 @@ export function createPhonePractice(store: PracticeStores, now: () => number = D
 					if (!due.has(familyOf(id)) || !chats.isPhoneLesson(id)) continue;
 					try {
 						const lesson = chats.getLesson(id);
-						if (lesson) lessons.push(lesson);
+						if (!lesson) continue;
+						dueStepViews(known, [lesson], now()); // a plan with a bad shape throws here
+						lessons.push(lesson);
 					} catch (error) {
 						console.warn("practice: the due list skipped a lesson", error);
 					}

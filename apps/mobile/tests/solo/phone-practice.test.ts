@@ -153,6 +153,17 @@ describe("the due list reads no messages and no pictures", () => {
 		expect(dump(store)).toEqual(before);
 	});
 
+	it.each(['{"nodes":5}', '{"nodes":[null]}'])(
+		"a plan with a bad shape hides only its lesson: %s",
+		async (plan) => {
+			const [bad, good] = [lesson(), lesson()];
+			const a = soloApp(store);
+			await readPracticeDue(a.fetch);
+			store.db.run("UPDATE chats SET tree_json = ? WHERE id = ?", plan, bad);
+			expect((await readPracticeDue(a.fetch)).map((s) => s.lessonChatId)).toEqual([good]);
+		},
+	);
+
 	it("a lesson with a broken plan and a lesson of a newer app do not show", async () => {
 		const [plan, newer, good] = [lesson(), lesson(), lesson()];
 		const a = soloApp(store);
