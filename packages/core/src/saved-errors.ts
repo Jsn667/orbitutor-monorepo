@@ -63,6 +63,25 @@ function cleanResult(result: unknown): Change[] {
 	return changes;
 }
 
+/** An id or a hash is not an error text, and other records use it. */
+const ID_FIELD = /^(?:ids?|sha256)$|I[dD]s?$|_ids?$/;
+/** All texts of a failure. In a good value, only the parts that say that something failed. */
+function withoutRawErrors(value: unknown, isFailure: boolean): unknown {
+	if (typeof value === "string") return isFailure || FAILED_RESULT.test(value) ? cleanText(value) : value;
+	if (Array.isArray(value)) return value.map((item) => withoutRawErrors(item, isFailure));
+	if (typeof value !== "object" || value === null) return value;
+	return Object.fromEntries(Object.entries(value).map(([field, item]) => [field, ID_FIELD.test(field) ? item : withoutRawErrors(item, isFailure || field === "error" || field === "errorMessage")]));
+}
+/** The result of a tool, for another device. An old one can have the provider's own words in its text and its details. It gives a copy. */
+export function cleanToolResult<T extends { isError: boolean; content: readonly { type: string }[]; details?: unknown }>(message: T): T {
+	const clean = (value: unknown) => withoutRawErrors(value, message.isError);
+	return {
+		...message,
+		content: message.content.map((block) => ("text" in block ? { ...block, text: clean(block.text) } : block)),
+		...(message.details === undefined ? {} : { details: clean(message.details) }),
+	};
+}
+
 /** The objects of a stored list. A broken record must not stop the read. */
 function objects<T extends object>(list: unknown): T[] {
 	return Array.isArray(list) ? list.filter((item): item is T => typeof item === "object" && item !== null) : [];

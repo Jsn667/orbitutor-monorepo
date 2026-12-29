@@ -4,7 +4,7 @@
  * signature makes no false "other text".
  */
 import type { LhMessage } from "../native-messages.ts";
-import { cleanStoredErrors } from "../saved-errors.ts";
+import { cleanStoredErrors, cleanToolResult } from "../saved-errors.ts";
 import { sizeOf, type Size } from "./budget.ts";
 import { canonicalJson } from "./hash.ts";
 import { detachImages, type ImageBytes } from "./images.ts";
@@ -55,6 +55,7 @@ function wireDetails(message: LhMessage): LhMessage {
 export function wireMessage(message: LhMessage, images?: Map<string, ImageBytes>): LhMessage {
 	const { received: _received, ...rest } = wireDetails(withoutSignatures(message)) as LhMessage & Json;
 	const copy = detachImages(rest, images) as unknown as LhMessage;
+	if (copy.role === "toolResult") return cleanToolResult(copy);
 	cleanStoredErrors({ messages: [copy] });
 	return copy;
 }

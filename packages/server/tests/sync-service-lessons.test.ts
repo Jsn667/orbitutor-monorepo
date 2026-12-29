@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, beforeEach, describe, it } from "node:test";
 import { familyHash, messagesHash, nameHash, newFamily, parseFamily, trashKey, type SyncVersion } from "@orbitutor/core/sync/index";
-import { DAY_MS, idsOf, reply, result, thread, user, version } from "./helpers/sync-records.ts";
+import { call, custom, DAY_MS, idsOf, reply, result, thread, user, version } from "./helpers/sync-records.ts";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "lh-sync-service-"));
 process.env.LH_DATA_DIR = root;
@@ -349,11 +349,30 @@ describe("a lesson to a phone", () => {
 		assert.ok(!JSON.stringify(answer.json).includes("text SECRET"));
 		assert.deepEqual([(await get(L, trashKey(mine))).status, (await get(P)).status, (await get(L, "x")).status], [404, 404, 400]);
 	});
-	it("an old error of a provider leaves only with the fixed text", async () => {
-		save(L, version([user("a"), { ...reply("b", [], "error"), errorMessage: "401 key sk-SECRET" } as never, result("t", "c1", "webSearch", "Error: 401 key sk-SECRET", { isError: true })]));
-		const { json } = await get(L);
-		assert.equal(json.version.lesson.messages.length, 3);
-		assert.ok(!JSON.stringify(json.version.lesson.messages[1]).includes("sk-SECRET"));
+	it("an old error of a provider leaves only with the fixed text, in each message", async () => {
+		const raw = '401 {"error":{"message":"Incorrect API key provided: sk-proj-SECRET0123456789abcdef"}}';
+		const failure = (id: string, extra: object, text = raw) => result(id, "c1", "research", text, extra);
+		const messages = [
+			user("a"), reply("b", [call("c1", "research", {})], "toolUse"),
+			failure("t1", { isError: true, details: { error: raw, tries: [{ message: raw }], callId: "call_SECRETfree0123456789abcdef0123456789" } }),
+			failure("t2", { details: { error: raw, result: { brief: `Research failed: ${raw}`, sources: [] } } }, `Research failed: ${raw}`),
+			failure("t3", { isError: true, details: null }, "The file is not there."),
+			failure("t4", { details: { code: 7 } }, "A good result about the error 401."),
+			custom("s", "subagent-steer", `Research failed: ${raw}`, { jobId: "job_x", kind: "research", toolCallId: "c1", result: { brief: `Research failed: ${raw}`, sources: [] } }),
+			{ ...reply("z", [], "error"), errorMessage: raw } as never,
+		];
+		save(L, version(messages));
+		const sent = (await get(L)).json.version.lesson.messages as { id: string; content: { text: string }[]; details: unknown }[];
+		assert.equal(sent.length, messages.length);
+		for (const message of sent) assert.ok(!JSON.stringify(message).includes("sk-proj-SECRET"), message.id);
+		const [, , first, , third, fourth] = sent;
+		assert.match(first!.content[0]!.text, /refused your API key/);
+		assert.equal((first!.details as { callId: string }).callId, "call_SECRETfree0123456789abcdef0123456789", "an id stays");
+		assert.deepEqual([third!.content[0]!.text, fourth!.content[0]!.text, fourth!.details], ["The file is not there.", "A good result about the error 401.", { code: 7 }]);
+		assert.ok(JSON.stringify(chatStore.getChat(L)!.messages[2]).includes("sk-proj-SECRET"), "the lesson of the computer does not change");
+		const back = await post(L, body(version(sent as never)));
+		assert.deepEqual([back.status, back.json.knownIds?.length], [200, messages.length], JSON.stringify(back.json));
+		assert.equal(familyOf().otherTexts.length, 0, "the clean text is no other text");
 	});
 	it("the lesson that the phone reads is the one of the disk, also after a change", async () => {
 		save(L, version([user("a")]));
