@@ -4,7 +4,7 @@ import { endsInFailedTurn } from "@/lib/shared";
 import { describeError } from "@/lib/user-error";
 
 import { makeTestStore } from "../helpers/local-store";
-import { call, say } from "../helpers/scripted-engine";
+import { call, QUESTION, say } from "../helpers/scripted-engine";
 import { learner, soloApp, summaryApp, teacher } from "../helpers/solo-app";
 import { dump } from "../helpers/sync-records";
 
@@ -137,6 +137,7 @@ describe("a reply that waits for its model", () => {
 
 it("Stop during a summary keeps the message, starts no reply, and gives Try again", async () => {
 	const { a, id, answer } = await summaryApp(store, [[say("Again.")]]);
+	expect(await a.read(`/api/chats/${id}`)).toMatchObject({ compacting: true });
 	const sent = a.send(id, text("Why two tides?"));
 	await soon();
 	expect((await stop(a, id)).status).toBe(200);
@@ -229,4 +230,87 @@ it("a dismissal saves the failed reply one time, and the screen shows it one tim
 	const shown = (await a.messages(id)).map((m) => m.id);
 	expect(new Set(shown).size).toBe(shown.length);
 	expect(shown).toEqual(saved(id).map((m) => m.id));
+});
+
+describe("an answer to the question that came with the plan", () => {
+	const quiz = () => call("quiz", { ...QUESTION, type: "check", nodeId: "a" });
+	const planned = () => [
+		[call("probe_done", { assessment: { strands: [{ strand: "Tides", assessment: "New." }] } })],
+		[say("Now I make the plan.")],
+		[call("plan_init", { mermaid: "graph TD\n  a[Moon] --> b[Tides]" })],
+		[quiz()],
+	];
+	const kinds = (id: string) => saved(id).map((m) => (m.role === "custom" ? m.customType : m.role));
+	/** The answer to the last quiz of the lesson. */
+	const answer = (id: string) => {
+		const calls = saved(id).flatMap((m) =>
+			m.role === "assistant" ? m.content.filter((b) => b.type === "toolCall") : [],
+		);
+		const answers = { kind: "quiz", questionText: QUESTION.question, dontKnow: false };
+		return {
+			type: "answer",
+			toolCallId: calls.at(-1)!.id,
+			answer: { ...answers, answers: ["a"], answeredAt: "2026-12-04T10:00:00.000Z" },
+		};
+	};
+	const isFailed = async (a: ReturnType<typeof soloApp>, id: string) =>
+		endsInFailedTurn(await a.messages(id));
+	/** "Try again" in an app that started again: one reply, and all of the lesson stays. */
+	async function retried(id: string) {
+		const before = saved(id).map((m) => m.id);
+		const again = soloApp(store, [[say("Right.")]]);
+		expect(await isFailed(again, id)).toBe(true);
+		expect((await again.send(id, { type: "retry" })).status).toBe(200);
+		await again.settled(id);
+		expect(again.contexts).toHaveLength(1);
+		expect(
+			saved(id)
+				.map((m) => m.id)
+				.slice(0, before.length),
+		).toEqual(before);
+		expect(kinds(id).filter((kind) => kind === "plan-block")).toHaveLength(1);
+		expect(JSON.stringify(saved(id).at(-1))).toContain("Right.");
+		expect(await isFailed(again, id)).toBe(false);
+	}
+
+	it("Stop during a summary gives Try again: at once, after the summary, and after a restart", async () => {
+		const { a, id, answer: summary } = await summaryApp(store, [], [[say("One.")], ...planned()]);
+		expect(kinds(id).slice(-2)).toEqual(["assistant", "plan-block"]);
+		const sent = a.send(id, answer(id));
+		await soon();
+		expect(await a.read(`/api/chats/${id}`)).toMatchObject({ compacting: true });
+		expect((await stop(a, id)).status).toBe(200);
+		expect((await sent).status).toBe(200);
+		expect(kinds(id).slice(-3)).toEqual(["assistant", "plan-block", "toolResult"]);
+		expect(await isFailed(a, id)).toBe(true);
+		expect(await isFailed(soloApp(store), id)).toBe(true);
+
+		summary([say("SUMMARY")]);
+		for (let i = 0; i < 100 && (await a.read(`/api/chats/${id}`)).compacting; i++) await soon();
+		expect(kinds(id).slice(-4)).toEqual(["assistant", "plan-block", "compaction", "toolResult"]);
+		expect(await isFailed(a, id)).toBe(true);
+		await retried(id);
+	});
+
+	it("a stop of the app during the reply gives Try again", async () => {
+		const { id } = store.chats.createChat("Tides");
+		const a = soloApp(store, [...planned(), new Promise(() => {})]);
+		await a.send(id, text());
+		await a.settled(id);
+		expect((await a.send(id, answer(id))).status).toBe(200);
+		expect(a.turns.running(id)).toBe(true);
+		expect(kinds(id).slice(-3)).toEqual(["assistant", "plan-block", "toolResult"]);
+		await retried(id);
+		a.turns.abort(id);
+		await soon();
+	});
+
+	it("a question that waits for its answer gives no Try again", async () => {
+		const { id } = store.chats.createChat("Tides");
+		const a = soloApp(store, planned());
+		await a.send(id, text());
+		await a.settled(id);
+		expect(kinds(id).at(-1)).toBe("plan-block");
+		expect(await isFailed(soloApp(store), id)).toBe(false);
+	});
 });

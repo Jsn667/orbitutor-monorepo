@@ -84,11 +84,10 @@ export interface LessonTurnsDeps {
 	limits?: { graph: number; context: number };
 }
 
-/** The last message that is not an entry of the app for the screen or for the model. */
-const lastSaid = (messages: readonly LhMessage[]) =>
-	messages.findLast(
-		(m) => m.role !== "custom" || !["plan-block", "compaction"].includes(m.customType),
-	);
+/** False for an entry of the app for the screen or for the model. */
+const isSaid = (m: LhMessage) =>
+	m.role !== "custom" || !["plan-block", "compaction"].includes(m.customType);
+const lastSaid = (messages: readonly LhMessage[]) => messages.findLast(isSaid);
 
 /** Messages of the learner (or of the app for them) that a reply must follow. */
 const NEEDS_REPLY = [
@@ -175,7 +174,8 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 		const last = lastSaid(messages);
 		const unanswered =
 			last?.role === "user" || (last?.role === "custom" && NEEDS_REPLY.includes(last.customType));
-		return unanswered || needsContinuation(messages) ? [failedReply(record)] : [];
+		// The plan or a summary can be between a question and its answer.
+		return unanswered || needsContinuation(messages.filter(isSaid)) ? [failedReply(record)] : [];
 	}
 
 	/**

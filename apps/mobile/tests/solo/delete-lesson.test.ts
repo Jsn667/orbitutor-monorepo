@@ -214,6 +214,7 @@ describe("a graph update of the lesson", () => {
 
 it("a summary that runs keeps the lesson until its end", async () => {
 	const { a, id, answer } = await summaryApp(store);
+	expect(await a.read(`/api/chats/${id}`)).toMatchObject({ compacting: true });
 	const refused = await deleteLesson(store, a.turns, id, "preserve-graph", 0).catch(
 		(e: unknown) => e,
 	);

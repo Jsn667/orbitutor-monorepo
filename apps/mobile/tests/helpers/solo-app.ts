@@ -51,11 +51,15 @@ export function soloApp(
 	};
 }
 
-/** A long lesson whose summary runs until `answer`. `replies` come after the summary. */
-export async function summaryApp(store: TestStore, replies: Scripted[] = []) {
+/** A long lesson whose summary runs until `answer`. `first` come before it, `replies` after it. */
+export async function summaryApp(
+	store: TestStore,
+	replies: Scripted[] = [],
+	first: Scripted[] = [[say("One.")], [say("Two.")]],
+) {
 	let answer!: (blocks: ReturnType<typeof say>[]) => void;
 	const slow: Scripted = new Promise((done) => (answer = done));
-	const script = scriptedEngine([[say("One.")], [say("Two.")], slow, ...replies]);
+	const script = scriptedEngine([...first, slow, ...replies]);
 	let requests = 0;
 	// The model says that the lesson is long, so the summary starts after the reply.
 	const engine = {
@@ -64,7 +68,7 @@ export async function summaryApp(store: TestStore, replies: Scripted[] = []) {
 			const stream = script.engine.streamFn(...request) as {
 				result(): Promise<{ usage: { input: number; totalTokens: number } }>;
 			};
-			if (++requests <= 2)
+			if (++requests === first.length)
 				void stream.result().then(({ usage }) => (usage.input = usage.totalTokens = 60_000));
 			return stream;
 		},
@@ -76,7 +80,6 @@ export async function summaryApp(store: TestStore, replies: Scripted[] = []) {
 		await app.send(id, { type: "text", text: "The sea moves. ".repeat(6_700) });
 		await app.settled(id);
 	}
-	expect(await app.read(`/api/chats/${id}`)).toMatchObject({ compacting: true });
 	return { a: { ...app, contexts: script.contexts }, id, answer };
 }
 
