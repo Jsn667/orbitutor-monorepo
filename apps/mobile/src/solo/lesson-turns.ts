@@ -174,7 +174,7 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 
 	/** What the app needs after the last message of a turn that stopped. Empty: nothing. */
 	function missingAfter(record: ChatRecord): LhMessage[] {
-		const { id, messages } = record;
+		const { id, conflictOf, messages } = record;
 		const handoff = buildProbeHandoffSteer(id);
 		if (hasProbeDone(messages) && !steerDelivered(messages, handoff.id))
 			return [handoff, failedReply(record)];

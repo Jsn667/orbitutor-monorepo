@@ -1,0 +1,105 @@
+/**
+ * How much data the other devices sent (ADR 0005, section 9):
+ * `<dataDir>/sync/received.json`. The limits of a phone for one day and in total
+ * need it, also after a restart and after a new pairing.
+ */
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { comparedOf, isStartOf, type SyncFamily, type SyncVersion } from "@orbitutor/core/sync/index";
+import { writeFileAtomicSync } from "./atomic-write.ts";
+import { SYNC_DIR } from "./sync-files.ts";
+
+const MB = 1024 * 1024;
+export const STORE_LIMITS = Object.freeze({
+	/** One family with its Trash. */
+	familyBytes: 200 * MB,
+	/** The new data of all phones. */
+	dayBytes: 2 * 1024 * MB,
+	totalBytes: 10 * 1024 * MB,
+	totalLessons: 10_000,
+});
+
+const RECEIVED_FILE = path.join(/* turbopackIgnore: true */ SYNC_DIR, "received.json");
+const HOUR_MS = 60 * 60 * 1000;
+interface Received {
+	bytes: number;
+	lessons: number;
+	/** The bytes of each hour, for the last 24 hours. */
+	hours: { at: number; bytes: number }[];
+}
+export interface ReceivedTotals {
+	dayBytes: number;
+	totalBytes: number;
+	totalLessons: number;
+}
+
+function read(): Received {
+	try {
+		const saved = JSON.parse(fs.readFileSync(/* turbopackIgnore: true */ RECEIVED_FILE, "utf8")) as Partial<Received> | null;
+		if (typeof saved?.bytes === "number" && typeof saved.lessons === "number" && Array.isArray(saved.hours)) return saved as Received;
+		console.error("[sync] the numbers of the received data are damaged. The app counts from 0.");
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code !== "ENOENT") console.error("[sync] the numbers of the received data cannot be read. The app counts from 0.");
+	}
+	return { bytes: 0, lessons: 0, hours: [] };
+}
+/** An hour in the future counts too: a clock that goes back must not give a phone more place. */
+const lastDay = ({ hours }: Received, now: number) => hours.filter((hour) => hour.at > now - 24 * HOUR_MS);
+
+export function receivedTotals(now = Date.now()): ReceivedTotals {
+	const saved = read();
+	return { dayBytes: lastDay(saved, now).reduce((sum, hour) => sum + hour.bytes, 0), totalBytes: saved.bytes, totalLessons: saved.lessons };
+}
+
+/** No code changes a saved version or record in place, so its size belongs to the object. */
+const sizes = new WeakMap<object, number>();
+function sizeOf(value: object): number {
+	let size = sizes.get(value);
+	if (size === undefined) sizes.set(value, (size = Buffer.byteLength(JSON.stringify(value), "utf8")));
+	return size;
+}
+/** All parts of a family. Each part has its own text, because one text for all can be too long for JavaScript. */
+export const familySize = (family: SyncFamily | null): number =>
+	!family ? 0 : [...family.versions, ...family.trash.map((entry) => entry.version), ...family.deletes, ...family.otherTexts].reduce((sum, item) => sum + sizeOf(item), 0);
+const isLesson = (family: SyncFamily | null): boolean => family !== null && family.versions.length + family.trash.length > 0;
+
+/**
+ * Counts how much a merge made the family larger: versions, side chats, delete
+ * records, also the ones of unknown lessons, and other texts. It also counts new
+ * messages in a lesson of the learner. Call it after the save.
+ */
+export function countReceived(before: SyncFamily | null, after: SyncFamily, now = Date.now()): void {
+	const bytes = Math.max(0, familySize(after) - familySize(before));
+	const lessons = !isLesson(before) && isLesson(after) ? 1 : 0;
+	if (bytes === 0 && lessons === 0) return;
+	const saved = read();
+	const at = Math.floor(now / HOUR_MS) * HOUR_MS;
+	const hours = lastDay(saved, now);
+	const known = hours.find((hour) => hour.at === at);
+	const next: Received = { bytes: saved.bytes + bytes, lessons: saved.lessons + lessons, hours: known ? hours.map((hour) => (hour === known ? { at, bytes: hour.bytes + bytes } : hour)) : [...hours, { at, bytes }] };
+	fs.mkdirSync(/* turbopackIgnore: true */ SYNC_DIR, { recursive: true, mode: 0o700 });
+	writeFileAtomicSync(RECEIVED_FILE, JSON.stringify(next), { mode: 0o600 });
+}
+
+/**
+ * The received versions that fit in the limit of a family. Call it before
+ * `mergeFamily`. A version that only continues a known one costs its new
+ * messages. Each other one costs a complete new file. The versions of the
+ * learner always count, but this never refuses one of them.
+ */
+export function versionsThatFit(mine: SyncFamily | null, received: readonly SyncVersion[], limit = STORE_LIMITS.familyBytes): { versions: SyncVersion[]; full: number } {
+	const known = [...(mine?.versions ?? []), ...(mine?.trash ?? []).map((entry) => entry.version)];
+	const lists = known.map((version) => comparedOf(version.messages));
+	let size = familySize(mine);
+	const versions = received.filter((version) => {
+		const whole = comparedOf(version.messages);
+		if (lists.some((list) => isStartOf(whole, list))) return true;
+		const start = Math.max(0, ...lists.filter((list) => isStartOf(list, whole)).map((list) => list.core));
+		const cost = start === 0 ? sizeOf(version) : sizeOf(version.messages.slice(start));
+		if (size + cost > limit) return false;
+		size += cost;
+		lists.push(whole);
+		return true;
+	});
+	return { versions, full: received.length - versions.length };
+}

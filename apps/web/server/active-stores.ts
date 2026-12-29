@@ -13,7 +13,7 @@ import type { StoreScope, Stores } from "@orbitutor/server/server/active-stores.
 import { requireUser } from "./user-context.ts";
 import { getLoadedUserData } from "./user-data.ts";
 
-export { desktopStores, safePluginDataDirectory, stores, writeFileAtomicSync, type Stores } from "@orbitutor/server/server/active-stores.ts";
+export { desktopStores, noSyncStore, safePluginDataDirectory, stores, writeFileAtomicSync, type Stores } from "@orbitutor/server/server/active-stores.ts";
 
 /** The stores for this call: the current user's. Throws when there is no
  * loaded user. */

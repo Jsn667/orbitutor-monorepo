@@ -302,7 +302,7 @@ test("deleting legacy completed work needs no preceding recovery poll", async ()
 	stores.jobStore.updateJob(old.id, { result });
 	const outcome = await deleteChatSession(owner.id, "preserve-graph");
 	assert(outcome.ok);
-	assert.equal(stores.jobStore.getJob(old.id), null);
+	assert.deepEqual(stores.jobStore.listJobs(owner.id), []);
 	assert.equal(stores.chatStore.getChat(owner.id), null);
 });
 
@@ -325,7 +325,7 @@ test("deleting a session discards its pending deliveries without starting a turn
 	const outcome = await deleteChatSession(owner.id, "preserve-graph");
 	assert(outcome.ok);
 	await delivery; await delay(450);
-	assert.equal(stores.jobStore.getJob(job.id), null);
+	assert.deepEqual(stores.jobStore.listJobs(owner.id), []);
 	assert.equal(stores.chatStore.getChat(owner.id), null);
 	assert.equal(wakes, 0);
 });

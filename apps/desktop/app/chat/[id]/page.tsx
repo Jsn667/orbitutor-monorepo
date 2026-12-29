@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { ChatPage } from "@orbitutor/ui/pages/chat.tsx";
-import { compactionInFlight, getChat, isTurnRunning, readSettingsRecord, turnFailure } from "@orbitutor/server/server/index.ts";
+import { compactionInFlight, getChat, isTurnRunning, readSettingsRecord, turnFailure, withoutMarks } from "@orbitutor/server/server/index.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +15,7 @@ export default async function Page({
 	const chat = getChat(id);
 	if (!chat) notFound();
 	const view = {
-		chat,
+		chat: withoutMarks(chat),
 		record: readSettingsRecord(),
 		failure: turnFailure(chat.id),
 		inFlight: isTurnRunning(chat.id),

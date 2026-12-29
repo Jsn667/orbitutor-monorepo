@@ -20,7 +20,7 @@ fs.writeFileSync(process.env.LH_AUTH_FILE, "{}");
 await import("./helpers/hosted-hooks.ts"); // first: the web app's hooks (server/hooks.ts)
 const { runAsUser } = await import("../server/user-context.ts");
 const { registerUserData, unregisterUserData } = await import("../server/user-data.ts");
-const { desktopStores } = await import("../server/active-stores.ts");
+const { desktopStores, noSyncStore } = await import("../server/active-stores.ts");
 const { GET } = await import("@orbitutor/server/routes/practice/due.ts");
 const { GET: mountedGET } = await import("../app/api/practice/due/route.ts");
 const { setAuthForTesting } = await import("../server/auth.ts");
@@ -46,6 +46,7 @@ function load(userId: string, lessons: string[], completed: string[]) {
 	const stores = Object.fromEntries(
 		Object.keys(desktopStores).map((member) => [member, partial(`${userId}:${member}`, {})]),
 	);
+	stores.syncStore = noSyncStore;
 	stores.chatStore = partial(`${userId}:chatStore`, {
 		getLesson: (id: string) =>
 			lessons.includes(id)

@@ -21,7 +21,7 @@ import {
 } from "@orbitutor/core/study-summary";
 import { replayLedger } from "@orbitutor/core/practice-ledger";
 import { registryState } from "../agent/registry-scope.ts";
-import { ensurePracticeBackfill } from "./practice.ts";
+import { countedHere, ensurePracticeBackfill } from "./practice.ts";
 import { stores } from "./stores.ts";
 
 interface CachedChat extends ChatActivities {
@@ -58,7 +58,7 @@ function stepCompletionTimes(lessonIds: ReadonlySet<string>, now: number): numbe
 	}
 	try {
 		const times: number[] = [];
-		for (const step of replayLedger(stores.practiceReviewStore.readEvents()).values()) {
+		for (const step of replayLedger(countedHere(stores.practiceReviewStore.readEvents(), stores.syncStore)).values()) {
 			if (step.completedAt !== null && lessonIds.has(step.lessonChatId)) times.push(step.completedAt);
 		}
 		return times;
@@ -76,7 +76,7 @@ export function studySummaryFor(timeZone: string | null, now: number = Date.now(
 	const chats: ChatActivities[] = [];
 	for (const { id, kind, updatedAt, messageCount } of stores.chatStore.listChats()) {
 		seen.add(id);
-		if (kind !== "practice") lessonIds.add(id);
+		if (kind !== "practice") lessonIds.add(stores.syncStore.familyIdOf(id));
 		const entry = activitiesOf(id, `${updatedAt}#${messageCount}`, map);
 		if (entry) chats.push(entry);
 	}

@@ -63,7 +63,8 @@ export interface DeleteRecord extends WireDelete, Mark {
 	applied?: true;
 	/**
 	 * Another device cancelled this "keep" when no version was here for a notice.
-	 * Thus the ideas with no message id stay visible on this device.
+	 * Thus the ideas with no message id stay visible on this device. The mark
+	 * ends when a version of the lesson is here again.
 	 */
 	keepsRest?: true;
 }

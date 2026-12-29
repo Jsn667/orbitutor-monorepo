@@ -9,6 +9,9 @@ export async function register() {
 		// load the stores).
 		const { bootDesktop } = await import("./src/server/boot.ts");
 		bootDesktop();
+		// The writes of the lessons that a stop interrupted are complete before a lesson opens.
+		const { startTrash } = await import("@orbitutor/server/server/trash.ts");
+		startTrash();
 		// The web/dev ChatGPT/subscription owner installs itself as the
 		// subscription runtime when loaded (inert under the Electron shell,
 		// webSubscriptionsEnabled).

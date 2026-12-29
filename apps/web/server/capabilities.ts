@@ -43,6 +43,7 @@ export const HOSTED_CAPABILITIES = {
 	customEndpoint: { hosted: "on", why: "Web v1 scope: custom OpenAI-compatible endpoint (SSRF-hardened by WS4)" },
 	demoBrowserChecks: { hosted: "on", why: "Web v1 scope: demo-builder browser checks (WS9)" },
 	dictation: { hosted: "on", why: "Web v1 scope: Deepgram dictation (BYOK)" },
+	trash: { hosted: "off", why: "ADR 0005: only the desktop has a Trash, so a delete is final here" },
 } as const satisfies Record<string, CapabilitySpec>;
 
 export type CapabilityId = keyof typeof HOSTED_CAPABILITIES;

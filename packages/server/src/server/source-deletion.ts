@@ -6,6 +6,7 @@ import { stores } from "./stores.ts";
 import { sourceDirectory } from "./source-organization.ts";
 import { deleteIdleChatRecord, runningWorkBlocker, settleChatsForDeletion } from "./chats.ts";
 import { graphRevision } from "./graph.ts";
+import { deleteFromGraph, moveChatsToTrash, siblingsOf, TrashError } from "./trash.ts";
 
 export class SourceDeletionError extends Error {
 	constructor(message: string, public status = 400, public code = "invalid_source_deletion") { super(message); }
@@ -24,33 +25,58 @@ export function parseSourceDeletion(raw: unknown): SourceDeletionRequest {
 	return result;
 }
 
+/** Moves the lessons to the Trash, or deletes them where there is none. The
+ * caller deletes the graph traces itself where there is no Trash. */
+function deleteChats(ids: readonly string[], mode: ChatDeleteMode): void {
+	if (stores.syncStore.hasTrash()) {
+		try {
+			moveChatsToTrash(ids, mode);
+			return;
+		} catch (error) {
+			throw error instanceof TrashError ? new SourceDeletionError(error.message, error.status, error.code) : error;
+		}
+	}
+	for (const id of ids) {
+		const outcome = deleteIdleChatRecord(id);
+		if (!outcome.ok) throw new SourceDeletionError(outcome.error, outcome.status, outcome.code);
+	}
+}
+
 /** A single synchronous deletion stretch, after the same global extraction
  * refusal as the old chains-view deletion. No imports or turns are cancelled.
  * Missing entries are harmless on retry after a partially completed I/O failure. */
-export function deleteSources(raw: unknown): SourceDirectory & { graphRevision: number } {
-	const request = parseSourceDeletion(raw);
+export const deleteSources = (raw: unknown): SourceDirectory & { graphRevision: number } => stores.syncStore.readJobsOnce(() => deleteSelected(parseSourceDeletion(raw)));
+
+function deleteSelected(request: SourceDeletionRequest): SourceDirectory & { graphRevision: number } {
 	const directory = sourceDirectory.read(); // validate organization before any destructive write
 	const targets = directory.sources.filter((s) => request.sourceIds.includes(s.id));
 	if (targets.length && extractionStatuses().length) throw new SourceDeletionError("An extraction is running — try again when the activity dock drains.", 409, "extraction_running");
-	if (request.deleteSessions) for (const entry of targets) if (entry.kind === "chat") {
-		const blocker = runningWorkBlocker(entry.id);
+	const deletedChats = request.deleteSessions ? targets.filter((entry) => entry.kind === "chat").map((entry) => entry.id) : [];
+	for (const id of [...deletedChats, ...siblingsOf(deletedChats)]) {
+		const blocker = runningWorkBlocker(id);
 		if (blocker) throw new SourceDeletionError(blocker.error, blocker.status, blocker.code);
 	}
 	// Clear the whole selected batch in one graph rewrite. Kept chats lose
 	// coverage/checkpoints too, so their unchanged messages can be re-extracted.
-	deleteSourcesTraces(stores.graphStore, new Set(targets.map((s) => s.id)), "delete-nodes");
-	stores.graphStore.deleteSources(new Set(targets.filter((s) => s.kind === "notes").map((s) => s.id)));
+	// With a Trash, the ideas of a deleted chat stay in the files until the Trash
+	// is empty. The ideas of all versions of a lesson have one id.
+	const { hasTrash, familyIdOf, addRemoved } = stores.syncStore;
+	if (hasTrash()) deleteChats(deletedChats, "delete-nodes");
+	const inTrash = new Set(hasTrash() ? deletedChats : []);
+	const purged = new Set(targets.filter((s) => !inTrash.has(s.id)).map((s) => (s.kind === "chat" ? familyIdOf(s.id) : s.id)));
+	const noteIds = new Set(targets.filter((s) => s.kind === "notes").map((s) => s.id));
+	if (noteIds.size > 0) addRemoved([], stores.graphStore.readSources().filter((note) => noteIds.has(note.id)));
+	deleteFromGraph((graph) => deleteSourcesTraces(graph, purged, "delete-nodes"));
+	stores.graphStore.deleteSources(noteIds);
+	if (!hasTrash()) deleteChats(deletedChats, "delete-nodes");
 	const removed = new Set(request.sourceIds.filter((id) => !directory.sources.some((s) => s.id === id)));
-	for (const entry of targets) {
-		if (entry.kind === "chat" && request.deleteSessions) {
-			const outcome = deleteIdleChatRecord(entry.id);
-			if (!outcome.ok) throw new SourceDeletionError(outcome.error, outcome.status, outcome.code);
-			removed.add(entry.id);
-		} else if (entry.kind !== "chat") removed.add(entry.id);
-	}
-	const state = structuredClone(directory.organization);
+	for (const entry of targets) if (entry.kind !== "chat" || request.deleteSessions) removed.add(entry.id);
+	// Read again: the other versions of a deleted lesson can have another record id now.
+	const remaining = sourceDirectory.read();
+	for (const id of removed) if (remaining.sources.some((s) => s.id === id && s.kind === "chat")) removed.delete(id);
+	const state = structuredClone(remaining.organization);
 	state.placements = Object.fromEntries(Object.entries(state.placements).filter(([id]) => !removed.has(id)));
-	const remainingSources = new Set(sourceDirectory.read().sources.map((s) => s.id));
+	const remainingSources = new Set(remaining.sources.map((s) => s.id));
 	// Bottom-up fixed point: remove selected empty descendants, then their
 	// emptied ancestors. Kept conversations and unselected entries block removal.
 	let changed = true;
@@ -64,7 +90,7 @@ export function deleteSources(raw: unknown): SourceDirectory & { graphRevision: 
 			}
 		}
 	}
-	if (JSON.stringify(state) !== JSON.stringify(directory.organization)) stores.sourceOrganizationStore.write(state);
+	if (JSON.stringify(state) !== JSON.stringify(remaining.organization)) stores.sourceOrganizationStore.write(state);
 	return { ...sourceDirectory.read(), graphRevision: graphRevision() };
 }
 
@@ -118,7 +144,7 @@ export async function deleteFolderWithSessions(folderId: string, mode: ChatDelet
 	const expected = parseFolderDeletionScope(rawScope);
 	const initial = sourceDirectory.read();
 	const before = requireFolderDeletionScope(initial, folderId, expected);
-	const settled = await settleChatsForDeletion(before.chatIds);
+	const settled = await settleChatsForDeletion([...before.chatIds, ...siblingsOf(before.chatIds)]);
 	if (settled) {
 		const title = initial.sources.find((c) => c.id === settled.chatId)?.label ?? null;
 		throw blockedIn(title, settled.failure.code, settled.failure.error);
@@ -131,24 +157,25 @@ export async function deleteFolderWithSessions(folderId: string, mode: ChatDelet
 	const targets = requireFolderDeletionScope(directory, folderId, expected);
 	const running = new Set(extractionStatuses().map((run) => run.chatId));
 	const labels = new Map(directory.sources.map((source) => [source.id, source.label]));
-	for (const id of targets.chatIds) {
-		const title = labels.get(id) ?? null;
-		const blocker = runningWorkBlocker(id);
-		if (blocker) throw blockedIn(title, blocker.code, blocker.error);
-		if (running.has(id)) throw blockedIn(title, "extraction_winding_down", "");
-	}
+	stores.syncStore.readJobsOnce(() => {
+		for (const id of [...targets.chatIds, ...siblingsOf(targets.chatIds)]) {
+			const title = labels.get(id) ?? null;
+			const blocker = runningWorkBlocker(id);
+			if (blocker) throw blockedIn(title, blocker.code, blocker.error);
+			if (running.has(id)) throw blockedIn(title, "extraction_winding_down", "");
+		}
+	});
 	const chatIds = new Set(targets.chatIds);
-	deleteSourcesTraces(stores.graphStore, chatIds, mode);
-	for (const id of chatIds) {
-		const outcome = deleteIdleChatRecord(id);
-		if (!outcome.ok) throw new SourceDeletionError(outcome.error, outcome.status, outcome.code);
-	}
-	const state = structuredClone(directory.organization);
+	if (!stores.syncStore.hasTrash()) deleteSourcesTraces(stores.graphStore, chatIds, mode);
+	deleteChats([...chatIds], mode);
+	const remaining = sourceDirectory.read();
+	const state = structuredClone(remaining.organization);
+	const kept = new Set(remaining.sources.filter((s) => s.kind === "chat").map((s) => s.id));
 	const folderIds = new Set(targets.folderIds);
 	const parentId = targets.parentId;
 	state.folders = state.folders.filter((f) => !folderIds.has(f.id));
 	state.placements = Object.fromEntries(Object.entries(state.placements).flatMap(([id, placement]) => {
-		if (chatIds.has(id)) return [];
+		if (chatIds.has(id) && !kept.has(id)) return [];
 		if (placement.folderId !== null && folderIds.has(placement.folderId)) return [[id, { ...placement, folderId: parentId }]];
 		return [[id, placement]];
 	}));

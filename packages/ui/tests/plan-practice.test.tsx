@@ -319,7 +319,7 @@ describe("PlanPracticeBar in a mounted popup", () => {
 		await click(host, "plan-practice-topic");
 		const post = calls.find((c) => c.url === "/api/chats")!;
 		assert.deepEqual((post.body as { practiceSource: unknown }).practiceSource, { lessonChatId: "chat_1", stepIds: ["b", "a"] });
-		assert.equal((post.body as { title: string }).title, "Practice these steps of the lesson with me: Two bulges, Uneven pull.");
+		assert.equal((post.body as { title: string }).title, "Practice these steps of the lesson with me: \"Two bulges\", \"Uneven pull\".");
 		assert.deepEqual(router.pushes, ["/chat/chat_p9"]);
 	});
 

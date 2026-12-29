@@ -17,6 +17,7 @@ import { createPluginTransport } from "./plugin-transport.ts";
 import { createPluginDocumentConverter } from "./plugin-documents.ts";
 import type { AgentBuildOptions } from "../agent/teacher-agent.ts";
 import { stores } from "./stores.ts";
+import { shownGraphStore } from "./shown-graph.ts";
 import { isTurnRunning } from "./turn-liveness.ts";
 import { compactionInFlight } from "./compaction.ts";
 import { pluginScope, type PluginPaths, type PluginScopeInstance } from "./plugin-scope.ts";
@@ -77,7 +78,7 @@ function createRuntime(paths: PluginPaths, instance?: PluginScopeInstance): Runt
 	const coreForUser = { ...core, dataDirectory: paths.dataDirectory };
 	const coreData = { directory: paths.dataDirectory, ids: core.ids };
 	const learning = createPluginLearningData({
-		directory: paths.learningDirectory, chatStore: stores.chatStore, graphStore: stores.graphStore,
+		directory: paths.learningDirectory, chatStore: stores.chatStore, graphStore: shownGraphStore,
 		isBusy: isTurnRunning, isCompacting: compactionInFlight, readMetadata,
 	});
 	const installationErrors: Record<string, string> = Object.create(null);

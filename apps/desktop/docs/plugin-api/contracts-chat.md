@@ -14,6 +14,7 @@
 - [ExtractionStageUsage](#extractionstageusage) — supporting declaration
 - [ImageSnapshot](#imagesnapshot) — supporting declaration
 - [MessageOrigin](#messageorigin) — supporting declaration
+- [RecordSync](#recordsync) — supporting declaration
 - [SideChatAnchor](#sidechatanchor) — supporting declaration
 - [SideChatMessage](#sidechatmessage) — supporting declaration
 - [SideChatThread](#sidechatthread) — supporting declaration
@@ -167,10 +168,11 @@ export interface ChatRecord {
     settings?: ChatSettings;
     sideChats?: SideChatThread[];
     version?: number;
+    sync?: RecordSync;
 }
 ```
 
-**Related types:** [ChatKind](contracts-chat.md#chatkind), [ChatSettings](contracts-chat.md#chatsettings), [ExtractionRunUsage](contracts-chat.md#extractionrunusage), [ImageSnapshot](contracts-chat.md#imagesnapshot), [LhMessage](native-messages.md#lhmessage), [PlanTree](contracts-plan.md#plantree), [PracticeSource](practice-source.md#practicesource), [SideChatThread](contracts-chat.md#sidechatthread), [TurnUsage](contracts-chat.md#turnusage).
+**Related types:** [ChatKind](contracts-chat.md#chatkind), [ChatSettings](contracts-chat.md#chatsettings), [ExtractionRunUsage](contracts-chat.md#extractionrunusage), [ImageSnapshot](contracts-chat.md#imagesnapshot), [LhMessage](native-messages.md#lhmessage), [PlanTree](contracts-plan.md#plantree), [PracticeSource](practice-source.md#practicesource), [RecordSync](contracts-chat.md#recordsync), [SideChatThread](contracts-chat.md#sidechatthread), [TurnUsage](contracts-chat.md#turnusage).
 
 **Member index** (including nested object members; inherited members are defined in the linked base types):
 
@@ -189,6 +191,7 @@ export interface ChatRecord {
 - [settings](#chatrecord-settings)
 - [sideChats](#chatrecord-sidechats)
 - [version](#chatrecord-version)
+- [sync](#chatrecord-sync)
 
 ### ChatRecord id
 
@@ -308,6 +311,15 @@ so a downgraded app cannot rewrite an unsupported record.
 
 ```ts
 version?: number;
+```
+
+### ChatRecord sync
+
+What a sync needs to know of this record on this computer. It never
+leaves the server: `carrier` is the id of a device.
+
+```ts
+sync?: RecordSync;
 ```
 
 ## ChatSettings
@@ -693,6 +705,109 @@ provider, and it stays marked only on this device.
 
 ```ts
 received?: true;
+```
+
+## RecordSync
+
+Supporting declaration used by a public type. This is not an additional runtime API or SDK helper.
+
+The change number of the name, and the device that sent the record (ADR
+0005, sections 6 and 9). An older app keeps this field but does not update
+it. Thus each part counts only while the thing that it describes is the same.
+
+```ts
+export interface RecordSync {
+    name?: {
+        value: string;
+        change: number;
+        by: "computer" | "phone";
+    };
+    mark?: {
+        carrier: string;
+        relayed?: true;
+        messages: number;
+        last: string;
+    };
+}
+```
+
+**Member index** (including nested object members; inherited members are defined in the linked base types):
+
+- [name](#recordsync-name)
+- [name.value](#recordsync-namevalue)
+- [name.change](#recordsync-namechange)
+- [name.by](#recordsync-nameby)
+- [mark](#recordsync-mark)
+- [mark.carrier](#recordsync-markcarrier)
+- [mark.relayed](#recordsync-markrelayed)
+- [mark.messages](#recordsync-markmessages)
+- [mark.last](#recordsync-marklast)
+
+### RecordSync name
+
+Counts only while `value` is the title.
+
+```ts
+name?: {
+    value: string;
+    change: number;
+    by: "computer" | "phone";
+};
+```
+
+### RecordSync name.value
+
+```ts
+value: string;
+```
+
+### RecordSync name.change
+
+```ts
+change: number;
+```
+
+### RecordSync name.by
+
+```ts
+by: "computer" | "phone";
+```
+
+### RecordSync mark
+
+Counts only while the lesson has the same number of messages and the same last one.
+
+```ts
+mark?: {
+    carrier: string;
+    relayed?: true;
+    messages: number;
+    last: string;
+};
+```
+
+### RecordSync mark.carrier
+
+```ts
+carrier: string;
+```
+
+### RecordSync mark.relayed
+
+```ts
+relayed?: true;
+```
+
+### RecordSync mark.messages
+
+```ts
+messages: number;
+```
+
+### RecordSync mark.last
+
+```ts
+last: string;
 ```
 
 ## SideChatAnchor

@@ -43,7 +43,7 @@ describe("the problem limit of a practice source", () => {
 		assert.match(String(newPracticeContextMessage("Tides", [step], [], 3).content), /at most 3 problems/);
 		assert.doesNotMatch(String(newPracticeContextMessage("Tides", [step], []).content), /at most/);
 		assert.equal(practicePrompt(["A"], 3), 'Practice the step "A" with me. Give me at most 3 problems.');
-		assert.equal(practicePrompt(["A", "B"], 1), "Practice these steps of the lesson with me: A, B. Give me at most 1 problem.");
+		assert.equal(practicePrompt(["A", "B"], 1), "Practice these steps of the lesson with me: \"A\", \"B\". Give me at most 1 problem.");
 		assert.equal(practicePrompt(["A"]), 'Practice the step "A" with me.');
 	});
 });
@@ -111,7 +111,7 @@ describe("the warm-up text of the session context", () => {
 	const step = { id: "a", title: "A", excerpt: "", propositions: [{ id: "n1", name: "Pull", statement: "The pull is uneven." }] };
 	const text = String(newPracticeContextMessage("Tides", [step], ["n1 → n2"], 3).content);
 	it("comes after the chains, which speak about the propositions", () => {
-		assert.match(text, /- \[n1\] Pull: The pull is uneven\.\n\nReasoning chains among them[^\n]*\n- n1 → n2\n\nThis session is a short warm-up/);
+		assert.match(text, /- \[n1\] "Pull": "The pull is uneven\."\n\nReasoning chains among them[^\n]*\n- "n1 → n2"\n\nThis session is a short warm-up/);
 	});
 	it("says that the limit wins over the retest rule", () => {
 		assert.match(text, /A retest counts as a problem\. The limit wins over the retest rule\.$/);

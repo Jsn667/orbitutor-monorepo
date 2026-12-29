@@ -58,7 +58,7 @@ describe("POST /api/chats with practiceSource", () => {
 		assert.equal(record.messages.length, 1, "only the context marker: the model runs when the learner opens the practice");
 		const marker = record.messages[0] as { customType?: string; content?: string };
 		assert.equal(marker.customType, "graph-context");
-		assert.match(marker.content!, /- \[pull\] Uneven pull: The near side is pulled more\./);
+		assert.match(marker.content!, /- \[pull\] "Uneven pull": "The near side is pulled more\."/);
 		assert.match(marker.content!, /Tutor: The Moon pulls the near side harder\.\n\nLearner: Because it is closer\./);
 		assert.doesNotMatch(marker.content!, /two bulges/);
 		assert.equal(record.turns, undefined);
@@ -176,7 +176,7 @@ describe("startStepPractice", () => {
 		const record = chatStore.getChat(id)!;
 		assert.equal(record.settings, undefined);
 		const content = (record.messages[0] as { content: string }).content;
-		assert.match(content, /- \[n_1\] Near pull: The near side is pulled more\./);
+		assert.match(content, /- \[n_1\] "Near pull": "The near side is pulled more\."/);
 		assert.doesNotMatch(content, /n_2/);
 		assert.match(content, /<lesson-excerpt step="bulges">\nTutor: So there are two bulges\./);
 	});
@@ -185,7 +185,7 @@ describe("startStepPractice", () => {
 		const lessonId = lesson();
 		const result = startStepPractice({ chatStore, graphStore: graphStore(), strong: undefined }, { lessonChatId: lessonId, stepIds: ["spring"] });
 		const content = (chatStore.getChat((result.body as { id: string }).id)!.messages[0] as { content: string }).content;
-		assert.match(content, /- \[spring\] Spring tides/);
+		assert.match(content, /- \[spring\] "Spring tides"/);
 		assert.doesNotMatch(content, /lesson-excerpt/);
 	});
 
@@ -219,7 +219,7 @@ describe("startStepPractice", () => {
 		assert.match(lines, /Near pull/);
 		assert.match(lines, /Bulge/);
 		// A chain needs both ends in the session. Alone, a proposition shows with no premises (chainsForSelection).
-		assert.equal(marker(["pull"]).split("Reasoning chains among them (premises → conclusion):\n")[1], "- Near pull (no premises)");
+		assert.equal(marker(["pull"]).split("Reasoning chains among them (premises → conclusion):\n")[1], '- "Near pull (no premises)"');
 	});
 
 	it("answers 500 when the half-made session cannot be deleted either (error state)", () => {

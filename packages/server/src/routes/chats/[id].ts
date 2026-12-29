@@ -1,4 +1,5 @@
-import { compactionInFlight, deleteChatSession, foreignChatRefusal, getChat, isTurnRunning, sessionCoverage, sessionCost, stores, turnFailure, type ChatDeleteMode, pluginQuestionAvailabilityOf, reconcilePluginQuestionCompatibility, type QuestionTypeResolver, getPluginQuestionTypeResolver, getPluginHost, pluginProblemAvailabilityOf, type ProblemTypeResolver } from "#server/server/index.ts";
+import { compactionInFlight, deleteChatSession, foreignChatRefusal, getChat, isTurnRunning, sessionCoverage, sessionCost, stores, turnFailure, withoutMarks, type ChatDeleteMode, pluginQuestionAvailabilityOf, reconcilePluginQuestionCompatibility, type QuestionTypeResolver, getPluginQuestionTypeResolver, getPluginHost, pluginProblemAvailabilityOf, type ProblemTypeResolver } from "#server/server/index.ts";
+import { openedChat } from "#server/server/trash.ts";
 import { pendingPluginQuestionOf, activeProblemOf } from "@orbitutor/core";
 import { cutName } from "@orbitutor/core/lesson-name";
 
@@ -7,7 +8,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 	if (new URL(req.url).searchParams.get("view") === "stats") {
 		// Stats refreshes don't adopt history or need plugin availability.
 		const chat = getChat(id);
-		return chat ? Response.json({ turns: chat.turns, pricing: sessionCost(chat) })
+		return chat ? Response.json({ turns: withoutMarks(chat).turns, pricing: sessionCost(chat) })
 			: Response.json({ error: "Not found" }, { status: 404 });
 	}
 	await reconcilePluginQuestionCompatibility(stores.chatStore, id);
@@ -26,6 +27,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 		chat = getChat(id);
 		if (!chat) return Response.json({ error: "Not found" }, { status: 404 });
 	}
+	openedChat(id);
 	// turnInFlight lets a returning client re-attach to a running turn
 	// (chat-handler write-ahead + registry — see src/server/turn-liveness.ts).
 	// coverage (extraction-UX redesign, 2026-09-24): the chat view's ring
@@ -37,7 +39,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 	// (core/view.ts projectView). turnInFlight lets a returning client
 	// re-attach to a running turn; coverage is the chat view's ring meter.
 	// Snapshot bytes have a session-scoped endpoint; do not resend the whole image pool on every poll.
-	const { imageSnapshots: _imageSnapshots, ...record } = chat;
+	// Also without the ids of the devices that sent parts of it.
+	const { imageSnapshots: _imageSnapshots, ...record } = withoutMarks(chat);
 	return Response.json({
 		...record,
 		messages: chat.messages,

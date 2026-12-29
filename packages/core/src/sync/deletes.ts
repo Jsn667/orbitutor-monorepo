@@ -121,6 +121,17 @@ export function withNotice(before: SyncFamily, after: SyncFamily): { family: Syn
 }
 
 /**
+ * The lesson is on this device again, so the learner can choose again. A later
+ * delete of this device hides all ideas. One of another device needs a notice.
+ */
+export const withoutKeepsRest = (deletes: readonly DeleteRecord[]): DeleteRecord[] =>
+	deletes.map((record) => {
+		if (!record.keepsRest) return record;
+		const { keepsRest: _ended, ...rest } = record;
+		return rest;
+	});
+
+/**
  * Marks the record that deletes a version on its arrival. Without it, a full
  * list could keep this record here, and the lesson stays alone on its device.
  */

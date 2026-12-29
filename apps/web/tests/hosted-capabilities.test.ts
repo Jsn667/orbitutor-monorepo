@@ -43,7 +43,7 @@ test("the web app's scope follows PLAN: ChatGPT coming soon, custom endpoint and
 	assert.deepEqual(states, {
 		claudeCode: "off", chatgptSubscription: "coming-soon", copilotSubscription: "off", xaiSubscription: "off",
 		communityPlugins: "off", phoneGateway: "off", autoUpdate: "off",
-		corePlugins: "on", customEndpoint: "on", demoBrowserChecks: "on", dictation: "on",
+		corePlugins: "on", customEndpoint: "on", demoBrowserChecks: "on", dictation: "on", trash: "off",
 	});
 	assert.deepEqual(capabilityStates(), states, "the layout's map is the table");
 });

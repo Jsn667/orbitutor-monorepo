@@ -87,6 +87,8 @@ interface Device {
 	offset: number;
 	/** The messages whose ideas the learner agreed to lose: with a delete, or with "OK" on a notice. */
 	agreed: Set<string>;
+	/** Another device cancelled a "keep" of the learner when no version here had the message. This delete then does not hide its ideas. */
+	spared: Set<string>;
 	settled: Map<string, SettledHashes>;
 	states: Map<string, GraphSyncState>;
 	/** Lessons that this device never had. */
@@ -94,7 +96,7 @@ interface Device {
 	/** What stayed out in the last transfer with each computer. */
 	full: Map<string, number>;
 }
-const newDevice = (name: string, kind: DeviceKind, base: SyncVersion): Device => ({ name, kind, family: newFamily(L, [base]), folders: emptyOrganization(), lines: { nodes: [], chains: [], coverage: [], checkpoints: [] }, notes: [], offset: 0, agreed: new Set(), settled: new Map(), states: new Map(), strange: new Map(), full: new Map() });
+const newDevice = (name: string, kind: DeviceKind, base: SyncVersion): Device => ({ name, kind, family: newFamily(L, [base]), folders: emptyOrganization(), lines: { nodes: [], chains: [], coverage: [], checkpoints: [] }, notes: [], offset: 0, agreed: new Set(), spared: new Set(), settled: new Map(), states: new Map(), strange: new Map(), full: new Map() });
 const allVersions = (family: SyncFamily): SyncVersion[] => [...family.versions, ...family.trash.map((entry) => entry.version)];
 const hex = (n: number) => n.toString(16).padStart(12, "0");
 const folder = (n: number, change: number, name = "x"): SyncFolder => ({ id: `folder_00000000-0000-0000-0000-${hex(n)}`, createdAt: iso(1), value: { name, parentId: null, deleted: false }, change, by: "computer" });
@@ -111,8 +113,8 @@ const hides = (d: Device, messageId: string) => visible(d, { nodes: [node(1, [],
 const hidesRest = (d: Device): boolean => hiddenEvidence(d.lines, familyOf(d))({ chatId: L, messageId: "" });
 const evidenceOf = (d: Device, id: string) => d.lines.nodes.filter((line) => line.id === id).flatMap((line) => line.provenance.map((point) => point.messageId));
 const inFiles = (d: Device) => new Set([...d.lines.nodes.map((line) => lineHash("nodes", line)), ...d.lines.chains.map((line) => lineHash("chains", line)), ...d.notes.map((item) => item.id)]);
-/** The learner kept the ideas of this message, and perhaps another device cancelled this. With no version here, the ideas then stay visible. */
-const wasKept = ({ family }: Device, messageId: string) => family.deletes.some((record) => isOwn(record) && record.mode === "preserve-graph" && record.messageIds.includes(messageId));
+/** The records of the learner that delete ideas, with the messages of each one. */
+const ownDeletes = ({ family }: Device) => family.deletes.filter((record) => isOwn(record) && !record.cancelled && record.mode === "delete-nodes");
 /** The learner deleted the lesson of this message on this device and kept its ideas. This choice wins over each other one. */
 const isKept = ({ family }: Device, messageId: string) => {
 	return family.deletes.some((record) => isOwn(record) && !record.cancelled && record.mode === "preserve-graph" && (messageId === "" || record.messageIds.includes(messageId)));
@@ -207,9 +209,12 @@ class World {
 		assert.deepEqual(parseFamily(sent(received), L, from), received);
 		const before = visible(to);
 		const held = to.family.deletes.filter((record) => !record.cancelled && record.mode === "delete-nodes" && record.heldIds.length > 0);
+		const kept = to.family.deletes.filter((record) => isOwn(record) && !record.cancelled && record.mode === "preserve-graph");
 		const result = mergeFamily(L, to.family, received, { from, carrier, now: this.now(to) }, () => [to.family]);
 		this.over += result.full;
 		to.family = result.family;
+		const here = new Set(allVersions(to.family).flatMap((v) => v.messages.map((m) => m.id)));
+		for (const record of kept) if (to.family.deletes.some((now) => now.cancelled && deleteKey(now) === deleteKey(record))) for (const id of record.messageIds) if (!here.has(id)) for (const old of ownDeletes(to)) to.spared.add(`${deleteKey(old)} ${id}`);
 		const after = visible(to);
 		for (const id of before) {
 			if (after.has(id)) continue;
@@ -219,7 +224,7 @@ class World {
 			if (!inNotice) this.wrong ??= `${to.name} hides an idea with no notice`;
 		}
 		const live = new Set(to.family.versions.flatMap((v) => v.messages.map((m) => m.id)));
-		const lost = new Set(to.family.deletes.filter((record) => isOwn(record) && !record.cancelled && record.mode === "delete-nodes").flatMap((record) => record.messageIds).filter((id) => !wasKept(to, id)));
+		const lost = new Set(ownDeletes(to).flatMap((record) => record.messageIds.filter((id) => !isKept(to, id) && !to.spared.has(`${deleteKey(record)} ${id}`))));
 		if ([...after].some((id) => evidenceOf(to, id).every((messageId) => lost.has(messageId) && !live.has(messageId)))) this.wrong ??= `${to.name} shows an idea that the learner deleted`;
 		/** A hidden idea comes back only with a live lesson, a "keep" or a restore. */
 		const isBack = (messageId: string): boolean => {
@@ -692,7 +697,7 @@ function run(seed: number, small: boolean, isTrash = false): string | null {
 			const travels = new Set(wireDeletes(x.family).map(deleteKey));
 			return leftOut(x.family).tooMany > 0 ? x.family.deletes.filter((record) => /^(bad|worse) /.test(record.carrier ?? "") && !travels.has(deleteKey(record))) : [];
 		};
-		const cancels = new Set(staysOn(d).filter((record) => record.cancelled).map(deleteKey));
+		const cancels = new Set(staysOn(d).filter((record) => record.cancelled && record.applied && allVersions(other.family).every((v) => !recordHas(record, coreIdsOf(v.messages)))).map(deleteKey));
 		const stays = [...staysOn(other), ...other.family.deletes.filter((record) => cancels.has(deleteKey(record)))];
 		return d.family.versions.filter((v) => v.messages.some((m) => m.id === id)).every((v) => isDeleted(coreIdsOf(v.messages), stays));
 	};

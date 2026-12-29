@@ -27,7 +27,7 @@ const events = await import("@orbitutor/core/events");
 const { buildProbeHandoffSteer } = await import("@orbitutor/core/contracts");
 const { runAsUser, requireUser } = await import("../server/user-context.ts");
 const { registerUserData, unregisterUserData } = await import("../server/user-data.ts");
-const { desktopStores } = await import("../server/active-stores.ts");
+const { desktopStores, noSyncStore } = await import("../server/active-stores.ts");
 const { tenantGlobal, tenantLocal, eachTenant } = await import("../server/tenant.ts");
 const { deliverableTo, MACHINE_WIDE_EVENTS } = await import("../server/event-scope.ts");
 const { disposeUserRuntime } = await import("../server/user-runtime.ts");
@@ -69,6 +69,7 @@ function partial<T>(label: string, impl: Record<string, unknown>): T {
 function userStores(userId: string, owned: { chats?: string[]; jobs?: Record<string, string>; sources?: string[] } = {}): Stores {
 	const out = Object.fromEntries(Object.keys(desktopStores).map((member) => [member, partial(`${userId}:${member}`, {})])) as unknown as Stores;
 	const chat = (id: string) => ({ id, title: `${userId} ${id}`, createdAt: "2026-01-01T00:00:00.000Z", messages: [] });
+	out.syncStore = noSyncStore;
 	out.chatStore = partial(`${userId}:chatStore`, {
 		getChat: (id: string) => (owned.chats?.includes(id) ? chat(id) : null),
 		listChats: () => (owned.chats ?? []).map((id) => ({ id, title: `${userId} ${id}` })),

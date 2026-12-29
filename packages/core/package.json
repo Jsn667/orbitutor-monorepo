@@ -5,6 +5,7 @@
 	"license": "AGPL-3.0-only",
 	"description": "The pure OrbiTutor core shared by the desktop and mobile apps: contracts, graph, settings and the session model. Shipped as TypeScript source.",
 	"type": "module",
+	"sideEffects": false,
 	"exports": {
 		".": "./src/index.ts",
 		"./*": "./src/*.ts"

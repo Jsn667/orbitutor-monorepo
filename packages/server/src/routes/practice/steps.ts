@@ -22,7 +22,7 @@ export async function GET(req: Request): Promise<Response> {
 	const foreign = foreignChatRefusal(lessonChatId, NOT_FOUND);
 	if (foreign) return foreign;
 	try {
-		const body = lessonPracticeSteps(stores.practiceReviewStore, stores.chatStore, lessonChatId);
+		const body = lessonPracticeSteps(stores.practiceReviewStore, stores.chatStore, lessonChatId, Date.now(), stores.syncStore);
 		if (!body) return Response.json(NOT_FOUND, { status: 404 });
 		return Response.json(body);
 	} catch (error) {

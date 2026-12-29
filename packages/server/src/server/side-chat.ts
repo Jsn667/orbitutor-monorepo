@@ -22,6 +22,7 @@ import { effectiveSettings, stores } from "./stores.ts";
 import { providerKeyPresent } from "./keys.ts";
 import { refreshConnectionCatalog } from "./model-catalog.ts";
 import { awaitCompaction } from "./compaction.ts";
+import { threadWithoutMarks } from "../store/record-sync.ts";
 import { registryLocal } from "../agent/registry-scope.ts";
 
 export type SideStreamEvent =
@@ -75,7 +76,7 @@ export function createSideChatService(deps: SideChatDeps): SideChatService {
 			const run = userRuns().get(runKey(chatId, thread.id));
 			if (run) answering[thread.id] = run.text;
 		}
-		return { threads: record.sideChats ?? [], answering };
+		return { threads: (record.sideChats ?? []).map(threadWithoutMarks), answering };
 	}
 
 	function responseFor(chatId: string, thread: SideChatThread, run?: SideRun): Response {
@@ -84,7 +85,8 @@ export function createSideChatService(deps: SideChatDeps): SideChatService {
 			start(stream) {
 				let closed = false;
 				const write = (event: SideStreamEvent) => {
-					if (!closed) { try { stream.enqueue(encoder.encode(`${JSON.stringify(event)}\n`)); } catch { closed = true; } }
+					const sent = "thread" in event ? { ...event, thread: threadWithoutMarks(event.thread) } : event;
+					if (!closed) { try { stream.enqueue(encoder.encode(`${JSON.stringify(sent)}\n`)); } catch { closed = true; } }
 				};
 				const close = () => {
 					if (closed) return;
@@ -237,7 +239,7 @@ export function createSideChatService(deps: SideChatDeps): SideChatService {
 	}
 
 	function snapshot(chatId: string): SideChatThread[] {
-		return (deps.chatStore.getChat(chatId)?.sideChats ?? []).map((thread) => {
+		return (deps.chatStore.getChat(chatId)?.sideChats ?? []).map(threadWithoutMarks).map((thread) => {
 			const run = userRuns().get(runKey(chatId, thread.id));
 			const messages = run ? [...thread.messages, {
 				id: run.answerId, role: "assistant" as const, text: run.text, at: run.updatedAt, model: run.model, pending: true,
@@ -253,7 +255,7 @@ export function createSideChatService(deps: SideChatDeps): SideChatService {
 		}));
 		if (!stored) return "unknown-chat" as const;
 		if (!found) return "unknown-thread" as const;
-		announce(chatId); return found;
+		announce(chatId); return threadWithoutMarks(found);
 	}
 	function stop(chatId: string, threadId: string): boolean {
 		const run = userRuns().get(runKey(chatId, threadId));

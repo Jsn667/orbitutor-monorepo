@@ -22,6 +22,7 @@ import type { Position } from "@orbitutor/core/contracts";
 import { deriveView, getGraph } from "@orbitutor/core/graph";
 import { settleGraphLayout } from "@orbitutor/core/layout-settle";
 import { stores } from "./stores.ts";
+import { hiddenGraphIds, shownGraphStore } from "./shown-graph.ts";
 
 /** Max |x| or |y| accepted — NaN/Infinity clamp here, absurd too. */
 const MAX_COORD = 1e6;
@@ -39,7 +40,7 @@ export function commitPositions(input: unknown): Record<string, Position> {
 	// the DERIVED arg_ implication nodes (deriveView of the current graph
 	// — the same derivation the snapshot serves, so ids agree by
 	// construction).
-	const known = new Set(deriveView(getGraph(stores.graphStore)).nodes.map((n) => n.id));
+	const known = new Set(deriveView(getGraph(shownGraphStore)).nodes.map((n) => n.id));
 
 	const positions: Record<string, Position> = {};
 	for (const [id, value] of Object.entries(raw)) {
@@ -55,7 +56,10 @@ export function commitPositions(input: unknown): Record<string, Position> {
 	}
 	if (Object.keys(positions).length === 0) return {};
 
-	stores.graphStore.writePositions(positions);
+	// The ideas of a deleted lesson keep their places for a "Restore".
+	const hidden = hiddenGraphIds();
+	const kept = hidden.size === 0 ? [] : Object.entries(stores.graphStore.readPositions()).filter(([id]) => hidden.has(id));
+	stores.graphStore.writePositions({ ...Object.fromEntries(kept), ...positions });
 
 	// The graph grew past what the client knew (a merge landed mid-drag):
 	// absorb the new nodes with the client's rest state as anchors. The

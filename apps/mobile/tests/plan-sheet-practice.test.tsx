@@ -232,7 +232,7 @@ describe("the step card", () => {
 		await fireEvent.press(screen.getByTestId("plan-practice-topic"));
 		await waitFor(() => expect(sheet.onOpenSession).toHaveBeenCalledWith("chat_p2"));
 		expect(mac.posts[0]).toEqual({
-			title: "Practice these steps of the lesson with me: Beta, Alpha.",
+			title: 'Practice these steps of the lesson with me: "Beta", "Alpha".',
 			kind: "practice",
 			practiceSource: { lessonChatId: "chat_1", stepIds: ["b", "a"] },
 		});

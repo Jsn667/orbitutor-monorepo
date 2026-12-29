@@ -23,6 +23,7 @@ import type {
 	SessionFindings,
 } from "@orbitutor/core/contracts";
 import { getGraph, mergeFindings, type DerivedGraph, type EmissionStats, type GraphDeps } from "@orbitutor/core/graph";
+import { NotesImportError, type NotesImportInput } from "./notes-import.ts";
 import type { GraphStore } from "@orbitutor/core/ports";
 import { emit } from "@orbitutor/core/events";
 import { registryState } from "../registry-scope.ts";
@@ -749,29 +750,14 @@ export interface ExtractionPipelineDeps extends GraphDeps, ExtractionModels {
 	 *  callers wire the live effective settings (extraction-UX redesign,
 	 *  2026-09-24). */
 	getChunkTokens?: () => number;
+	/** What the stages read: the graph without the ideas of deleted lessons.
+	 *  The merge always uses `graphStore`, which has all lines. */
+	shownGraphStore?: GraphStore;
+	/** True when a merge must erase no redundant argument (ADR 0005, section 6). */
+	keepRedundantChains?: () => boolean;
 }
 
-export interface NotesImportInput {
-	/** The source's file path — its identity (deterministic src id) AND its
-	 *  provenance label in the detail card. */
-	filePath: string;
-	/** The file's raw content, VERBATIM — any format. */
-	text: string;
-}
-
-/** A notes import did not finish. Earlier graph writes and billed usage are
- * retained; partialStats describe known merges, not an all-or-nothing result. */
-export class NotesImportError extends Error {
-	constructor(
-		public readonly outcome: "failed" | "partial" | "aborted" | "busy",
-		public readonly partialStats: EmissionStats,
-		message: string,
-		options?: ErrorOptions,
-	) {
-		super(message, options);
-		this.name = "NotesImportError";
-	}
-}
+export { NotesImportError, type NotesImportInput };
 
 export interface ExtractionPipeline {
 	/** Extract + audit + merge ONE chat. Single-flight per chat; resolves to
@@ -803,6 +789,8 @@ export function callUsage(usage: Usage): CallUsage {
 
 export function createExtractionPipeline(deps: ExtractionPipelineDeps): ExtractionPipeline {
 	const { chatStore, graphStore } = deps;
+	const shownGraphStore = deps.shownGraphStore ?? graphStore;
+	const keepRedundantChains = () => deps.keepRedundantChains?.() ?? false;
 	// Stage-engine resolution: a direct test value wins; otherwise the
 	// engineFor chain (role override → slot → nothing, resolved FRESH per
 	// stage call server-side) — the job runner's exact treatment. undefined
@@ -940,7 +928,7 @@ export function createExtractionPipeline(deps: ExtractionPipelineDeps): Extracti
 		// on it. Serialized batches make this read the post-merge graph of
 		// every earlier batch (cross-source runs stay parallel — the
 		// digest is source-scoped, so only SAME-source order matters).
-		const graph = getGraph(graphStore);
+		const graph = getGraph(shownGraphStore);
 		const digest = sourceDigest(graph, sourceId);
 		const prompt = digest === "" ? view : `${digest}\n\n${view}`;
 		console.info(
@@ -968,7 +956,7 @@ export function createExtractionPipeline(deps: ExtractionPipelineDeps): Extracti
 	async function audit(jobKey: string, sourceId: string, findings: SessionFindings): Promise<AuditVerdicts> {
 		const signal = runs().running.get(jobKey)?.controller.signal;
 		signal?.throwIfAborted(); // an abort during the extract→audit gap ends here
-		const graph = getGraph(graphStore);
+		const graph = getGraph(shownGraphStore);
 		console.info(
 			`[extraction ${jobKey}] auditor starting (${findings.propositions.length} propositions, ` +
 				`${graph.nodes.length} graph nodes)`,
@@ -981,7 +969,7 @@ export function createExtractionPipeline(deps: ExtractionPipelineDeps): Extracti
 		// projection omits messageId (2026-10-13): the auditor is
 		// IDENTITY-only and never sees the passages, so anchors are useless
 		// to it — they add cognitive load, not signal.
-		const review = prepareAuditorReview({ chatStore, graphStore }, findings.propositions);
+		const review = prepareAuditorReview({ chatStore, graphStore: shownGraphStore }, findings.propositions);
 		const auditResult = await runAuditor(
 			stageEngine("auditor", deps.auditor),
 			sourceId,
@@ -1121,7 +1109,9 @@ export function createExtractionPipeline(deps: ExtractionPipelineDeps): Extracti
 			// engines AND their providers' keys; a refusal lands BEFORE any
 			// stage runs (typed — the trigger skips, routes surface 503).
 			refuseIfStagesUnready();
-			const covered = coverageOf(record.messages, graphStore.readCoverage(), chatId);
+			// The ideas and the coverage of a copy have the id of its lesson (ADR 0005).
+			const family = record.conflictOf ?? chatId;
+			const covered = coverageOf(record.messages, graphStore.readCoverage(), family);
 			const failedOutputCalls = failedOutputCallIds(record.messages);
 			if (covered.uncovered.length === 0) {
 				console.info(`[extraction ${chatId}] nothing uncovered — no-op`);
@@ -1168,14 +1158,14 @@ export function createExtractionPipeline(deps: ExtractionPipelineDeps): Extracti
 								messages.filter((m) => messageViewLines(m, m.id, failedOutputCalls).length > 0).map((m) => m.id),
 							);
 							setPhase(jobKey, "extracting", "chat", undefined, part);
-							const findings = await extract(jobKey, chatId, view, batchIds);
+							const findings = await extract(jobKey, family, view, batchIds);
 							// SERIALIZED AUDIT (owner, 2026-09-28): audit + merge are the
 							// graph-mutating critical section — one job at a time,
 							// process-wide, so the auditor explores the graph as it
 							// stands AFTER every earlier job's merge.
 							return withAuditLock(jobKey, "chat", undefined, async () => {
 								setPhase(jobKey, "auditing", "chat", undefined, part);
-								const auditResult = await audit(jobKey, chatId, findings);
+								const auditResult = await audit(jobKey, family, findings);
 								setPhase(jobKey, "merging", "chat", undefined, part);
 								// SESSION-DELETION GUARD (wave 6): a chat deleted mid-run must never
 								// merge. The deletion route aborts this run first and runs its purge
@@ -1192,11 +1182,11 @@ export function createExtractionPipeline(deps: ExtractionPipelineDeps): Extracti
 								// merges in), the stored fingerprint won't match its new
 								// one and it re-opens: honest by construction.
 								const foldedAt = new Date().toISOString();
-								const batchStats = mergeFindings(chatId, findings, auditResult, { chatStore, graphStore }, {
-									foldedAt, keepRedundantChains: false, // the app does not sync yet (ADR 0005)
+								const batchStats = mergeFindings(family, findings, auditResult, { chatStore, graphStore }, {
+									foldedAt, keepRedundantChains: keepRedundantChains(),
 									coverage: batch
 										.filter((slot) => slot.tokens > 0)
-										.map((slot) => ({ chatId, fp: slot.fp, tokens: slot.tokens, foldedAt })),
+										.map((slot) => ({ chatId: family, fp: slot.fp, tokens: slot.tokens, foldedAt })),
 								});
 								// The layout ledger evolves with the merge (sync — the
 								// next snapshot fetch must already reflect the new nodes).
@@ -1279,7 +1269,7 @@ export function createExtractionPipeline(deps: ExtractionPipelineDeps): Extracti
 		const view = notesView(input);
 		// Same digest law as the chat door (owner, 2026-09-30 evening): the
 		// chunk extractor continues its own source, ids verbatim.
-		const graph = getGraph(graphStore);
+		const graph = getGraph(shownGraphStore);
 		const digest = sourceDigest(graph, input.id);
 		const prompt = digest === "" ? view : `${digest}\n\n${view}`;
 		console.info(
@@ -1358,7 +1348,7 @@ export function createExtractionPipeline(deps: ExtractionPipelineDeps): Extracti
 									findings,
 									auditResult,
 									{ chatStore, graphStore },
-									{ foldedAt: input.importedAt, keepRedundantChains: false },
+									{ foldedAt: input.importedAt, keepRedundantChains: keepRedundantChains() },
 								);
 								// Capture the committed merge BEFORE layout/usage can fail.
 								mergedStats.nodes += merged.nodes;
