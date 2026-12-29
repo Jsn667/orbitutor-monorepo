@@ -52,7 +52,8 @@ before(() => {
   assert.equal(request.url, "https://api.openai.com/v1/responses");
   assert.equal(request.headers.get("authorization"), "Bearer dummy-oauth-native");
   assert.equal(request.headers.get("user-agent"), appIdentity().userAgent.custom);
-  const body = JSON.parse(await request.text()); assert.equal(body.model, model.id); assert.equal(body.store, false);
+  const sent = await request.text(); assert(!sent.includes("madeOn"));
+  const body = JSON.parse(sent); assert.equal(body.model, model.id); assert.equal(body.store, false);
   fetches++;
   if (cut === "afterFetch") { cut = "none"; revoke(); throw new Error("admitted local abort"); }
   if (toolFirst && fetches === 1) {
@@ -79,7 +80,8 @@ async function nativeRun(where: typeof cut, staged: boolean, withLearner = true,
  await refreshChatGPTModels([model]);
  const combined = localBudget?.startsWith("combined-");
  const seed = newUserMessage("Initial learner"); const marker = automatic();
- const learner = { ...newUserMessage(combined ? "L".repeat(2600) : "New learner"), id: "learner-late" };
+ // The mark of a phone message (ADR 0005, slice S8) must not go to ChatGPT.
+ const learner: LhMessage = { ...newUserMessage(combined ? "L".repeat(2600) : "New learner"), id: "learner-late", madeOn: "phone" };
  const reference = { id: "side-combined", role: "custom", customType: "side-question", content: "S".repeat(2600), details: {}, display: false, timestamp: 2 } as AgentMessage;
  const messages = staged ? [seed, marker] : [seed];
  const purpose = { background: staged };
