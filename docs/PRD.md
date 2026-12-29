@@ -2,54 +2,68 @@
 
 ## Status
 
-This section is the source of truth for work done and work left in the monorepo. Update it at the end of each logical step. Keep it under 7000 characters. Each app keeps its own detailed history (for example `apps/mobile/docs/PRD.md`, which still describes the time before the monorepo).
+This section is the source of truth for work done and work left in the monorepo. Update it at the end of each logical step. Keep it under 7000 characters. Move old facts to "History". Each app keeps its own detailed history (for example `apps/mobile/docs/PRD.md`).
 
-Updated 2026-12-27. Owner rule: the learning slices merge into the integration branch `feat/learning`, which the owner tests and then merges into `main`.
+Updated 2026-12-28.
 
-### Done
+**Branches.** `main` has the port of the two old repos and the slices L1, L7 and L8. `feat/learning` is the integration branch (`6cf1b18e`). The owner tests it and then decides the merge into `main`.
 
-| Branch                               | What                                                                                                                                                                                                               |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| PR #37 (merged into `feat/learning`) | Slice L6: the calm streak, the study calendar and the counts (with "steps complete" from the L1 ledger) in all three apps. The owner accepted its rules (2026-12-22).                                              |
-| PR #39 (merged)                      | Slice L8: the phone's onboarding wizard and "Run setup again" in Settings (D-029). Open: the Simulator check on the SE and Pro Max sizes (needs the owner's device approval). State: issue L8 in `docs/ISSUES.md`. |
-| PR #38 (merged)                      | Slice L7: the onboarding wizard for the desktop and the web app (ADR 0004). It replaces the web app's old first-run screen. State: issue L7 in `docs/ISSUES.md`.                                                   |
-| PR #35 (merged)                      | The whole port of the two old repos (merge `629a42da`). CI 21/21. Simulator: a paired lesson passes on iPhone 17 (x86_64); solo mode not run (needs a real key).                                                   |
-| PR #34 (merged)                      | Threat model, `security-auditor` agent, read-only Bash hook (112 tests), ADR 0001 (who can read learner keys).                                                                                                     |
-| PR #34 (merged)                      | This PRD, the worktree, port and sandbox rules, the CI gate job, the quality checks and the project agents.                                                                                                        |
+### Done on `feat/learning`, not on `main`
 
-The port of the two old repos is done (PR #35). Its inventory is in "Port history" below.
+- Learning slices L2 to L6 (PRs #44, #47, #45, #46, #37), the phone plan graph (#42) and the transcript that follows a reply (#48). State of each slice: `docs/ISSUES.md`.
+- Fixes: large text on the phone (#57), Tab key and chat texts (#58), fixed texts for provider errors (#59), heavy command wait (#61), mutation tests on changed lines only (#65).
+- Phone slice F1 (#60): research, demo and figure assistants in lessons on the phone, the search keys, and a page reader for public HTTPS addresses only (D-030, D-031). It needs a new native build (`modules/page-reader`, `modules/app-guards`). Not checked on a real iPhone.
+- Sync design (ADR 0005, #56) and slice S1, the merge rules and the parser (#63). No learner can sync yet.
+- Page network policy (ADR 0007, #64): the desktop and web pages limit images, media, fonts and styles. A diagram cannot load remote content.
+- Demo network block (ADR 0006, #62): desktop and web demos have the policy of the phone. A demo that needs data from the internet stops and shows a message. A demo that only misses a part shows a small line.
+
+Checks: PR #62 merged when the Mac build job of its CI run was cancelled. Thus that run did not pass as a whole (run 52373990356). A full CI run on `6cf1b18e` is run 52376911358. Read its result before the merge into `main`.
+
+### In progress
+
+- Sync S2, the desktop stores, on `feat/sync-s2-desktop`.
+- Sync S3, the phone stores, on `feat/sync-s3-phone`.
 
 ### Next
 
-1. Learning features (owner's main priority): issues L1 to L8 in `docs/ISSUES.md`, design `docs/practice/PLAN.md`, ADR 0003. All slices are done and merged. L1 (PR #40), L7 and L8 are on `main`. On `feat/learning`: L2 (PR #44), L3 (PR #47), L4 (PR #45), L5 (PR #46), L6 (PR #37), the phone's plan graph fit (PR #42) and the transcript that follows a reply (PR #48). The state of each slice is in its issue. The whole branch was checked in the real apps: the desktop server in Chrome, the web app with two users, and the iPhone 17 Simulator. The whole web Playwright suite passed on GitHub (throwaway PR #51). The full CI passed on 9b137ca8, with the Mac build (run 51245809220). PR #49 and PR #50 fix what that check found: two quick taps made two practices, and the web app showed no due list and no study days (they are now on its `/chat/new`). **Next: the owner tests `feat/learning` with `docs/practice/OWNER-TEST.md`, then merges it into `main`.** The Tab key now reaches the due rows and the study days (issue L3, branch `fix/keyboard-and-chat-messages`). A saved or shown provider error has no part of a key (issue L5, branch `fix/provider-error-storage`). Open: a text size change while the phone app is open does not always show at once (issue L5).
-2. Slice F (the assistants on the phone) and slice D (two-way sync) are the next phone work, in `apps/mobile/docs/ISSUES.md`. Never release the solo version without two-way sync.
-3. Close the old PRs (`cnovelles/orbitutor` #21, `cnovelles/orbitutor-mobile` #47 to #54) and archive the two old repos (owner's yes first).
-4. The one-time quality audit (`docs/ISSUES.md`, issue Q1).
-5. Evals for the agent setup (issue Q2): waits for the owner's cost limit.
-6. The required check and branch protection (issue Q3): needs a repo owner.
-7. Open setup questions for the owner: the performance budgets (load time, frame time, memory).
-8. Web app follow-ups from ADR 0001: the KEK in a key management service, a log of each key use, the privacy text.
-9. Web app accounts with a paid subscription to OrbiTutor's own model access (owner plan, 2026-12-21). Add its threats to the threat model first.
+1. The owner tests `feat/learning` with `docs/practice/OWNER-TEST.md`, then decides the merge into `main`.
+2. Sync S4 to S9 (ADR 0005, "Slices"). Never release the solo version of the phone without two-way sync.
+3. F2: pictures and PDFs on the phone (`apps/mobile/docs/ISSUES.md`, issue 12).
+4. A new native build for the owner's iPhone, for F1 and later for F2.
+5. Move the releases to the monorepo (`docs/ISSUES.md`, issue R1). No new release before this is done.
+6. Before the web app has real users: the `Connection-Allowlist` route (issue W1) and the ADR 0001 follow-ups (the KEK in a key management service, a log of each key use, the privacy text).
+7. Close the old PRs (`cnovelles/orbitutor` #21, `cnovelles/orbitutor-mobile` #46 to #54). Archive the two old repos only after issue R1 and with the owner's yes.
+8. The quality audit (Q1), the evals for the agent setup (Q2, waits for the owner's cost limit) and branch protection (Q3, needs a repo admin).
+9. Later: web app accounts with a paid subscription to OrbiTutor's own model access. Add its threats to the threat model first.
+10. Open question for the owner: the performance budgets (load time, frame time, memory).
 
 ### Decisions (owner)
 
-- 2026-12-21: one monorepo for the apps and the website, with this repo's CI.
-- 2026-12-21: ADR 0001. Phone and desktop: nobody but the learner can read the keys. Web app: keys encrypted at rest, decrypted in memory for one request, described plainly to users.
-- 2026-12-21: a separate `security-auditor` agent for security-sensitive changes, with a read-only Bash hook.
-- 2026-12-21: decisions that cross apps go in `docs/adr/`.
-- 2026-12-21: ADR 0002. The ChatGPT stream is shared in `packages/server`; each app gives it a bridge.
-- 2026-12-21: this monorepo replaces the two old repos. Work goes on feature branches with a PR.
-- 2026-12-21: ADR 0003. Spaced practice per plan step with FSRS and a review ledger, in all three apps.
-- 2026-12-24: speed rules for agents (`AGENTS.md`, "Speed of the checks"; `scripts/heavy.sh`). A test with 12 agent runs (two rounds with the old rules, two with the new ones) gave the same hidden check results, 59% less agent time and 38% fewer tokens. Open: one full test run still overloads the owner's Mac.
+- 2026-12-28: no new desktop or phone release yet. The whole process moves to this monorepo first. All changes go into this repo. Nothing new goes into the two old repos.
+- 2026-12-27: the demo network block and its cost (ADR 0006). The five sync decisions (ADR 0005). The plan of phone slice F and its network rule.
+- 2026-12-24: speed rules for agents (`AGENTS.md`, "Speed of the checks").
+- 2026-12-21: one monorepo, ADR 0001 (learner keys), ADR 0002 (shared ChatGPT stream and solo engine), ADR 0003 (spaced practice), a `security-auditor` agent. Work goes on feature branches with a PR.
 
 ### Known risks
 
-- A failing assert on a page element (`assert.equal(element, null)`) can use all memory (87 GB seen). `scripts/test/dom-assert-guard.mjs` guards the ui, web and desktop tests, but it is a second guard: compare a boolean, a text or a count (`AGENTS.md`).
-- The read-only hook is a hand-written shell parser. Four review rounds found bypasses. The operating-system sandbox or a container must be the main guard (`AGENTS.md`, "Agents").
-- No branch protection on `main` is visible to the owner's account. The new `CI passed` job is ready to be the one required check (issue Q3).
-- `npm run quality:mutate` runs `mutate-changed`: StrykerJS on the changed lines, in a safe copy. It changes no file in the worktree.
-- Solo mode was not checked on the Simulator after the port: it needs a ChatGPT sign-in or a real key, and it has no fake provider.
-- Phone build 52 on TestFlight expires before 2027-03-03. Uploads from April 2027 need Xcode 27, which needs Apple silicon; the owner's Mac is Intel.
+- A failing assert on a page element can use all memory. Compare a boolean, a text or a count (`AGENTS.md`).
+- The read-only hook is a hand-written shell parser with known weak points. An OS sandbox or a container must be the main guard (`AGENTS.md`, "Agents").
+- No branch protection on `main` is visible to the owner's account (Q3).
+- The web client JavaScript has 0.1 KB left in its budget. See issue M2.
+- `.claude/claude-security-guidance.md` has 8165 of 8192 bytes. See issue M3.
+- Solo mode needs a ChatGPT sign-in or a real key on the Simulator. It has no fake provider.
+- Phone build 52 on TestFlight expires before 2027-03-03. Uploads from April 2027 need Xcode 27, which needs Apple silicon. The owner's Mac is Intel.
+
+## History
+
+State up to 2026-12-27:
+
+- PR #34: threat model, `security-auditor` agent, read-only Bash hook, ADR 0001, this PRD, the worktree, port and sandbox rules, the CI gate job, the quality checks and the project agents.
+- PR #35 (merge `629a42da`): the port of the two old repos. CI 21/21. A paired lesson passed on the iPhone 17 Simulator. Solo mode was not run.
+- PR #38: the onboarding wizard for the desktop and the web app (ADR 0004). PR #39: the phone's wizard and "Run setup again" (D-029). PR #40: slice L1.
+- The learning slices were checked in the real apps: the desktop server in Chrome, the web app with two users, and the iPhone 17 Simulator. The whole web Playwright suite passed on GitHub (throwaway PR #51). The full CI passed on `9b137ca8`, with the Mac build (run 51245809220). PR #49 and PR #50 fixed two findings of that check.
+- The owner accepted the rules of the calm streak and the study calendar on 2026-12-22.
+- The speed rules test (12 agent runs): the same hidden check results, 59% less agent time and 38% fewer tokens with the new rules. One full test run still overloads the owner's Mac.
 
 ## Port history
 
