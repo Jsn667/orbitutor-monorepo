@@ -110,3 +110,16 @@ it("no model of a graph update reads a hidden idea, and no idea comes back", asy
 	// The hidden idea is still in the store, for a restore.
 	expect(store.graph.readNodes().map((n) => n.id)).toContain("hidden");
 });
+
+it("a link to an idea that a delete hides during the review makes a new idea", async () => {
+	const gone = lesson("Gone", "g");
+	store.graph.appendNode(idea("y", gone, "g", "Old name"));
+	const review: Scripted = async (context) => {
+		expect(JSON.stringify(context)).toContain("Secret of Old name");
+		expect((await soloApp(store).remove(gone, "delete-nodes")).status).toBe(200);
+		return [call("submit_review", { links: [{ id: "p1", linkTo: "y" }] })];
+	};
+	await learnMore("Old name again", [review]);
+	expect(shownNames()).toEqual(["Old name again"]);
+	expect(store.graph.readNodes().filter((n) => n.id === "y")).toHaveLength(1);
+});

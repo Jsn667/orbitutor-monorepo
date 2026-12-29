@@ -31,6 +31,7 @@ import { settleGraphLayout } from "@orbitutor/core/layout-settle";
 import { batchRuns, coverageOf, messageViewLines } from "@orbitutor/core/coverage";
 import { failedOutputCallIds, type LhMessage } from "@orbitutor/core/native-messages";
 import { prepareAuditorReview } from "../tools/graph.ts";
+import { withShownLinks } from "./shown-links.ts";
 import { runSubmitAgent, healStringifiedArrays } from "./submit-agent.ts";
 
 /**
@@ -1182,7 +1183,7 @@ export function createExtractionPipeline(deps: ExtractionPipelineDeps): Extracti
 								// merges in), the stored fingerprint won't match its new
 								// one and it re-opens: honest by construction.
 								const foldedAt = new Date().toISOString();
-								const batchStats = mergeFindings(family, findings, auditResult, { chatStore, graphStore }, {
+								const batchStats = mergeFindings(family, findings, withShownLinks(auditResult, shownGraphStore), { chatStore, graphStore }, {
 									foldedAt, keepRedundantChains: keepRedundantChains(),
 									coverage: batch
 										.filter((slot) => slot.tokens > 0)
@@ -1344,9 +1345,8 @@ export function createExtractionPipeline(deps: ExtractionPipelineDeps): Extracti
 								const auditResult = await audit(jobKey, input.id, findings);
 								setPhase(jobKey, "merging", "notes", input.filePath, part);
 								const merged = mergeFindings(
-									id,
-									findings,
-									auditResult,
+									id, findings,
+									withShownLinks(auditResult, shownGraphStore),
 									{ chatStore, graphStore },
 									{ foldedAt: input.importedAt, keepRedundantChains: keepRedundantChains() },
 								);
