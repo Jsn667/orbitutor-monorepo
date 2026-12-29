@@ -10,6 +10,8 @@ import type { GraphNode } from "./contracts/graph.ts";
 import type { PlanTree } from "./contracts/plan.ts";
 import { planRunsLh } from "./contracts/plan.ts";
 import { cutName } from "./lesson-name.ts";
+import { escapeTag } from "./quoted-text.ts";
+import { sha256Hex } from "./sync/hash.ts";
 import {
 	PRACTICE_CONCLUDE_TOOL,
 	failedOutputCallIds,
@@ -154,23 +156,25 @@ export interface PracticeContextDetails {
 }
 
 /** The lesson text can repeat a web page or a file, so it must not open or
- *  close its own quote. Escaped, not deleted: a deleted tag can join the text
- *  around it into a new tag. */
-function escapeExcerptTag(text: string): string {
-	return text.replace(/<(?=\s*\/?\s*lesson-excerpt)/gi, "&lt;");
-}
+ *  close its own quote. */
+const escapeExcerptTag = (text: string): string => escapeTag("lesson-excerpt", text);
 
 const MAX_NAME = 200;
 const MAX_TEXT = 1000;
 /** Everything that a model or a screen can show as a new line, also U+2028. */
 const BREAKS = /[\s\p{Cc}]+/gu;
+/** Characters that nobody sees and that no script needs. The joiners (U+200C
+ *  and U+200D) and the number signs of old scripts stay. */
+const INVISIBLE = /(?![\u200C\u200D\u0600-\u0605\u06DD\u070F\u0890\u0891\u08E2\u{110BD}\u{110CD}\u{13430}-\u{1343F}])\p{Cf}/gu;
 /** A name or a short text in quotes, on one line. Another device can write it
- *  (ADR 0005), so it must not look like a line of the app. Only the quote mark
- *  changes: a backslash belongs to a formula and stays as it is. */
+ *  (ADR 0005), so it must not look like a line of the app. A quote mark
+ *  becomes U+201D, so a measure in inches keeps its meaning. A backslash belongs
+ *  to a formula and stays. At the end it gets a space, so that it does not look
+ *  like an escape of the last quote mark. */
 function inQuotes(text: string, max: number): string {
-	const line = text.replace(BREAKS, " ").trim();
+	const line = text.replace(INVISIBLE, "").replace(BREAKS, " ").trim();
 	const cut = line.length > max ? `${cutName(line, max - 1).trimEnd()}…` : line;
-	return `"${cut.replaceAll('"', "'")}"`;
+	return `"${cut.replaceAll('"', "\u201D").replace(/\\$/, "\\ ")}"`;
 }
 /** The same for the text of the context, which also has the excerpt tags. */
 const quoted = (text: string, max: number): string => escapeExcerptTag(inQuotes(text, max));
@@ -178,9 +182,12 @@ const quoted = (text: string, max: number): string => escapeExcerptTag(inQuotes(
 /** The step ids that the plan tool normally makes. */
 const PLAIN_STEP_ID = /^[A-Za-z0-9_-]{1,64}$/;
 /** A step id as the model sees it. A plan permits each text as an id, so a
- *  strange one is a JSON text on one line. `stepIdOf` accepts both forms. */
+ *  strange one is a JSON text on one line. A long one ends with a part of its
+ *  hash, so two of them stay different. `stepIdOf` accepts both forms. */
 export function shownStepId(id: string): string {
-	return PLAIN_STEP_ID.test(id) ? id : escapeExcerptTag(JSON.stringify(id).replace(BREAKS, " "));
+	if (PLAIN_STEP_ID.test(id)) return id;
+	const shown = escapeExcerptTag(JSON.stringify(id).replace(BREAKS, " "));
+	return shown.length <= MAX_NAME ? shown : `${cutName(shown, MAX_NAME - 20)}…${sha256Hex(id).slice(0, 16)}"`;
 }
 /** The step that the model named, or undefined when it is not in the list. */
 export function stepIdOf(text: string, stepIds: readonly string[]): string | undefined {
