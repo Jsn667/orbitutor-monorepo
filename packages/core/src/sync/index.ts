@@ -20,6 +20,8 @@ export { parseFamily, parseOrganization, parseSkipped } from "./parse.ts";
 export { teacherTexts, type TeacherText } from "./teacher-text.ts";
 
 // Lessons, deletes and the Trash.
+export type { Budget } from "./budget.ts";
+export { isLessonSize } from "./message.ts";
 export { comparedOf, isStartOf, messagesHash, versionOfRecord, versionsToSend, wireVersion, type Compared } from "./version.ts";
 export {
 	continueVersion,

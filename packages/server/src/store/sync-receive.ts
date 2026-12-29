@@ -1,7 +1,7 @@
 /** What another device sends goes into a family only through this function (ADR 0005, sections 2 and 9). */
 import { mergeFamily, type Arrival, type SyncFamily, type WireFamily } from "@orbitutor/core/sync/index";
 import { Changed, changesNothing, commitWrite, type FamilyWrite } from "./sync-commit.ts";
-import { recordIdsOf, stampsOf } from "./sync-load.ts";
+import { folderStamp, foldersOrState, recordIdsOf, stampsOf } from "./sync-load.ts";
 import { isSame, updateSyncedFamily } from "./sync-records.ts";
 import { countGrowth, countReceived, familySize, STORE_LIMITS, versionsThatFit, type Growth } from "./sync-received.ts";
 import { strangeFamilies } from "./sync-trash.ts";
@@ -41,11 +41,13 @@ export function receiveFamily(id: string, received: WireFamily, arrival: Arrival
 
 /**
  * Puts a prepared lesson in its place. It has no `await`, and it writes no large
- * file. False: a file changed after the preparation, so the caller prepares it again.
+ * file. False: a file or a folder of the lesson changed after the preparation, so the caller prepares it again.
  */
 export function commitLesson(write: FamilyWrite, growth: Growth, now: number): boolean {
 	const isUnchanged = () => isSame(stampsOf(write.id, recordIdsOf(write.id)), write.stamps);
 	if (!isUnchanged()) return false;
+	const folders = foldersOrState();
+	if (typeof folders === "string" || folderStamp(recordIdsOf(write.id), folders) !== write.stamps.folders) return false;
 	if (changesNothing(write)) return true;
 	countGrowth(growth, now);
 	try {

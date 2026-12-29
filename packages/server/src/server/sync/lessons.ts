@@ -96,12 +96,12 @@ function refusalOf(prepared: Exclude<ReceiveOutput, Ready>): SyncServiceError {
 }
 
 /** The limits come before the save. False: the lesson changed after the preparation. */
-function save({ write, growth, pictures }: Ready, now: number): boolean {
+function save({ write, growth, pictures, replaced }: Ready, now: number): boolean {
 	const limit = limitFor(growth, now);
 	if (limit) throw new SyncServiceError(`${limit}-limit`);
 	if (!stores.syncStore.commitLesson(write, growth, now)) return false;
 	// The memory of the server can have an old failure of a lesson that has another version now.
-	for (const id of [...write.records.map((record) => record.id), ...write.removed]) forgetChat(id);
+	for (const id of replaced) forgetChat(id);
 	for (const id of pictures) removePicture(id);
 	return true;
 }

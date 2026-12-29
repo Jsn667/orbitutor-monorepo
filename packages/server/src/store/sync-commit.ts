@@ -15,7 +15,7 @@ import { chatStamp, putSyncedChat, removeChatFile, syncChatsFolder } from "./cha
 import { moveJobs } from "./jobs.ts";
 import { writeLessonFolders, type LessonFolder } from "./source-organization.ts";
 import { familyStamp, putFamilyFile, removeFamilyFile, removeFamilyTemps, SYNC_DIR, syncFamilies } from "./sync-files.ts";
-import type { Stamps } from "./sync-load.ts";
+import type { LoadStamps } from "./sync-load.ts";
 
 /** Another program changed a file between the read and the write of a family. The caller reads again. */
 export class Changed extends Error {}
@@ -24,7 +24,7 @@ export class Changed extends Error {}
 export interface FamilyWrite {
 	id: string;
 	/** The files that the new state comes from. */
-	stamps: Stamps;
+	stamps: LoadStamps;
 	/** The family file while the lesson files change. It has their new versions. Undefined: one lesson file alone changes, or none. */
 	pending?: NewFile;
 	/** The family file at the end. Null: the family needs no file. Undefined: the file does not change. */

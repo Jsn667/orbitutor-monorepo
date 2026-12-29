@@ -17,6 +17,7 @@ const { startTrash } = await import("../src/server/trash.ts");
 const { endWork } = await import("../src/server/sync/run-work.ts");
 const { WORK } = await import("../src/server/sync/work.ts");
 const { readyFolder } = await import("../src/store/sync-commit.ts");
+const { writeLessonFolders } = await import("../src/store/source-organization.ts");
 const { removePicture } = await import("../src/store/sync-pictures.ts");
 const { jobStore, practiceReviewStore, syncStore } = stores;
 
@@ -118,6 +119,18 @@ describe("a stop of the server during a lesson request", () => {
 		assert.deepEqual([...idsIn(familyOf())], ["a", "mine"]);
 		assert.equal((await post(L, body(version([user("a"), user("theirs")])))).status, 200);
 		assert.deepEqual([...idsIn(familyOf())].sort(), ["a", "mine", "theirs"]);
+	});
+	it("the learner moves the lesson to a folder between the preparation and the save: the folder stays", async () => {
+		save(version([user("a"), user("b")]));
+		const later = { value: folder.value, change: Date.now(), by: "computer" as const };
+		const request = () => body(version([user("a"), user("b"), user("c")], { folder: { ...folder, value: null } }));
+		const now = Date.now();
+		const prepared = WORK.receive({ family: L, body: new TextEncoder().encode(JSON.stringify(request())), carrier: PHONE, now, folder: readyFolder() });
+		assert.ok(prepared.state === "ready");
+		writeLessonFolders(new Map([[L, later]]), now);
+		assert.equal(syncStore.commitLesson(prepared.write, prepared.growth, now), false);
+		assert.equal((await post(L, request())).status, 200);
+		assert.deepEqual([idsIn(familyOf()).size, familyOf().versions[0]!.folder.value], [3, folder.value]);
 	});
 	it("one changed file of several stops the save before its first write", () => {
 		const { before, request } = CASES["a delete record with another version, and jobs of the deleted one"]!;

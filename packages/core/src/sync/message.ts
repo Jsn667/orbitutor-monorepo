@@ -5,7 +5,7 @@
  */
 import type { LhMessage } from "../native-messages.ts";
 import { cleanStoredErrors, cleanToolResult } from "../saved-errors.ts";
-import { sizeOf, type Size } from "./budget.ts";
+import { sizeOf, type Budget, type Size } from "./budget.ts";
 import { canonicalJson } from "./hash.ts";
 import { detachImages, type ImageBytes } from "./images.ts";
 import { BUDGETS, SYNC_LIMITS } from "./limits.ts";
@@ -77,8 +77,7 @@ const sizes = new WeakMap<LhMessage, Size>();
  * send. Thus a lesson that a device saved or sent passes the parser of each
  * other device. The list has no summaries, because they do not travel.
  */
-export function isLessonSize(messages: readonly LhMessage[]): boolean {
-	const { items, bytes, values } = BUDGETS.lesson;
+export function isLessonSize(messages: readonly LhMessage[], { items, bytes, values }: Required<Budget> = BUDGETS.lesson): boolean {
 	const sum = { bytes: 0, values: 0 };
 	for (const message of messages) {
 		let size = sizes.get(message);

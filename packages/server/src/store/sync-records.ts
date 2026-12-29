@@ -20,7 +20,7 @@ import type { LessonFolder } from "./source-organization.ts";
 import { Changed, commitWrite, type FamilyWrite } from "./sync-commit.ts";
 import { countDay, daysLeftOf, localDay, readDays } from "./sync-days.ts";
 import { familyFileIds, familyFileParts, familyStamp, isFileId, putFamilyFile, readHead, type FamilyBody, type LocalParts, type TrashedRecord } from "./sync-files.ts";
-import { FOR_LEARNER, FOR_REPAIR, FOR_SYNC, foldersOrState, load, NO_FOLDER, recordIdsOf, stampsOf, SyncStoreError, trashJobsId, type Access, type Kept, type Loaded, type Stamps } from "./sync-load.ts";
+import { FOR_LEARNER, FOR_REPAIR, FOR_SYNC, folderStamp, foldersOrState, load, NO_FOLDER, recordIdsOf, stampsOf, SyncStoreError, trashJobsId, type Access, type Kept, type Loaded, type Stamps } from "./sync-load.ts";
 
 type Origins = readonly (Kept & { compared: Compared })[];
 /** The saved version that a new version continues: the longest one, and first one in the lessons. */
@@ -184,7 +184,7 @@ function save(loaded: Loaded, next: SyncFamily): void {
 export function emptyLoad(id: string): Loaded {
 	const folders = foldersOrState();
 	if (typeof folders === "string") throw new SyncStoreError(folders);
-	return { family: newFamily(id), kept: [], head: null, pending: undefined, folders, stamps: stampsOf(id, []) };
+	return { family: newFamily(id), kept: [], head: null, pending: undefined, folders, stamps: { ...stampsOf(id, []), folders: folderStamp([], folders) } };
 }
 export const isSame = (a: Stamps, b: Stamps): boolean => a.family === b.family && a.records.size === b.records.size && [...a.records].every(([id, stamp]) => b.records.get(id) === stamp);
 

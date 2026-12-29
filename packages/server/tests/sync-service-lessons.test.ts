@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, beforeEach, describe, it } from "node:test";
-import { familyHash, messagesHash, nameHash, newFamily, parseFamily, trashKey, type SyncVersion } from "@orbitutor/core/sync/index";
+import { familyHash, isLessonSize, messagesHash, nameHash, newFamily, parseFamily, trashKey, type SyncVersion } from "@orbitutor/core/sync/index";
 import { call, custom, DAY_MS, idsOf, reply, result, thread, user, version } from "./helpers/sync-records.ts";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "lh-sync-service-"));
@@ -245,9 +245,9 @@ describe("the limits of the sync service", () => {
 	});
 	it("one phone can make only some unknown lessons known, and another phone still can", () => {
 		const options = { unavailable: new Set<string>(), folder: readyFolder(), strangeLimit: 3 };
-		const send = (index: number, carrier: string) => {
+		const send = (index: number, carrier: string, dead: SyncVersion | null = null) => {
 			const id = `chat_mv27rrr${index}_feff23b6`;
-			const wire = parseFamily(body(null, [record(`d${index}`, ["q"], "delete-nodes", id)]), id, "phone");
+			const wire = parseFamily(body(dead, [record(`d${index}`, ["q"], "delete-nodes", id)]), id, "phone");
 			options.folder = readyFolder();
 			fs.mkdirSync(options.folder, { recursive: true });
 			const prepared = prepareReceived(id, wire, { from: "phone", carrier, now: Date.now() }, options);
@@ -255,6 +255,8 @@ describe("the limits of the sync service", () => {
 			return prepared.state;
 		};
 		assert.deepEqual([0, 1, 2, 3, 0].map((index) => send(index, PHONE)), ["ready", "ready", "ready", "too-many-lessons", "ready"]);
+		assert.equal(send(3, PHONE, version([user("q")])), "too-many-lessons", "also with a version that its own record deletes");
+		assert.equal(send(5, PHONE, version([user("a")])), "ready", "a lesson with a message is not unknown");
 		assert.equal(send(4, OTHER_PHONE), "ready");
 	});
 	it("with 10,000 unknown lessons of one phone, the graph and a lesson still work, and \"Remove device\" takes them all away", async () => {
@@ -279,7 +281,7 @@ describe("the limits of the sync service", () => {
 		const prepare = (messages: SyncVersion["messages"], title?: string) => {
 			const folder = readyFolder();
 			fs.mkdirSync(folder, { recursive: true });
-			const prepared = prepareReceived(L, wire(messages, title), { from: "phone", carrier: PHONE, now: Date.now() }, { unavailable: new Set(), folder, growthLimit: 4000 });
+			const prepared = prepareReceived(L, wire(messages, title), { from: "phone", carrier: PHONE, now: Date.now() }, { unavailable: new Set(), folder, growthLimit: { items: 10, bytes: 4000, values: 1000 } });
 			assert.ok(prepared.state === "ready");
 			if (title) assert.ok(syncStore.commitLesson(prepared.write, prepared.growth, Date.now()));
 			return prepared.answer.place;
@@ -291,6 +293,13 @@ describe("the limits of the sync service", () => {
 		assert.equal(prepare([...long, user("c")]), "too-large");
 		assert.equal(prepare(long, "New name"), "here");
 		assert.equal(familyOf().versions[0]!.name.value, "New name", "a new name of a large lesson still syncs");
+	});
+	it("the place that stays for the learner has the measure of the limit of a lesson, also for text that is not ASCII", async () => {
+		const long = (count: number) => Array.from({ length: count }, (_, index) => user(`m${index}`, { content: "я".repeat(500_000) }));
+		const refused = await post(L, body(version(long(11))));
+		assert.deepEqual([refused.status, refused.json.place, syncStore.knowsFamily(L)], [200, "too-large", false]);
+		assert.equal((await post(P, body(version(long(9))))).json.place, "here");
+		assert.ok(isLessonSize([...chatStore.getChat(P)!.messages, user("own", { content: "я".repeat(900_000) })]), "the learner can go on");
 	});
 	it("too many requests for one lesson, and too much waiting work, get 429", async () => {
 		const empty = body(null);

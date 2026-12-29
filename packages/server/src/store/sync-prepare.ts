@@ -5,9 +5,9 @@
  * calls `commitLesson`, which only gives the ready files their names.
  */
 import type { LhMessage } from "@orbitutor/core/native-messages";
-import { attachImages, comparedOf, isDeleted, isStartOf, trashKey, type Arrival, type SyncFamily, type SyncVersion, type WireFamily } from "@orbitutor/core/sync/index";
+import { attachImages, comparedOf, isDeleted, isLessonSize, isStartOf, recordsOf, trashKey, type Arrival, type Budget, type SyncFamily, type SyncVersion, type WireFamily } from "@orbitutor/core/sync/index";
 import { changesNothing, readyWrite, type FamilyWrite } from "./sync-commit.ts";
-import { FOR_SYNC, load, SyncStoreError } from "./sync-load.ts";
+import { FOR_SYNC, load, SyncStoreError, type Loaded } from "./sync-load.ts";
 import { readPicture } from "./sync-pictures.ts";
 import { mergeReceived } from "./sync-receive.ts";
 import { growthOf, STORE_LIMITS, type Growth } from "./sync-received.ts";
@@ -16,10 +16,10 @@ import { strangeFamilies } from "./sync-trash.ts";
 
 const MB = 1024 * 1024;
 /**
- * Another device can make a lesson only this large. The messages of a lesson
- * that syncs can have 17 MB, so the learner can always continue the lesson here.
+ * Another device can make a lesson only this large, with the measure of
+ * `BUDGETS.lesson`. That limit is higher, so the learner can always continue the lesson here.
  */
-export const GROWTH_BYTES = 14 * MB;
+export const GROWTH: Required<Budget> = { items: 4_500, bytes: 14 * MB, values: 800_000 };
 
 /** Where the received version is after the merge. Only `here` and `trash` are on this computer. */
 export type VersionPlace = "here" | "trash" | "deleted" | "too-large" | "full";
@@ -37,7 +37,7 @@ export interface MergeAnswer {
 export type Prepared =
 	| { state: "unreadable" | "newer" | "same-name" | "pending" | "too-many-lessons" }
 	| { state: "images-missing"; missing: string[] }
-	| { state: "ready"; write: FamilyWrite; growth: Growth; answer: MergeAnswer; pictures: string[] };
+	| { state: "ready"; write: FamilyWrite; growth: Growth; answer: MergeAnswer; pictures: string[]; replaced: string[] };
 
 export interface PrepareOptions {
 	/** The pictures that the phone does not have any more. */
@@ -45,7 +45,7 @@ export interface PrepareOptions {
 	/** A new empty folder on the disk of the lessons. */
 	folder: string;
 	limit?: number;
-	growthLimit?: number;
+	growthLimit?: Required<Budget>;
 	strangeLimit?: number;
 }
 
@@ -58,19 +58,19 @@ export function prepareReceived(id: string, wire: WireFamily, arrival: Arrival, 
 	const saved = read.state === "ok" ? read.family : null;
 	let strange: SyncFamily[] | undefined;
 	const others = () => (strange ??= strangeFamilies());
-	if (saved === null && wire.versions.length === 0 && wire.deletes.length > 0) {
-		const known = others().filter((family) => family.deletes.some((record) => record.carrier === arrival.carrier)).length;
-		if (known >= (options.strangeLimit ?? STORE_LIMITS.strangeFamilies)) return { state: "too-many-lessons" };
-	}
-
 	const [received] = wire.versions;
-	const isTooLarge = received !== undefined && growsTooMuch(saved, received, options.growthLimit ?? GROWTH_BYTES);
+	const isTooLarge = received !== undefined && growsTooMuch(saved, received, options.growthLimit ?? GROWTH);
 	const pictures = new Pictures(options.unavailable);
 	const mine = saved && received ? withLatePictures(saved, received, pictures) : saved;
 	const versions = received && !isTooLarge ? [withPictures(mine, received, pictures)] : [];
 	if (pictures.missing.size > 0) return { state: "images-missing", missing: [...pictures.missing].sort() };
 
 	const merged = mergeReceived(id, mine, { versions, deletes: wire.deletes }, arrival, options.limit, others);
+	// This check is on the result, because a record can also delete the version of its own request.
+	if (saved === null && isStrange(merged.family)) {
+		const known = others().filter((family) => family.deletes.some((record) => record.carrier === arrival.carrier)).length;
+		if (known >= (options.strangeLimit ?? STORE_LIMITS.strangeFamilies)) return { state: "too-many-lessons" };
+	}
 	let write: FamilyWrite;
 	try {
 		write = familyWrite(loaded, merged.family);
@@ -90,15 +90,27 @@ export function prepareReceived(id: string, wire: WireFamily, arrival: Arrival, 
 			early: merged.early,
 		},
 		pictures: [...pictures.used],
+		replaced: replacedRecords(loaded, merged.family),
 	};
 }
 
+/** The lesson has only delete records here. */
+const isStrange = (family: SyncFamily): boolean => family.versions.length === 0 && family.trash.length === 0 && family.deletes.length > 0;
+/** The records that go away or get another version. A record whose version only grows is not one of them. */
+function replacedRecords({ kept }: Loaded, next: SyncFamily): string[] {
+	const before = new Map(kept.flatMap(({ record, version }) => (record ? [[record.id, version] as const] : [])));
+	const after = new Map(recordsOf(next).map(({ recordId, version }) => [recordId, version]));
+	return [...new Set([...before.keys(), ...after.keys()])].filter((id) => {
+		const [old, now] = [before.get(id), after.get(id)];
+		return !old || !now || !isStartOf(comparedOf(old.messages), comparedOf(now.messages));
+	});
+}
 const allVersions = (family: SyncFamily | null): SyncVersion[] => (family ? [...family.versions, ...family.trash.map((entry) => entry.version)] : []);
 
-function growsTooMuch(mine: SyncFamily | null, { messages }: SyncVersion, limit: number): boolean {
+function growsTooMuch(mine: SyncFamily | null, { messages }: SyncVersion, limit: Required<Budget>): boolean {
 	const whole = comparedOf(messages);
 	if (allVersions(mine).some((version) => isStartOf(whole, comparedOf(version.messages)))) return false;
-	return messages.reduce((sum, message) => sum + Buffer.byteLength(JSON.stringify(message), "utf8"), 0) > limit;
+	return !isLessonSize(messages, limit);
 }
 
 function placeOf({ messages }: SyncVersion, family: SyncFamily, isTooLarge: boolean): VersionPlace {

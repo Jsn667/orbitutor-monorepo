@@ -58,13 +58,18 @@ export interface Loaded {
 	pending: FamilyBody["pending"];
 	/** Null: the list of the folders is damaged. */
 	folders: ReadonlyMap<string, LessonFolder> | null;
-	stamps: Stamps;
+	stamps: LoadStamps;
 }
 /** The stamps of the files before the read. They show a write of another program. */
 export interface Stamps {
 	family: string | null;
 	records: ReadonlyMap<string, string | null>;
 }
+/** Also the places of the lessons in the folders. The learner can move a lesson, and no lesson file changes. */
+export interface LoadStamps extends Stamps {
+	folders: string;
+}
+export const folderStamp = (records: readonly string[], folders: ReadonlyMap<string, LessonFolder> | null): string => JSON.stringify(records.map((id) => folders?.get(id) ?? null));
 type LoadRead = Exclude<FamilyRead, { state: "ok" }> | ({ state: "ok" } & Loaded);
 
 export const NO_FOLDER: LessonFolder = { value: null, change: 0, by: "computer" };
@@ -145,7 +150,7 @@ export function foldersOrState(): ReadonlyMap<string, LessonFolder> | "unreadabl
 export function load(id: string, access: Access): LoadRead {
 	if (!isFileId(id) || isCopyId(id) || sameFileId(id, [...chatIds(), ...familyFileIds()]) !== null) return { state: "unreadable" };
 	const records = recordIdsOf(id);
-	const stamps = stampsOf(id, records);
+	const files = stampsOf(id, records);
 	const read = readHead(id);
 	if (read.state === "newer" || read.state === "unreadable") return read;
 	const head = read.state === "ok" ? read.head : null;
@@ -156,7 +161,7 @@ export function load(id: string, access: Access): LoadRead {
 	const folders = foldersOrState();
 	if (typeof folders === "string" && !(access.noFolders && folders === "unreadable")) return { state: folders };
 	const folderOf = (recordId: string) => (typeof folders === "string" ? NO_FOLDER : folders.get(recordId) ?? NO_FOLDER);
-	const files: Kept[] = [];
+	const lessons: Kept[] = [];
 	for (const recordId of records) {
 		const lesson = readChat(recordId);
 		if (lesson.state === "missing") continue;
@@ -164,11 +169,11 @@ export function load(id: string, access: Access): LoadRead {
 		if (lesson.record.id !== recordId) return { state: "unreadable" };
 		const kept = keptOf(lesson.record, folderOf(recordId));
 		if (kept.raw && !access.raw) return { state: "unreadable" };
-		files.push(kept);
+		lessons.push(kept);
 	}
 	// The made-up messages of such a version must never merge with the ones of another device.
 	if (!access.raw && [...(body?.trash ?? []), ...(body?.pending?.records ?? [])].some((parts) => parts.raw)) return { state: "unreadable" };
-	const live = inSavedOrder(id, files);
+	const live = inSavedOrder(id, lessons);
 	const trash = (body?.trash ?? []).map((entry): Kept => ({ ...entry }));
 	const days = trash.length > 0 ? readDays() : null;
 	const family: SyncFamily = {
@@ -178,7 +183,8 @@ export function load(id: string, access: Access): LoadRead {
 		otherTexts: body?.otherTexts ?? [],
 	};
 	const pending = body?.pending;
-	const loaded: Loaded = { family, kept: [...live, ...trash], head, pending, folders: typeof folders === "string" ? null : folders, stamps };
+	const places = typeof folders === "string" ? null : folders;
+	const loaded: Loaded = { family, kept: [...live, ...trash], head, pending, folders: places, stamps: { ...files, folders: folderStamp(records, places) } };
 	return { state: "ok", ...(pending ? completed(loaded, pending) : loaded) };
 }
 
