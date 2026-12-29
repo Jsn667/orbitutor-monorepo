@@ -7,9 +7,9 @@
  * fails, only the list shows (error state 14).
  *
  * Slice L1 (docs/practice/PLAN.md 4.5): each complete step shows its
- * strength ring and text ("New · Due tomorrow") from the computer. When the
- * computer cannot be reached, the last known data shows with "Last
- * updated …" and the error. Lessons that run on this phone show no ring.
+ * strength ring and text ("New · Due tomorrow") from the computer, or from
+ * this phone for a lesson that runs on it. When the computer cannot be
+ * reached, the last known data shows with "Last updated …" and the error.
  *
  * Slice L2 (PLAN.md 4.6 and 4.7): a tap on a step opens its card
  * (step-card.tsx), and "Practice whole topic" starts a practice of the most
@@ -22,7 +22,6 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useOptionalMacFetch } from "@/lib/connection-context";
-import { useMode } from "@/lib/flags-context";
 import { lastUpdatedText, useStepStrength, type StepStrength } from "@/lib/practice-steps";
 
 import type { PlanStep, StepStatus } from "@/lib/plan";
@@ -157,9 +156,8 @@ export function PlanSheet({
 	chat?: StepChat;
 }) {
 	const c = usePalette();
-	const onPhone = useMode() === "onPhone";
 	const macFetch = useOptionalMacFetch();
-	const strength = useStepStrength(macFetch, id, visible && !onPhone);
+	const strength = useStepStrength(macFetch, id, visible);
 	const [openStep, setOpenStep] = useState<string | null>(null);
 	// A closed sheet forgets its card (state that follows a prop, set while rendering).
 	const [shown, setShown] = useState(visible);
@@ -175,7 +173,7 @@ export function PlanSheet({
 	const card = steps?.find((s) => s.id === openStep) ?? null;
 	const titleOf = (stepId: string) => steps?.find((s) => s.id === stepId)?.title ?? stepId;
 	const practice = usePracticeStart(
-		onPhone ? null : macFetch,
+		macFetch,
 		id,
 		titleOf,
 		(sessionId) => {

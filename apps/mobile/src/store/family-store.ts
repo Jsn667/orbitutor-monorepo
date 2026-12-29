@@ -348,6 +348,34 @@ export function createFamilyStore(deps: FamilyStoreDeps) {
 			);
 		},
 
+		/** The folder of each lesson record of this phone. Null: the top level. */
+		folders: (): Map<string, string | null> =>
+			new Map(
+				db
+					.all<{ id: string; folder_id: string | null }>(
+						"SELECT id, folder_id FROM chats WHERE origin <> 'mirror'",
+					)
+					.map((row) => [row.id, row.folder_id]),
+			),
+
+		/** The learner moves one version to a folder. Null is the top level. */
+		moveToFolder(recordId: string, folderId: string | null): void {
+			const row = rows.rowOf(recordId);
+			if (!row || row.origin === "mirror") throw new LessonUnavailableError("missing");
+			if (row.folder_id === folderId) return;
+			const { family: id } = infoOfRow(row);
+			change(id, (family) => {
+				const at = liveRows(id).findIndex((live) => live.id === recordId);
+				const { moveVersion } = syncRules();
+				return {
+					...family,
+					versions: family.versions.map((version, i) =>
+						i === at ? moveVersion(version, folderId, phoneClock(now())) : version,
+					),
+				};
+			});
+		},
+
 		/** Gives the family of a lesson record. A copy has the id of its lesson. One read for all records. */
 		familyIds(): (recordId: string) => string {
 			const copies = new Map(

@@ -4,9 +4,6 @@
  * chat and "Warm me up". It sits over the transcript, not in it, because a
  * lesson opens at its end. It makes no model call.
  *
- * Practice runs on the computer only: a lesson that runs on this phone
- * shows the card with no "Warm me up".
- *
  * With large text, the card has a height limit, so that the lesson text
  * shows below it. Its title and the close button stay, the rest scrolls, and
  * the actions come first.
@@ -24,7 +21,6 @@ import {
 } from "react-native";
 
 import { useOptionalMacFetch } from "@/lib/connection-context";
-import { useMode } from "@/lib/flags-context";
 import {
 	WARM_UP_MAX_PROBLEMS,
 	lastChatTarget,
@@ -88,10 +84,9 @@ export function WelcomeBackCard(props: Props) {
 		[opening, lesson, tree, messages],
 	);
 	const macFetch = useOptionalMacFetch();
-	const onPhone = useMode() === "onPhone";
 	// Here, not in CardBody: a start goes on while the keyboard hides the card.
 	const practice = usePracticeStart(
-		onPhone ? null : macFetch,
+		macFetch,
 		record.id,
 		(id) => tree?.nodes.find((n) => n.id === id)?.title ?? id,
 		(id) => router.push({ pathname: "/session/[id]", params: { id } }),
@@ -107,7 +102,7 @@ export function WelcomeBackCard(props: Props) {
 		<CardBody
 			{...props}
 			card={card}
-			practice={onPhone || card.warmUpStepIds.length === 0 ? null : practice}
+			practice={card.warmUpStepIds.length === 0 ? null : practice}
 			onClose={() => close(card.lastAt)}
 		/>
 	);

@@ -54,6 +54,7 @@ export {
 	triggerExtraction,
 	TurnPersistenceError,
 } from "@orbitutor/server/server/turn-service.ts";
+export { startStepPractice } from "@orbitutor/server/server/practice-start.ts";
 export { configureChatGPT } from "./chatgpt-bridge";
 
 // The assistants (issue 12 F1)

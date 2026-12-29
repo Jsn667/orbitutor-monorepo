@@ -2,6 +2,7 @@
  * Folder changes from the phone (issue 20, slice D; user decisions
  * 2026-11-17, mockups shown again 2026-11-18):
  * - A long press on a session row opens a menu: "Move to folder…" and "Rename".
+ *   A session that runs on this phone also has "Delete" (ADR 0005, slice S8).
  * - "Move to folder…" opens a sheet with all folders (depth first, by name),
  *   "Not in a folder" and "New folder…".
  * - The "…" on a folder label opens a menu: Rename, New subfolder, Delete.
@@ -344,6 +345,8 @@ export function sessionMenuItems(
 	actions: FolderActions,
 	openMove: (session: ChatListItem) => void,
 	onBadName: (message: UserMessage) => void,
+	/** Only for the sessions of this phone: the gateway of a computer has no delete. */
+	openDelete?: (session: ChatListItem) => void,
 ): MenuItem[] {
 	return [
 		{
@@ -364,6 +367,17 @@ export function sessionMenuItems(
 					onBadName,
 				),
 		},
+		...(openDelete
+			? [
+					{
+						label: "Delete",
+						icon: "trash",
+						testID: "menu-delete",
+						tone: "danger",
+						onPress: () => openDelete(session),
+					} satisfies MenuItem,
+				]
+			: []),
 	];
 }
 

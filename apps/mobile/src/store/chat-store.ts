@@ -26,6 +26,7 @@ import {
 	type LhMessage,
 } from "@/lib/shared";
 import type { ChatDeleteMode } from "@orbitutor/core/graph-deletion";
+import { copyPracticeSource } from "@orbitutor/core/practice-source";
 import type { StudyChat } from "@orbitutor/core/study-summary";
 import type { SyncVersion } from "@orbitutor/core/sync/index";
 
@@ -136,7 +137,7 @@ export function createChatStore(deps: ChatStoreDeps): LocalChatStore {
 	}
 
 	return {
-		createChat(title, kind) {
+		createChat(title, kind, practiceSource) {
 			const stamp = now();
 			const record: ChatRecord = {
 				id: `chat_${Date.parse(stamp).toString(36)}_${randomHex()}`,
@@ -145,6 +146,9 @@ export function createChatStore(deps: ChatStoreDeps): LocalChatStore {
 				updatedAt: stamp,
 				messages: [],
 				...(kind === "practice" ? { kind: "practice" as const } : {}),
+				...(kind === "practice" && practiceSource
+					? { practiceSource: copyPracticeSource(practiceSource) }
+					: {}),
 			};
 			const info = newInfo(record.id, "local");
 			info.name.change = Date.parse(stamp);

@@ -69,6 +69,16 @@ export async function listSessions(fetchImpl: typeof fetch): Promise<ChatListIte
 	);
 }
 
+/** Deletes a session of this phone. The gateway of a computer refuses it. */
+export async function deleteSession(
+	fetchImpl: typeof fetch,
+	id: string,
+	mode: "preserve-graph" | "delete-nodes",
+): Promise<void> {
+	const res = await fetchImpl(`/api/chats/${id}?mode=${mode}`, { method: "DELETE" });
+	if (!res.ok) throw await failure(res);
+}
+
 /** The first text of new sessions, kept in memory until the session screen sends it. */
 export class OpeningPrompts {
 	private texts = new Map<string, string>();

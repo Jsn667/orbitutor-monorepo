@@ -13,6 +13,21 @@ export type SoloCode =
 	| "newer"
 	| "save"
 	| "study"
+	| "practiceRead"
+	| "practiceStart"
+	| "stepGone"
+	| "lessonGone"
+	| "lessonBroken"
+	| "lessonNewer"
+	| "replyRuns"
+	| "assistantRuns"
+	| "copyBusy"
+	| "graphRuns"
+	| "notDeleted"
+	| "folderGone"
+	| "folderFull"
+	| "folderInside"
+	| "folderLimit"
 	| "notYet";
 
 export class SoloRefusal extends Error {

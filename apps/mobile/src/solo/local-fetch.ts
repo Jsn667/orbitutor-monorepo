@@ -28,7 +28,10 @@ import type { LocalStore } from "@/store/local-store";
 import { cutName } from "@orbitutor/core/lesson-name";
 import { studySummary } from "@orbitutor/core/study-summary";
 
+import { deleteLesson } from "./delete-lesson";
 import { SoloRefusal, TurnRunningError, type LessonTurns } from "./lesson-turns";
+import { createPhoneFolders } from "./phone-folders";
+import { shownGraph } from "./shown-graph";
 
 /** React Native's Response cannot have a stream as its body. */
 class LocalResponse {
@@ -112,34 +115,20 @@ function eventStream(): ReadableStream<Uint8Array> {
 }
 
 export function createLocalFetch(
-	store: Pick<LocalStore, "chats" | "graph" | "jobs" | "settings" | "sync">,
+	store: Pick<LocalStore, "chats" | "db" | "graph" | "jobs" | "settings" | "sync">,
 	turns: LessonTurns,
 	dictationToken?: () => Promise<{ status: number; body: object }>,
 ): typeof globalThis.fetch {
-	const { chats, graph } = store;
+	const { chats } = store;
+	const { practice } = turns;
+	const folders = createPhoneFolders(store);
 	const mine = chats.isPhoneLesson;
 	const myChats = () => chats.listChats().filter((c) => mine(c.id));
 
-	/** Without the ideas of the deleted lessons, and without the redundant arguments. */
-	function shownGraph(): typeof graph {
-		const view = store.sync.graph.view();
-		if (!view) return graph;
-		return { ...graph, readNodes: () => view.nodes, readChains: () => view.chains };
-	}
-
-	/** The graph reads of the desktop. Folders come with a later slice. */
+	/** The graph reads of the desktop. */
 	const GRAPH: Record<string, () => unknown> = {
-		"/api/graph": () => graphSnapshot({ chatStore: chats, graphStore: shownGraph() }),
-		"/api/graph/sources": () => ({
-			organization: { version: 1, folders: [], placements: {} },
-			sources: myChats().map((c) => ({
-				id: c.id,
-				kind: "chat",
-				chatKind: c.kind,
-				label: c.title,
-				createdAt: c.createdAt,
-			})),
-		}),
+		"/api/graph": () => graphSnapshot({ chatStore: chats, graphStore: shownGraph(store) }),
+		"/api/graph/sources": folders.directory,
 		// The learner's plan pays, so no run has a price.
 		"/api/graph/costs": () =>
 			graphCostSummary(
@@ -175,7 +164,14 @@ export function createLocalFetch(
 		};
 	}
 
-	function create(body: Record<string, unknown>) {
+	async function create(body: Record<string, unknown>) {
+		if ("practiceSource" in body) {
+			// The session starts with a message of the app, so it needs a model at once.
+			await turns.mustHaveModel();
+			const made = practice.start(body.practiceSource);
+			emit("chats-changed", {});
+			return json(made);
+		}
 		const title = typeof body.title === "string" ? body.title : "";
 		const chat = chats.createChat(
 			titleFromPrompt(title || "Untitled session"),
@@ -183,6 +179,15 @@ export function createLocalFetch(
 		);
 		emit("chats-changed", {});
 		return json({ id: chat.id, title: chat.title });
+	}
+
+	/** `DELETE /api/chats/:id?mode=`, with the two modes of the desktop. */
+	async function remove(id: string, query: URLSearchParams) {
+		const mode = query.get("mode") ?? "preserve-graph";
+		if (mode !== "preserve-graph" && mode !== "delete-nodes")
+			return error("The delete mode is not valid.", 400);
+		await deleteLesson(store, turns, id, mode);
+		return json({ ok: true });
 	}
 
 	async function session(
@@ -227,7 +232,9 @@ export function createLocalFetch(
 				const { messageId, inverted } = (body.input ?? {}) as Record<string, unknown>;
 				if (typeof messageId !== "string" || typeof inverted !== "boolean")
 					return error("The switch is not valid.", 400);
-				chats.saveMessages(id, setSteerUiInverted(record.messages, messageId, inverted));
+				// Not the messages of `record`: it can have a failed reply that only the screen shows.
+				const { messages } = chats.getChat(id)!;
+				chats.saveMessages(id, setSteerUiInverted(messages, messageId, inverted));
 				return json({ ok: true });
 			}
 			case "POST dismiss":
@@ -241,8 +248,12 @@ export function createLocalFetch(
 
 	function studyDays(timeZone: string | null) {
 		try {
-			const lessons = myChats().flatMap((c) => chats.studyChat(c.id) ?? []);
-			return json(studySummary(lessons, { now: Date.now(), timeZone }));
+			const mineNow = myChats();
+			const lessons = mineNow.flatMap((c) => chats.studyChat(c.id) ?? []);
+			const familyOf = store.sync.families.familyIds();
+			const families = mineNow.filter((c) => c.kind !== "practice").map((c) => familyOf(c.id));
+			const stepCompletions = practice.completions(new Set(families));
+			return json(studySummary(lessons, { now: Date.now(), timeZone, stepCompletions }));
 		} catch (e) {
 			console.warn("lesson: the study days cannot be read", e);
 			throw new SoloRefusal("study");
@@ -258,6 +269,7 @@ export function createLocalFetch(
 		const path = url.pathname;
 		if (method === "GET" && path in GRAPH) return json(GRAPH[path]!());
 		const found = /^\/api\/chats\/([A-Za-z0-9_-]+)(?:\/([a-z-]+))?$/.exec(path);
+		if (found && method === "DELETE" && !found[2]) return remove(found[1]!, url.searchParams);
 		if (found)
 			return session(found[1]!, found[2] ?? "", method, url.searchParams, body, init.signal);
 		switch (`${method} ${path}`) {
@@ -272,6 +284,12 @@ export function createLocalFetch(
 				return new LocalResponse(200, until(init.signal, eventStream()));
 			case "GET /api/settings":
 				return json({ settings: store.settings.readSettings() });
+			case "POST /api/graph/sources":
+				return json(folders.change(body));
+			case "GET /api/practice/steps":
+				return json(practice.steps(url.searchParams.get("lesson") ?? ""));
+			case "GET /api/practice/due":
+				return json(practice.due());
 			case "GET /api/study/summary":
 				return studyDays(url.searchParams.get("tz"));
 			case "GET /api/stt/token": {

@@ -27,6 +27,45 @@ describe("describeError", () => {
 		expect(log).not.toHaveBeenCalled();
 	});
 
+	it.each([
+		["practiceRead", "The phone could not read the practice data. Try again later."],
+		["practiceStart", "The phone could not start the practice. Try again."],
+		["stepGone", "A step is no longer in the lesson plan. Close the plan, and then open it again."],
+		["lessonGone", "This session is not on this phone anymore. Refresh the list."],
+		[
+			"lessonBroken",
+			"This phone cannot read this session, so it did not change it. The session stays in your list.",
+		],
+		[
+			"lessonNewer",
+			"A newer version of OrbiTutor saved this session. Update OrbiTutor on this phone.",
+		],
+		[
+			"replyRuns",
+			"The teacher is still busy in this session. Wait for the reply to end, or stop it, and then delete the session.",
+		],
+		[
+			"assistantRuns",
+			"An assistant still works for this session. Wait for it to end, or stop it, and then delete the session.",
+		],
+		[
+			"copyBusy",
+			"Another copy of this session is still busy. Wait for its work to end, and then delete this session.",
+		],
+		[
+			"graphRuns",
+			"The phone still finishes its work on this session. Wait a moment, and then try again.",
+		],
+		["notDeleted", "The phone could not delete this session. It stays in your list. Try again."],
+		["folderGone", "This folder is not on this phone anymore. Refresh the list."],
+		["folderFull", "Move the sessions out first."],
+		["folderInside", "A folder cannot go inside itself or its subfolders."],
+		["folderLimit", "This phone has the most folders it can keep (500). Delete a folder first."],
+	])("has a text for each refusal of slice S8: %s", (code, text) => {
+		expect(describeError(new Error(`solo:${code}`), log)).toBe(text);
+		expect(log).not.toHaveBeenCalled();
+	});
+
 	it("names the missing model slot for models_not_configured", () => {
 		const text = describeError(
 			envelope({

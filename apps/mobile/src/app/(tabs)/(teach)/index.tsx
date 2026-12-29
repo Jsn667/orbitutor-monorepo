@@ -7,6 +7,7 @@
 import { useMemo, useState } from "react";
 import { RefreshControl, StyleSheet, Text, View } from "react-native";
 
+import { DeleteSessionSheet } from "@/components/delete-session-sheet";
 import {
 	MenuSheet,
 	MoveSheet,
@@ -22,6 +23,7 @@ import { ContinueCard, ShelfGroup, useTeachShelf } from "@/components/teach-shel
 import { ErrorBanner, FONT, TYPE, usePalette } from "@/components/ui";
 import { useConnection } from "@/lib/connection-context";
 import { isReady } from "@/lib/connection-monitor";
+import { useMode } from "@/lib/flags-context";
 import type { ChatListItem } from "@/lib/shared";
 import { continueSession, teachSections } from "@/lib/teach-shelf";
 import { usePull } from "@/lib/use-pull";
@@ -46,6 +48,8 @@ export default function TeachTab() {
 	const [nameError, setNameError] = useState<UserMessage | null>(null);
 	const [menuFor, setMenuFor] = useState<ChatListItem | null>(null);
 	const [moveFor, setMoveFor] = useState<ChatListItem | null>(null);
+	const [deleteFor, setDeleteFor] = useState<ChatListItem | null>(null);
+	const onPhone = useMode() === "onPhone";
 	const [folderMenuFor, setFolderMenuFor] = useState<string | null>(null);
 	const directory = shelf.directory;
 	const bannerText = nameError ?? folders.error;
@@ -123,7 +127,17 @@ export default function TeachTab() {
 				visible={menuFor !== null}
 				title={menuFor?.title ?? ""}
 				testID="session-menu"
-				items={menuFor ? sessionMenuItems(menuFor, folders, setMoveFor, setNameError) : []}
+				items={
+					menuFor
+						? sessionMenuItems(
+								menuFor,
+								folders,
+								setMoveFor,
+								setNameError,
+								onPhone ? setDeleteFor : undefined,
+							)
+						: []
+				}
 				onClose={() => setMenuFor(null)}
 			/>
 			<MenuSheet
@@ -144,6 +158,13 @@ export default function TeachTab() {
 				onNewFolder={moveToNewFolder}
 				onClose={() => setMoveFor(null)}
 			/>
+			{deleteFor ? (
+				<DeleteSessionSheet
+					key={deleteFor.id}
+					session={deleteFor}
+					onClose={() => setDeleteFor(null)}
+				/>
+			) : null}
 		</TabScreen>
 	);
 }

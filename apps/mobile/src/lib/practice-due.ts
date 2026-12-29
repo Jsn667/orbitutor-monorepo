@@ -9,6 +9,7 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 
 import { useConnection, useMacFetch } from "./connection-context";
+import { isReady } from "./connection-monitor";
 import { useServerEvent, useServerResync } from "./server-events-context";
 import { failure } from "./sessions";
 import { dueToday, parsePracticeDueResponse, type DueStepView } from "./shared";
@@ -37,11 +38,14 @@ export async function readPracticeDue(fetchImpl: typeof fetch): Promise<DueStepV
 const EVENT_DELAY_MS = 250;
 
 interface KnownDue {
-	/** The pairing that gave the list. */
+	/** The pairing that gave the list, or THIS_PHONE. */
 	pairing: string;
 	steps: DueStepView[];
 	updatedAt: number;
 }
+
+/** In place of a pairing, for the lessons of this phone. No token has a space. */
+const THIS_PHONE = "this phone";
 
 let lastKnown: KnownDue | null = null;
 
@@ -69,13 +73,13 @@ export interface DuePractice {
 
 /** Reads the list when the tab gets focus, when the computer connects, when
  *  the app comes back, after each turn and when the session list changes.
- *  Lessons that run on the phone: no read and no list (solo mode is out of
- *  scope). */
+ *  Lessons that run on this phone have their own list, from its own ledger. */
 export function useDuePractice(): DuePractice {
 	const macFetch = useMacFetch();
 	const { state } = useConnection();
-	const pairing = "connection" in state ? state.connection.token : null;
-	const connected = state.status === "connected";
+	const onPhone = state.status === "onPhone";
+	const pairing = onPhone ? THIS_PHONE : "connection" in state ? state.connection.token : null;
+	const connected = isReady(state);
 	// The list lives in this module, so it outlives the screen. The count
 	// draws the screen again after a good read.
 	const [, redraw] = useReducer((n: number) => n + 1, 0);

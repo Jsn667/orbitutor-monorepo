@@ -144,6 +144,9 @@ const NO_MODEL = userMessage("ChatGPT offers no model that works for this lesson
 const MODEL_GONE = userMessage(
 	"This model is not available anymore. Open Settings and choose another model.",
 );
+const STEP_GONE = userMessage(
+	"A step is no longer in the lesson plan. Close the plan, and then open it again.",
+);
 const SOLO_TEXTS: Record<string, UserMessage> = {
 	"solo:signIn": userMessage("Open Settings, connect a provider, and then try again."),
 	"solo:keyMissing": userMessage(
@@ -184,6 +187,38 @@ const SOLO_TEXTS: Record<string, UserMessage> = {
 		"The phone could not save this. Check the free space on the phone, and then try again.",
 	),
 	"solo:study": userMessage("The phone could not read your study days. Try again."),
+	// Practice, folders and deletes on this phone (ADR 0005, slice S8).
+	"solo:practiceRead": userMessage("The phone could not read the practice data. Try again later."),
+	"solo:practiceStart": userMessage("The phone could not start the practice. Try again."),
+	"solo:stepGone": STEP_GONE,
+	"solo:lessonGone": userMessage("This session is not on this phone anymore. Refresh the list."),
+	"solo:lessonBroken": userMessage(
+		"This phone cannot read this session, so it did not change it. The session stays in your list.",
+	),
+	"solo:lessonNewer": userMessage(
+		"A newer version of OrbiTutor saved this session. Update OrbiTutor on this phone.",
+	),
+	"solo:replyRuns": userMessage(
+		"The teacher is still busy in this session. Wait for the reply to end, or stop it, and then delete the session.",
+	),
+	"solo:assistantRuns": userMessage(
+		"An assistant still works for this session. Wait for it to end, or stop it, and then delete the session.",
+	),
+	"solo:copyBusy": userMessage(
+		"Another copy of this session is still busy. Wait for its work to end, and then delete this session.",
+	),
+	"solo:graphRuns": userMessage(
+		"The phone still finishes its work on this session. Wait a moment, and then try again.",
+	),
+	"solo:notDeleted": userMessage(
+		"The phone could not delete this session. It stays in your list. Try again.",
+	),
+	"solo:folderGone": userMessage("This folder is not on this phone anymore. Refresh the list."),
+	"solo:folderFull": userMessage("Move the sessions out first."),
+	"solo:folderInside": userMessage("A folder cannot go inside itself or its subfolders."),
+	"solo:folderLimit": userMessage(
+		"This phone has the most folders it can keep (500). Delete a folder first.",
+	),
 	"solo:notYet": userMessage("Lessons on this phone cannot do this yet."),
 	"The reply stopped before it was complete.": STOPPED,
 	"The reply could not be saved.": userMessage(

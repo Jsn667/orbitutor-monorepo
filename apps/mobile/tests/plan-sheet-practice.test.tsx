@@ -356,11 +356,12 @@ describe("the step card", () => {
 		expect(screen.getByTestId("plan-practice-topic")).toBeEnabled();
 	});
 
-	it("offers no practice for a lesson that runs on this phone", async () => {
-		await showSheet(computer({ status: 201, body: { id: "x" } }).fetchImpl, "onPhone");
+	it("starts a practice for a lesson that runs on this phone", async () => {
+		const phone = computer({ status: 200, body: { id: "chat_p9" } });
+		const sheet = await showSheet(phone.fetchImpl, "onPhone");
+		await screen.findByTestId("plan-step-ring-a");
 		await fireEvent.press(screen.getByTestId("plan-step-a"));
-		expect(screen.getByTestId("step-card-title")).toHaveTextContent("Alpha");
-		expect(screen.queryByTestId("step-card-practice")).toBeNull();
-		expect(screen.queryByTestId("plan-practice-topic")).toBeNull();
+		await fireEvent.press(screen.getByTestId("step-card-practice"));
+		await waitFor(() => expect(sheet.onOpenSession).toHaveBeenCalledWith("chat_p9"));
 	});
 });

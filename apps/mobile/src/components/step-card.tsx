@@ -5,8 +5,9 @@
  * the due text, the number of practice sessions and "Practice this step".
  * "Practice whole topic" sits above the step list.
  *
- * Practice runs on the computer only. When the last read of the steps
- * found no computer, the buttons are off and the card says so (PLAN.md 6).
+ * The practice of a lesson runs where the lesson runs. When the last read of
+ * the steps found no computer, the buttons are off and the card says so
+ * (PLAN.md 6).
  */
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
