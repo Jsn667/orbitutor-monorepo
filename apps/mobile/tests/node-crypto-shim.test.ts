@@ -52,6 +52,16 @@ describe("randomBytes and randomUUID", () => {
 		expect(() => shim.randomBytes(2).toString("base64")).toThrow('only "hex"');
 	});
 
+	// The native code reads the name of the class, and the app quits for another name.
+	it("gives only a plain Uint8Array to getRandomValues", () => {
+		const native = jest.spyOn(globalThis.crypto, "getRandomValues");
+		const bytes = shim.randomBytes(6);
+		const [given] = native.mock.calls[0]!;
+		native.mockRestore();
+		expect(given!.constructor.name).toBe("Uint8Array");
+		expect(bytes.toString("hex")).toBe(Buffer.from(given as Uint8Array).toString("hex"));
+	});
+
 	it("gives a v4 UUID", () => {
 		expect(shim.randomUUID()).toMatch(
 			/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
