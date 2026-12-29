@@ -1082,8 +1082,7 @@ export function needsContinuation(record: readonly LhMessage[]): boolean {
 		return false;
 	}
 	const owner = messages[start - 1];
-	// A call or a result of another device never starts a paid turn. The learner can still ask.
-	if (owner?.role !== "assistant" || messages.slice(start - 1).some((m) => m.received)) return false;
+	if (owner?.role !== "assistant" || messages.slice(start - 1).some((m) => m.received)) return false; // a call or a result of another device never starts a paid turn
 	const content = (owner as { content?: unknown }).content;
 	if (!Array.isArray(content)) return false;
 	const results = messages.slice(start) as ToolResultMessage[];
