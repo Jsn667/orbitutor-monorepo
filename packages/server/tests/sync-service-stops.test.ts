@@ -16,7 +16,7 @@ process.env.LH_AUTH_FILE = path.join(root, "auth.json");
 const { body, diskOf, familyOf, L, manifest, PHONE, png, post, putImage, record, teach, wipe } = await import("./helpers/sync-service.ts");
 const { stores } = await import("../src/server/stores.ts");
 const { moveChatsToTrash, startTrash } = await import("../src/server/trash.ts");
-const { finishPractice, saveMark } = await import("../src/server/sync/practice-marks.ts");
+const { addPracticeLines, finishPractice, saveMark } = await import("../src/server/sync/practice-marks.ts");
 const { endWork, runWork } = await import("../src/server/sync/run-work.ts");
 const { WORK } = await import("../src/server/sync/work.ts");
 const { readyFolder } = await import("../src/store/sync-commit.ts");
@@ -224,11 +224,21 @@ describe("a stop of the server during a lesson request", () => {
 		await finishPractice();
 		assert.deepEqual([completed(), marks()], [["a"], []]);
 	});
-	it("the timer and a request at the same time lose no mark and stop no request", async () => {
+	it("the timer and a request can end the same mark, and no one removes a newer mark", async () => {
 		saveWithNoResults();
 		moveChatsToTrash([L], "preserve-graph");
-		const [, , answer] = await Promise.all([finishPractice(), finishPractice(), post(L, body(version([user("n1")])))]);
-		assert.deepEqual([answer.status, marks().length], [200, 1]);
+		const file = path.join(root, "sync", "practice", marks()[0]!);
+		const { now } = JSON.parse(fs.readFileSync(file, "utf8")) as { now: number };
+		const input = { family: L, carrier: PHONE, now, newIds: [] };
+		await Promise.all([addPracticeLines(input, file), addPracticeLines(input, file)]);
+		assert.equal(marks().length, 1);
+		const [entry] = syncStore.listTrash();
+		syncStore.restoreFromTrash(new Map([[L, new Set([entry!.key])]]));
+		const waiting = path.join(root, "sync", "practice", marks()[0]!);
+		await addPracticeLines({ ...input, now: now - 1 }, waiting);
+		assert.equal(marks().length, 1, "the mark is newer than this read");
+		await addPracticeLines(input, waiting);
+		assert.deepEqual(marks(), []);
 	});
 	it("a version that leaves the Trash for ever takes its mark with it", async () => {
 		saveWithNoResults();
