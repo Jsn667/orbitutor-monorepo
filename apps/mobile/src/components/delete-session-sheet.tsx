@@ -6,7 +6,15 @@
  * list. The session list reads itself again on `chats-changed`.
  */
 import { useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+	Modal,
+	Pressable,
+	ScrollView,
+	StyleSheet,
+	Text,
+	useWindowDimensions,
+	View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useMacFetch } from "@/lib/connection-context";
@@ -22,6 +30,9 @@ export const TRACES_TITLE = "Also remove its graph traces";
 export const TRACES_BODY =
 	"This session’s topics, links, and events leave the graph too. Topics other sessions or imported notes also cover survive; topics only this session created are removed entirely.";
 
+/** From this text scale (the accessibility sizes of iOS), the buttons are one above the other. */
+const LARGE_TEXT = 1.5;
+
 type Session = Pick<ChatListItem, "id" | "title">;
 
 /** Give it `key={session.id}`: another session starts with no check and no error. */
@@ -34,6 +45,7 @@ export function DeleteSessionSheet({
 }) {
 	const c = usePalette();
 	const macFetch = useMacFetch();
+	const { fontScale } = useWindowDimensions();
 	const [traces, setTraces] = useState(false);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<UserMessage | null>(null);
@@ -102,7 +114,10 @@ export function DeleteSessionSheet({
 							</Pressable>
 							{error ? <ErrorText testID="delete-session-error">{error}</ErrorText> : null}
 						</ScrollView>
-						<View style={styles.buttons}>
+						<View
+							style={[styles.buttons, fontScale > LARGE_TEXT && styles.stacked]}
+							testID="delete-session-buttons"
+						>
 							<Button
 								title="Cancel"
 								kind="plain"
@@ -153,4 +168,5 @@ const styles = StyleSheet.create({
 		paddingHorizontal: SPACE.lg,
 		paddingBottom: SPACE.lg,
 	},
+	stacked: { flexDirection: "column" },
 });
