@@ -7,7 +7,7 @@ import { changesNothing, readyFolder, removeReady } from "../../store/sync-commi
 import type { MergeAnswer } from "../../store/sync-prepare.ts";
 import { removePicture } from "../../store/sync-pictures.ts";
 import { limitFor } from "../../store/sync-received.ts";
-import { forgetChat } from "../chat-memory.ts";
+import { moveChatMemory } from "../chat-memory.ts";
 import { ensurePracticeBackfill } from "../practice.ts";
 import { stores } from "../stores.ts";
 import { SyncServiceError } from "./answers.ts";
@@ -90,8 +90,7 @@ async function receiveWith(place: Place, family: string, body: Uint8Array, devic
 			if (!saved) continue;
 			const known = new Set(prepared.answer.knownIds);
 			const newIds = (prepared.messageIds ?? []).filter((id) => !known.has(id));
-			const state = await addPracticeLines({ family, newIds, carrier: device, now }, place);
-			if (saved.mark) dropMark(saved.mark);
+			const state = await addPracticeLines({ family, newIds, carrier: device, now }, saved.mark, place);
 			return { ...prepared.answer, ...state };
 		} finally {
 			removeReady(folder);
@@ -113,13 +112,19 @@ function save({ write, growth, pictures, replaced }: Ready, from: { family: stri
 	const limit = limitFor(growth, from.now);
 	if (limit) throw new SyncServiceError(`${limit}-limit`);
 	const mark = changesNothing(write) ? null : saveMark(from);
-	// After an error, a part of the lesson can be on the disk. Then the mark stays, and the app looks at the lesson again later.
-	if (!stores.syncStore.commitLesson(write, growth, from.now)) {
+	let isSaved = false;
+	try {
+		isSaved = stores.syncStore.commitLesson(write, growth, from.now);
+	} catch (error) {
+		// A part of the lesson can be on the disk. Then the mark stays, and the app looks at the lesson again later.
+		if (mark && stores.syncStore.isUnchanged(write)) dropMark(mark);
+		throw error;
+	}
+	if (!isSaved) {
 		if (mark) dropMark(mark);
 		return null;
 	}
-	// The memory of the server can have an old failure of a lesson that has another version now.
-	for (const id of replaced) forgetChat(id);
+	moveChatMemory(replaced);
 	for (const id of pictures) removePicture(id);
 	return { mark };
 }

@@ -37,7 +37,13 @@ export interface MergeAnswer {
 export type Prepared =
 	| { state: "unreadable" | "newer" | "same-name" | "pending" | "too-many-lessons" }
 	| { state: "images-missing"; missing: string[] }
-	| { state: "ready"; write: FamilyWrite; growth: Growth; answer: MergeAnswer; pictures: string[]; replaced: string[] };
+	| { state: "ready"; write: FamilyWrite; growth: Growth; answer: MergeAnswer; pictures: string[]; replaced: Replaced[] };
+
+/** A record that goes away or gets another version. `to` is the new record of its version. Without it, the version is not in the lessons any more. */
+export interface Replaced {
+	id: string;
+	to?: string;
+}
 
 export interface PrepareOptions {
 	/** The pictures that the phone does not have any more. */
@@ -96,18 +102,24 @@ export function prepareReceived(id: string, wire: WireFamily, arrival: Arrival, 
 
 /** The lesson has only delete records here. */
 const isStrange = (family: SyncFamily): boolean => family.versions.length === 0 && family.trash.length === 0 && family.deletes.length > 0;
-/** The records that go away or get another version. A record whose version only grows is not one of them. */
-function replacedRecords({ kept }: Loaded, next: SyncFamily): string[] {
-	const before = new Map(kept.flatMap(({ record, version }) => (record ? [[record.id, version] as const] : [])));
-	const after = new Map(recordsOf(next).map(({ recordId, version }) => [recordId, version]));
-	return [...new Set([...before.keys(), ...after.keys()])].filter((id) => {
+/** A record whose version only grows is not one of them. */
+function replacedRecords({ kept }: Loaded, next: SyncFamily): Replaced[] {
+	const before = new Map(kept.flatMap(({ record, version }) => (record ? [[record.id, comparedOf(version.messages)] as const] : [])));
+	const after = new Map(recordsOf(next).map(({ recordId, version }) => [recordId, comparedOf(version.messages)]));
+	return [...new Set([...before.keys(), ...after.keys()])].flatMap((id): Replaced[] => {
 		const [old, now] = [before.get(id), after.get(id)];
-		return !old || !now || !isStartOf(comparedOf(old.messages), comparedOf(now.messages));
+		if (old && now && isStartOf(old, now)) return [];
+		const to = old && [...after].find(([, version]) => isStartOf(old, version))?.[0];
+		return [to === undefined ? { id } : { id, to }];
 	});
 }
 const allVersions = (family: SyncFamily | null): SyncVersion[] => (family ? [...family.versions, ...family.trash.map((entry) => entry.version)] : []);
 
-function growsTooMuch(mine: SyncFamily | null, { messages }: SyncVersion, limit: Required<Budget>): boolean {
+/** The merge saves the own text of a known message. Thus the size is the one of these texts, and not the one of the request. */
+function growsTooMuch(mine: SyncFamily | null, received: SyncVersion, limit: Required<Budget>): boolean {
+	const own = new Map<string, LhMessage>();
+	for (const version of allVersions(mine)) for (const message of version.messages) if (!own.has(message.id)) own.set(message.id, message);
+	const messages = received.messages.map((message) => own.get(message.id) ?? message);
 	const whole = comparedOf(messages);
 	if (allVersions(mine).some((version) => isStartOf(whole, comparedOf(version.messages)))) return false;
 	return !isLessonSize(messages, limit);

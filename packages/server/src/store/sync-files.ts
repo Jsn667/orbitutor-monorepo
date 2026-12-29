@@ -18,6 +18,8 @@ import type { DeleteRecord, Mark, OtherText, SyncVersion } from "@orbitutor/core
 import { putFileSync, removeLeftoverTemps, removeLeftoverTempsIn, syncFolder, writeFileAtomicSync, type NewFile } from "./atomic-write.ts";
 
 export const SYNC_DIR = path.join(/* turbopackIgnore: true */ PATHS.data, "sync");
+/** The marks of the lessons whose practice results are not in the ledger yet (`practice-marks.ts`). */
+export const PRACTICE_MARKS_DIR = path.join(/* turbopackIgnore: true */ SYNC_DIR, "practice");
 const FAMILIES_DIR = path.join(/* turbopackIgnore: true */ SYNC_DIR, "families");
 const SUFFIX = ".jsonl";
 const FAMILY_FILE_VERSION = 1;

@@ -84,12 +84,13 @@ export interface CheckInput {
 }
 export type CheckOutput =
 	| { state: Exclude<FamilyProblem, "missing"> }
-	| ({ state: "ok"; messagesHash: string; lines: PracticeEvent[]; ledger: string } & FamilyState);
+	| ({ state: "ok"; messagesHash: string; lines: PracticeEvent[]; ledger: string; waits: boolean } & FamilyState);
 
 /**
  * Reads the lesson again after its save. The answer to the phone thus says what
  * the disk has. `lines` are the practice results that the ledger does not have
- * yet. They are only good while the ledger has the stamp `ledger`.
+ * yet. They are only good while the ledger has the stamp `ledger`. `waits` is
+ * true when a version in the Trash has results that come only after a restore.
  */
 export function checkFamily({ family: id, newIds, carrier, now }: CheckInput): CheckOutput {
 	const read = readFamily(id);
@@ -100,12 +101,18 @@ export function checkFamily({ family: id, newIds, carrier, now }: CheckInput): C
 	for (const version of [...family.versions, ...family.trash.map((entry) => entry.version)]) for (const message of version.messages) if (!saved.has(message.id)) saved.set(message.id, message);
 	const ledger = ledgerStamp();
 	const events = practiceReviewStore.readEvents();
+	const newLines = (known: PracticeEvent[], versions: SyncVersion[]): PracticeEvent[] => {
+		const lesson = { ...family, versions };
+		return [...newCompletedLines(known, lesson, { now, device: carrier }), ...newReviewLines(known, lesson, { now, device: carrier, familyIdOf })];
+	};
+	const lines = newLines(events, family.versions);
 	return {
 		state: "ok",
 		...stateOf(family),
 		messagesHash: messagesHash(newIds.flatMap((messageId) => saved.get(messageId) ?? [])),
-		lines: [...newCompletedLines(events, family, { now, device: carrier }), ...newReviewLines(events, family, { now, device: carrier, familyIdOf })],
+		lines,
 		ledger,
+		waits: newLines([...events, ...lines], family.trash.map((entry) => entry.version)).length > 0,
 	};
 }
 

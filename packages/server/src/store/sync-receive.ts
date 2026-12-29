@@ -39,13 +39,15 @@ export function receiveFamily(id: string, received: WireFamily, arrival: Arrival
 	return { ...result!, family };
 }
 
+/** No file of the lesson changed after the preparation. */
+export const isUnchanged = ({ id, stamps }: FamilyWrite): boolean => isSame(stampsOf(id, recordIdsOf(id)), stamps);
+
 /**
  * Puts a prepared lesson in its place. It has no `await`, and it writes no large
  * file. False: a file or a folder of the lesson changed after the preparation, so the caller prepares it again.
  */
 export function commitLesson(write: FamilyWrite, growth: Growth, now: number): boolean {
-	const isUnchanged = () => isSame(stampsOf(write.id, recordIdsOf(write.id)), write.stamps);
-	if (!isUnchanged()) return false;
+	if (!isUnchanged(write)) return false;
 	const folders = foldersOrState();
 	if (typeof folders === "string" || folderStamp(recordIdsOf(write.id), folders) !== write.stamps.folders) return false;
 	if (changesNothing(write)) return true;
@@ -55,7 +57,7 @@ export function commitLesson(write: FamilyWrite, growth: Growth, now: number): b
 		return true;
 	} catch (error) {
 		// After the first change, the data is on the disk, and the next start completes the write.
-		if (isUnchanged()) countGrowth(growth, now, true);
+		if (isUnchanged(write)) countGrowth(growth, now, true);
 		if (error instanceof Changed) return false;
 		throw error;
 	}

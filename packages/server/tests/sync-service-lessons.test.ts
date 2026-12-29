@@ -7,7 +7,7 @@ import workerThreads, { type Worker } from "node:worker_threads";
 import { syncBuiltinESMExports } from "node:module";
 import { after, beforeEach, describe, it } from "node:test";
 import type { PracticeEvent } from "@orbitutor/core/practice-ledger";
-import { familyHash, isLessonSize, messagesHash, nameHash, newFamily, parseFamily, trashKey, type SyncVersion } from "@orbitutor/core/sync/index";
+import { familyHash, isLessonSize, messagesHash, nameHash, newFamily, parseFamily, trashKey, type Budget, type SyncVersion } from "@orbitutor/core/sync/index";
 import { call, custom, DAY_MS, idsOf, reply, result, thread, user, version } from "./helpers/sync-records.ts";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "lh-sync-service-"));
@@ -311,6 +311,21 @@ describe("the limits of the sync service", () => {
 		assert.equal(prepare(long, "New name"), "here");
 		assert.equal(familyOf().versions[0]!.name.value, "New name", "a new name of a large lesson still syncs");
 	});
+	it("false short texts for own messages do not hide the size: the limit is for what the computer saves", () => {
+		const place = (own: SyncVersion["messages"], sent: SyncVersion["messages"], growthLimit: Required<Budget>) => {
+			save(L, version(own));
+			const folder = readyFolder();
+			fs.mkdirSync(folder, { recursive: true });
+			const prepared = prepareReceived(L, parseFamily(body(version(sent)), L, "phone"), { from: "phone", carrier: PHONE, now: Date.now() }, { unavailable: new Set(), folder, growthLimit });
+			assert.ok(prepared.state === "ready");
+			return prepared.answer.place;
+		};
+		const short = [user("a", { content: "" }), user("b", { content: "" }), user("p", { content: "x".repeat(500) })];
+		assert.equal(place([user("a", { content: "x".repeat(2000) }), user("b", { content: "x".repeat(1800) })], short, { items: 10, bytes: 4000, values: 1000 }), "too-large", "the bytes");
+		const many = (id: string) => user(id, { content: Array.from({ length: 40 }, () => ({ type: "text", text: "x" })) });
+		assert.equal(place([many("a"), many("b")], short, { items: 10, bytes: 1_000_000, values: 200 }), "too-large", "the number of values");
+		assert.equal(place([user("a"), user("b")], short, { items: 10, bytes: 4000, values: 200 }), "here");
+	});
 	it("the place that stays for the learner has the measure of the limit of a lesson, also for text that is not ASCII", async () => {
 		const long = (count: number) => Array.from({ length: count }, (_, index) => user(`m${index}`, { content: "я".repeat(500_000) }));
 		const refused = await post(L, body(version(long(11))));
@@ -418,9 +433,11 @@ describe("a lesson to a phone", () => {
 			failure("t2", { details: { error: raw, result: { brief: `Research failed: ${raw}`, sources: [] } } }, `Research failed: ${raw}`),
 			failure("t3", { isError: true, details: null }, "The file is not there."),
 			failure("t4", { details: { code: 7 } }, "A good result about the error 401."),
+			failure("t5", { details: { failure: raw, message: raw } }, "A good result."),
+			failure("t6", { details: { message: "Three files changed.", failure: "none" }, nestedCalls: { n1: { name: "read", result: raw } } }, "A good result."),
 			custom("s", "subagent-steer", `Research failed: ${raw}`, { jobId: "job_x", kind: "research", toolCallId: "c1", result: { brief: `Research failed: ${raw}`, sources: [] } }),
 			custom("f", "subagent-abort", `Background job recovery or delivery failed: ${raw}. Continue.`, { jobId: "job_y", kind: "research", toolCallId: "c1", failure: raw }),
-			{ ...reply("z", [], "error"), errorMessage: raw } as never,
+			{ ...reply("z", [], "error"), errorMessage: raw, rawStopReason: raw } as never,
 		];
 		save(L, version(messages));
 		const sent = (await get(L)).json.version.lesson.messages as { id: string; content: { text: string }[]; details: unknown }[];
@@ -430,6 +447,7 @@ describe("a lesson to a phone", () => {
 		assert.match(first!.content[0]!.text, /refused your API key/);
 		assert.equal((first!.details as { callId: string }).callId, "call_SECRETfree0123456789abcdef0123456789", "an id stays");
 		assert.deepEqual([third!.content[0]!.text, fourth!.content[0]!.text, fourth!.details], ["The file is not there.", "A good result about the error 401.", { code: 7 }]);
+		assert.deepEqual([sent[7]!.details, "nestedCalls" in sent[7]!, "rawStopReason" in sent.at(-1)!], [{ message: "Three files changed.", failure: "none" }, false, false]);
 		assert.ok(JSON.stringify(chatStore.getChat(L)!.messages[2]).includes("sk-proj-SECRET"), "the lesson of the computer does not change");
 		const back = await post(L, body(version(sent as never)));
 		assert.deepEqual([back.status, back.json.knownIds?.length], [200, messages.length], JSON.stringify(back.json));

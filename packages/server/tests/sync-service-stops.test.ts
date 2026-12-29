@@ -15,8 +15,8 @@ process.env.LH_DATA_DIR = root;
 process.env.LH_AUTH_FILE = path.join(root, "auth.json");
 const { body, diskOf, familyOf, L, manifest, PHONE, png, post, putImage, record, teach, wipe } = await import("./helpers/sync-service.ts");
 const { stores } = await import("../src/server/stores.ts");
-const { startTrash } = await import("../src/server/trash.ts");
-const { finishPractice } = await import("../src/server/sync/practice-marks.ts");
+const { moveChatsToTrash, startTrash } = await import("../src/server/trash.ts");
+const { finishPractice, saveMark } = await import("../src/server/sync/practice-marks.ts");
 const { endWork, runWork } = await import("../src/server/sync/run-work.ts");
 const { WORK } = await import("../src/server/sync/work.ts");
 const { readyFolder } = await import("../src/store/sync-commit.ts");
@@ -149,6 +149,95 @@ describe("a stop of the server during a lesson request", () => {
 		await finishPractice();
 		await finishPractice();
 		assert.deepEqual([completed(), fs.readdirSync(path.join(root, "sync", "practice"))], [[["a", PHONE]], []]);
+	});
+	const marks = () => fs.existsSync(path.join(root, "sync", "practice")) ? fs.readdirSync(path.join(root, "sync", "practice")) : [];
+	const completed = () => practiceReviewStore.readEvents().filter((event) => event.type === "completed").map((event) => event.stepId);
+	/** The lesson is saved, and the server stopped before its practice results. */
+	function saveWithNoResults(): void {
+		const { before, request } = CASES["a longer version"]!;
+		before!();
+		saveMark({ family: L, carrier: PHONE, now: Date.now() });
+		const prepared = prepare(request());
+		assert.ok(syncStore.commitLesson(prepared.write, prepared.growth, Date.now()));
+	}
+	it("a request that changed nothing leaves no mark, and one that changed a part leaves its mark", async () => {
+		save(version([user("a")]));
+		const totals = path.join(root, "sync", "received.json");
+		fs.rmSync(totals, { force: true });
+		fs.mkdirSync(totals, { recursive: true });
+		for (let i = 0; i < 3; i++) assert.ok((await post(L, body(version([user("a"), user(`q${i}`)])))).status >= 500);
+		assert.deepEqual([marks(), [...idsIn(familyOf())]], [[], ["a"]]);
+		fs.rmdirSync(totals);
+		wipe(root);
+		save(version([user("a"), user("mine")]));
+		// The family file is written before the folder of the lessons refuses the first lesson file.
+		fs.chmodSync(path.join(root, "chats"), 0o555);
+		try {
+			assert.ok((await post(L, body(version([teach("t", "a", T0), user("x")], { tree })))).status >= 500);
+		} finally {
+			fs.chmodSync(path.join(root, "chats"), 0o755);
+		}
+		assert.equal(marks().length, 1);
+	});
+	it("the timer of the app writes the missing results", async () => {
+		saveWithNoResults();
+		const timers: (() => void)[] = [];
+		const real = globalThis.setTimeout;
+		globalThis.setTimeout = ((work: () => void) => (timers.push(work), { unref() {} })) as never;
+		const stop = startTrash();
+		globalThis.setTimeout = real;
+		try {
+			assert.deepEqual([timers.length, completed()], [1, []]);
+			timers[0]!();
+			for (let i = 0; i < 100 && marks().length > 0; i++) await new Promise((resolve) => setTimeout(resolve, 50));
+			assert.deepEqual([completed(), marks()], [["a"], []]);
+		} finally {
+			stop();
+		}
+	});
+	it("a ledger that cannot be read stops nothing, and the mark stays", async (t) => {
+		saveWithNoResults();
+		const ledger = path.join(root, "practice", "reviews.jsonl");
+		fs.rmSync(ledger, { force: true });
+		fs.mkdirSync(ledger, { recursive: true });
+		t.mock.method(console, "error", () => undefined);
+		await finishPractice();
+		assert.equal(marks().length, 1);
+		fs.rmdirSync(ledger);
+	});
+	it("the clean-up removes the half files that a stop left beside the marks, and no mark", () => {
+		saveWithNoResults();
+		const [mark] = marks();
+		fs.writeFileSync(path.join(root, "sync", "practice", `${mark}.tmp-0b7a2c4e-1111-4222-8333-944445555666`), "{");
+		syncStore.cleanFolders();
+		assert.deepEqual(marks(), [mark]);
+	});
+	it("a version that goes to the Trash before its results keeps one mark, and a restore completes it", async () => {
+		saveWithNoResults();
+		moveChatsToTrash([L], "preserve-graph");
+		await finishPractice();
+		assert.deepEqual([completed(), marks().length], [[], 1]);
+		for (const id of ["n1", "n2"]) assert.equal((await post(L, body(version([user(id)])))).status, 200);
+		assert.deepEqual([completed(), marks().length], [[], 1], "more requests add no second mark");
+		const [entry] = syncStore.listTrash();
+		assert.equal(syncStore.restoreFromTrash(new Map([[L, new Set([entry!.key])]])), 0);
+		await finishPractice();
+		assert.deepEqual([completed(), marks()], [["a"], []]);
+	});
+	it("the timer and a request at the same time lose no mark and stop no request", async () => {
+		saveWithNoResults();
+		moveChatsToTrash([L], "preserve-graph");
+		const [, , answer] = await Promise.all([finishPractice(), finishPractice(), post(L, body(version([user("n1")])))]);
+		assert.deepEqual([answer.status, marks().length], [200, 1]);
+	});
+	it("a version that leaves the Trash for ever takes its mark with it", async () => {
+		saveWithNoResults();
+		moveChatsToTrash([L], "preserve-graph");
+		await finishPractice();
+		assert.equal(marks().length, 1);
+		assert.equal(syncStore.eraseFromTrash(), 0);
+		await finishPractice();
+		assert.deepEqual([completed(), marks()], [[], []]);
 	});
 	it("a stop before the practice results: the repeated request writes them", async () => {
 		const { before, request } = CASES["a longer version"]!;
