@@ -5,7 +5,7 @@ import type { LhMessage, PlanTree } from "@/lib/shared";
 import { createLessonTurns, type LessonTurnsDeps } from "@/solo/lesson-turns";
 import { createLocalFetch } from "@/solo/local-fetch";
 
-import { scriptedEngine, type Scripted } from "./scripted-engine";
+import { say, scriptedEngine, type Scripted } from "./scripted-engine";
 import type { TestStore } from "./sync-records";
 
 export function soloApp(
@@ -49,6 +49,35 @@ export function soloApp(
 			expect(turns.busy(id)).toBe(false);
 		},
 	};
+}
+
+/** A long lesson whose summary runs until `answer`. `replies` come after the summary. */
+export async function summaryApp(store: TestStore, replies: Scripted[] = []) {
+	let answer!: (blocks: ReturnType<typeof say>[]) => void;
+	const slow: Scripted = new Promise((done) => (answer = done));
+	const script = scriptedEngine([[say("One.")], [say("Two.")], slow, ...replies]);
+	let requests = 0;
+	// The model says that the lesson is long, so the summary starts after the reply.
+	const engine = {
+		...script.engine,
+		streamFn: (...request: Parameters<typeof script.engine.streamFn>) => {
+			const stream = script.engine.streamFn(...request) as {
+				result(): Promise<{ usage: { input: number; totalTokens: number } }>;
+			};
+			if (++requests <= 2)
+				void stream.result().then(({ usage }) => (usage.input = usage.totalTokens = 60_000));
+			return stream;
+		},
+	};
+	const limits = { graph: 1_000_000, context: 20_000 };
+	const app = soloApp(store, [], { limits, openEngine: async () => engine });
+	const { id } = store.chats.createChat("Long");
+	for (const _ of [1, 2]) {
+		await app.send(id, { type: "text", text: "The sea moves. ".repeat(6_700) });
+		await app.settled(id);
+	}
+	expect(await app.read(`/api/chats/${id}`)).toMatchObject({ compacting: true });
+	return { a: { ...app, contexts: script.contexts }, id, answer };
 }
 
 export const TREE = {

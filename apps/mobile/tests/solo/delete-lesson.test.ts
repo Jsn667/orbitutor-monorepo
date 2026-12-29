@@ -15,8 +15,8 @@ import type { LocalChatStore } from "@/store/chat-store";
 import { syncRules } from "@/store/sync-rules";
 
 import { makeTestStore } from "../helpers/local-store";
-import { call, say, scriptedEngine, type Scripted } from "../helpers/scripted-engine";
-import { learner, soloApp } from "../helpers/solo-app";
+import { call, say, type Scripted } from "../helpers/scripted-engine";
+import { learner, soloApp, summaryApp } from "../helpers/solo-app";
 import { body, dump, FAMILY, familyOf, MAC, users, version } from "../helpers/sync-records";
 
 let store: ReturnType<typeof makeTestStore>;
@@ -213,28 +213,7 @@ describe("a graph update of the lesson", () => {
 });
 
 it("a summary that runs keeps the lesson until its end", async () => {
-	let answer!: (blocks: ReturnType<typeof say>[]) => void;
-	const slow: Scripted = new Promise((done) => (answer = done));
-	const limits = { graph: 1_000_000, context: 20_000 };
-	const script = scriptedEngine([[say("One.")], [say("Two.")], slow]);
-	// The model says that the lesson is long, so the summary starts after the reply.
-	const engine = {
-		...script.engine,
-		streamFn: (...request: Parameters<typeof script.engine.streamFn>) => {
-			const stream = script.engine.streamFn(...request) as {
-				result(): Promise<{ usage: { input: number; totalTokens: number } }>;
-			};
-			void stream.result().then(({ usage }) => (usage.input = usage.totalTokens = 60_000));
-			return stream;
-		},
-	};
-	const a = soloApp(store, [], { limits, openEngine: async () => engine });
-	const { id } = store.chats.createChat("Long");
-	for (const _ of [1, 2]) {
-		await a.send(id, text("The sea moves. ".repeat(6_700)));
-		await a.settled(id);
-	}
-	expect(await a.read(`/api/chats/${id}`)).toMatchObject({ compacting: true });
+	const { a, id, answer } = await summaryApp(store);
 	const refused = await deleteLesson(store, a.turns, id, "preserve-graph", 0).catch(
 		(e: unknown) => e,
 	);

@@ -1,10 +1,11 @@
 /** The learner and a reply that waits, stops or cannot be saved, on this phone. */
 import { deleteSession } from "@/lib/sessions";
+import { endsInFailedTurn } from "@/lib/shared";
 import { describeError } from "@/lib/user-error";
 
 import { makeTestStore } from "../helpers/local-store";
 import { call, say } from "../helpers/scripted-engine";
-import { learner, soloApp, teacher } from "../helpers/solo-app";
+import { learner, soloApp, summaryApp, teacher } from "../helpers/solo-app";
 import { dump } from "../helpers/sync-records";
 
 let store: ReturnType<typeof makeTestStore>;
@@ -132,6 +133,59 @@ describe("a reply that waits for its model", () => {
 		expect(await sent).toEqual({ status: 503, body: { error: "solo:save" } });
 		expect(a.turns.busy(id)).toBe(false);
 	});
+});
+
+it("Stop during a summary keeps the message, starts no reply, and gives Try again", async () => {
+	const { a, id, answer } = await summaryApp(store, [[say("Again.")]]);
+	const sent = a.send(id, text("Why two tides?"));
+	await soon();
+	expect((await stop(a, id)).status).toBe(200);
+	expect((await sent).status).toBe(200);
+	answer([say("SUMMARY")]);
+	for (let i = 0; i < 100 && (await a.read(`/api/chats/${id}`)).compacting; i++) await soon();
+	await a.settled(id);
+	const kinds = saved(id).map((m) => (m.role === "custom" ? m.customType : m.role));
+	expect(kinds.slice(-2)).toEqual(["compaction", "user"]);
+	// Two replies and the summary.
+	expect(a.contexts).toHaveLength(3);
+	expect(endsInFailedTurn(await a.messages(id))).toBe(true);
+	expect((await a.send(id, { type: "retry" })).status).toBe(200);
+	await a.settled(id);
+	expect(JSON.stringify(saved(id).at(-1))).toContain("Again.");
+});
+
+it("Stop of a running reply is no failure: no Try again, as in the paired mode", async () => {
+	const id = lesson();
+	const a = soloApp(store, [new Promise(() => {})]);
+	await a.send(id, text("Why two tides?"));
+	expect((await stop(a, id)).status).toBe(200);
+	await a.settled(id);
+	const shown = await a.messages(id);
+	expect(shown.at(-1)).toMatchObject({ role: "assistant", stopReason: "aborted" });
+	expect(endsInFailedTurn(shown)).toBe(false);
+	expect(await a.send(id, { type: "retry" })).toMatchObject({ status: 400 });
+});
+
+it("Stop of a running reply also stops the message that waits, and keeps it", async () => {
+	const id = lesson();
+	const { a, waits, script } = waitingApp();
+	script.replies[0] = new Promise(() => {}); // the first reply runs until Stop
+	script.replies.push([say("Not this one.")]);
+	const one = a.send(id, text("One"));
+	const two = a.send(id, text("Two"));
+	await soon();
+	waits[0]!.open();
+	expect((await one).status).toBe(200);
+	expect(a.turns.running(id)).toBe(true);
+	expect((await stop(a, id)).status).toBe(200);
+	waits[1]!.open(); // the model comes after the Stop
+	expect((await two).status).toBe(200);
+	await a.settled(id);
+	expect(script.contexts).toHaveLength(1);
+	const roles = saved(id).map((m) => m.role);
+	expect(roles).toEqual(["user", "assistant", "user", "assistant", "user"]);
+	expect(JSON.stringify(saved(id).at(-1))).toContain('"Two"');
+	expect(endsInFailedTurn(await a.messages(id))).toBe(true);
 });
 
 it("Try again works after a reply that could not be saved", async () => {

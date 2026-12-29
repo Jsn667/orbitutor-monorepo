@@ -42,7 +42,6 @@ import {
 	hasUnresolvedQuestion,
 	inputAppends,
 	needsContinuation,
-	newMessageId,
 	newUserSteer,
 	resolveSettings,
 	retryDrops,
@@ -56,6 +55,7 @@ import {
 import type { LocalStore } from "@/store/local-store";
 
 import { createAssistants, type AssistantsOptions } from "./assistants";
+import { failedReply, REPLY_STOPPED } from "./failed-reply";
 import { phoneChats } from "./phone-chats";
 import { createPhonePractice } from "./phone-practice";
 import { shownGraph } from "./shown-graph";
@@ -66,9 +66,6 @@ export { SoloRefusal, type SoloCode };
 
 /** The same session already has a turn. */
 export class TurnRunningError extends Error {}
-
-/** The saved text of a reply that stopped with the app. */
-export const REPLY_STOPPED = "The reply stopped before it was complete.";
 
 type TurnInput = ChatInput | { type: "steers"; steers: LhMessage[] };
 
@@ -106,6 +103,14 @@ const NO_ASSISTANTS: AssistantsOptions = {
 	search: async () => null,
 };
 
+interface LiveTurn {
+	agent: LessonAgent;
+	engine: PiEngine;
+	handle?: PiTurnHandle;
+	/** Runs when the turn is over and its messages are in the record. */
+	onEnd: (() => void)[];
+}
+
 export type LessonTurns = ReturnType<typeof createLessonTurns>;
 
 export function createLessonTurns(deps: LessonTurnsDeps) {
@@ -117,7 +122,7 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 	const stores = { chatStore: chats, graphStore: graph };
 	const settings = () => resolveSettings(deps.store.settings.readSettings());
 	const now = deps.now ?? (() => new Date().toISOString());
-	const live = new Map<string, { agent: LessonAgent; engine: PiEngine; handle?: PiTurnHandle }>();
+	const live = new Map<string, LiveTurn>();
 	/** The model of the graph updates, from the newest turn. */
 	let newest: PiEngine | undefined;
 	const extraction = createExtractionPipeline({
@@ -158,23 +163,6 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 		return input.type === "steers"
 			? input.steers.filter((s) => !steerDelivered(record.messages, s.id))
 			: inputAppends(record, input);
-	}
-
-	/** A failed reply, so the learner can try again. */
-	function failedReply(record: ChatRecord): LhMessage {
-		const zero = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 };
-		return {
-			id: newMessageId(),
-			role: "assistant",
-			api: "openai-responses",
-			provider: "chatgpt",
-			model: record.settings?.model?.id ?? "unknown",
-			content: [],
-			stopReason: "error",
-			errorMessage: REPLY_STOPPED,
-			timestamp: Date.now(),
-			usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: zero },
-		} as unknown as LhMessage;
 	}
 
 	/** What the app needs after the last message of a turn that stopped. Empty: nothing. */
@@ -247,7 +235,7 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 
 	/** The turn ended. `done`: with a complete reply. `isSaved`: false when the record has no reply of it. */
 	function end(id: string, done: boolean, isSaved = true) {
-		const engine = live.get(id)?.engine;
+		const { engine, onEnd = [] } = live.get(id) ?? {};
 		try {
 			applyDismissal(id);
 		} catch (error) {
@@ -260,6 +248,7 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 		const left = (waiting.get(id) ?? []).filter((m) => !saved.has(m.id));
 		if (left.length > 0) waiting.set(id, left);
 		else waiting.delete(id);
+		for (const next of onEnd) next();
 		emit("turn-settled", { chatId: id });
 		assistants.turnEnded(id, done);
 		// The summary starts now, while the learner reads.
@@ -341,7 +330,7 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 						},
 						options,
 					);
-		const turn: { agent: LessonAgent; engine: PiEngine; handle?: PiTurnHandle } = { agent, engine };
+		const turn: LiveTurn = { agent, engine, onEnd: [] };
 		live.set(id, turn);
 		newest = cheap ?? engine;
 		failures.delete(id);
@@ -420,8 +409,13 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 		return true;
 	}
 
-	/** "Stop" came before the turn. The record keeps the input, and the learner can try again. */
-	function keepInput(id: string, input: TurnInput) {
+	/**
+	 * "Stop" came before the turn. The record keeps the input, and the learner can
+	 * try again. The reply that "Stop" also ended comes first in the record.
+	 */
+	async function keepInput(id: string, input: TurnInput) {
+		const turn = live.get(id);
+		if (turn) await new Promise<void>((done) => turn.onEnd.push(done));
 		const record = get(id);
 		if (!record) throw new ChatInputError("Unknown chat");
 		const appends = input.type === "retry" ? [] : appendsFor(record, input);
@@ -471,8 +465,9 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 		events: (id: string) => live.get(id)?.handle?.subscribe() ?? null,
 		abort(id: string): boolean {
 			const handle = live.get(id)?.handle;
+			const isStopped = preparing.stop(id);
 			handle?.abort();
-			return handle !== undefined || preparing.stop(id);
+			return handle !== undefined || isStopped;
 		},
 		/** A message during a turn. False when no turn runs. */
 		steer(id: string, text: string, steerId: string): boolean {
