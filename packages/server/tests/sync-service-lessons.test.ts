@@ -359,6 +359,7 @@ describe("a lesson to a phone", () => {
 			failure("t3", { isError: true, details: null }, "The file is not there."),
 			failure("t4", { details: { code: 7 } }, "A good result about the error 401."),
 			custom("s", "subagent-steer", `Research failed: ${raw}`, { jobId: "job_x", kind: "research", toolCallId: "c1", result: { brief: `Research failed: ${raw}`, sources: [] } }),
+			custom("f", "subagent-abort", `Background job recovery or delivery failed: ${raw}. Continue.`, { jobId: "job_y", kind: "research", toolCallId: "c1", failure: raw }),
 			{ ...reply("z", [], "error"), errorMessage: raw } as never,
 		];
 		save(L, version(messages));

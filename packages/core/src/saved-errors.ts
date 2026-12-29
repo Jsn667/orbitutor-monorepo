@@ -50,6 +50,7 @@ export function cleanStoredErrors<T extends StoredRecord>(record: T): T {
  *  reason of a failure in its text. */
 function cleanSteer(message: StoredMessage): void {
 	const changes = cleanResult((message.details as { result?: unknown } | null | undefined)?.result);
+	changes.push(...cleanFields(message.details, ["failure"], cleanText));
 	cleanFields(message, ["content"], (text) => replaceAll(text, changes));
 }
 
