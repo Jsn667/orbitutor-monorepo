@@ -24,6 +24,7 @@ const { stores } = await import("../src/server/stores.ts");
 const { deleteChatSession } = await import("../src/server/chats.ts");
 const { deleteSources } = await import("../src/server/source-deletion.ts");
 const { moveChatsToTrash, startTrash } = await import("../src/server/trash.ts");
+const { GET: getChatRoute } = await import("#server/routes/chats/[id].ts");
 const { versionOfRaw } = await import("../src/store/raw-lesson.ts");
 const { beginTurn, endTurn, isTurnRunning } = await import("../src/server/turn-liveness.ts");
 const { chatStore, jobStore, sourceOrganizationStore, syncStore } = stores;
@@ -156,6 +157,43 @@ describe("the delete of one version", () => {
 		chatStore.saveMessages(L, messages("a b c"));
 		moveChatsToTrash([L], "preserve-graph");
 		assert.deepEqual([state().files, state().trash.includes("a b c")], [[], true]);
+	});
+	describe("the learner opens the lesson after a delete that stopped", () => {
+		const open = async () => assert.equal((await getChatRoute(new Request(`http://x/api/chats/${L}`), { params: Promise.resolve({ id: L }) })).status, 200);
+		/** The delete of the first version stops at the change number `bad` of a lesson file. */
+		const stopAt = (bad: number) => {
+			world();
+			let n = 0;
+			const selected = textOf(L);
+			assert.throws(() => withDiskError("EPERM", (writer, file) => (writer === "renameSync" || writer === "unlinkSync") && path.dirname(file) === PATHS.chats && ++n === bad, () => moveChatsToTrash([L], "preserve-graph")), { code: "not_saved" });
+			return selected;
+		};
+		for (const bad of [1, 2]) {
+			it(`error ${bad}, before the repair: the next delete completes the first one`, async () => {
+				const selected = stopAt(bad);
+				await open();
+				assert.ok((await deleteChatSession(L, "preserve-graph")).ok);
+				assert.deepEqual([state().trash, state().files.length], [[selected], 2]);
+			});
+			it(`error ${bad}, after the repair: the next delete takes the version that the learner sees`, async () => {
+				const selected = stopAt(bad);
+				syncStore.recoverFamilies();
+				const other = textOf(L);
+				assert.notEqual(other, selected);
+				await open();
+				assert.ok((await deleteChatSession(L, "preserve-graph")).ok);
+				assert.deepEqual([state().trash, state().files.length], [[selected, other].sort(), 1]);
+			});
+		}
+		it("the selected version is still in the lessons, in another file: the next delete takes it", async () => {
+			world(["a b"]);
+			assert.throws(() => withDiskError("ENOSPC", (_writer, file) => file === familyFile(L), () => moveChatsToTrash([L], "preserve-graph")), { code: "disk_full" });
+			syncStore.updateFamily(L, (now) => ({ ...now!, versions: [{ ...version(messages("a c")), createdAt: iso(0) }, ...now!.versions] }));
+			assert.equal(textOf(L), "a c");
+			await open();
+			assert.ok((await deleteChatSession(L, "preserve-graph")).ok);
+			assert.deepEqual([state().trash, state().files], [["a b"], ["a c"]]);
+		});
 	});
 	it("an unknown session is still not found", async () => {
 		assert.deepEqual(await deleteChatSession("chat_mv27rrra_00000000", "preserve-graph"), { ok: false, status: 404, code: "not_found", error: "No such session" });
@@ -355,6 +393,31 @@ describe("a lesson that the rules cannot read", () => {
 		const arrival = { from: "phone" as const, carrier: "p", now: NOW };
 		assert.throws(() => quiet(() => syncStore.receiveFamily(L, { versions: [version(messages("a b c"))], deletes: [] }, arrival)), { code: "unreadable" });
 		assert.deepEqual(saved(), record);
+	});
+	describe("no data of another device reaches it in each place", () => {
+		const RAW = "RAW-TEXT-OF-THE-LEARNER";
+		const onDisk = () => [familyFile(L), chatFile(L)].some((file) => fs.existsSync(file) && fs.readFileSync(file, "utf8").includes(RAW));
+		const shown = () => new Map(syncStore.listTrash().map((entry) => [entry.family, new Set([entry.key])]));
+		const places: [string, () => void][] = [
+			["in the lessons", () => undefined],
+			["in the Trash", () => void moveChatsToTrash([L], "preserve-graph")],
+			["in a write that stopped", () => {
+				moveChatsToTrash([L], "preserve-graph");
+				withDiskError("EPERM", (writer, file) => writer === "renameSync" && file === chatFile(L), () => syncStore.restoreFromTrash(shown()));
+				assert.deepEqual([fs.existsSync(chatFile(L)), fs.readFileSync(familyFile(L), "utf8").split("\n")[0]!.includes('"pending":true')], [false, true]);
+			}],
+		];
+		for (const [name, bring] of places) it(name, () => {
+			const record = write([user("a"), { role: "user", content: RAW, timestamp: 1 }, user("b")]);
+			// The phone can calculate the made-up id from the lesson that it reads.
+			const ids = versionOfRaw(record as never, { value: null, change: 0, by: "computer" }).messages.map((m) => m.id);
+			quiet(bring);
+			assert.deepEqual(quiet(() => syncStore.readFamily(L)), { state: "unreadable" });
+			assert.throws(() => quiet(() => syncStore.receiveFamily(L, { versions: [version([...ids, "new"].map((id) => user(id)))], deletes: [] }, { from: "phone", carrier: "p", now: NOW })), { code: "unreadable" });
+			assert.ok(onDisk());
+			quiet(() => { syncStore.recoverFamilies(); syncStore.restoreFromTrash(shown()); });
+			assert.deepEqual(saved().messages, record.messages, "the learner can still bring it back");
+		});
 	});
 	it("a stop during its delete, and the next start: the lesson is in the Trash as it was", () => {
 		const record = write(bad[0]![1]);

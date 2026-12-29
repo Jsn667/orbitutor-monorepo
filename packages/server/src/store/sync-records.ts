@@ -17,7 +17,7 @@ import { chatIds, chatStamp, removeChatFile, syncChatsFolder, writeSyncedChat } 
 import { jobIdsOf, moveJobs } from "./jobs.ts";
 import { recordSyncOf } from "./record-sync.ts";
 import { writeLessonFolders, type LessonFolder } from "./source-organization.ts";
-import { countDay, daysLeftOf, localDay, readDays, untilOfOld } from "./sync-days.ts";
+import { countDay, daysLeftOf, localDay, readDays } from "./sync-days.ts";
 import { familyFileIds, familyStamp, isFileId, readHead, removeFamilyFile, removeFamilyTemps, syncFamilies, writeFamilyFile, type FamilyBody, type LocalParts, type TrashedRecord } from "./sync-files.ts";
 import { FOR_LEARNER, FOR_REPAIR, FOR_SYNC, foldersOrState, load, NO_FOLDER, recordIdsOf, stampsOf, SyncStoreError, trashJobsId, type Access, type Kept, type Loaded, type Stamps } from "./sync-load.ts";
 
@@ -125,10 +125,9 @@ function endsOf({ head }: Loaded, next: SyncFamily): (number | null)[] {
 		const entry = saved.get(trashKey(version));
 		return entry && daysLeftOf(entry, before) === daysLeft ? entry : undefined;
 	});
-	const today = localDay();
 	// The day of the delete counts before the new versions come. Thus they keep all their days.
-	const days = next.trash.some((entry, i) => entry.daysLeft !== null && !same[i]) ? countDay(today) : before;
-	return next.trash.map(({ daysLeft }, i) => (same[i] ? untilOfOld(same[i], head!, days, today) : daysLeft === null ? null : days.count + daysLeft));
+	const days = next.trash.some((entry, i) => entry.daysLeft !== null && !same[i]) ? countDay(localDay()) : before;
+	return next.trash.map(({ daysLeft }, i) => (same[i] ? same[i].until : daysLeft === null ? null : days.count + daysLeft));
 }
 
 /** The new lesson of each job. The finished jobs of a version go with it, also into the Trash and back. */

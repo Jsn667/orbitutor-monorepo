@@ -166,6 +166,8 @@ export function load(id: string, access: Access): LoadRead {
 		if (kept.raw && !access.raw) return { state: "unreadable" };
 		files.push(kept);
 	}
+	// The made-up messages of such a version must never merge with the ones of another device.
+	if (!access.raw && [...(body?.trash ?? []), ...(body?.pending?.records ?? [])].some((parts) => parts.raw)) return { state: "unreadable" };
 	const live = inSavedOrder(id, files);
 	const trash = (body?.trash ?? []).map((entry): Kept => ({ ...entry }));
 	const days = trash.length > 0 ? readDays() : null;
@@ -220,4 +222,9 @@ export interface VersionName {
 export function versionNameOf(recordId: string): VersionName | null {
 	const read = readChat(recordId);
 	return read.state === "ok" ? { family: familyIdOf(recordId), key: trashKey(keptOf(read.record, NO_FOLDER).version) } : null;
+}
+/** True when the version is in the Trash and no write of its family waits. */
+export function isInTrash({ family, key }: VersionName): boolean {
+	const read = readHead(family);
+	return read.state === "ok" && !read.head.pending && read.head.trash.some((entry) => entry.key === key);
 }

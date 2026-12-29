@@ -11,7 +11,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { isNewTrashDay, SYNC_LIMITS } from "@orbitutor/core/sync/index";
 import { removeLeftoverTemps, writeFileAtomicSync } from "./atomic-write.ts";
-import { familyFileIds, readHead, SYNC_DIR, type FamilyHead, type SavedEntry } from "./sync-files.ts";
+import { familyFileIds, readHead, SYNC_DIR, type SavedEntry } from "./sync-files.ts";
 
 const DAYS_FILE = path.join(/* turbopackIgnore: true */ SYNC_DIR, "days.json");
 export interface TrashDays {
@@ -42,11 +42,20 @@ export function readDays(): TrashDays {
 	return { count: Math.max(0, last - SYNC_LIMITS.trashDays), countedOn: null };
 }
 
-/** Counts `today` one time. A day before the last one does not count. */
+const DAY_MS = 24 * 60 * 60 * 1000;
+const dayAfter = (day: string): string => new Date(Date.parse(day) + DAY_MS).toISOString().slice(0, 10);
+
+/**
+ * Counts `today` one time. A day before the last one does not count. When the
+ * last day is more than one day later than today, the clock was wrong. Then the
+ * count goes on from today, and today does not count. One day is no fault: the
+ * learner can travel to the west, and the same day must not count again.
+ */
 export function countDay(today: string): TrashDays {
 	const days = readDays();
-	if (!isNewTrashDay(today, days.countedOn)) return days;
-	const next = { count: days.count + 1, countedOn: today };
+	const wasWrong = days.countedOn !== null && days.countedOn > dayAfter(today);
+	if (!wasWrong && !isNewTrashDay(today, days.countedOn)) return days;
+	const next = { count: days.count + (wasWrong ? 0 : 1), countedOn: today };
 	fs.mkdirSync(/* turbopackIgnore: true */ SYNC_DIR, { recursive: true, mode: 0o700 });
 	writeFileAtomicSync(DAYS_FILE, JSON.stringify(next), { mode: 0o600 });
 	removeLeftoverTemps(DAYS_FILE);
@@ -55,17 +64,5 @@ export function countDay(today: string): TrashDays {
 
 /** The days that are left. Null: the learner did not select "OK" on the notice yet. */
 export function daysLeftOf(entry: SavedEntry, days: TrashDays): number | null {
-	if (entry.until === undefined) return entry.daysLeft ?? null;
 	return entry.until === null ? null : Math.min(Math.max(0, entry.until - days.count), SYNC_LIMITS.trashDays);
-}
-
-/** True for a family file of the first form, which had the days in its head. */
-export const hasOldDays = (head: FamilyHead): boolean => head.trash.some((entry) => entry.until === undefined);
-
-/** The end of an entry of the first form. The head and `days` can each have counted `today` or not. */
-export function untilOfOld(entry: SavedEntry, head: Pick<FamilyHead, "countedOn">, days: TrashDays, today: string): number | null {
-	if (entry.until !== undefined) return entry.until;
-	if (typeof entry.daysLeft !== "number") return null;
-	const counted = (day: string | null) => Number(!isNewTrashDay(today, day));
-	return days.count + entry.daysLeft + counted(head.countedOn ?? null) - counted(days.countedOn);
 }

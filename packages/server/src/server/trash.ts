@@ -49,6 +49,17 @@ const linesOf = () => ({ nodes: new Set(shownGraphStore.readNodes().map((node) =
 const stopped = new Map<string, VersionName>();
 /** True for a delete that stopped with an error. Its record can be gone already. */
 export const isStoppedDelete = (chatId: string): boolean => stopped.has(chatId);
+/**
+ * The learner opened a lesson that is here, so the next delete is for the version
+ * that it has now. The app forgets a stopped delete whose version is in the Trash,
+ * because the record then has another version. It
+ * does not forget it in the delete itself: "Try again" in a dialog that is still
+ * open would then delete the other version.
+ */
+export function openedChat(chatId: string): void {
+	const name = stopped.get(chatId);
+	if (name && stores.syncStore.isInTrash(name)) stopped.delete(chatId);
+}
 
 const familyOf = (chatId: string): string => stopped.get(chatId)?.family ?? stores.syncStore.familyIdOf(chatId);
 
@@ -166,7 +177,7 @@ const logged = (what: string, work: () => unknown): void => {
 /**
  * The start of the app: it completes the writes that a stop interrupted, before
  * a lesson opens. It reads only the heads of the other families. The days of the
- * Trash come later, because they can rewrite large files. The timer also repairs
+ * Trash come later, because a lesson that leaves the Trash can rewrite large files. The timer also repairs
  * the writes that stopped with an error. Gives a function that
  * stops the timers.
  */

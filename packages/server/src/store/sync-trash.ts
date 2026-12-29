@@ -8,7 +8,7 @@ import { chatStamp, chatStore, readChat } from "./chats.ts";
 import { graphStore, readGraphLines } from "./graph.ts";
 import { jobStore } from "./jobs.ts";
 import { messageIdsOf } from "./raw-lesson.ts";
-import { countDay, daysLeftOf, hasOldDays, localDay, readDays, untilOfOld, type TrashDays } from "./sync-days.ts";
+import { countDay, daysLeftOf, localDay, readDays, type TrashDays } from "./sync-days.ts";
 import { familyFileIds, familyStamp, readBody, readHead, removeFamilyFile, removeFamilyTemps, writeHead, type ErasedVersion, type FamilyHead, type TrashEntry } from "./sync-files.ts";
 import { lessonIndex, recordIdsOf } from "./sync-load.ts";
 import { leaveTrash, updateFamily } from "./sync-records.ts";
@@ -84,7 +84,7 @@ export interface TrashItem extends TrashEntry {
 /** The Trash of this computer, without the messages. `daysLeft: null` needs a notice. */
 export function listTrash(): TrashItem[] {
 	const days = readDays();
-	return [...goodHeads()].flatMap((head) => head.trash.map(({ until, daysLeft, ...entry }) => ({ ...entry, daysLeft: daysLeftOf({ ...entry, until, daysLeft }, days), family: head.id })));
+	return [...goodHeads()].flatMap((head) => head.trash.map(({ until, ...entry }) => ({ ...entry, daysLeft: daysLeftOf({ ...entry, until }, days), family: head.id })));
 }
 
 /** The versions that a notice or a list showed: the keys of `listTrash`, by family. */
@@ -107,33 +107,17 @@ export const restoreFromTrash = (shown: ShownTrash): number =>
 /** The versions whose days ended. The day counted already, so `passTrashDay` gets the state before it. */
 const endedOf = (family: SyncFamily): LeftTrash => passTrashDay({ ...family, trash: family.trash.map((entry) => (entry.daysLeft === null ? entry : { ...entry, daysLeft: entry.daysLeft + 1 })) });
 
-/** Gives the family files of the first form their day numbers. A stop between two files changes no days. */
-function convertOldDays(today: string): number {
-	const old = [...goodHeads()].filter(hasOldDays).map((head) => head.id);
-	if (old.length === 0) return 0;
-	const days = readDays();
-	const failed = eachFamily(old, (id) => {
-		const read = readHead(id);
-		if (read.state !== "ok") return;
-		const { countedOn: _countedOn, ...head } = read.head;
-		writeHead({ ...head, trash: read.head.trash.map(({ daysLeft, ...entry }) => ({ ...entry, until: untilOfOld({ ...entry, daysLeft }, read.head, days, today) })) });
-	});
-	removeFamilyTemps();
-	return failed;
-}
-
 /**
  * Counts one day of use, and erases the versions whose days ended. A day counts
  * one time, and a day before the last one does not count. Only the families with
  * such a version change.
  */
 export function passDay(today = localDay()): number {
-	let failed = convertOldDays(today);
 	const hasEnd = (head: FamilyHead) => head.trash.some((entry) => entry.until !== null);
 	// No version counts its days: the file with the days does not change.
 	const days: TrashDays = [...goodHeads()].some(hasEnd) ? countDay(today) : readDays();
-	const ended = [...goodHeads()].filter((head) => !hasOldDays(head) && head.trash.some((entry) => daysLeftOf(entry, days) === 0));
-	failed += eachFamily(ended.map((head) => head.id), (id) => void leaveTrash(id, endedOf));
+	const ended = [...goodHeads()].filter((head) => head.trash.some((entry) => daysLeftOf(entry, days) === 0));
+	const failed = eachFamily(ended.map((head) => head.id), (id) => void leaveTrash(id, endedOf));
 	return failed + finishErasing();
 }
 

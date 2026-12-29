@@ -1,4 +1,5 @@
 import { compactionInFlight, deleteChatSession, foreignChatRefusal, getChat, isTurnRunning, sessionCoverage, sessionCost, stores, turnFailure, withoutMarks, type ChatDeleteMode, pluginQuestionAvailabilityOf, reconcilePluginQuestionCompatibility, type QuestionTypeResolver, getPluginQuestionTypeResolver, getPluginHost, pluginProblemAvailabilityOf, type ProblemTypeResolver } from "#server/server/index.ts";
+import { openedChat } from "#server/server/trash.ts";
 import { pendingPluginQuestionOf, activeProblemOf } from "@orbitutor/core";
 import { cutName } from "@orbitutor/core/lesson-name";
 
@@ -26,6 +27,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 		chat = getChat(id);
 		if (!chat) return Response.json({ error: "Not found" }, { status: 404 });
 	}
+	openedChat(id);
 	// turnInFlight lets a returning client re-attach to a running turn
 	// (chat-handler write-ahead + registry — see src/server/turn-liveness.ts).
 	// coverage (extraction-UX redesign, 2026-09-24): the chat view's ring

@@ -8,7 +8,7 @@ import { graphStamp, readGraphLines, startGraphSync, writeSyncedSources } from "
 import { readSyncedOrganization, writeSyncedOrganization } from "./source-organization.ts";
 import { readJobsOnce } from "./jobs.ts";
 import { familiesChangedAt } from "./sync-files.ts";
-import { checkFamily, familyIdOf, knowsFamily, lessonIndex, readFamily, recordIdsOf, versionNameOf } from "./sync-load.ts";
+import { checkFamily, familyIdOf, isInTrash, knowsFamily, lessonIndex, readFamily, recordIdsOf, versionNameOf } from "./sync-load.ts";
 import { recoverFamilies, updateFamily } from "./sync-records.ts";
 import { receivedTotals } from "./sync-received.ts";
 import { receiveFamily } from "./sync-receive.ts";
@@ -30,6 +30,7 @@ const files = {
 	readFamily,
 	checkFamily,
 	versionNameOf,
+	isInTrash,
 	/** What the learner does. For the data of another device, use `receiveFamily`. */
 	updateFamily,
 	receiveFamily,
@@ -79,6 +80,7 @@ export const noSyncStore: SyncStore = {
 	readFamily: noSync,
 	checkFamily: noSync,
 	versionNameOf: noSync,
+	isInTrash: () => false,
 	updateFamily: noSync,
 	receiveFamily: noSync,
 	isDeletedHere: () => false,

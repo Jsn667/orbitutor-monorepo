@@ -76,6 +76,20 @@ describe("the days of the Trash", () => {
 		for (const today of ["2040-01-01", "2040-01-01", "2039-12-31", "2030-01-01"]) syncStore.passDay(today);
 		assert.equal(syncStore.listTrash()[0]?.daysLeft, DAYS - 1);
 	});
+	it("a clock that was wrong one time does not stop the days, and nothing leaves earlier", () => {
+		moveChatsToTrash([lesson("Tides")], "preserve-graph");
+		const left = () => syncStore.listTrash()[0]?.daysLeft;
+		syncStore.passDay("2036-05-05");
+		assert.equal(left(), DAYS - 1);
+		// The clock is correct again: this day does not count, and the next ones do.
+		for (const [today, days] of [["2030-01-10", DAYS - 1], ["2030-01-10", DAYS - 1], ["2030-01-11", DAYS - 2], ["2030-01-12", DAYS - 3]] as const) {
+			syncStore.passDay(today);
+			assert.equal(left(), days, today);
+		}
+		// One day back is a journey to the west. The same day must not count again.
+		for (const today of ["2030-01-11", "2030-01-12"]) syncStore.passDay(today);
+		assert.equal(left(), DAYS - 3);
+	});
 	it("a delete by a phone waits for the learner, also for 10 years, and \"OK\" starts only the shown versions", () => {
 		const [one, two] = [lesson("One"), lesson("Two", "c d")];
 		phoneDeletes(one, "a b");
@@ -128,46 +142,6 @@ describe("the days of the Trash", () => {
 			assert.deepEqual(syncStore.listTrash(), []);
 		});
 	}
-	/** A family file of the first form: the days are in its head. */
-	function oldForm(id: string, daysLeft: number | null, countedOn: string | null): void {
-		const [head, ...rest] = fs.readFileSync(familyFile(id), "utf8").split("\n");
-		const saved = JSON.parse(head!) as { trash: { until?: number | null }[] };
-		fs.writeFileSync(familyFile(id), [JSON.stringify({ ...saved, countedOn, trash: saved.trash.map(({ until: _until, ...entry }) => ({ ...entry, daysLeft })) }), ...rest].join("\n"));
-	}
-	it("the family files of the first form keep their days, and a stop between two of them changes nothing", () => {
-		const start = () => {
-			clean();
-			const ids = [lesson("A", "a"), lesson("B", "b"), lesson("C", "c"), lesson("D", "d")] as const;
-			moveChatsToTrash(ids, "preserve-graph");
-			fs.rmSync(daysFile);
-			oldForm(ids[0], 7, day(0)); // counted today
-			oldForm(ids[1], 7, day(-1));
-			oldForm(ids[2], null, null);
-			oldForm(ids[3], 1, day(-3));
-			return ids;
-		};
-		const left = () => Object.fromEntries(syncStore.listTrash().map((entry) => [entry.name, entry.daysLeft]));
-		start();
-		assert.deepEqual(left(), { A: 7, B: 7, C: null, D: 1 });
-		for (let stops = 0, done = false; !done; stops++) {
-			const ids = start();
-			done = stopAfter(stops, () => syncStore.passDay(day(0)));
-			quiet(() => syncStore.passDay(day(0)));
-			assert.deepEqual(left(), { A: 7, B: 6, C: null }, `stop ${stops}`);
-			assert.equal(family(ids[0]).trash.length, 1);
-			syncStore.passDay(day(1));
-			assert.deepEqual(left(), { A: 6, B: 5, C: null });
-		}
-	});
-	it("a change of a family of the first form keeps its days", () => {
-		const id = lesson("A", "a");
-		moveChatsToTrash([id], "preserve-graph");
-		oldForm(id, 7, new Date().toISOString().slice(0, 10));
-		updateFamily(id, (mine) => ({ ...mine!, versions: [version([user("new")])] }));
-		assert.deepEqual([syncStore.listTrash()[0]?.daysLeft, fs.readFileSync(familyFile(id), "utf8").split("\n")[0]!.includes("until")], [7, false]);
-		phoneDeletes(id, "new");
-		assert.deepEqual(syncStore.listTrash().map((entry) => entry.daysLeft).sort(), [7, null]);
-	});
 	it("one damaged family does not stop the days of the others", () => {
 		const [bad, good] = [lesson("Bad"), lesson("Good", "c d")];
 		moveChatsToTrash([bad, good], "preserve-graph");

@@ -40,9 +40,8 @@ export interface TrashEntry {
 }
 /** The same in the head. `until` is the number of the day at which the version ends (`sync-days.ts`). */
 export interface SavedEntry extends Omit<TrashEntry, "daysLeft"> {
-	/** Absent: the file has the first form, with `daysLeft` here and `countedOn` in the head. */
-	until?: number | null;
-	daysLeft?: number | null;
+	/** Null: the learner did not select "OK" on the notice yet. */
+	until: number | null;
 }
 /** A version that left the Trash. Only its ids are necessary to erase its ideas. */
 export interface ErasedVersion extends Mark {
@@ -55,8 +54,6 @@ export interface FamilyHead {
 	id: string;
 	deletes: DeleteRecord[];
 	trash: SavedEntry[];
-	/** Only in a file of the first form: the last day that counted ("YYYY-MM-DD", local). */
-	countedOn?: string | null;
 	/** A write of more than one lesson file did not end. */
 	pending?: true;
 	/** The ideas of these versions must still leave the graph files. */
