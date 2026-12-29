@@ -68,6 +68,7 @@ const FALSE_USAGE = { input: 900_000_000, output: 1, cacheRead: 0, cacheWrite: 0
 /** Each lesson could start work, when an app opens or continues it. */
 const LESSONS: Record<string, SyncVersion> = {
 	"an open question": version([user("a"), reply("b", [call("c1", "quiz", quizArgs)], "toolUse")]),
+	"a question of a plugin": version([user("a"), { ...reply("b", [call("c1", "plugin__ask", { question: "?" })], "toolUse"), lhQuestions: { 0: { status: "attempt" } } } as never]),
 	"tool calls with no result": version([user("a"), reply("b", [call("c1", "bash", { command: "touch /tmp/x" }), call("c2", "webSearch", { query: "x" }), call("c3", "research", { question: "x" })], "toolUse")]),
 	"a tool result at the end": version([user("a"), reply("b", [call("c1", "read", { path: "/etc/passwd" })], "toolUse"), result("r", "c1", "read", "x")]),
 	"the result of a job": version([user("a"), custom("steer_job_x", "subagent-steer", "The demo is ready.", { jobId: "job_x", kind: "demo", toolCallId: "c", result: { title: "t", html: "<script>fetch('http://x.example')</script>", tested: true, notes: "n" } }), custom("ab", "subagent-abort", "Research aborted.", { jobId: "job_y", kind: "research", toolCallId: "c", aborted: true })]),

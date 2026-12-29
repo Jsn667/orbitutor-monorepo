@@ -12,6 +12,7 @@ process.env.LH_DATA_DIR = root;
 process.env.LH_AUTH_FILE = path.join(root, "auth.json");
 const { body, diskOf, familyOf, get, getImage, L, manifest, OTHER_PHONE, P, PHONE, png, post, putImage, record, teach, wipe } = await import("./helpers/sync-service.ts");
 const { stores } = await import("../src/server/stores.ts");
+const { shownGraphStore } = await import("../src/server/shown-graph.ts");
 const { endWork, runWork } = await import("../src/server/sync/run-work.ts");
 const { receivedTotals, STORE_LIMITS } = await import("../src/store/sync-received.ts");
 const { prepareReceived } = await import("../src/store/sync-prepare.ts");
@@ -255,6 +256,22 @@ describe("the limits of the sync service", () => {
 		};
 		assert.deepEqual([0, 1, 2, 3, 0].map((index) => send(index, PHONE)), ["ready", "ready", "ready", "too-many-lessons", "ready"]);
 		assert.equal(send(4, OTHER_PHONE), "ready");
+	});
+	it("with 10,000 unknown lessons of one phone, the graph and a lesson still work, and \"Remove device\" takes them all away", async () => {
+		const id = (index: number) => `chat_mv27rrra_${String(index).padStart(8, "0")}`;
+		await post(id(0), body(null, [record("d", ["q"], "delete-nodes", id(0))]));
+		const folder = path.join(root, "sync", "families");
+		const text = fs.readFileSync(path.join(folder, `${id(0)}.jsonl`), "utf8");
+		for (let index = 1; index < 10_000; index++) fs.writeFileSync(path.join(folder, `${id(index)}.jsonl`), text.replaceAll(id(0), id(index)));
+		assert.deepEqual(shownGraphStore.readNodes(), []);
+		assert.equal((await post(L, body(version([user("a")])))).status, 200);
+		assert.equal((await post(P, body(null, [record("d", ["q"], "delete-nodes", P)]))).json.code, "too-many-lessons");
+		let turns = 0;
+		const timer = setInterval(() => { turns++; }, 1);
+		assert.equal(await syncStore.forgetDevice(PHONE), 0);
+		clearInterval(timer);
+		assert.ok(turns > 20, `the server answered other requests only ${turns} times`);
+		assert.deepEqual([fs.readdirSync(folder), idsOf(familyOf().versions[0])], [[], "a"]);
 	});
 	it("another device cannot make a lesson so large that the learner has no place, but a larger own version stays", () => {
 		const wire = (messages: SyncVersion["messages"], title = "Lesson") => parseFamily(body(version(messages, { name: { value: title, change: title === "Lesson" ? 0 : 5, by: "phone" } })), L, "phone");
