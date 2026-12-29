@@ -7,6 +7,7 @@ import { after, beforeEach, describe, it } from "node:test";
 import { createFauxCore, fauxAssistantMessage, fauxText } from "@earendil-works/pi-ai";
 import type { ChatInput } from "@orbitutor/core/input-events";
 import { measuredContextTokens } from "@orbitutor/core/context-usage";
+import { buildSubagentSteer } from "@orbitutor/core/contracts/jobs";
 import { subscribe } from "@orbitutor/core/events";
 import { cliContextWindowOf, needsContinuation, toLlmMessages, type LhMessage } from "@orbitutor/core/native-messages";
 import { SessionModel } from "@orbitutor/core/session-core";
@@ -18,10 +19,12 @@ process.env.LH_DATA_DIR = root;
 process.env.LH_AUTH_FILE = path.join(root, "auth.json");
 process.env.OPENROUTER_API_KEY = "test-only";
 const { body, familyOf, L, OTHER_PHONE, P, PHONE, post, record, wipe } = await import("./helpers/sync-service.ts");
-const { GET: getChatRoute } = await import("../src/routes/chats/[id].ts");
+const { GET: getChatRoute, PUT: renameChatRoute } = await import("../src/routes/chats/[id].ts");
 const { handleChatInput } = await import("../src/server/chat-handler.ts");
 const { createTeacherAgent } = await import("../src/agent/teacher-agent.ts");
 const { stores } = await import("../src/server/stores.ts");
+const { deliverJobResult } = await import("../src/server/jobs.ts");
+const { sourceDirectory } = await import("../src/server/index.ts");
 const { rememberTurnFailure, turnFailure } = await import("../src/server/turn-runs.ts");
 const { endWork } = await import("../src/server/sync/run-work.ts");
 const { moveChatsToTrash } = await import("../src/server/trash.ts");
@@ -181,6 +184,37 @@ describe("own messages in a new sequence", () => {
 		const moved = recordIds().map((id) => chatStore.getChat(id)!).find((lesson) => lesson.messages[0]!.id === "z")!;
 		assert.deepEqual([markOf(moved), needsContinuation(moved.messages), await sentByAll()], [{}, true, []]);
 	});
+	/** The lesson `z b r` waits: with the mark of the phone, or as a version of the learner that the phone made longer. */
+	const WAITING = {
+		mark: () => save(L, version(finished)),
+		waits: () => save(L, version([user("z", old)]), version(finished)),
+	};
+	const RENAMES = {
+		"PUT /api/chats/<id>": async (id: string) => assert.equal((await renameChatRoute(new Request("http://127.0.0.1/x", { method: "PUT", body: JSON.stringify({ title: "New" }) }), { params: Promise.resolve({ id }) })).status, 200),
+		"rename-source": async (id: string) => void sourceDirectory.change({ action: "rename-source", id, name: "New" }),
+	};
+	const waitingId = () => recordIds().find((id) => messagesOf(id)[0]!.id === "z")!;
+	for (const [kind, before] of Object.entries(WAITING))
+		for (const [way, rename] of Object.entries(RENAMES))
+			it(`a rename with ${way} of a lesson with \`${kind}\` starts no turn, also after the next sync`, async () => {
+				before();
+				await post(L, body(version([user("z", old), ...toolEnd.slice(1)])));
+				const id = waitingId();
+				assert.ok(kind in chatStore.getChat(id)!.sync!);
+				assert.deepEqual(await sentBy(id, () => rename(id)), []);
+				const check = async () => {
+					const lesson = chatStore.getChat(waitingId())!;
+					assert.deepEqual([lesson.title, needsContinuation(lesson.messages), waitsForLearner(lesson), await sentByAll()], ["New", true, true, []]);
+				};
+				await check();
+				await post(L, body(version([user("z", old), ...toolEnd.slice(1)])));
+				await check();
+				await post(L, body(version([user("k", old)])));
+				await check();
+				const last = waitingId();
+				chatStore.saveMessages(last, [...messagesOf(last), user("own"), reply("o", [call("c5", "read", {})], "toolUse"), result("q", "c5", "read", "t")]);
+				assert.deepEqual([waitsForLearner(chatStore.getChat(last)!), await sentBy(last)], [false, ["continue"]]);
+			});
 	it("the result that the server writes for an old question of a plugin does not make the lesson one of the learner", async () => {
 		const occurrence = { messageId: "b", contentIndex: 0, toolCallId: "c2", toolName: "plugin__ask" };
 		const asks = { ...reply("b", [call("c2", "plugin__ask", { question: "?" })], "toolUse"), lhQuestions: { 0: { protocolVersion: 99, occurrence } } } as never;
@@ -232,7 +266,7 @@ describe("own messages in a new sequence", () => {
 		assert.deepEqual([JSON.parse(text).waitsForLearner, text.includes(PHONE)], [true, false]);
 	});
 	it("random versions, deletes and restores: only an own turn continues by itself", () => {
-		let seed = 13;
+		let seed = 43;
 		const random = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
 		const below = (end: number) => Math.floor(random() * end);
 		const pick = <T,>(list: readonly T[]): T => list[below(list.length)]!;
@@ -289,6 +323,7 @@ describe("own messages in a new sequence", () => {
 				learn();
 			} else if (kind < 0.32 && records().length > 1) moveChatsToTrash([pick(recordIds())], "preserve-graph");
 			else if (kind < 0.4 && family.trash.length > 0) syncStore.restoreFromTrash(new Map([[L, new Set([trashKey(pick(family.trash).version)])]]));
+			else if (kind < 0.47 && records().length > 0) chatStore.renameChat(pick(recordIds()), `Name ${i}`);
 			else fromPhone(versions);
 			for (const lesson of records()) {
 				if (!needsContinuation(lesson.messages) || owed.has(tail(lesson.messages))) continue;
@@ -306,7 +341,7 @@ describe("the learner continues a received lesson", () => {
 		chatStore.saveSettings(id, { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } });
 		let got = "";
 		const faux = createFauxCore({});
-		faux.setResponses([(context) => { got = JSON.stringify(context.messages); return fauxAssistantMessage([fauxText("The next step.")]); }]);
+		faux.setResponses([(context) => { got = JSON.stringify(context.messages); return fauxAssistantMessage([fauxText("The next step.")]); }, () => fauxAssistantMessage([fauxText("The next step.")])]);
 		const response = await handleChatInput(id, input, (options) => createTeacherAgent(undefined, { engine: { model: faux.getModel(), streamFn: faux.streamSimple }, messages: options.messages } as never));
 		assert.equal(response.status, 200, await response.clone().text());
 		await response.text();
@@ -341,6 +376,25 @@ describe("the learner continues a received lesson", () => {
 		await turn(P, { type: "retry" });
 		isAnswered(P);
 		await isOwnNow(P);
+	});
+	it("the result of a job waits for the learner, and then it comes one time", async () => {
+		save(L, version(finished));
+		await post(L, body(version([user("z", old), ...toolEnd.slice(1)])));
+		const { id } = stores.jobStore.createJob({ kind: "research", chatId: L, toolCallId: "c1" });
+		const research = { brief: "RESULT OF THE JOB", sources: [] };
+		stores.jobStore.updateJob(id, { status: "done", result: research, delivery: { kind: "result", status: "pending" } });
+		chatStore.saveSettings(L, { model: { provider: "openrouter", id: "z-ai/glm-5.3-flash" } });
+		const steer = buildSubagentSteer(stores.jobStore.getJob(id)!, research);
+		const before = messagesOf(L);
+		assert.equal((await handleChatInput(L, { type: "steers", steers: [steer] })).status, 403);
+		void deliverJobResult(steer);
+		await settled();
+		assert.deepEqual([messagesOf(L), stores.jobStore.getJob(id)!.delivery!.status], [before, "pending"]);
+		await turn(L, { type: "text", text: "Go on" });
+		for (let i = 0; i < 50 && stores.jobStore.getJob(id)!.delivery!.status !== "delivered"; i++) await settled();
+		assert.equal(messagesOf(L).filter((message) => message.id === steer.id).length, 1);
+		assert.equal(stores.jobStore.getJob(id)!.delivery!.status, "delivered");
+		await isOwnNow(L);
 	});
 	it("a message to own messages in a new sequence works, and then the lesson is one of the learner", async () => {
 		save(L, version(finished));

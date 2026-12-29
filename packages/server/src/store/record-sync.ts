@@ -56,6 +56,13 @@ export function syncAfterServer(record: ChatRecord, messages: ChatRecord["messag
 	return { ...rest, ...(mark && isLast(record, mark) ? { mark: { ...mark, ...now } } : {}), ...(waits && isLast(record, waits) ? { waits: now } : {}) };
 }
 
+/**
+ * The learner named the lesson, so it is a lesson of the learner now. But the
+ * learner did not continue it, so it still waits. Each write of `sync` keeps
+ * `mark` or `waits`, unless the learner continued the lesson.
+ */
+export const syncAfterRename = (record: ChatRecord, name: RecordSync["name"]): RecordSync => ({ name, ...(waitsForLearner(record) ? { waits: lastOf(record.messages) } : {}) });
+
 /** The field `sync` for a version that goes into a lesson file. */
 export function recordSyncOf(version: MergedVersion): RecordSync | undefined {
 	const { name, carrier, relayed, waits, messages } = version;

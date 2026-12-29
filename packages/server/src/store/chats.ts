@@ -23,7 +23,7 @@ import { activeProblemOf, danglingQuestionOf, problemCountOf } from "@orbitutor/
 import { phaseAt3Lh } from "@orbitutor/core/phases";
 import { nextChange } from "@orbitutor/core/sync/index";
 import { putFileSync, removeLeftoverTemps, syncFolder, writeFileAtomicSync, type NewFile } from "./atomic-write.ts";
-import { nameOf, syncAfterServer } from "./record-sync.ts";
+import { nameOf, syncAfterRename, syncAfterServer } from "./record-sync.ts";
 
 function chatFile(id: string): string {
 	if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new Error(`Invalid chat id: ${id}`);
@@ -293,7 +293,7 @@ function renameChat(id: string, title: string): ChatRecord {
 	record.title = title.trim() || "Untitled session";
 	// The number of the change, for the sync. The learner named the lesson, so
 	// it is a lesson of the learner now, also when another device sent it.
-	record.sync = { name: { value: record.title, change: nextChange(last.change, Date.now()), by: "computer" } };
+	record.sync = syncAfterRename(record, { value: record.title, change: nextChange(last.change, Date.now()), by: "computer" });
 	writeChat(record);
 	emit("chats-changed", {});
 	return record;
