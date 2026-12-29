@@ -103,6 +103,8 @@ export function pathValues(pattern: string, ids: ForeignIds): Record<string, str
 	if (pattern.startsWith("/api/keys/")) v.id = "OPENAI_API_KEY";
 	v.threadId = ids.threadId;
 	v.snapshotId = ids.snapshotId;
+	v.family = ids.chatId;
+	v.sha256 = "a".repeat(64);
 	v.section = "appearance";
 	v.segment = ["teacher"];
 	v.file = ["index.js"];
