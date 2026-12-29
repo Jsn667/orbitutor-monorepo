@@ -177,6 +177,10 @@ it("practices a step: the session, its limit, the review line and the new streng
 		practiceSource: { lessonChatId: id, stepIds: ["a"], maxProblems: 1 },
 	});
 	expect(JSON.stringify(record.messages)).toContain("Text of t1");
+	// The names of the learner are quoted data for the model (the rule of the desktop).
+	expect(record.messages[0]).toMatchObject({
+		content: expect.stringMatching(/from the lesson "Tides"[^]*- \[a\] "Alpha"/),
+	});
 	expect(record.messages.map((m) => m.madeOn)).toEqual(["phone"]);
 	// A practice that nobody opened is no review.
 	expect(lines("review")).toEqual([]);
