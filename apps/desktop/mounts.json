@@ -48,6 +48,9 @@
 		"/api/settings/prompts/[...segment]",
 		"/api/stt/token",
 		"/api/study/summary",
+		"/api/sync/images/[sha256]",
+		"/api/sync/lessons/[family]",
+		"/api/sync/manifest",
 		"/api/themes",
 		"/api/themes/[id]"
 	],
