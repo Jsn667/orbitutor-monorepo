@@ -59,8 +59,11 @@ export function wireMessage(message: LhMessage, images?: Map<string, ImageBytes>
 	return copy;
 }
 
-/** A new message from another device. `toLlmMessages` uses the mark of a reply. */
-export const asReceived = (message: LhMessage): LhMessage => (message.role === "assistant" ? { ...message, received: true } : message);
+/**
+ * A new message from another device. `toLlmMessages` uses the mark of a reply.
+ * `needsContinuation` uses both marks: such a lesson never starts a paid turn by itself.
+ */
+export const asReceived = (message: LhMessage): LhMessage => (message.role === "assistant" || message.role === "toolResult" ? { ...message, received: true } : message);
 
 /** The same text for two equal messages, on each device. */
 export const contentOf = (message: LhMessage): string => canonicalJson(wireMessage(message));

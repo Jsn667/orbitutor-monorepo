@@ -403,8 +403,8 @@ export interface ArtifactPartProps {
 export interface MessageOrigin {
 	/** The phone's lesson code marks its messages. A message from a computer has no mark. */
 	madeOn?: "phone";
-	/** A reply that came from another device in a sync. It has no signature of its
-	 *  provider, and it stays marked only on this device. */
+	/** A reply or a tool result that came from another device in a sync. A reply has
+	 *  no signature of its provider. The message stays marked only on this device. */
 	received?: true;
 }
 /** The model of a received reply in a request. Without its signature, a provider

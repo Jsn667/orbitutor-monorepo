@@ -5,6 +5,7 @@ import type { LhMessage } from "./native-messages.ts";
  * Ordered compaction markers invalidate every earlier reading. Live callers
  * must exclude assistant slots that have not received message_end.
  * Reasoning is already inside output; totalTokens is deliberately not used.
+ * The numbers of a received reply can be false, so they do not count.
  */
 export function measuredContextTokens(
 	messages: readonly LhMessage[],
@@ -14,6 +15,7 @@ export function measuredContextTokens(
 		const message = messages[i]!;
 		if (message.role === "custom" && message.customType === "compaction") return null;
 		if (message.role !== "assistant" || incompleteIds.has(message.id)) continue;
+		if (message.received) continue;
 		const assistant = message as AssistantMessage;
 		if (!["stop", "length", "toolUse"].includes(assistant.stopReason)) continue;
 		const usage = assistant.usage;

@@ -112,13 +112,13 @@ export type LhMessage = (UserMessage | AssistantMessage | ToolResultMessage | Lh
 	lhQuestionOccurrence?: PluginQuestionOccurrence;
 };
 
-/** Latest response only: never borrow an older process/model's window when
- * a fresh response has no metadata. Compaction invalidates the old report. */
+/** Latest own response only: never borrow an older process/model's window when a fresh
+ * response has no metadata. A received reply does not count. Compaction invalidates the old report. */
 export function cliContextWindowOf(messages: readonly LhMessage[]): { model: string; tokens: number } | null {
 	for (let i = messages.length - 1; i >= 0; i--) {
 		const message = messages[i]!;
 		if (message.role === "custom" && message.customType === "compaction") return null;
-		if (message.role !== "assistant") continue;
+		if (message.role !== "assistant" || message.received) continue;
 		const tokens = message.cliContextWindow;
 		return message.provider === CLAUDE_CODE_PROVIDER && typeof tokens === "number" && Number.isSafeInteger(tokens) && tokens > 0
 			? { model: `${message.provider}:${message.model}`, tokens } : null;
@@ -736,7 +736,7 @@ export function toLlmMessages(messages: readonly AgentMessage[]): Message[] {
 		const { id: _id, cliContextWindow: _cliContextWindow, lhQuestions: _lhQuestions, lhQuestionOccurrence: _lhQuestionOccurrence, madeOn: _madeOn, received, ...native } = m as LhMessage;
 		// Learner citations are links in the record; the wire carries them
 		// expanded (core/citations.ts) — the one model-facing rewrite.
-		out.push(role === "user" ? expandUserCitations(native as UserMessage) : ((received ? asOtherModel(native as AssistantMessage) : native) as Message));
+		out.push(role === "user" ? expandUserCitations(native as UserMessage) : ((received && role === "assistant" ? asOtherModel(native as AssistantMessage) : native) as Message));
 		// Repair unanswered calls from completed generations, not calls in
 		// failed generations. Pi filters error/aborted assistants itself;
 		// adding results for their unexecuted calls would leave orphans.
@@ -1082,7 +1082,8 @@ export function needsContinuation(record: readonly LhMessage[]): boolean {
 		return false;
 	}
 	const owner = messages[start - 1];
-	if (!owner || (owner as { role?: string }).role !== "assistant") return false;
+	// A call or a result of another device never starts a paid turn. The learner can still ask.
+	if (owner?.role !== "assistant" || messages.slice(start - 1).some((m) => m.received)) return false;
 	const content = (owner as { content?: unknown }).content;
 	if (!Array.isArray(content)) return false;
 	const results = messages.slice(start) as ToolResultMessage[];
