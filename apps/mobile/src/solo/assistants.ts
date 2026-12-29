@@ -152,7 +152,7 @@ export function createAssistants(
 			away = false;
 			work.resume();
 			for (const job of jobs.openJobs()) {
-				if (chats.originOf(job.chatId) !== "local") continue;
+				if (!chats.isPhoneLesson(job.chatId)) continue;
 				if (job.status === "running") work.restart(job.id);
 				else wake(job.chatId);
 			}

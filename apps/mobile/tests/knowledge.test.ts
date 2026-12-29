@@ -163,6 +163,13 @@ describe("the knowledge error messages", () => {
 		expect(describeKnowledgeError(raw)).not.toContain("ENOENT");
 	});
 
+	it("says why the store of the phone refused the read", () => {
+		const refused = (error: string) => new SessionApiError(error, 503, { error });
+		expect(describeKnowledgeError(refused("solo:newer"))).toMatch(/Update OrbiTutor on this phone/);
+		expect(describeKnowledgeError(refused("solo:full"))).toMatch(/This phone has no space/);
+		expect(describeKnowledgeError(refused("solo:unknown"))).toBe(KNOWLEDGE_NOT_LOADED);
+	});
+
 	it("state 1: the network and pairing errors keep their usual text", () => {
 		const network = new TypeError("Network request failed");
 		expect(describeKnowledgeError(network)).toBe(describeError(network));

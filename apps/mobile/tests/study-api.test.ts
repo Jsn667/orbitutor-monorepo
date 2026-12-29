@@ -63,6 +63,17 @@ describe("readStudySummary", () => {
 		expect(describeError(error)).toBe(STUDY_BODY_NOT_VALID);
 	});
 
+	it.each([
+		["solo:newer", /Update OrbiTutor on this phone/],
+		["solo:full", /This phone has no space/],
+		["solo:store", /The phone cannot open its saved lessons/],
+	])("says why the store of the phone refused the read (%s)", async (code, text) => {
+		const error = await readStudySummary(answer({ error: code }, 503), "UTC").catch(
+			(e: unknown) => e,
+		);
+		expect(describeError(error)).toMatch(text);
+	});
+
 	it("shows no raw server text for a server error", async () => {
 		const error = await readStudySummary(
 			answer({ error: "TypeError: x is undefined" }, 500),

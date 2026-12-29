@@ -112,17 +112,24 @@ function eventStream(): ReadableStream<Uint8Array> {
 }
 
 export function createLocalFetch(
-	store: Pick<LocalStore, "chats" | "graph" | "jobs" | "settings">,
+	store: Pick<LocalStore, "chats" | "graph" | "jobs" | "settings" | "sync">,
 	turns: LessonTurns,
 	dictationToken?: () => Promise<{ status: number; body: object }>,
 ): typeof globalThis.fetch {
 	const { chats, graph } = store;
-	const mine = (id: string) => chats.originOf(id) === "local";
+	const mine = chats.isPhoneLesson;
 	const myChats = () => chats.listChats().filter((c) => mine(c.id));
+
+	/** Without the ideas of the deleted lessons, and without the redundant arguments. */
+	function shownGraph(): typeof graph {
+		const view = store.sync.graph.view();
+		if (!view) return graph;
+		return { ...graph, readNodes: () => view.nodes, readChains: () => view.chains };
+	}
 
 	/** The graph reads of the desktop. Folders come with a later slice. */
 	const GRAPH: Record<string, () => unknown> = {
-		"/api/graph": () => graphSnapshot({ chatStore: chats, graphStore: graph }),
+		"/api/graph": () => graphSnapshot({ chatStore: chats, graphStore: shownGraph() }),
 		"/api/graph/sources": () => ({
 			organization: { version: 1, folders: [], placements: {} },
 			sources: myChats().map((c) => ({
@@ -232,6 +239,16 @@ export function createLocalFetch(
 		}
 	}
 
+	function studyDays(timeZone: string | null) {
+		try {
+			const lessons = myChats().flatMap((c) => chats.studyChat(c.id) ?? []);
+			return json(studySummary(lessons, { now: Date.now(), timeZone }));
+		} catch (e) {
+			console.warn("lesson: the study days cannot be read", e);
+			throw new SoloRefusal("study");
+		}
+	}
+
 	async function route(url: URL, init: RequestInit) {
 		const method = (init.method ?? "GET").toUpperCase();
 		const body = (typeof init.body === "string" ? JSON.parse(init.body) : {}) as Record<
@@ -256,12 +273,7 @@ export function createLocalFetch(
 			case "GET /api/settings":
 				return json({ settings: store.settings.readSettings() });
 			case "GET /api/study/summary":
-				return json(
-					studySummary(
-						myChats().flatMap((c) => chats.getChat(c.id) ?? []),
-						{ now: Date.now(), timeZone: url.searchParams.get("tz") },
-					),
-				);
+				return studyDays(url.searchParams.get("tz"));
 			case "GET /api/stt/token": {
 				const grant = await dictationToken?.();
 				return json(grant?.body ?? {}, grant?.status ?? 502);

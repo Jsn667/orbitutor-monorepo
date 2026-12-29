@@ -130,6 +130,29 @@ describe("JobStore on SQLite", () => {
 	});
 });
 
+describe.each(["x", "null", "[]", "3", "{}", '{"status":"running"}'])(
+	"a job row with the text %s",
+	(text) => {
+		it("stays in the store and stops no other job", () => {
+			const init = { kind: "visual", chatId: "c", input: {} } as const;
+			const bad = store.jobs.createJob({ ...init, toolCallId: "t1" });
+			const good = store.jobs.createJob({ ...init, toolCallId: "t2" });
+			const waits = store.jobs.createJob({ ...init, toolCallId: "t3" });
+			store.jobs.updateJob(waits.id, {
+				status: "done",
+				delivery: { kind: "result", status: "pending" },
+			} as never);
+			store.db.run("UPDATE jobs SET json = ? WHERE id = ?", text, bad.id);
+			expect(store.jobs.openJobs().map(({ id }) => id)).toEqual([good.id, waits.id]);
+			expect(store.jobs.listJobs("c").map(({ id }) => id)).toEqual([waits.id, good.id]);
+			expect(store.jobs.getJob(bad.id)).toBeNull();
+			expect(store.jobs.updateJob(bad.id, { status: "error" })).toBeNull();
+			expect(store.jobs.findJobByToolCallId("c", "t2")?.id).toBe(good.id);
+			expect(store.db.first("SELECT json FROM jobs WHERE id = ?", bad.id)).toEqual({ json: text });
+		});
+	},
+);
+
 describe("SettingsStore on SQLite", () => {
 	it("reads null before the first write", () => {
 		expect(store.settings.readSettings()).toBeNull();
