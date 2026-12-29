@@ -23,6 +23,7 @@ const { snapshotOf } = await import("./store-contract/chat-records.ts");
 const { desktopStores } = await import("../server/active-stores.ts");
 const { configureUserDataLoader, ensureUserData, getLoadedUserData } = await import("../server/user-data.ts");
 const { createPgUserDataLoader, USER_DATA_MODULES } = await import("../server/pg/user-data-loader.ts");
+const { pgSyncModule } = await import("../server/pg/sync.ts");
 const { pgChatModule, chatUpsert, createImageUploads } = await import("../server/pg/chats.ts");
 const { pgJobModule, jobUpsert } = await import("../server/pg/jobs.ts");
 const { pgPluginRecordModule } = await import("../server/pg/plugin-records.ts");
@@ -33,7 +34,7 @@ type Blobs = ReturnType<typeof memoryBlobs>;
 
 const OTHERS = unavailableModule(["graphStore", "sourceOrganizationStore", "settingsStore", "themeStore", "authStore", "promptOverrideStore", "practiceReviewStore",
 	"customAuthStore", "fileAccessSettingsStore", "renderSettingsStore", "graphFormatStore"], "not under test");
-const MODULES = [pgChatModule, pgJobModule, pgPluginRecordModule, OTHERS] as never;
+const MODULES = [pgChatModule, pgJobModule, pgPluginRecordModule, pgSyncModule, OTHERS] as never;
 
 let db: TestDb;
 before(async () => { db = await startTestDb(); });
@@ -217,7 +218,7 @@ describe("composition", () => {
 	it("refuses a missing or doubly provided member", async () => {
 		await db.createUser("composer");
 		const blobs = memoryBlobs();
-		await assert.rejects(loaderFor(blobs, { modules: [pgChatModule, pgJobModule, OTHERS] as never })("composer"), /No hosted adapter module provides pluginRecordStores/);
+		await assert.rejects(loaderFor(blobs, { modules: [pgChatModule, pgJobModule, pgSyncModule, OTHERS] as never })("composer"), /No hosted adapter module provides pluginRecordStores/);
 		await assert.rejects(loaderFor(blobs, { modules: [pgChatModule, pgChatModule, pgJobModule, pgPluginRecordModule, OTHERS] as never })("composer"), /Two hosted adapter modules provide chatStore/);
 	});
 

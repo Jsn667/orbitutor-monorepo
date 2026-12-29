@@ -11,8 +11,28 @@ import type { PlanTree } from "@orbitutor/core/contracts";
 import type { LhMessage } from "@orbitutor/core/native-messages";
 import type { ChatStore, PracticeReviewStore } from "@orbitutor/core/ports";
 import { replayLedger, stepCompletions, type CompletedEvent, type PracticeEvent } from "@orbitutor/core/practice-ledger";
+import { countedEvents } from "@orbitutor/core/sync/index";
 import { dueLessonIds, dueStepViews, type DueLesson, type PracticeDueResponse } from "@orbitutor/core/practice-due";
 import { lessonStepViews, type PracticeStepsResponse } from "@orbitutor/core/practice-steps";
+
+/** What the practice needs to know of the versions of a lesson (ADR 0005,
+ *  section 6). The default is for an app with one version of each lesson. */
+export interface PracticeFamilies {
+	/** Gives the records of a lesson: the first version and its copies. */
+	lessonFinder(): (family: string) => string[];
+	/** True when the lesson or the session is in the Trash, or was deleted here. */
+	isDeletedHere(id: string): boolean;
+}
+const ONE_VERSION: PracticeFamilies = { lessonFinder: () => (family) => [family], isDeletedHere: () => false };
+
+/** Without the results from another device whose lesson or session is deleted here. */
+export function countedHere(events: readonly PracticeEvent[], { isDeletedHere }: Pick<PracticeFamilies, "isDeletedHere">): PracticeEvent[] {
+	const known = new Map<string, boolean>();
+	return countedEvents(events, (id) => {
+		if (!known.has(id)) known.set(id, isDeletedHere(id));
+		return known.get(id) ? { versions: [] } : undefined;
+	});
+}
 
 /** The new `completed` events of one lesson: its completions that the
  *  ledger does not hold yet. */
@@ -65,7 +85,7 @@ export function ensurePracticeBackfill(store: PracticeReviewStore, chatStore: Ch
 		try {
 			const record = chatStore.getChat(summary.id);
 			if (!record?.tree) continue;
-			added.push(...missingCompletions(events, record.id, record.tree, record.messages, now));
+			added.push(...missingCompletions([...events, ...added], record.conflictOf ?? record.id, record.tree, record.messages, now));
 		} catch (error) {
 			console.error(`[practice] backfill skipped chat ${summary.id}:`, error);
 		}
@@ -81,15 +101,15 @@ export function ensurePracticeBackfill(store: PracticeReviewStore, chatStore: Ch
  * is (the next read tries the backfill again). Throws when the ledger cannot
  * be read.
  */
-function readLedger(store: PracticeReviewStore, chatStore: ChatStore, now: number): PracticeEvent[] {
+function readLedger(store: PracticeReviewStore, chatStore: ChatStore, now: number, families: PracticeFamilies): PracticeEvent[] {
 	const events = store.readEvents();
-	if (events.some((e) => e.type === "backfill")) return events;
+	if (events.some((e) => e.type === "backfill")) return countedHere(events, families);
 	try {
 		ensurePracticeBackfill(store, chatStore, now);
 	} catch (error) {
 		console.error("[practice] backfill not written:", error);
 	}
-	return store.readEvents();
+	return countedHere(store.readEvents(), families);
 }
 
 /**
@@ -101,11 +121,12 @@ export function lessonPracticeSteps(
 	chatStore: ChatStore,
 	lessonChatId: string,
 	now: number = Date.now(),
+	families: PracticeFamilies = ONE_VERSION,
 ): PracticeStepsResponse | null {
 	const record = chatStore.getChat(lessonChatId);
 	if (!record) return null;
-	const states = replayLedger(readLedger(store, chatStore, now));
-	return { lessonChatId, steps: lessonStepViews(lessonChatId, record.tree, states, now) };
+	const states = replayLedger(readLedger(store, chatStore, now, families));
+	return { lessonChatId, steps: lessonStepViews(record.conflictOf ?? lessonChatId, record.tree, states, now) };
 }
 
 /**
@@ -116,10 +137,11 @@ export function lessonPracticeSteps(
  * leave the list. A lesson that cannot be read is logged and skipped. Throws
  * when the ledger cannot be read.
  */
-export function duePracticeSteps(store: PracticeReviewStore, chatStore: ChatStore, now: number = Date.now()): PracticeDueResponse {
-	const states = replayLedger(readLedger(store, chatStore, now));
+export function duePracticeSteps(store: PracticeReviewStore, chatStore: ChatStore, now: number = Date.now(), families: PracticeFamilies = ONE_VERSION): PracticeDueResponse {
+	const states = replayLedger(readLedger(store, chatStore, now, families));
 	const lessons: DueLesson[] = [];
-	for (const id of dueLessonIds(states, now)) {
+	const recordsOf = families.lessonFinder();
+	for (const id of dueLessonIds(states, now).flatMap(recordsOf)) {
 		try {
 			const lesson = chatStore.getLesson(id);
 			if (lesson) lessons.push(lesson);

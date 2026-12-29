@@ -2,9 +2,10 @@
 import { createLessonTurns } from "@/solo/lesson-turns";
 import { createLocalFetch } from "@/solo/local-fetch";
 import { createSessionMirror } from "@/store/mirror";
+import { buildProbeHandoffSteer, type LhMessage } from "@/lib/shared";
 
 import { makeTestStore } from "../helpers/local-store";
-import { say, scriptedEngine } from "../helpers/scripted-engine";
+import { call, say, scriptedEngine } from "../helpers/scripted-engine";
 import {
 	body,
 	deleteOf,
@@ -133,4 +134,39 @@ it("the mirror of a second computer changes no synced lesson, also with an empty
 	mirror.list({ chats: [] });
 	tasks.splice(0).forEach((task) => task());
 	expect(dump(store)).toEqual(before);
+});
+
+it("opens a copy whose probe ended: the handoff has the id of the family, so nothing is added", async () => {
+	const done = call("probe_done", {}) as { id: string };
+	const zero = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+	const usage = { ...zero, totalTokens: 0, cost: { ...zero, total: 0 } };
+	const reply = (id: string, content: object[], stopReason: string) =>
+		({
+			...{ id, role: "assistant", content, stopReason, timestamp: 1 },
+			...{ api: "openai-responses", provider: "chatgpt", model: "gpt-5.5", usage },
+		}) as unknown as LhMessage;
+	const copy = [
+		...users("a", "c"),
+		reply("d", [done], "toolUse"),
+		{
+			id: "e",
+			role: "toolResult",
+			toolCallId: done.id,
+			toolName: "probe_done",
+			content: [{ type: "text", text: "ok" }],
+			isError: false,
+			timestamp: 1,
+		} as unknown as LhMessage,
+		buildProbeHandoffSteer(FAMILY),
+		reply("f", [{ type: "text", text: "Ready." }], "stop"),
+	];
+	expect(store.sync.families.receive(FAMILY, body([version(copy)]), MAC)).toMatchObject({
+		ok: true,
+	});
+	const { chats } = (await app().read("/api/chats")) as unknown as { chats: { id: string }[] };
+	const id = chats.map((chat) => chat.id).find((other) => other !== FAMILY)!;
+	const before = store.chats.getChat(id)!.messages;
+	expect(before.map((m) => m.id)).toEqual(["a", "c", "d", "e", `steer_probe_${FAMILY}`, "f"]);
+	await app().read(`/api/chats/${id}`);
+	expect(store.chats.getChat(id)!.messages.map((m) => m.id)).toEqual(before.map((m) => m.id));
 });

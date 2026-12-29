@@ -104,16 +104,17 @@ export function persistTurn(
 		throw new TurnPersistenceError(err);
 	}
 	const { record, messages } = saved;
+	// All versions of a lesson are one lesson in the ledger (ADR 0005, section 6).
 	if (practiceStore && record.kind !== "practice" && record.tree) {
 		try {
-			recordStepCompletions(practiceStore, chatId, record.tree, messages);
+			recordStepCompletions(practiceStore, record.conflictOf ?? chatId, record.tree, messages);
 		} catch (err) {
 			console.error(`[practice] [chat ${chatId}] completed events not written:`, err);
 		}
 	}
 	if (practiceStore && record.kind === "practice" && record.practiceSource) {
 		try {
-			recordPracticeReviews(practiceStore, chatId, record.practiceSource, messages);
+			recordPracticeReviews(practiceStore, record.conflictOf ?? chatId, record.practiceSource, messages);
 		} catch (err) {
 			console.error(`[practice] [chat ${chatId}] review events not written:`, err);
 		}
@@ -145,7 +146,7 @@ export function triggerExtraction(
 	try {
 		const record = deps.chatStore.getChat(chatId);
 		if (!record) return;
-		const covered = coverageOf(record.messages, deps.graphStore.readCoverage(), chatId);
+		const covered = coverageOf(record.messages, deps.graphStore.readCoverage(), record.conflictOf ?? chatId);
 		if (covered.uncoveredTokens < chunkTokens) return;
 		void extraction.runExtraction(chatId).catch((err) => {
 			// BYOK (owner, 2026-09-22) + key presence (provider-key interlude,

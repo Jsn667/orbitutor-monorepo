@@ -15,7 +15,13 @@
  *    never rewrite what they don't understand; a ledger store must never
  *    silently skip lines it can't interpret as current-format data.
  *
- * Version constants: contracts/graph.ts CURRENT_GRAPH_FORMAT_VERSION.
+ *  - Version 2 (ADR 0005): the first sync of this data folder started. The
+ *    lines have a saved hash and a mark, and the simplification must not erase
+ *    an argument any more. An older app would do that, so it must refuse the
+ *    graph. A folder that never syncs keeps version 1.
+ *
+ * Version constants: contracts/graph.ts CURRENT_GRAPH_FORMAT_VERSION, which the
+ * web database uses too, and SYNCED_GRAPH_FORMAT_VERSION only for these files.
  */
 
 import fs from "node:fs";
@@ -23,6 +29,8 @@ import path from "node:path";
 import { GRAPH_FORMAT_FILE } from "#server/config.ts";
 import { CURRENT_GRAPH_FORMAT_VERSION } from "@orbitutor/core/contracts/graph";
 import { writeFileAtomicSync } from "./atomic-write.ts";
+
+export const SYNCED_GRAPH_FORMAT_VERSION = 2;
 
 function stampedVersion(): number | null {
 	let raw: string;
@@ -44,9 +52,9 @@ function stampedVersion(): number | null {
  *  pin reads as byte-identical). */
 export function assertGraphFormat(): void {
 	const v = stampedVersion();
-	if (v !== null && v > CURRENT_GRAPH_FORMAT_VERSION) {
+	if (v !== null && v > SYNCED_GRAPH_FORMAT_VERSION) {
 		throw new Error(
-			`Graph data is stamped with format version ${v}, but this build understands only ${CURRENT_GRAPH_FORMAT_VERSION}. ` +
+			`Graph data is stamped with format version ${v}, but this build understands only ${SYNCED_GRAPH_FORMAT_VERSION}. ` +
 				"The app is older than its data — upgrade the app before touching the knowledge map.",
 		);
 	}
@@ -65,4 +73,18 @@ export function ensureGraphFormat(): void {
 	if (stampedVersion() !== null) return;
 	fs.mkdirSync(path.dirname(GRAPH_FORMAT_FILE), { recursive: true });
 	writeFileAtomicSync(GRAPH_FORMAT_FILE, JSON.stringify({ version: CURRENT_GRAPH_FORMAT_VERSION }, null, "\t") + "\n", { allowInPlaceFallback: true });
+}
+
+/** True from the first sync of this data folder. */
+export const isGraphSynced = (): boolean => (stampedVersion() ?? 0) >= SYNCED_GRAPH_FORMAT_VERSION;
+
+/** True when a newer app saved the graph and the folders. This app must not change them. */
+export const isGraphNewer = (): boolean => (stampedVersion() ?? 0) > SYNCED_GRAPH_FORMAT_VERSION;
+
+/** Saves that the first sync of this data folder starts. */
+export function stampGraphSynced(): void {
+	assertGraphFormat();
+	if (isGraphSynced()) return;
+	fs.mkdirSync(path.dirname(GRAPH_FORMAT_FILE), { recursive: true });
+	writeFileAtomicSync(GRAPH_FORMAT_FILE, JSON.stringify({ version: SYNCED_GRAPH_FORMAT_VERSION }, null, "\t") + "\n");
 }

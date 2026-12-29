@@ -1,6 +1,6 @@
 import { chainsForSelection, formatChainLine } from "@orbitutor/core";
 import { newGraphContextMessage, type GraphContextPick } from "@orbitutor/core";
-import { compactionInFlight, createChat, foreignChatRefusal, isTurnRunning, listChats, readSettingsRecord, stores, titleFromPrompt } from "#server/server/index.ts";
+import { compactionInFlight, createChat, foreignChatRefusal, isTurnRunning, listChats, readSettingsRecord, shownGraphStore, stores, titleFromPrompt } from "#server/server/index.ts";
 import { LESSON_NOT_FOUND, startStepPractice } from "#server/server/practice-start.ts";
 import { modelsNotConfigured } from "@orbitutor/core/settings";
 import { parsePracticeSource } from "@orbitutor/core/practice-source";
@@ -33,7 +33,7 @@ function postStepPractice(raw: unknown): Response {
 	if (foreign) return foreign;
 	const strong = readSettingsRecord()?.models?.strong;
 	if (!strong?.model) return Response.json(modelsNotConfigured(["strong"]), { status: 503 });
-	const result = startStepPractice({ chatStore: stores.chatStore, graphStore: stores.graphStore, strong }, source);
+	const result = startStepPractice({ chatStore: stores.chatStore, graphStore: shownGraphStore, strong }, source);
 	return Response.json(result.body, { status: result.status });
 }
 
@@ -79,9 +79,9 @@ export async function POST(req: Request) {
 					.slice(0, 64)
 			: [];
 	if (picks.length > 0) {
-		const byId = new Map(stores.graphStore.readNodes().map((n) => [n.id, n]));
+		const byId = new Map(shownGraphStore.readNodes().map((n) => [n.id, n]));
 		const pickedNodes = picks.map((p) => byId.get(p.id)).filter((n) => n !== undefined);
-		const chainLines = chainsForSelection(pickedNodes, stores.graphStore.readChains()).map((c) =>
+		const chainLines = chainsForSelection(pickedNodes, shownGraphStore.readChains()).map((c) =>
 			formatChainLine(c, Object.fromEntries(byId)),
 		);
 		stores.chatStore.saveMessages(chat.id, [newGraphContextMessage(picks, chainLines)]);

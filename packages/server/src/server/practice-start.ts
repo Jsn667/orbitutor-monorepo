@@ -41,11 +41,13 @@ export interface PracticeStartResult {
 }
 
 /** The context of the session's steps, or an error answer. Reads only. */
-function practiceContext(deps: PracticeStartDeps, source: PracticeSource): PracticeStartResult | { title: string; message: LhMessage } {
+function practiceContext(deps: PracticeStartDeps, source: PracticeSource): PracticeStartResult | { family: string; title: string; message: LhMessage } {
 	const lesson = deps.chatStore.getChat(source.lessonChatId);
 	if (!lesson || lesson.kind === "practice") return { status: 404, body: { error: LESSON_NOT_FOUND } };
 	const nodes = new Map((lesson.tree?.nodes ?? []).map((node) => [node.id, node]));
 	if (!lesson.tree || source.stepIds.some((id) => !nodes.has(id))) return { status: 409, body: { error: STEP_NOT_IN_PLAN } };
+	// The ideas and the results of a copy have the id of its lesson (ADR 0005).
+	const family = lesson.conflictOf ?? lesson.id;
 	const graphNodes = deps.graphStore.readNodes();
 	const steps: PracticeStepContext[] = source.stepIds.map((id) => {
 		const node = nodes.get(id)!;
@@ -56,7 +58,7 @@ function practiceContext(deps: PracticeStartDeps, source: PracticeSource): Pract
 			title: node.title,
 			...(node.summary ? { summary: node.summary } : {}),
 			excerpt: span ? stepExcerpt(lesson.messages, span) : "",
-			propositions: stepPropositions(graphNodes, lesson.id, spanIds),
+			propositions: stepPropositions(graphNodes, family, spanIds),
 		};
 	});
 	const pickedIds = new Set(steps.flatMap((s) => s.propositions.map((p) => p.id)));
@@ -64,6 +66,7 @@ function practiceContext(deps: PracticeStartDeps, source: PracticeSource): Pract
 	const byId = Object.fromEntries(graphNodes.map((n) => [n.id, n]));
 	const chains = picked.length > 0 ? chainsForSelection(picked, deps.graphStore.readChains()).map((c) => formatChainLine(c, byId)) : [];
 	return {
+		family,
 		title: practiceTitle(lesson.title, steps.map((s) => s.title)),
 		message: newPracticeContextMessage(lesson.title, steps, chains, source.maxProblems) as LhMessage,
 	};
@@ -86,7 +89,7 @@ export function startStepPractice(deps: PracticeStartDeps, source: PracticeSourc
 	if ("status" in context) return context;
 	let id: string | undefined;
 	try {
-		const chat = deps.chatStore.createChat(context.title, "practice", source);
+		const chat = deps.chatStore.createChat(context.title, "practice", { ...source, lessonChatId: context.family });
 		id = chat.id;
 		if (deps.strong?.model) deps.chatStore.saveSettings(chat.id, { model: { ...deps.strong.model }, thinkingLevel: deps.strong.thinkingLevel });
 		deps.chatStore.saveMessages(chat.id, [context.message]);

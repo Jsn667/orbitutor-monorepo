@@ -25,6 +25,7 @@ export const CAPABILITY_IDS = [
 	"customEndpoint",
 	"demoBrowserChecks",
 	"dictation",
+	"trash",
 ] as const;
 export type CapabilityId = (typeof CAPABILITY_IDS)[number];
 export type Capabilities = Record<CapabilityId, CapabilityState>;

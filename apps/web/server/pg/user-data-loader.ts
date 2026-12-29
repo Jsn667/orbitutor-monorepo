@@ -31,6 +31,7 @@ import { pgThemesModule } from "./themes.ts";
 import { pgPromptOverridesModule } from "./prompt-overrides.ts";
 import { pgAuthModule } from "./auth.ts";
 import { pgPracticeReviewsModule } from "./practice-reviews.ts";
+import { pgSyncModule } from "./sync.ts";
 
 /** An adapter module as the loader sees it (its optional `hydrate` runs
  * between the read transaction and `create`). */
@@ -49,6 +50,7 @@ export const USER_DATA_MODULES: readonly LoaderModule[] = [
 	pgPromptOverridesModule as LoaderModule,
 	pgAuthModule as LoaderModule,
 	pgPracticeReviewsModule as LoaderModule,
+	pgSyncModule as LoaderModule,
 ];
 
 export interface PgUserDataLoaderOptions {
@@ -70,7 +72,7 @@ export interface PgUserDataLoaderOptions {
 
 const STORE_MEMBERS = [
 	"chatStore", "graphStore", "sourceOrganizationStore", "jobStore", "settingsStore", "themeStore", "authStore",
-	"promptOverrideStore", "practiceReviewStore", "customAuthStore", "fileAccessSettingsStore", "renderSettingsStore", "graphFormatStore", "pluginRecordStores",
+	"promptOverrideStore", "practiceReviewStore", "customAuthStore", "fileAccessSettingsStore", "renderSettingsStore", "graphFormatStore", "pluginRecordStores", "syncStore",
 ] as const satisfies readonly (keyof Stores)[];
 
 /** Read every module's snapshot in one RLS-scoped, consistent transaction. */

@@ -6,9 +6,8 @@ import { titleFromPrompt } from "@orbitutor/core/contracts";
 import { graphRevision } from "./graph.ts";
 import { stores } from "./stores.ts";
 import { isTurnRunning } from "./turn-liveness.ts";
-import { clearTurnFailure } from "./turn-runs.ts";
-import { discardChatDeliveries } from "./jobs.ts";
-import { sideChats } from "./side-chat.ts";
+import { forgetChat } from "./chat-memory.ts";
+import { isStoppedDelete, moveChatsToTrash, siblingsOf, TrashError } from "./trash.ts";
 
 /**
  * Server-side chat entries for the transport layer (app/api/chats*,
@@ -33,11 +32,18 @@ export type { ChatDeleteMode, ChatDeletionStats } from "@orbitutor/core/graph-de
 const WIND_DOWN_TIMEOUT_MS = 10_000;
 const WIND_DOWN_POLL_MS = 50;
 
+/** Work that runs in the session. */
+export interface WorkBlocker { ok: false; status: 409; code: "turn_in_flight" | "jobs_running"; error: string; jobIds: string[] }
+
+/** The desktop could not move the lesson to the Trash. */
+export interface TrashFailure { ok: false; status: TrashError["status"]; code: TrashError["code"]; error: string }
+
 /** What deleteChatSession did — the route maps it straight to HTTP. */
 export type ChatDeleteOutcome =
 	| { ok: false; status: 404; code: "not_found"; error: string }
-	| { ok: false; status: 409; code: "turn_in_flight" | "jobs_running"; error: string; jobIds: string[] }
+	| WorkBlocker
 	| { ok: false; status: 503; code: "extraction_winding_down"; error: string }
+	| TrashFailure
 	| {
 			ok: true;
 			mode: ChatDeleteMode;
@@ -69,7 +75,7 @@ export type ChatDeleteOutcome =
  *      the wind-down finds the chat gone at its merge and aborts with
  *      nothing merged.
  */
-export function runningWorkBlocker(chatId: string): Extract<ChatDeleteOutcome, { status: 409 }> | null {
+export function runningWorkBlocker(chatId: string): WorkBlocker | null {
 	if (isTurnRunning(chatId)) {
 		return {
 			ok: false,
@@ -97,31 +103,19 @@ export function runningWorkBlocker(chatId: string): Extract<ChatDeleteOutcome, {
 }
 
 export async function deleteChatSession(chatId: string, mode: ChatDeleteMode): Promise<ChatDeleteOutcome> {
-	if (!stores.chatStore.getChat(chatId)) {
+	if (!stores.chatStore.getChat(chatId) && !isStoppedDelete(chatId)) {
 		return { ok: false, status: 404, code: "not_found", error: "No such session" };
 	}
-	const blocker = runningWorkBlocker(chatId);
-	if (blocker) return blocker;
-	if (extractionStatuses().some((run) => run.chatId === chatId)) {
-		abortExtraction(chatId); // true cancellation — spend stops, nothing merges
-		const deadline = Date.now() + WIND_DOWN_TIMEOUT_MS;
-		while (extractionStatuses().some((run) => run.chatId === chatId)) {
-			if (Date.now() > deadline) {
-				return {
-					ok: false,
-					status: 503,
-					code: "extraction_winding_down",
-					error: "The session's extraction is still winding down — try again in a moment",
-				};
-			}
-			await new Promise((resolve) => setTimeout(resolve, WIND_DOWN_POLL_MS));
-		}
-	}
+	// The other versions of the lesson can get another record id (ADR 0005), so nothing can run in them.
+	const settled = await settleChatsForDeletion([chatId, ...siblingsOf([chatId])]);
+	if (settled) return settled.failure;
 
 	// A result wake or a worker may have started during extraction wind-down.
 	// Recheck immediately before the synchronous purge, with no await gap.
-	const lateBlocker = runningWorkBlocker(chatId);
-	if (lateBlocker) return lateBlocker;
+	for (const id of [chatId, ...siblingsOf([chatId])]) {
+		const lateBlocker = runningWorkBlocker(id);
+		if (lateBlocker) return lateBlocker;
+	}
 
 	return finishChatDeletion(chatId, mode);
 }
@@ -132,11 +126,15 @@ export async function deleteChatSession(chatId: string, mode: ChatDeleteMode): P
  * true-cancelled and awaited, a timeout is a retryable 503. The caller
  * re-checks synchronously before its own sync block. */
 export async function settleChatsForDeletion(chatIds: readonly string[]):
-	Promise<{ chatId: string; failure: Exclude<ChatDeleteOutcome, { ok: true } | { status: 404 }> } | null> {
-	for (const chatId of chatIds) {
-		const blocker = runningWorkBlocker(chatId);
-		if (blocker) return { chatId, failure: blocker };
-	}
+	Promise<{ chatId: string; failure: WorkBlocker | Extract<ChatDeleteOutcome, { status: 503 }> } | null> {
+	const blocked = stores.syncStore.readJobsOnce(() => {
+		for (const chatId of chatIds) {
+			const failure = runningWorkBlocker(chatId);
+			if (failure) return { chatId, failure };
+		}
+		return null;
+	});
+	if (blocked) return blocked;
 	const ids = new Set(chatIds);
 	const winding = () => extractionStatuses().find((run) => ids.has(run.chatId))?.chatId;
 	for (const run of extractionStatuses()) if (ids.has(run.chatId)) abortExtraction(run.chatId);
@@ -152,7 +150,7 @@ export async function settleChatsForDeletion(chatIds: readonly string[]):
 
 /** Source deletion has already purged the selected batch's graph traces.
  * Remove the remaining session data with the same gates/cleanup and no await. */
-export function deleteIdleChatRecord(chatId: string): Extract<ChatDeleteOutcome, { ok: false }> | { ok: true } {
+export function deleteIdleChatRecord(chatId: string): Exclude<ChatDeleteOutcome, { ok: true }> | { ok: true } {
 	if (!stores.chatStore.getChat(chatId)) return { ok: false, status: 404, code: "not_found", error: "No such session" };
 	const blocker = runningWorkBlocker(chatId);
 	if (blocker) return blocker;
@@ -164,9 +162,17 @@ export function deleteIdleChatRecord(chatId: string): Extract<ChatDeleteOutcome,
 	return { ok: true };
 }
 
-function finishChatDeletion(chatId: string, mode: ChatDeleteMode): Extract<ChatDeleteOutcome, { ok: true }> {
+function finishChatDeletion(chatId: string, mode: ChatDeleteMode): ChatDeleteOutcome {
 	// THE SYNC BLOCK — no awaits below (see the doc comment). Order:
 	// ledgers → jobs → the chat record.
+	if (stores.syncStore.hasTrash()) {
+		try {
+			return { ok: true, mode, ...moveChatsToTrash([chatId], mode), graphRevision: graphRevision() };
+		} catch (error) {
+			if (error instanceof TrashError) return { ok: false, status: error.status, code: error.code, error: error.message };
+			throw error;
+		}
+	}
 	const stats = deleteChatTraces(stores.graphStore, chatId, mode);
 	const jobsRemoved = finishChatRecordDeletion(chatId);
 	return { ok: true, mode, stats, jobsRemoved, graphRevision: graphRevision() };
@@ -174,11 +180,7 @@ function finishChatDeletion(chatId: string, mode: ChatDeleteMode): Extract<ChatD
 
 function finishChatRecordDeletion(chatId: string): number {
 	const jobsRemoved = stores.jobStore.deleteJobsForChat(chatId);
-	if (stores.chatStore.deleteChat(chatId)) {
-		discardChatDeliveries(chatId);
-		clearTurnFailure(chatId);
-		sideChats.stopAll(chatId); // a running side answer has nowhere left to land
-	}
+	if (stores.chatStore.deleteChat(chatId)) forgetChat(chatId);
 	return jobsRemoved;
 }
 
@@ -212,10 +214,11 @@ export function sessionCoverage(chatId: string): SessionCoverage | null {
 	const entries = stores.graphStore.readCoverage();
 	// Wave B: the record is native history — coverage reads through the
 	// projection (same view the extraction pipeline folds).
-	const cov = coverageOf(record.messages, entries, chatId);
+	const family = record.conflictOf ?? chatId; // the coverage of a copy has the id of its lesson
+	const cov = coverageOf(record.messages, entries, family);
 	let lastFoldedAt: string | null = null;
 	for (const entry of entries) {
-		if (entry.chatId !== chatId) continue;
+		if (entry.chatId !== family) continue;
 		if (lastFoldedAt === null || entry.foldedAt > lastFoldedAt) lastFoldedAt = entry.foldedAt;
 	}
 	return {

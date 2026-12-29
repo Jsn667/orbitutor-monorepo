@@ -166,7 +166,7 @@ it("Warm me up opens the new practice and sends its first message there", async 
 	const lessonId = await openLesson(3);
 	await fireEvent.press(await screen.findByTestId("welcome-back-warm-up"));
 	const prompt =
-		"Practice these steps of the lesson with me: Alpha, Beta. Give me at most 3 problems.";
+		'Practice these steps of the lesson with me: "Alpha", "Beta". Give me at most 3 problems.';
 	await waitFor(() => expect(mac.inputs).toHaveLength(1));
 	expect(mac.inputs[0]).toMatchObject({ type: "text", text: prompt });
 	expect(posts).toEqual([

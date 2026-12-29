@@ -266,10 +266,10 @@ export function newAnswerResult(
 }
 
 /** The probe→teach handoff wake: scaffolding, not speech — the model reads
- *  HANDOFF_TEXT, the UI renders the quiet system line. */
-export function newHandoffMessage(chatId: string): LhMarkerMessage {
+ *  HANDOFF_TEXT, the UI a quiet line. All versions of a lesson have one id. */
+export function newHandoffMessage(chatId: string, family = chatId): LhMarkerMessage {
 	return {
-		id: `steer_probe_${chatId}`,
+		id: `steer_probe_${family}`,
 		role: "custom",
 		customType: "probe-handoff",
 		content: HANDOFF_TEXT,

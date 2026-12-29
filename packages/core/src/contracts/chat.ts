@@ -58,6 +58,19 @@ export interface ChatRecord {
 	 * supported version. Reads refuse records stamped newer than this build
 	 * so a downgraded app cannot rewrite an unsupported record. */
 	version?: number;
+	/** What a sync needs to know of this record on this computer. It never
+	 *  leaves the server: `carrier` is the id of a device. */
+	sync?: RecordSync;
+}
+
+/** The change number of the name, and the device that sent the record (ADR
+ *  0005, sections 6 and 9). An older app keeps this field but does not update
+ *  it. Thus each part counts only while the thing that it describes is the same. */
+export interface RecordSync {
+	/** Counts only while `value` is the title. */
+	name?: { value: string; change: number; by: "computer" | "phone" };
+	/** Counts only while the lesson has the same number of messages and the same last one. */
+	mark?: { carrier: string; relayed?: true; messages: number; last: string };
 }
 
 /** The chat record format this build writes and understands. */

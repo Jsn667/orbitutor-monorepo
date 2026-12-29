@@ -127,6 +127,26 @@ describe("another device deleted the ideas, and the Trash is empty here", () => 
 	});
 });
 
+describe("the mark `keepsRest` ends when the lesson is here again", () => {
+	/** The learner kept the ideas and emptied the Trash. Then a request has only the cancel. */
+	const marked = () => receive(emptyTrash(deleted("preserve-graph")).family, [], [record("mine", "m1 m2", "preserve-graph", true)]).family;
+	const marks = (family: SyncFamily) => family.deletes.filter((r) => r.keepsRest).length;
+	it("the learner then deletes the lesson with its ideas: all ideas hide and leave the file", () => {
+		const back = receive(marked(), [lesson("m1 m2")], []).family;
+		const gone = deleteVersion(back, back.versions[0]!, "delete-nodes", "second", clock());
+		assert.deepEqual([marks(marked()), marks(back), visible(back), visible(gone), kept(gone)], [1, 0, 3, 0, 0]);
+	});
+	it("another device then deletes the lesson: the ideas hide only with a notice, and no idea with no message id leaves the file", () => {
+		const back = receive(marked(), [lesson("m1 m2 x")], []).family;
+		const { family, movedToTrash } = receive(back, [], [record("bad", "m1 m2 x")]);
+		assert.deepEqual([movedToTrash.map(idsOf), family.trash.map((entry) => entry.daysLeft), visible(family), kept(family)], [["m1 m2 x"], [null], 0, 1]);
+	});
+	it("a version that arrives already deleted is not here, so the mark stays", () => {
+		const { family } = receive(marked(), [lesson("m1 m2 x")], [record("bad", "m1 m2 x")]);
+		assert.deepEqual([family.versions.length, marks(family), visible(family)], [0, 1, 3]);
+	});
+});
+
 describe("two honest devices with different choices", () => {
 	const both = (first: Mode, second: Mode | null) => {
 		const mine = second ? deleted(second) : newFamily(L, [lesson("m1 m2")]);

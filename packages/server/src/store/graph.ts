@@ -35,7 +35,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { LEDGER_FILES, POSITIONS_FILE, SOURCES_FILE } from "#server/config.ts";
-import { assertGraphFormat, ensureGraphFormat } from "./graph-format.ts";
+import { assertGraphFormat, ensureGraphFormat, isGraphSynced, stampGraphSynced } from "./graph-format.ts";
 import { removeLeftoverTemps, writeFileAtomicSync } from "./atomic-write.ts";
 import type {
 	GraphChain,
@@ -48,13 +48,26 @@ import type {
 	SessionCheckpoint,
 } from "@orbitutor/core/contracts";
 import type { GraphStore } from "@orbitutor/core/ports";
+import { fromStoredLine, toStoredLine, type Carried, type GraphLines, type LineKind } from "@orbitutor/core/sync/index";
 
 // ─── JSONL primitives ────────────────────────────────────────────────────────
 
-function appendLine<T>(file: string, record: T): void {
+const FILES = {
+	nodes: LEDGER_FILES.nodes,
+	chains: LEDGER_FILES.chains,
+	coverage: LEDGER_FILES.coverage,
+	checkpoints: LEDGER_FILES.sessions,
+} as const satisfies Record<LineKind, string>;
+
+/** From the first sync, each line has its hash (ADR 0005, section 6). Before it, the files stay as they always were. */
+const lineTextOf = (kind: LineKind): ((record: object) => string) =>
+	isGraphSynced() ? (record) => JSON.stringify(toStoredLine(kind, record)) : (record) => JSON.stringify(record);
+
+function appendLine(kind: LineKind, record: object): void {
+	const file = FILES[kind];
 	fs.mkdirSync(path.dirname(file), { recursive: true });
 	ensureGraphFormat(); // the lazy format stamp (graph-format.ts)
-	fs.appendFileSync(file, `${JSON.stringify(record)}\n`, "utf-8");
+	fs.appendFileSync(file, `${lineTextOf(kind)(record)}\n`, "utf-8");
 }
 
 function readRawLines(file: string): unknown[] {
@@ -85,9 +98,9 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 const isString = (v: unknown): v is string => typeof v === "string";
 
 /** Strict shape guards — anything not matching a W4 ledger shape is skipped. */
-function readValid<T>(file: string, isValid: (v: unknown) => v is T): T[] {
+function readValid<T extends object>(kind: LineKind, isValid: (v: unknown) => v is T): Carried<T>[] {
 	assertGraphFormat(); // honest refusal on a newer-stamped data dir
-	return readRawLines(file).filter(isValid);
+	return readRawLines(FILES[kind]).filter(isValid).map((line) => ("hash" in line ? fromStoredLine(kind, line) : line));
 }
 
 /** Provenance points are (chatId, messageId) pairs — message-granular. */
@@ -131,36 +144,36 @@ const isCoverageEntry = (v: unknown): v is CoverageEntry =>
 
 export const graphStore: GraphStore = {
 	appendNode(node: GraphNode): void {
-		appendLine(LEDGER_FILES.nodes, node);
+		appendLine("nodes", node);
 	},
 	/** Raw node lines in append order. A node id may appear on more than
 	 *  one line (a later session's LINK-append: phrasings + provenance); the
 	 *  derivation (core/graph.ts getGraph) merges lines by id. */
 	readNodes(): GraphNode[] {
-		return readValid(LEDGER_FILES.nodes, isGraphNode);
+		return readValid("nodes", isGraphNode);
 	},
 
 	/** Append one chain ASSERTION; readers merge lines by (premises,
 	 *  conclusion). */
 	appendChain(assertion: GraphChain): void {
-		appendLine(LEDGER_FILES.chains, assertion);
+		appendLine("chains", assertion);
 	},
 	readChains(): GraphChain[] {
-		return readValid(LEDGER_FILES.chains, isGraphChain);
+		return readValid("chains", isGraphChain);
 	},
 
 	appendCheckpoint(checkpoint: SessionCheckpoint): void {
-		appendLine(LEDGER_FILES.sessions, checkpoint);
+		appendLine("checkpoints", checkpoint);
 	},
 	readCheckpoints(): SessionCheckpoint[] {
-		return readValid(LEDGER_FILES.sessions, isCheckpoint);
+		return readValid("checkpoints", isCheckpoint);
 	},
 
 	appendCoverage(entry: CoverageEntry): void {
-		appendLine(LEDGER_FILES.coverage, entry);
+		appendLine("coverage", entry);
 	},
 	readCoverage(): CoverageEntry[] {
-		return readValid(LEDGER_FILES.coverage, isCoverageEntry);
+		return readValid("coverage", isCoverageEntry);
 	},
 
 	// ── imported-notes bookkeeping (config.SOURCES_FILE — a JSON map) ──
@@ -190,9 +203,9 @@ export const graphStore: GraphStore = {
 		const all = readSourceMap();
 		const source = all[id];
 		if (!source) return; // no such source — nothing to bill against
-		source.extractions = source.extractions?.some((r) => r.startedAt === entry.startedAt)
-			? source.extractions
-			: [...(source.extractions ?? []), entry];
+		if (source.extractions?.some((r) => r.startedAt === entry.startedAt)) return;
+		// A copy: a saved record never changes in place, because its hash belongs to the object.
+		all[id] = { ...source, extractions: [...(source.extractions ?? []), entry] };
 		writeSourceMap(all);
 	},
 
@@ -215,23 +228,52 @@ export const graphStore: GraphStore = {
 		coverage?: CoverageEntry[];
 		checkpoints?: SessionCheckpoint[];
 	}): void {
-		const files = {
-			nodes: LEDGER_FILES.nodes,
-			chains: LEDGER_FILES.chains,
-			coverage: LEDGER_FILES.coverage,
-			checkpoints: LEDGER_FILES.sessions,
-		} as const;
-		for (const [key, records] of Object.entries(next) as [keyof typeof files, unknown[]][]) {
-			const file = files[key];
+		for (const [key, records] of Object.entries(next) as [LineKind, object[]][]) {
+			const file = FILES[key];
 			fs.mkdirSync(path.dirname(file), { recursive: true });
 			// JSONL: one record per line, trailing newline — the reader
 			// must see exactly what appendLine would have written.
-			const body = records.map((record) => JSON.stringify(record)).join("\n") + (records.length > 0 ? "\n" : "");
+			const body = records.map(lineTextOf(key)).join("\n") + (records.length > 0 ? "\n" : "");
 			writeFileAtomicSync(file, body);
 			removeLeftoverTemps(file); // crash leftovers would still hold the purged records
 		}
 	},
 };
+
+// ─── For the sync (ADR 0005, section 6) ──────────────────────────────────────
+
+/** All lines of the files, also the hidden ones, with their marks. */
+export const readGraphLines = (): GraphLines => ({
+	nodes: graphStore.readNodes(),
+	chains: graphStore.readChains(),
+	coverage: graphStore.readCoverage(),
+	checkpoints: graphStore.readCheckpoints(),
+});
+
+/** Saves the notes of a merge. The files of the lines change with `rewriteLedgers`. */
+export function writeSyncedSources(notes: readonly Carried<NotesSource>[]): void {
+	writeSourceMap(Object.fromEntries(notes.map((note) => [note.id, note])), false);
+}
+
+/** Changes with each write of the ideas or the arguments. */
+export const graphStamp = (): string =>
+	[LEDGER_FILES.nodes, LEDGER_FILES.chains].map((file) => {
+		const stat = fs.statSync(file, { bigint: true, throwIfNoEntry: false });
+		return stat ? `${stat.ino}:${stat.size}:${stat.mtimeNs}` : "";
+	}).join(" ");
+
+/**
+ * The first sync of this data folder. The stamp is first: from there on, an
+ * older app refuses the graph and cannot change a line with a saved hash. A stop
+ * after the stamp is safe, because the hash of a line with no saved hash is calculated when
+ * the sync needs it. The next rewrite of the file saves it.
+ */
+export function startGraphSync(): void {
+	if (isGraphSynced()) return;
+	const lines = readGraphLines();
+	stampGraphSynced();
+	graphStore.rewriteLedgers(lines);
+}
 
 /** positions.json — { positions, updatedAt }. Read-modify-write, NOT
  *  append-only: the settle is a full-graph computation, so it replaces the
@@ -289,10 +331,10 @@ function readSourceMap(): Record<string, NotesSource> {
 	}
 }
 
-function writeSourceMap(map: Record<string, NotesSource>): void {
+function writeSourceMap(map: Record<string, NotesSource>, allowInPlaceFallback = true): void {
 	fs.mkdirSync(path.dirname(SOURCES_FILE), { recursive: true });
 	ensureGraphFormat(); // the lazy format stamp (graph-format.ts)
-	writeFileAtomicSync(SOURCES_FILE, JSON.stringify(map, null, "\t"), { allowInPlaceFallback: true });
+	writeFileAtomicSync(SOURCES_FILE, JSON.stringify(map, null, "\t"), { allowInPlaceFallback });
 }
 
 // ─── one-way purges at adapter load: dead ledgers are exactly the confusion

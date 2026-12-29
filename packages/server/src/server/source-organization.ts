@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { stores } from "./stores.ts";
+import { shownGraphStore } from "./shown-graph.ts";
 import type { ChatStore, GraphStore, SourceOrganizationStore } from "@orbitutor/core/ports";
 import { getGraph } from "@orbitutor/core/graph";
 import { sourceFileLabel } from "@orbitutor/core/source-label";
@@ -10,6 +11,7 @@ import {
 
 export class SourceOrganizationInputError extends Error {}
 
+/** `graphStore` is for reads only: it must not have the ideas of deleted lessons. */
 export function createSourceDirectory(deps: { chatStore: ChatStore; graphStore: GraphStore; sourceOrganizationStore: SourceOrganizationStore }) {
 	const freshFolder = () => ({ id: `folder_${randomUUID()}`, createdAt: new Date().toISOString() });
 	function read(): SourceDirectory {
@@ -69,7 +71,7 @@ export function createSourceDirectory(deps: { chatStore: ChatStore; graphStore: 
 	return { read, change, registerImport };
 }
 
-export const sourceDirectory = createSourceDirectory(stores);
+export const sourceDirectory = createSourceDirectory({ ...stores, graphStore: shownGraphStore });
 
 /** Bound actual JSON bytes as well as declared size; never buffer an unbounded
  * operation body. A cancelled tee must not delay the refusal. */

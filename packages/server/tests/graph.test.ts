@@ -28,7 +28,7 @@ import { coverageSlots } from "@orbitutor/core/coverage";
 import { graphStore } from "../src/store/graph.ts";
 import { chatStore } from "../src/store/chats.ts";
 import { GRAPH_FORMAT_FILE, LEDGER_FILES, PATHS, SOURCES_FILE } from "#server/config.ts";
-import { CURRENT_GRAPH_FORMAT_VERSION } from "@orbitutor/core/contracts/graph";
+import { SYNCED_GRAPH_FORMAT_VERSION } from "../src/store/graph-format.ts";
 
 /** The wired fs adapters, exactly what src/server/stores.ts passes in production. */
 const graphDeps = { chatStore, graphStore } as const satisfies GraphDeps;
@@ -560,7 +560,7 @@ describe("the merger (mergeFindings)", () => {
 
 	it("refuses a newer graph format before resolving source paths and leaves stored bytes untouched", () => {
 		const original = fs.existsSync(GRAPH_FORMAT_FILE) ? fs.readFileSync(GRAPH_FORMAT_FILE) : null;
-		const newer = Buffer.from(JSON.stringify({ version: CURRENT_GRAPH_FORMAT_VERSION + 1 }));
+		const newer = Buffer.from(JSON.stringify({ version: SYNCED_GRAPH_FORMAT_VERSION + 1 }));
 		fs.writeFileSync(GRAPH_FORMAT_FILE, newer);
 		let sourceReads = 0;
 		try {
@@ -884,12 +884,12 @@ describe("session deletion (deleteChatTraces + deleteChatSession, wave 6)", () =
 		if (outcome.ok) {
 			assert.equal(outcome.mode, "delete-nodes");
 			assert.equal(outcome.stats.nodesRemoved, 1);
-			assert.equal(outcome.jobsRemoved, 1);
+			assert.equal(outcome.jobsRemoved, 0, "the jobs stay with the lesson in the Trash");
 			assert.ok(outcome.graphRevision > 0, "the version stamp moved");
 		}
 		assert.equal(chatStore.getChat(dA.id), null, "the chat record is gone");
 		assert.doesNotMatch(await settledTurnResponse(dA.id).text(), /"type":"error"/, "deletion clears its transient notice");
-		assert.equal(jobStore.getJob(doneJob.id), null, "the chat's job records are gone");
+		assert.deepEqual(jobStore.listJobs(dA.id), [], "no lesson shows the job records");
 		// And a second call is an honest 404.
 		assert.deepEqual(await deleteChatSession(dA.id, "delete-nodes"), { ok: false, status: 404, code: "not_found", error: "No such session" });
 	});

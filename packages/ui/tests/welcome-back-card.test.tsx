@@ -203,7 +203,7 @@ describe("WelcomeBackCard", () => {
 		const host = await mount();
 		await click(host, "welcome-back-warm-up");
 		assert.deepEqual(posts, [{
-			title: "Practice these steps of the lesson with me: Uneven pull, Two bulges. Give me at most 3 problems.",
+			title: "Practice these steps of the lesson with me: \"Uneven pull\", \"Two bulges\". Give me at most 3 problems.",
 			kind: "practice",
 			practiceSource: { lessonChatId: "chat_1", stepIds: ["a", "b"], maxProblems: 3 },
 		}]);

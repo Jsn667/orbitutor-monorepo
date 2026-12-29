@@ -363,7 +363,8 @@ it("Warm me up starts a practice of the last steps with at most 3 problems", asy
 	);
 	expect(posts).toEqual([
 		{
-			title: "Practice these steps of the lesson with me: Alpha, Beta. Give me at most 3 problems.",
+			title:
+				'Practice these steps of the lesson with me: "Alpha", "Beta". Give me at most 3 problems.',
 			kind: "practice",
 			practiceSource: { lessonChatId: "chat_1", stepIds: ["a", "b"], maxProblems: 3 },
 		},
