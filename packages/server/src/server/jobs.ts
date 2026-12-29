@@ -153,7 +153,7 @@ function wiring(): WakeState {
 /** The delivery registries. Desktop: the same object as wiring(). Hosted:
  *  the current user's own (agent/registry-scope.ts), so another user's chatId
  *  never reaches a queue, a steer or a live agent. */
-function state(): WakeState {
+export function state(): WakeState {
 	return registryState("__lhWakePipeline", freshState);
 }
 

@@ -191,6 +191,7 @@ export function startTrash(): () => void {
 	const pass = () => {
 		logged("the repair of the lessons", () => syncStore.recoverFamilies(isBusy));
 		logged("the day of the Trash", () => syncStore.passDay());
+		logged("the old files of the sync", () => syncStore.cleanFolders());
 	};
 	const first = setTimeout(pass, FIRST_DAY_CHECK_MS);
 	// The app can stay open for days. A check on the same day changes nothing.

@@ -470,10 +470,12 @@ describe("side chat service", () => {
 		const res = await service.ask(chatId, { anchor, text: "q", quotes: [] });
 		const threadId = chatStore.getChat(chatId)!.sideChats![0]!.id;
 		assert.equal(service.list(chatId)!.answering[threadId], "");
+		assert.deepEqual([service.isAnswering(chatId), service.isAnswering(chatId.slice(0, -1))], [true, false]);
 		assert.equal((await service.ask(chatId, { threadId, text: "again", quotes: [] })).status, 409);
 		release();
 		await readAll(res);
 		assert.deepEqual(service.list(chatId)!.answering, {});
+		assert.equal(service.isAnswering(chatId), false);
 		answer("unused");
 	});
 

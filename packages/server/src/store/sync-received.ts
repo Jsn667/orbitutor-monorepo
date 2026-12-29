@@ -17,6 +17,10 @@ export const STORE_LIMITS = Object.freeze({
 	dayBytes: 2 * 1024 * MB,
 	totalBytes: 10 * 1024 * MB,
 	totalLessons: 10_000,
+	/** The new delete records of all phones in one day. */
+	dayDeletes: 5_000,
+	/** The lessons that this computer knows only from delete records of one phone. */
+	strangeFamilies: 2_000,
 });
 
 const RECEIVED_FILE = path.join(/* turbopackIgnore: true */ SYNC_DIR, "received.json");
@@ -25,12 +29,13 @@ interface Received {
 	bytes: number;
 	lessons: number;
 	/** The bytes of each hour, for the last 24 hours. */
-	hours: { at: number; bytes: number }[];
+	hours: { at: number; bytes: number; deletes?: number }[];
 }
 export interface ReceivedTotals {
 	dayBytes: number;
 	totalBytes: number;
 	totalLessons: number;
+	dayDeletes: number;
 }
 
 function read(): Received {
@@ -48,7 +53,23 @@ const lastDay = ({ hours }: Received, now: number) => hours.filter((hour) => hou
 
 export function receivedTotals(now = Date.now()): ReceivedTotals {
 	const saved = read();
-	return { dayBytes: lastDay(saved, now).reduce((sum, hour) => sum + hour.bytes, 0), totalBytes: saved.bytes, totalLessons: saved.lessons };
+	const sum = (value: (hour: Received["hours"][number]) => number) => lastDay(saved, now).reduce((all, hour) => all + value(hour), 0);
+	return { dayBytes: sum((hour) => hour.bytes), totalBytes: saved.bytes, totalLessons: saved.lessons, dayDeletes: sum((hour) => hour.deletes ?? 0) };
+}
+
+/** How much larger a merge makes a family. */
+export interface Growth {
+	bytes: number;
+	lessons: number;
+	/** New delete records. */
+	deletes: number;
+}
+/** The limit that has no place for the growth, or null. A request with no new data always passes. */
+export function limitFor(growth: Growth, now = Date.now()): "day" | "total" | null {
+	const { dayBytes, totalBytes, totalLessons, dayDeletes } = receivedTotals(now);
+	const isOver = (added: number, known: number, limit: number) => added > 0 && known + added > limit;
+	if (isOver(growth.bytes, totalBytes, STORE_LIMITS.totalBytes) || isOver(growth.lessons, totalLessons, STORE_LIMITS.totalLessons)) return "total";
+	return isOver(growth.bytes, dayBytes, STORE_LIMITS.dayBytes) || isOver(growth.deletes, dayDeletes, STORE_LIMITS.dayDeletes) ? "day" : null;
 }
 
 /** No code changes a saved version or record in place, so its size belongs to the object. */
@@ -64,22 +85,34 @@ export const familySize = (family: SyncFamily | null): number =>
 const isLesson = (family: SyncFamily | null): boolean => family !== null && family.versions.length + family.trash.length > 0;
 
 /**
- * Counts how much a merge made the family larger: versions, side chats, delete
- * records, also the ones of unknown lessons, and other texts. It also counts new
- * messages in a lesson of the learner. Call it after the save.
+ * How much a merge makes the family larger: versions, side chats, delete
+ * records, also the ones of unknown lessons, and other texts. New messages in a
+ * lesson of the learner count too.
  */
-export function countReceived(before: SyncFamily | null, after: SyncFamily, now = Date.now()): void {
-	const bytes = Math.max(0, familySize(after) - familySize(before));
-	const lessons = !isLesson(before) && isLesson(after) ? 1 : 0;
-	if (bytes === 0 && lessons === 0) return;
+export const growthOf = (before: SyncFamily | null, after: SyncFamily): Growth => ({
+	bytes: Math.max(0, familySize(after) - familySize(before)),
+	lessons: !isLesson(before) && isLesson(after) ? 1 : 0,
+	deletes: Math.max(0, after.deletes.length - (before?.deletes.length ?? 0)),
+});
+
+/**
+ * Counts the growth. Call it before the save: with a full disk, no data comes in
+ * that does not count. `takesBack` is for a save that did not work.
+ */
+export function countGrowth({ bytes, lessons, deletes }: Growth, now = Date.now(), takesBack = false): void {
+	if (bytes === 0 && lessons === 0 && deletes === 0) return;
+	const sign = takesBack ? -1 : 1;
+	const add = (value: number, more: number) => Math.max(0, value + sign * more);
 	const saved = read();
 	const at = Math.floor(now / HOUR_MS) * HOUR_MS;
 	const hours = lastDay(saved, now);
-	const known = hours.find((hour) => hour.at === at);
-	const next: Received = { bytes: saved.bytes + bytes, lessons: saved.lessons + lessons, hours: known ? hours.map((hour) => (hour === known ? { at, bytes: hour.bytes + bytes } : hour)) : [...hours, { at, bytes }] };
+	const known = hours.find((hour) => hour.at === at) ?? { at, bytes: 0 };
+	const hour = { at, bytes: add(known.bytes, bytes), deletes: add(known.deletes ?? 0, deletes) };
+	const next: Received = { bytes: add(saved.bytes, bytes), lessons: add(saved.lessons, lessons), hours: [...hours.filter((other) => other.at !== at), hour] };
 	fs.mkdirSync(/* turbopackIgnore: true */ SYNC_DIR, { recursive: true, mode: 0o700 });
 	writeFileAtomicSync(RECEIVED_FILE, JSON.stringify(next), { mode: 0o600 });
 }
+export const countReceived = (before: SyncFamily | null, after: SyncFamily, now = Date.now()): void => countGrowth(growthOf(before, after), now);
 
 /**
  * The received versions that fit in the limit of a family. Call it before

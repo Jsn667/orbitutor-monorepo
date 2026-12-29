@@ -57,6 +57,8 @@ export interface SideChatService {
 	setOpen(chatId: string, threadId: string, open: boolean): SideChatThread | "unknown-chat" | "unknown-thread";
 	stop(chatId: string, threadId: string): boolean;
 	stopAll(chatId: string): void;
+	/** True while an answer runs in one of the side chats. */
+	isAnswering(chatId: string): boolean;
 	settled(chatId: string, threadId: string): Promise<void>;
 }
 const runKey = (chatId: string, threadId: string) => `${chatId}\u0000${threadId}`;
@@ -265,7 +267,8 @@ export function createSideChatService(deps: SideChatDeps): SideChatService {
 	function stopAll(chatId: string): void {
 		for (const [key, run] of userRuns()) if (key.startsWith(`${chatId}\u0000`)) run.controller.abort();
 	}
-	return { list, ask, watch, snapshot, setOpen, stop, stopAll,
+	const isAnswering = (chatId: string): boolean => [...userRuns().keys()].some((key) => key.startsWith(`${chatId}\u0000`));
+	return { list, ask, watch, snapshot, setOpen, stop, stopAll, isAnswering,
 		settled: (chatId, threadId) => userRuns().get(runKey(chatId, threadId))?.settled ?? Promise.resolve() };
 }
 

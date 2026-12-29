@@ -426,7 +426,7 @@ describe("the limits of the received data", () => {
 		const all = receivedTotals(NOW);
 		assert.ok(all.totalBytes > first.totalBytes);
 		assert.equal(all.totalLessons, 1);
-		assert.deepEqual(receivedTotals(NOW + 25 * 60 * 60 * 1000), { ...all, dayBytes: 0 });
+		assert.deepEqual(receivedTotals(NOW + 25 * 60 * 60 * 1000), { ...all, dayBytes: 0, dayDeletes: 0 });
 		assert.equal(receivedTotals(NOW - 60 * 60 * 1000).dayBytes, all.dayBytes, "a clock that goes back gives no more place");
 	});
 	it("a request over the limit of a family: the delete records and the versions that fit come in, and the lesson of the learner stays", () => {
@@ -467,6 +467,6 @@ describe("the limits of the received data", () => {
 	it("damaged numbers start again from 0", () => {
 		countReceived(null, { ...mine, versions: [{ ...version([user("z")]), carrier: "p" }] }, NOW);
 		fs.writeFileSync(path.join(root, "sync", "received.json"), "{");
-		assert.deepEqual(quiet(() => receivedTotals(NOW)), { dayBytes: 0, totalBytes: 0, totalLessons: 0 });
+		assert.deepEqual(quiet(() => receivedTotals(NOW)), { dayBytes: 0, totalBytes: 0, totalLessons: 0, dayDeletes: 0 });
 	});
 });
