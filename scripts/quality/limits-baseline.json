@@ -24,7 +24,7 @@
 		"packages/core/src/view.ts": 533,
 		"packages/server/plugins/flashcards/src/backend.cjs": 571,
 		"packages/server/src/agent/subagents/extraction.ts": 1429,
-		"packages/server/src/agent/subagents/headless.ts": 730,
+		"packages/server/src/agent/subagents/headless.ts": 728,
 		"packages/server/src/agent/subagents/runner.ts": 607,
 		"packages/server/src/agent/subagents/visual-maker.ts": 602,
 		"packages/server/src/server/chat-handler.ts": 1015,

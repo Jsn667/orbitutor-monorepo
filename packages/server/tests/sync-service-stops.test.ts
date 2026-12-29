@@ -119,6 +119,18 @@ describe("a stop of the server during a lesson request", () => {
 		assert.equal((await post(L, body(version([user("a"), user("theirs")])))).status, 200);
 		assert.deepEqual([...idsIn(familyOf())].sort(), ["a", "mine", "theirs"]);
 	});
+	it("one changed file of several stops the save before its first write", () => {
+		const { before, request } = CASES["a delete record with another version, and jobs of the deleted one"]!;
+		before!();
+		const now = Date.now();
+		const prepared = WORK.receive({ family: L, body: new TextEncoder().encode(JSON.stringify(request())), carrier: PHONE, now, folder: readyFolder() });
+		assert.ok(prepared.state === "ready");
+		const copy = path.join(root, "chats", `${syncStore.lessonFinder()(L).find((id) => id !== L)!}.json`);
+		fs.writeFileSync(copy, `${fs.readFileSync(copy, "utf8")} `);
+		const disk = diskOf(root);
+		assert.equal(syncStore.commitLesson(prepared.write, prepared.growth, now), false);
+		assert.deepEqual(diskOf(root), disk);
+	});
 	it("ready files that a clean-up removed change nothing", () => {
 		save(version([user("a")]));
 		const prepared = WORK.receive({ family: L, body: new TextEncoder().encode(JSON.stringify(body(version([user("a"), user("b")])))), carrier: PHONE, now: Date.now(), folder: readyFolder() });

@@ -15,6 +15,7 @@ const { stores } = await import("../src/server/stores.ts");
 const { endWork, runWork } = await import("../src/server/sync/run-work.ts");
 const { receivedTotals, STORE_LIMITS } = await import("../src/store/sync-received.ts");
 const { prepareReceived } = await import("../src/store/sync-prepare.ts");
+const { parseJsonBody } = await import("../src/server/sync/scan.ts");
 const { readyFolder } = await import("../src/store/sync-commit.ts");
 const { syncStore, chatStore, practiceReviewStore } = stores;
 
@@ -133,6 +134,12 @@ describe("a bad request for a lesson", () => {
 		assert.equal((await post(L, good(), PHONE, { "content-length": String(30 * 1024 * 1024) })).status, 413);
 		assert.equal(syncStore.knowsFamily(L), false);
 	});
+	it("the look at the bytes alone finds too many values, before the parse makes objects", () => {
+		const bytes = (text: string) => new TextEncoder().encode(text);
+		assert.throws(() => parseJsonBody(bytes(`[${"0,".repeat(2_000_001)}0]`)), { code: "too-many" });
+		assert.throws(() => parseJsonBody(bytes(`${"[".repeat(60)}`)), { code: "too-deep" }, "also when the JSON is damaged");
+		assert.deepEqual(parseJsonBody(bytes('{"a":["[,\\\"",1]}')), { a: ['[,\"', 1] });
+	});
 	it("text with brackets, quotes and backslashes is no depth", async () => {
 		const content = `${"[{".repeat(200)}\\"\\\\"${",".repeat(100)}`;
 		assert.equal((await post(L, body(version([user("a", { content })])))).status, 200);
@@ -250,13 +257,14 @@ describe("the limits of the sync service", () => {
 		assert.equal(send(4, OTHER_PHONE), "ready");
 	});
 	it("another device cannot make a lesson so large that the learner has no place, but a larger own version stays", () => {
-		const wire = (messages: SyncVersion["messages"]) => parseFamily(body(version(messages)), L, "phone");
+		const wire = (messages: SyncVersion["messages"], title = "Lesson") => parseFamily(body(version(messages, { name: { value: title, change: title === "Lesson" ? 0 : 5, by: "phone" } })), L, "phone");
 		const long = [user("a"), user("b", { content: "x".repeat(5000) })];
-		const prepare = (messages: SyncVersion["messages"]) => {
+		const prepare = (messages: SyncVersion["messages"], title?: string) => {
 			const folder = readyFolder();
 			fs.mkdirSync(folder, { recursive: true });
-			const prepared = prepareReceived(L, wire(messages), { from: "phone", carrier: PHONE, now: Date.now() }, { unavailable: new Set(), folder, growthLimit: 4000 });
+			const prepared = prepareReceived(L, wire(messages, title), { from: "phone", carrier: PHONE, now: Date.now() }, { unavailable: new Set(), folder, growthLimit: 4000 });
 			assert.ok(prepared.state === "ready");
+			if (title) assert.ok(syncStore.commitLesson(prepared.write, prepared.growth, Date.now()));
 			return prepared.answer.place;
 		};
 		save(L, version([user("a")]));
@@ -264,6 +272,8 @@ describe("the limits of the sync service", () => {
 		save(L, version(long));
 		assert.equal(prepare(long), "here");
 		assert.equal(prepare([...long, user("c")]), "too-large");
+		assert.equal(prepare(long, "New name"), "here");
+		assert.equal(familyOf().versions[0]!.name.value, "New name", "a new name of a large lesson still syncs");
 	});
 	it("too many requests for one lesson, and too much waiting work, get 429", async () => {
 		const empty = body(null);
