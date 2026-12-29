@@ -11,6 +11,7 @@ import { deleteSession } from "@/lib/sessions";
 import { subscribe, type GraphNode } from "@/lib/shared";
 import { describeError } from "@/lib/user-error";
 import { deleteLesson } from "@/solo/delete-lesson";
+import type { LocalChatStore } from "@/store/chat-store";
 import { syncRules } from "@/store/sync-rules";
 
 import { makeTestStore } from "../helpers/local-store";
@@ -40,6 +41,11 @@ const refusalOf = (a: ReturnType<typeof soloApp>, id: string) =>
 		() => "deleted",
 		(e: unknown) => describeError(e),
 	);
+/** No reply can be saved. */
+const noReplies: LocalChatStore["saveMessages"] = (id, messages) => {
+	if (messages.at(-1)!.role === "assistant") throw new Error("disk I/O error");
+	store.chats.saveMessages(id, messages);
+};
 const isListed = (id: string) => store.chats.listChats().some((c) => c.id === id);
 const idea = (id: string, chatId: string, messageId: string): GraphNode =>
 	({
@@ -118,7 +124,7 @@ describe("a busy lesson stays", () => {
 		const a = soloApp(store, [], { openEngine: () => wait.then(() => script.engine) });
 		const id = lesson();
 		const sent = a.send(id, text());
-		expect(await refusalOf(a, id)).toBe(REPLY);
+		expect(await refusalOf(a, id)).toMatch(/^The phone still finishes its work/);
 		open();
 		expect((await sent).status).toBe(200);
 		await a.settled(id);
@@ -239,18 +245,42 @@ it("a summary that runs keeps the lesson until its end", async () => {
 	expect(await deleting).toBe("deleted");
 });
 
+it("a graph update of a copy also ends before the delete", async () => {
+	const two = [version(users("a", "b")), version(users("a", "c"))];
+	store.sync.families.receive(FAMILY, body(two), MAC);
+	const copy = store.chats.listChats().find((c) => c.id !== FAMILY)!.id;
+	const limits = { graph: 1, context: 150_000 };
+	const a = soloApp(store, [[say("The Moon.")], new Promise(() => {})], { limits });
+	await a.send(copy, text());
+	await a.settled(copy);
+	const runs = async () => (await a.read<{ runs: unknown[] }>("/api/graph/status")).runs;
+	expect(await runs()).toHaveLength(1);
+	expect(await refusalOf(a, FAMILY)).toBe("deleted");
+	expect(await runs()).toHaveLength(0);
+});
+
+it("the old id of a copy keeps no failure after the delete", async () => {
+	const two = [version(users("a", "b")), version(users("a", "c"))];
+	store.sync.families.receive(FAMILY, body(two), MAC);
+	const copy = store.chats.listChats().find((c) => c.id !== FAMILY)!.id;
+	const a = soloApp(store, [[say("Lost.")]], {
+		store: { ...store, chats: { ...store.chats, saveMessages: noReplies } },
+	});
+	await a.send(copy, text());
+	await a.settled(copy);
+	expect(a.turns.failure(copy)).toBeDefined();
+	expect(await refusalOf(a, FAMILY)).toBe("deleted");
+	expect(a.turns.failure(copy)).toBeUndefined();
+});
+
 it("a copy that gets the id of the deleted lesson does not get its failure", async () => {
 	const two = [version(users("a", "b")), version(users("a", "c"))];
 	store.sync.families.receive(FAMILY, body(two), MAC);
 	const copy = JSON.stringify(
 		store.chats.getChat(store.chats.listChats().find((c) => c.id !== FAMILY)!.id)!.messages,
 	);
-	const failing: typeof store.chats.saveMessages = (id, messages) => {
-		if (messages.at(-1)!.role === "assistant") throw new Error("disk I/O error");
-		store.chats.saveMessages(id, messages);
-	};
 	const a = soloApp(store, [[say("Lost.")]], {
-		store: { ...store, chats: { ...store.chats, saveMessages: failing } },
+		store: { ...store, chats: { ...store.chats, saveMessages: noReplies } },
 	});
 	await a.send(FAMILY, text());
 	await a.settled(FAMILY);

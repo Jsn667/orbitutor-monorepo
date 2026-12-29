@@ -33,7 +33,9 @@ function mustBeQuiet(store: Stores, turns: LessonTurns, id: string): void {
 		const replies = turns.busy(version);
 		if (!replies && !store.jobs.listJobs(version).some((job) => job.status === "running")) continue;
 		if (version !== id) throw new SoloRefusal("copyBusy");
-		throw new SoloRefusal(replies ? "replyRuns" : "assistantRuns");
+		// "Stop" shows only for a reply that runs, so the text for a reply that waits has no "stop it".
+		if (replies) throw new SoloRefusal(turns.running(version) ? "replyRuns" : "graphRuns");
+		throw new SoloRefusal("assistantRuns");
 	}
 }
 

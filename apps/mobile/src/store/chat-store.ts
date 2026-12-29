@@ -158,10 +158,10 @@ export function createChatStore(deps: ChatStoreDeps): LocalChatStore {
 
 		getChat,
 
-		// The phone asks for one lesson at a time, so it keeps no copy.
+		// The due list asks for many lessons, so this reads no messages and no pictures (ADR 0003).
 		getLesson(id) {
-			const record = getChat(id);
-			return record && lessonOf(record);
+			const row = rows.lessonRowOf(id);
+			return row && lessonOf(row);
 		},
 
 		listChats() {

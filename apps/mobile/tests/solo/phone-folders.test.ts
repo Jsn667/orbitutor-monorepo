@@ -1,6 +1,8 @@
 /** The folders of this phone with no computer (ADR 0005, slice S8). */
 import { describeFolderError, MAX_FOLDERS } from "@/lib/folder-actions";
 import { changeFolders, readSourceDirectory } from "@/lib/graph-api";
+import { LESSON_NAME_CHARS } from "@orbitutor/core/lesson-name";
+
 import { subscribe, type OrganizationAction } from "@/lib/shared";
 
 import { makeTestStore } from "../helpers/local-store";
@@ -109,6 +111,14 @@ it("moves only the selected copy of a lesson", async () => {
 	await change(move("source", copy, sea));
 	const { placeOf } = await shown();
 	expect([placeOf(FAMILY), placeOf(copy)]).toEqual([null, sea]);
+});
+
+it("cuts a name that is too long for the sync", async () => {
+	const long = "x".repeat(LESSON_NAME_CHARS + 50);
+	const id = await create(long);
+	expect(savedFolder(id).value.name).toHaveLength(LESSON_NAME_CHARS);
+	await change({ action: "rename-folder", id, name: `y${long}` });
+	expect(savedFolder(id).value.name).toHaveLength(LESSON_NAME_CHARS);
 });
 
 it("the same folder again changes nothing", async () => {

@@ -105,15 +105,17 @@ export function createGraphSync(
 		};
 	};
 
+	/** The lessons with a delete that also hides ideas. After "Restore" they stay in this list. */
+	const hidingIds = () =>
+		db
+			.all<{ id: string }>(
+				`SELECT DISTINCT family_id AS id FROM delete_records WHERE instr(json, '"delete-nodes"') > 0`,
+			)
+			.map(({ id }) => id);
+
 	/** Only a delete with its ideas hides something. The view needs no other family. */
 	const hidingFamily = () => {
-		const hiding = new Set(
-			db
-				.all<{ id: string }>(
-					`SELECT DISTINCT family_id AS id FROM delete_records WHERE instr(json, '"delete-nodes"') > 0`,
-				)
-				.map(({ id }) => id),
-		);
+		const hiding = new Set(hidingIds());
 		const familyOf = familyReader();
 		return (id: string) => (hiding.has(id) ? familyOf(id) : undefined);
 	};
@@ -203,8 +205,13 @@ export function createGraphSync(
 			});
 		},
 
-		/** After the first sync, no code removes a redundant argument: give it as `keepRedundantChains`. */
 		hasSynced: computers.hasSynced,
+		/**
+		 * For the merge of a graph update: true when it must erase no redundant
+		 * argument. That is after the first sync, and after a delete that hides ideas:
+		 * a hidden argument could make a visible one redundant.
+		 */
+		keepsRedundantChains: (): boolean => computers.hasSynced() || hidingIds().length > 0,
 
 		state: computers.state,
 		saveState: computers.saveState,

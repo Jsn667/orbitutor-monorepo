@@ -93,7 +93,13 @@ declare module "lh-solo-engine" {
 		runExtraction(chatId: string): Promise<unknown>;
 	}
 	export function createExtractionPipeline(
-		deps: Stores & { engineFor(): PiEngine | undefined },
+		deps: Stores & {
+			engineFor(): PiEngine | undefined;
+			/** What the models read. The merge always uses `graphStore`. */
+			shownGraphStore?: GraphStore;
+			/** True when the merge must erase no redundant argument. */
+			keepRedundantChains?: () => boolean;
+		},
 	): ExtractionPipeline;
 	/** Starts a graph update when the session has enough new text. Never throws. */
 	export function triggerExtraction(

@@ -21,6 +21,7 @@ import type { LocalStore } from "@/store/local-store";
 import { syncRules } from "@/store/sync-rules";
 
 import { phoneChats } from "./phone-chats";
+import { mustRead } from "./phone-folders";
 import { shownGraph } from "./shown-graph";
 import { SoloRefusal, type SoloCode } from "./solo-refusal";
 
@@ -160,6 +161,8 @@ export function createPhonePractice(store: PracticeStores, now: () => number = D
 			const source = parsePracticeSource(raw);
 			if (!source) throw new SoloRefusal("practiceStart");
 			if (!chats.isPhoneLesson(source.lessonChatId)) throw new SoloRefusal("lessonGone");
+			// The due list also has a lesson with broken messages, because it does not read them.
+			mustRead(chats, source.lessonChatId);
 			return refusing("practiceStart", () =>
 				// One transaction: a half-made session must not go to the Trash of the learner.
 				store.db.transaction(() => {

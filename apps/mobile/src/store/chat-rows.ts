@@ -7,6 +7,7 @@
  * changed message. A picture of a message that came in a sync is a file, and
  * its row has only the id. `read` puts the bytes back.
  */
+import type { DueLesson } from "@orbitutor/core/practice-due";
 import type { StudyChat } from "@orbitutor/core/study-summary";
 import type { Mark, Numbered } from "@orbitutor/core/sync/index";
 
@@ -122,6 +123,8 @@ export const infoOfRow = (row: ChatRow): VersionInfo => ({
 	folder: { value: row.folder_id, change: Number(row.folder_change), by: row.folder_by },
 });
 
+type LessonRow = Pick<ChatRow, "id" | "title" | "kind" | "tree_json" | "family_id" | "version">;
+
 /** A version that is alone in its family, with no name or folder of a known time. */
 export const newInfo = (id: string, origin: Origin): VersionInfo => ({
 	origin,
@@ -232,7 +235,24 @@ export function createChatRows(db: SqlDatabase, files: ImageFiles, pictures: Pic
 		);
 	}
 
-	const isNewer = (row: ChatRow): boolean => Number(row.version ?? 0) > CURRENT_CHAT_VERSION;
+	/** The title and the plan of a lesson, with no messages. Null for a lesson of a newer app. */
+	function lessonRowOf(id: string): DueLesson | null {
+		const row = db.first<LessonRow>(
+			"SELECT id, title, kind, tree_json, family_id, version FROM chats WHERE id = ?",
+			id,
+		);
+		if (!row || isNewer(row)) return null;
+		return {
+			id: row.id,
+			title: row.title,
+			kind: (row.kind ?? undefined) as DueLesson["kind"],
+			tree: parseOr(row.tree_json),
+			conflictOf: row.family_id ?? undefined,
+		};
+	}
+
+	const isNewer = (row: Pick<ChatRow, "version">): boolean =>
+		Number(row.version ?? 0) > CURRENT_CHAT_VERSION;
 
 	/**
 	 * The record of a row, or null when a newer app wrote it. `sync` gives it as
@@ -413,6 +433,7 @@ export function createChatRows(db: SqlDatabase, files: ImageFiles, pictures: Pic
 
 	return {
 		rowOf,
+		lessonRowOf,
 		recordOf,
 		countedOf,
 		writeRow,

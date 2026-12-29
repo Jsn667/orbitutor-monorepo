@@ -12,7 +12,7 @@ import {
 	type SourceOrganization,
 } from "@orbitutor/core/source-organization";
 import { cutName } from "@orbitutor/core/lesson-name";
-import type { SyncClock, SyncFolder, SyncVersion } from "@orbitutor/core/sync/index";
+import type { SyncClock, SyncFolder } from "@orbitutor/core/sync/index";
 
 import { MAX_FOLDERS } from "@/lib/folder-actions";
 import { emit } from "@/lib/shared";
@@ -32,6 +32,17 @@ export const lessonRefusal = (error: unknown): unknown => {
 	};
 	return new SoloRefusal(codes[error.state], error);
 };
+
+/** Says why the app cannot read a lesson of this phone. */
+export function mustRead(chats: Pick<LocalStore["chats"], "getChat">, id: string): void {
+	let isThere: boolean;
+	try {
+		isThere = chats.getChat(id) !== null;
+	} catch (error) {
+		throw new SoloRefusal("lessonBroken", error);
+	}
+	if (!isThere) throw new SoloRefusal("lessonNewer");
+}
 
 export type PhoneFolders = ReturnType<typeof createPhoneFolders>;
 
@@ -59,12 +70,6 @@ export function createPhoneFolders(
 		};
 	}
 
-	/** The next change number of a folder. The rule is the one for the folder of a lesson. */
-	function nextNumber(change: number, clock: SyncClock): number {
-		const folder = { value: null, change, by: clock.device };
-		return syncRules().moveVersion({ folder } as SyncVersion, null, clock).folder.change;
-	}
-
 	function changeFolder(id: string, value: Partial<SyncFolder["value"]>): void {
 		const clock: SyncClock = { now: now(), device: "phone" };
 		const saved = sync.organization.read();
@@ -75,7 +80,7 @@ export function createPhoneFolders(
 					? {
 							...syncRules().asOwn<SyncFolder>(folder),
 							value: { ...folder.value, ...value },
-							change: nextNumber(folder.change, clock),
+							change: syncRules().nextChange(folder.change, clock.now),
 							by: clock.device,
 						}
 					: folder,
@@ -90,22 +95,11 @@ export function createPhoneFolders(
 			id: `folder_${crypto.randomUUID()}`,
 			createdAt: new Date(clock.now).toISOString(),
 			value: { name: cutName(name), parentId, deleted: false },
-			change: nextNumber(0, clock),
+			change: syncRules().nextChange(0, clock.now),
 			by: clock.device,
 		};
 		sync.organization.save({ ...saved, folders: [...saved.folders, folder] });
 		return folder.id;
-	}
-
-	/** A rename reads the lesson. It says why the app cannot do it. */
-	function mustRead(id: string): void {
-		let isThere: boolean;
-		try {
-			isThere = chats.getChat(id) !== null;
-		} catch (error) {
-			throw new SoloRefusal("lessonBroken", error);
-		}
-		if (!isThere) throw new SoloRefusal("lessonNewer");
 	}
 
 	function apply(action: OrganizationAction): string | undefined {
@@ -130,7 +124,7 @@ export function createPhoneFolders(
 				return void changeFolder(action.id, { deleted: true });
 			case "rename-source":
 				if (!chats.isPhoneLesson(action.id)) throw new SoloRefusal("lessonGone");
-				mustRead(action.id);
+				mustRead(chats, action.id);
 				return void chats.renameChat(action.id, cutName(action.name));
 			case "move":
 				mustHave(action.parentId);

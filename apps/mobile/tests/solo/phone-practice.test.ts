@@ -124,6 +124,49 @@ it("a broken lesson stops neither the first read nor the due list", async () => 
 	expect(warn).toHaveBeenCalled();
 });
 
+describe("the due list reads no messages and no pictures", () => {
+	const broken = (id: string) =>
+		store.db.run("UPDATE messages SET json = 'x' WHERE chat_id = ?", id);
+
+	it("reads only the list row and the plan", async () => {
+		const id = lesson();
+		const a = soloApp(store);
+		await readPracticeDue(a.fetch); // the first read adds the older lessons
+		const all = jest.spyOn(store.db, "all");
+		const first = jest.spyOn(store.db, "first");
+		expect((await readPracticeDue(a.fetch)).map((s) => s.lessonChatId)).toEqual([id]);
+		const asked = [...all.mock.calls, ...first.mock.calls].map(([source]) => source);
+		expect(asked.filter((source) => /messages|images/.test(source))).toEqual([]);
+	});
+
+	it("a lesson with broken messages shows, and its practice says why it cannot start", async () => {
+		const id = lesson();
+		const a = soloApp(store);
+		await readPracticeDue(a.fetch);
+		broken(id);
+		expect((await readPracticeDue(a.fetch)).map((s) => s.lessonChatId)).toEqual([id]);
+		const before = dump(store);
+		const said = await start(a, id, ["a"]).catch((e: unknown) => describePracticeError(e));
+		expect(said).toBe(
+			"This phone cannot read this session, so it did not change it. The session stays in your list.",
+		);
+		expect(dump(store)).toEqual(before);
+	});
+
+	it("a lesson with a broken plan and a lesson of a newer app do not show", async () => {
+		const [plan, newer, good] = [lesson(), lesson(), lesson()];
+		const a = soloApp(store);
+		await readPracticeDue(a.fetch);
+		store.db.run("UPDATE chats SET tree_json = 'x' WHERE id = ?", plan);
+		store.db.run("UPDATE chats SET version = 99 WHERE id = ?", newer);
+		expect((await readPracticeDue(a.fetch)).map((s) => s.lessonChatId)).toEqual([good]);
+		const said = await start(a, newer, ["a"]).catch((e: unknown) => describePracticeError(e));
+		expect(said).toBe(
+			"A newer version of OrbiTutor saved this session. Update OrbiTutor on this phone.",
+		);
+	});
+});
+
 it("practices a step: the session, its limit, the review line and the new strength", async () => {
 	const id = lesson();
 	const a = soloApp(store, [[call("problem", PROBLEM)], [conclude("solved")], [say("Well done.")]]);
@@ -156,6 +199,86 @@ it("practices a step: the session, its limit, the review line and the new streng
 	expect((await readPracticeDue(a.fetch)).filter((s) => Date.parse(s.dueAt) < Date.now())).toEqual(
 		[],
 	);
+});
+
+it("a reply that the learner stops still writes the results before it", async () => {
+	const id = lesson();
+	const a = soloApp(store, [new Promise(() => {})]);
+	await a.send(id, { type: "text", text: "Go on" });
+	expect(lines("completed")).toEqual([]);
+	expect((await a.post("/api/activity/abort", { kind: "turn", id })).status).toBe(200);
+	await a.settled(id);
+	expect(lines("completed")).toEqual([expect.objectContaining({ stepId: "a" })]);
+});
+
+/** A practice of the step "a" that ended with `outcome`. */
+function practiced(lessonChatId: string, outcome = "solved"): string {
+	const source = { lessonChatId, stepIds: ["a"] };
+	const { id } = store.chats.createChat("Practice", "practice", source);
+	const at = Date.now() - DAY;
+	const calls = [call("problem", PROBLEM), conclude(outcome)] as { id: string; name: string }[];
+	store.chats.saveMessages(id, [
+		learner(`${id}-u`, at),
+		...calls.flatMap((block, i) => [
+			{ ...teacher(`${id}-${i}`, at + i)[0]!, stopReason: "toolUse", content: [block] } as never,
+			{
+				...{ id: `${id}-${i}r`, role: "toolResult", toolCallId: block.id, toolName: block.name },
+				...{ content: [{ type: "text", text: "ok" }], isError: false, timestamp: at + i },
+			} as never,
+		]),
+	]);
+	return id;
+}
+
+it("the first read also adds the older practice results", async () => {
+	const id = lesson();
+	const practice = practiced(id);
+	const strength = await loadStepStrength(soloApp(store).fetch, id);
+	expect(strength.views.get("a")).toMatchObject({ sessions: 1 });
+	expect(lines("review")).toEqual([
+		expect.objectContaining({ lessonChatId: id, practiceChatId: practice, grade: "good" }),
+	]);
+});
+
+it("the first read takes nothing from the copies of a computer", async () => {
+	const record = store.chats.getChat(lesson())!;
+	store.chats.importChat({ ...record, id: "chat_mirror" }, "mirror");
+	await readPracticeDue(soloApp(store).fetch);
+	expect(lines("completed").map((e) => e.type === "completed" && e.lessonChatId)).toEqual([
+		record.id,
+	]);
+});
+
+/** A lesson with the step "a" complete, and a copy of it. Gives the id of the copy. */
+function copied(): string {
+	const at = Date.now() - 3 * DAY;
+	const versions = ["mine", "theirs"].map((id) =>
+		version([...taught(at), learner(id, at + 20)], { tree: TREE }),
+	);
+	store.sync.families.receive(FAMILY, body(versions), { ...MAC, now: Date.now() });
+	return store.chats.listChats().find((c) => c.id !== FAMILY)!.id;
+}
+
+it("a practice that names a copy counts for its lesson", async () => {
+	practiced(copied());
+	await readPracticeDue(soloApp(store).fetch);
+	expect(lines("review")).toEqual([expect.objectContaining({ lessonChatId: FAMILY })]);
+});
+
+it("a practice from a copy counts after the first version is deleted", async () => {
+	const copy = copied();
+	const a = soloApp(store, [[call("problem", PROBLEM)], [conclude("solved")], [say("Done.")]]);
+	const practice = await start(a, copy, ["a"]);
+	expect((await a.remove(FAMILY)).status).toBe(200);
+	expect(store.chats.getChat(copy)).toBeNull(); // the copy has the family id now
+	await a.send(practice, { type: "text", text: "Practice this step." });
+	await a.settled(practice);
+	const problemCallId = await problemOf(a, practice);
+	await a.send(practice, { type: "thinking", problemCallId, text: "Because." });
+	await a.settled(practice);
+	expect(lines("review")).toEqual([expect.objectContaining({ lessonChatId: FAMILY })]);
+	const strength = await loadStepStrength(a.fetch, FAMILY);
+	expect(strength.views.get("a")).toMatchObject({ sessions: 1 });
 });
 
 it("a fault of the ledger does not lose the reply, and the next turn writes the line", async () => {
