@@ -22,7 +22,7 @@ import type { LhMessage } from "@orbitutor/core/native-messages";
 import { activeProblemOf, danglingQuestionOf, problemCountOf } from "@orbitutor/core/native-messages";
 import { phaseAt3Lh } from "@orbitutor/core/phases";
 import { nextChange } from "@orbitutor/core/sync/index";
-import { removeLeftoverTemps, syncFolder, writeFileAtomicSync } from "./atomic-write.ts";
+import { putFileSync, removeLeftoverTemps, syncFolder, writeFileAtomicSync, type NewFile } from "./atomic-write.ts";
 import { nameOf } from "./record-sync.ts";
 
 function chatFile(id: string): string {
@@ -97,10 +97,11 @@ function getChat(id: string): ChatRecord | null {
 /** For the store of the families (sync-records.ts). No fallback that writes
  *  directly into the file: a stop there would leave a half lesson. The caller
  *  emits the event after its last write. */
-export function writeSyncedChat(record: ChatRecord): void {
+export function putSyncedChat(id: string, content: NewFile): void {
 	fs.mkdirSync(PATHS.chats, { recursive: true });
-	writeFileAtomicSync(chatFile(record.id), JSON.stringify({ ...record, version: CURRENT_CHAT_VERSION }, null, "\t"));
+	putFileSync(chatFile(id), content);
 }
+export const chatFileText = (record: ChatRecord): string => JSON.stringify({ ...record, version: CURRENT_CHAT_VERSION }, null, "\t");
 /** Throws when the file stays there. A missing file is not an error. */
 export function removeChatFile(id: string): void {
 	try {

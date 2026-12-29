@@ -11,18 +11,16 @@
  */
 import { isDeepStrictEqual } from "node:util";
 import type { ChatRecord } from "@orbitutor/core/contracts";
-import { emit } from "@orbitutor/core/events";
 import { comparedOf, isOwn, isStartOf, newFamily, recordsOf, sameFileId, trashKey, type Compared, type LeftTrash, type SyncFamily, type SyncVersion, type VersionRecord } from "@orbitutor/core/sync/index";
-import { chatIds, chatStamp, removeChatFile, syncChatsFolder, writeSyncedChat } from "./chats.ts";
+import type { NewFile } from "./atomic-write.ts";
+import { chatFileText, chatIds } from "./chats.ts";
 import { jobIdsOf, moveJobs } from "./jobs.ts";
 import { recordSyncOf } from "./record-sync.ts";
-import { writeLessonFolders, type LessonFolder } from "./source-organization.ts";
+import type { LessonFolder } from "./source-organization.ts";
+import { Changed, commitWrite, type FamilyWrite } from "./sync-commit.ts";
 import { countDay, daysLeftOf, localDay, readDays } from "./sync-days.ts";
-import { familyFileIds, familyStamp, isFileId, readHead, removeFamilyFile, removeFamilyTemps, syncFamilies, writeFamilyFile, type FamilyBody, type LocalParts, type TrashedRecord } from "./sync-files.ts";
+import { familyFileIds, familyFileParts, familyStamp, isFileId, putFamilyFile, readHead, type FamilyBody, type LocalParts, type TrashedRecord } from "./sync-files.ts";
 import { FOR_LEARNER, FOR_REPAIR, FOR_SYNC, foldersOrState, load, NO_FOLDER, recordIdsOf, stampsOf, SyncStoreError, trashJobsId, type Access, type Kept, type Loaded, type Stamps } from "./sync-load.ts";
-
-/** Another program changed a file between the read and the write of a family. The caller reads again. */
-class Changed extends Error {}
 
 type Origins = readonly (Kept & { compared: Compared })[];
 /** The saved version that a new version continues: the longest one, and first one in the lessons. */
@@ -67,7 +65,7 @@ function sameRecord(next: ChatRecord, saved: ChatRecord | undefined): boolean {
 /** All changes of the files for the next state of a family. */
 interface Plan {
 	/** Without the pending versions. */
-	file: { head: Parameters<typeof writeFamilyFile>[0]; body: FamilyBody };
+	file: { head: Parameters<typeof familyFileParts>[0]; body: FamilyBody };
 	fileChanges: boolean;
 	records: { record: ChatRecord; version: SyncVersion; parts: LocalParts }[];
 	removed: string[];
@@ -153,90 +151,42 @@ function checkIds(plan: Plan, loaded: Loaded): void {
 	}
 }
 
-function save(loaded: Loaded, next: SyncFamily): void {
-	const { family, pending, stamps } = loaded;
-	// The jobs of a stopped write first: the new plan reads their current place.
-	if (pending) moveJobs(pending.jobs);
+/** The changes of the files for the next state. It writes nothing. */
+export function familyWrite(loaded: Loaded, next: SyncFamily): FamilyWrite {
 	const plan = planOf(loaded, next);
 	checkIds(plan, loaded);
 	const { head, body } = plan.file;
+	const { records, removed, folders, jobs, fileChanges } = plan;
 	const hasFile = head.trash.length > 0 || head.deletes.length > 0 || body.otherTexts.length > 0 || head.erasing !== undefined;
-	let familyNow = stamps.family;
-	/** Another program can write at each time, so the check is directly before each change. */
-	const write = (change: () => void) => {
-		if (familyStamp(family.id) !== familyNow) throw new Changed();
-		change();
-		familyNow = familyStamp(family.id);
-	};
-	const checkRecord = (id: string) => {
-		if (chatStamp(id) !== (stamps.records.get(id) ?? null)) throw new Changed();
-	};
-	const finish = () => write(() => {
-		if (hasFile) return writeFamilyFile(head, body);
-		removeFamilyFile(family.id);
-		removeFamilyTemps();
-	});
-	const changesLessons = plan.records.length > 0 || plan.removed.length > 0 || plan.folders.size > 0 || Object.keys(plan.jobs).length > 0;
-	if (!changesLessons) {
-		if (plan.fileChanges) finish();
-		return;
-	}
+	const last: NewFile | null = hasFile ? { parts: () => familyFileParts(head, body) } : null;
+	const moves = removed.length > 0 || folders.size > 0 || Object.keys(jobs).length > 0;
 	// One lesson file alone is complete with its rename. Each other write needs the versions in the family file first.
-	const isOneFile = plan.records.length === 1 && !plan.fileChanges && plan.removed.length === 0 && plan.folders.size === 0 && Object.keys(plan.jobs).length === 0;
-	if (!isOneFile) {
-		write(() => writeFamilyFile(head, { ...body, pending: { records: plan.records.map(({ record, version, parts }) => ({ recordId: record.id, version, ...parts })), jobs: plan.jobs } }));
-		syncFamilies();
-	}
-	try {
-		for (const { record } of plan.records) {
-			checkRecord(record.id);
-			writeSyncedChat(record);
-		}
-		if (!isOneFile && plan.records.length > 0) syncChatsFolder();
-		for (const id of plan.removed) {
-			checkRecord(id);
-			removeChatFile(id);
-		}
-	} catch (error) {
-		announce(plan); // some files can be new already
-		throw error;
-	}
-	try {
-		if (!isOneFile) finishLate(plan, finish);
-	} finally {
-		announce(plan);
-	}
+	const needsPending = moves || records.length > 1 || (records.length === 1 && fileChanges);
+	const pendingParts = () => familyFileParts(head, { ...body, pending: { records: records.map(({ record, version, parts }) => ({ recordId: record.id, version, ...parts })), jobs } });
+	return {
+		id: loaded.family.id,
+		stamps: loaded.stamps,
+		...(needsPending ? { pending: { parts: pendingParts } } : {}),
+		...(needsPending || fileChanges ? { last } : {}),
+		records: records.map(({ record }) => ({ id: record.id, file: { parts: () => [chatFileText(record)] } })),
+		removed,
+		folders,
+		jobs,
+	};
 }
 
-/**
- * The lesson files are complete, so for the learner the change is done. The
- * family file still has `pending`, and each read sees the new state. Thus a
- * failure here is no error: `recoverFamilies` does the rest later.
- */
-function finishLate(plan: Plan, finish: () => void): void {
-	try {
-		if (plan.removed.length > 0) syncChatsFolder();
-		if (plan.folders.size > 0) writeLessonFolders(plan.folders, Date.now());
-		moveJobs(plan.jobs);
-		finish();
-	} catch (error) {
-		if (error instanceof Changed) throw error;
-		console.error(`[sync] the end of a write of family ${plan.file.head.id} did not work. The app does it later:`, error);
-	}
+function save(loaded: Loaded, next: SyncFamily): void {
+	// The jobs of a stopped write first: the new plan reads their current place.
+	if (loaded.pending) moveJobs(loaded.pending.jobs);
+	commitWrite(familyWrite(loaded, next));
 }
 
-function announce({ records, removed }: Plan): void {
-	if (records.length === 0 && removed.length === 0) return;
-	for (const { record } of records) emit("record-changed", { chatId: record.id });
-	emit("chats-changed", {});
-}
-
-function emptyLoad(id: string): Loaded {
+export function emptyLoad(id: string): Loaded {
 	const folders = foldersOrState();
 	if (typeof folders === "string") throw new SyncStoreError(folders);
 	return { family: newFamily(id), kept: [], head: null, pending: undefined, folders, stamps: stampsOf(id, []) };
 }
-const isSame = (a: Stamps, b: Stamps): boolean => a.family === b.family && a.records.size === b.records.size && [...a.records].every(([id, stamp]) => b.records.get(id) === stamp);
+export const isSame = (a: Stamps, b: Stamps): boolean => a.family === b.family && a.records.size === b.records.size && [...a.records].every(([id, stamp]) => b.records.get(id) === stamp);
 
 const TRIES = 3;
 /**
@@ -319,6 +269,7 @@ export function leaveTrash(id: string, leave: (family: SyncFamily) => LeftTrash)
 	const here = new Set([...family.versions, ...family.trash.map((entry) => entry.version)].flatMap((version) => version.messages.map((m) => m.id)));
 	const { file } = planOf(read, { ...family, otherTexts: family.otherTexts.filter(({ message }) => here.has(message.id)) });
 	if (familyStamp(id) !== read.stamps.family) throw new SyncStoreError("busy");
-	writeFamilyFile({ ...file.head, ...(left.length > 0 ? { erasing: [...(read.head.erasing ?? []), ...erasing] } : {}) }, file.body);
+	const head = { ...file.head, ...(left.length > 0 ? { erasing: [...(read.head.erasing ?? []), ...erasing] } : {}) };
+	putFamilyFile(id, { parts: () => familyFileParts(head, file.body) });
 	return left.length;
 }
