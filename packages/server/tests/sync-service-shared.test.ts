@@ -15,7 +15,7 @@ import { stopAfter } from "./helpers/sync-disk.ts";
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "lh-sync-shared-"));
 process.env.LH_DATA_DIR = root;
 process.env.LH_AUTH_FILE = path.join(root, "auth.json");
-const { body, diskOf, getShared, L, manifest, OTHER_PHONE, P, PHONE, post, postShared, record, wipe } = await import("./helpers/sync-service.ts");
+const { body, diskOf, getShared, L, manifest, OTHER_PHONE, P, PHONE, post, postShared, record, teach, wipe } = await import("./helpers/sync-service.ts");
 const { LEDGER_FILES, SOURCE_ORGANIZATION_FILE, SOURCES_FILE } = await import("#server/config.ts");
 const { stores } = await import("../src/server/stores.ts");
 const { deleteFromGraph, moveChatsToTrash } = await import("../src/server/trash.ts");
@@ -249,6 +249,19 @@ describe("the graph waits or stays as it is", () => {
 		assert.ok(fs.readFileSync(LEDGER_FILES.nodes, "utf8").startsWith(`${before}\n`));
 		assert.equal(onDisk().nodes.length, 4);
 	});
+	it("the first sync keeps the lines that this app cannot read, byte for byte and in their place", async () => {
+		graphStore.appendNode(idea(1));
+		const strange = Buffer.concat([Buffer.from('{ broken\n  {"future":"line"}\n{"id":"n_'), Buffer.from([0xff, 0xfe]), Buffer.from('"}\n')]);
+		fs.appendFileSync(LEDGER_FILES.nodes, strange);
+		graphStore.appendNode(idea(2));
+		fs.appendFileSync(LEDGER_FILES.nodes, '{"id":"n_cut');
+		assert.equal((await getShared("graph")).status, 200);
+		const bytes = fs.readFileSync(LEDGER_FILES.nodes);
+		const [start, end] = [bytes.indexOf(strange), bytes.indexOf(idea(2).id)];
+		assert.ok(bytes.indexOf(idea(1).id) < start && start < end, bytes.toString());
+		assert.ok(bytes.toString().endsWith('\n{"id":"n_cut\n'), bytes.toString());
+		assert.deepEqual([onDisk().nodes.map((line) => line.id), bytes.toString().match(/"hash"/g)?.length], [[idea(1).id, idea(2).id], 2]);
+	});
 	it("a change of the learner during the work of the worker stays", async () => {
 		await postShared("graph", good());
 		const answer = postShared("graph", graph({ nodes: [idea(4), idea(1, [[NOTE, ""]], { aliases: ["again"] })] }));
@@ -384,6 +397,20 @@ describe("the practice ledger for a phone", () => {
 		const before = (await manifest()).json.practice.hash;
 		practiceReviewStore.appendEvents([done("mine")]);
 		assert.notEqual((await manifest()).json.practice.hash, before);
+	});
+	it("the first manifest has the lessons from before the ledger", async () => {
+		save(L, version([teach("a", "a", Date.now() - 2000), teach("b", "b", Date.now() - 1000)], { tree: { nodes: [{ id: "a", title: "a" }, { id: "b", title: "b" }], edges: [], version: 1 } }));
+		const { practice } = (await manifest()).json;
+		const lines = (await getShared("practice")).json;
+		assert.deepEqual([lines.length, practice], [1, { state: "ok", hash: ledgerHash(lines) }]);
+	});
+	it("lessons that cannot be read for the ledger stop only its part of the manifest", async () => {
+		save(L, version([user("a")]));
+		const { appendEvents } = practiceReviewStore;
+		practiceReviewStore.appendEvents = () => { throw new Error("a disk error"); };
+		const { practice, graph: lines, families } = (await quiet(() => manifest())).json;
+		practiceReviewStore.appendEvents = appendEvents;
+		assert.deepEqual([practice, lines.state, families[0].state], [{ state: "busy" }, "ok", "ok"]);
 	});
 	it("takes no line from a phone: there is no such request", async () => {
 		assert.deepEqual(Object.keys(await import("#server/routes/sync/practice.ts")), ["GET"]);
