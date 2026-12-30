@@ -69,6 +69,25 @@ export function canMoveFolder(state: SourceOrganization, id: string, parentId: s
 	return true;
 }
 
+/** True when each folder has a way up to the top level. One pass over all
+ * folders: a sync can bring 10,000 of them, one in the other. */
+function haveGoodParents(folders: readonly SourceFolder[]): boolean {
+	const parentOf = new Map(folders.map((f) => [f.id, f.parentId]));
+	const good = new Set<string | null>([null]);
+	for (const { id } of folders) {
+		const way = new Set<string>();
+		for (let next: string | null = id; !good.has(next);) {
+			const parent = parentOf.get(next!);
+			// `undefined`: the parent is missing. A known id on the way: a circle.
+			if (parent === undefined || way.has(next!)) return false;
+			way.add(next!);
+			next = parent;
+		}
+		for (const member of way) good.add(member);
+	}
+	return true;
+}
+
 /** Reject unsupported/corrupt data rather than overwrite organization on a write. */
 export function parseSourceOrganization(raw: unknown): SourceOrganization {
 	const fail = (): never => { throw new Error("Could not read source organization. Its data is invalid or newer than this app."); };
@@ -83,7 +102,7 @@ export function parseSourceOrganization(raw: unknown): SourceOrganization {
 		ids.add(f.id);
 	}
 	const state = r as SourceOrganization;
-	for (const f of state.folders) if (!canMoveFolder(state, f.id, f.parentId)) return fail();
+	if (!haveGoodParents(state.folders)) return fail();
 	for (const p of Object.values(state.placements)) {
 		if (!p || typeof p !== "object" || (p.folderId !== null && !ids.has(p.folderId))
 			|| (p.name !== undefined && (typeof p.name !== "string" || !p.name.trim()))) return fail();
