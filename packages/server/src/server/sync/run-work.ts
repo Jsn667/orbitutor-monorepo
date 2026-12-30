@@ -28,8 +28,10 @@ interface Runner {
 	waits: number;
 	next: number;
 	idle?: NodeJS.Timeout;
+	/** The worker of `runAside`. */
+	aside: Worker | null;
 }
-const runner = (): Runner => registryState("__lhSyncWork", (): Runner => ({ worker: null, line: Promise.resolve(), waits: 0, next: 1 }));
+const runner = (): Runner => registryState("__lhSyncWork", (): Runner => ({ worker: null, aside: null, line: Promise.resolve(), waits: 0, next: 1 }));
 
 function startWorker(): Worker {
 	// The worker gets no key and no token of the learner: only the place of the data.
@@ -50,24 +52,19 @@ function stopWorker(): void {
 }
 
 export const isDiskFull = (code: unknown): boolean => code === "ENOSPC" || code === "EDQUOT";
-async function runNow<K extends keyof Work>(name: K, input: Parameters<Work[K]>[0], limitMs: number): Promise<ReturnType<Work[K]>> {
-	const state = runner();
-	clearTimeout(state.idle);
-	const worker = (state.worker ??= startWorker());
-	const id = state.next++;
+/** One item for one worker. `onLate` stops the worker after the limit. */
+async function ask<K extends keyof Work>(worker: Worker, name: K, input: Parameters<Work[K]>[0], limitMs: number, onLate: () => void): Promise<ReturnType<Work[K]>> {
+	const id = runner().next++;
 	let timer: NodeJS.Timeout | undefined;
 	let onMessage: ((response: WorkResponse) => void) | undefined;
 	let onEnd: (() => void) | undefined;
 	try {
 		return await new Promise((resolve, reject) => {
 			timer = setTimeout(() => {
-				stopWorker(); // the next item gets a new one
+				onLate();
 				reject(new WorkError("too-slow"));
 			}, limitMs);
-			onEnd = () => {
-				if (state.worker === worker) state.worker = null;
-				reject(new WorkError("failed"));
-			};
+			onEnd = () => reject(new WorkError("failed"));
 			onMessage = (response) => {
 				if (response?.id !== id) return; // Node also uses this channel
 				if ("error" in response) reject(new WorkError(isDiskFull(response.error) ? "disk-full" : "failed"));
@@ -81,6 +78,21 @@ async function runNow<K extends keyof Work>(name: K, input: Parameters<Work[K]>[
 		clearTimeout(timer);
 		if (onMessage) worker.off("message", onMessage);
 		if (onEnd) worker.off("exit", onEnd);
+	}
+}
+async function runNow<K extends keyof Work>(name: K, input: Parameters<Work[K]>[0], limitMs: number): Promise<ReturnType<Work[K]>> {
+	const state = runner();
+	clearTimeout(state.idle);
+	if (!state.worker) {
+		const started = (state.worker = startWorker());
+		started.once("exit", () => {
+			if (state.worker === started) state.worker = null;
+		});
+	}
+	try {
+		return await ask(state.worker, name, input, limitMs, stopWorker); // the next item gets a new worker
+	} finally {
+		clearTimeout(state.idle);
 		state.idle = setTimeout(stopWorker, SERVICE_LIMITS.idleMs);
 		state.idle.unref();
 	}
@@ -116,5 +128,20 @@ export async function runWork<K extends keyof Work>(name: K, input: Parameters<W
 		own?.release();
 	}
 }
-/** Forgets what the worker keeps in memory. */
-export const endWork = stopWorker;
+/** Runs one item in a worker of its own, so that no request waits for it. The caller starts only one at a time. */
+export async function runAside<K extends keyof Work>(name: K, input: Parameters<Work[K]>[0], limitMs: number): Promise<ReturnType<Work[K]>> {
+	const state = runner();
+	const worker = (state.aside = startWorker());
+	const stop = () => void worker.terminate().catch(() => undefined);
+	try {
+		return await ask(worker, name, input, limitMs, stop);
+	} finally {
+		stop();
+		if (state.aside === worker) state.aside = null;
+	}
+}
+/** Stops the work, and forgets what the worker keeps in memory. */
+export function endWork(): void {
+	stopWorker();
+	void runner().aside?.terminate().catch(() => undefined);
+}

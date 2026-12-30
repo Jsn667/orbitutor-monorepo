@@ -144,6 +144,15 @@ describe("the graph of a phone", () => {
 		const places = graphStore.readPositions();
 		for (const n of [1, 2, 3]) assert.ok(places[idea(n).id], `idea ${n}`);
 	});
+	it("the next request does not wait for the places, and ideas that come during this work get a place too", async () => {
+		const many = Array.from({ length: 1_000 }, (_, n) => idea(100 + n));
+		const isPlaced = (n: number) => graphStore.readPositions()[idea(n).id] !== undefined;
+		await postShared("graph", graph({ notes: [note()], nodes: many }));
+		assert.equal((await postShared("graph", graph({ notes: [note()], nodes: [idea(1)] }))).status, 200);
+		assert.equal(isPlaced(100), false, "the answer came before the places");
+		for (let i = 0; i < 1_000 && !(isPlaced(1) && isPlaced(1_099)); i++) await new Promise((resolve) => setTimeout(resolve, 20));
+		assert.deepEqual([isPlaced(1), isPlaced(100), isPlaced(1_099)], [true, true, true]);
+	});
 });
 
 describe("the graph for a phone", () => {

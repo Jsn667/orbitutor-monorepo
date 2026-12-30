@@ -7,6 +7,7 @@
  * reads the result again for the answer.
  */
 import { emit } from "@orbitutor/core/events";
+import { registryState } from "../../agent/registry-scope.ts";
 import { extractionStatuses } from "../../agent/subagents/extraction.ts";
 import { readyFolder, removeReady } from "../../store/sync-commit.ts";
 import { countGrowth, limitFor, type Growth } from "../../store/sync-received.ts";
@@ -16,7 +17,7 @@ import { stores } from "../stores.ts";
 import { SyncServiceError } from "./answers.ts";
 import { SERVICE_LIMITS } from "./limits.ts";
 import { checkPaired } from "./request.ts";
-import { runWork, takePlace } from "./run-work.ts";
+import { runAside, runWork, takePlace } from "./run-work.ts";
 import type { FoldersState, GraphState, SharedInput, SharedProblem } from "./work-shared.ts";
 import type { RefusalCode } from "@orbitutor/core/sync/index";
 
@@ -95,12 +96,34 @@ export const receiveGraph = (body: Uint8Array, carrier: string): Promise<GraphMe
 	return { ...prepared.answer, hash: state.hash, cut: state.cut };
 });
 
-/** It never throws. A failure here is no error: the map then makes its own places. */
+interface Placing {
+	isRunning: boolean;
+	/** New ideas came during the work. */
+	isStale: boolean;
+}
+const placing = (): Placing => registryState("__lhSyncPlacing", (): Placing => ({ isRunning: false, isStale: false }));
+
+/** It never throws. One run at a time: ideas that come during a run get one more run after it. */
 async function placeNewIdeas(): Promise<void> {
+	const state = placing();
+	state.isStale = true;
+	if (state.isRunning) return;
+	state.isRunning = true;
+	try {
+		while (state.isStale) {
+			state.isStale = false;
+			await placeOnce();
+		}
+	} finally {
+		state.isRunning = false;
+	}
+}
+/** A failure here is no error: the map then makes its own places. */
+async function placeOnce(): Promise<void> {
 	const stamp = () => `${stores.syncStore.graphStamp()} ${JSON.stringify(stores.graphStore.readPositions())}`;
 	const before = stamp();
 	try {
-		const places = await runWork("placeIdeas", undefined, SERVICE_LIMITS.placesMs);
+		const places = await runAside("placeIdeas", undefined, SERVICE_LIMITS.placesMs);
 		if (places && stamp() === before) stores.graphStore.writePositions(places);
 	} catch (error) {
 		console.error("[sync] the new ideas have no place on the map yet:", error);
