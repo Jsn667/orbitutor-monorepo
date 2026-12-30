@@ -1064,8 +1064,7 @@ export function needsContinuation(record: readonly LhMessage[]): boolean {
 	const last = messages[messages.length - 1];
 	// `persistTurn` writes a plan block after the last message of its turn: that turn ended.
 	if (last?.role !== "toolResult" || tail.slice(tail.indexOf(last)).some((m) => m.role === "custom" && m.customType === "plan-block")) return false;
-	// The trailing results batch (contiguous without the entries above).
-	let start = messages.length - 1;
+	let start = messages.length - 1; // of the last group of results
 	while (
 		start > 0 &&
 		(messages[start - 1] as { role?: string } | undefined)?.role === "toolResult"
