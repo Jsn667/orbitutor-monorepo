@@ -10,9 +10,9 @@ import { writeFileAtomicSync } from "../../store/atomic-write.ts";
 import { ledgerStamp } from "../../store/practice-reviews.ts";
 import { isRemovedDevice } from "../../store/removed-devices.ts";
 import { PRACTICE_MARKS_DIR } from "../../store/sync-files.ts";
-import { ensurePracticeBackfill } from "../practice.ts";
 import { stores } from "../stores.ts";
 import { SyncServiceError } from "./answers.ts";
+import { addOldResults } from "./old-results.ts";
 import { runWork, type Place } from "./run-work.ts";
 import type { CheckInput, CheckOutput, FamilyState } from "./work.ts";
 
@@ -85,7 +85,7 @@ export async function finishPractice(): Promise<void> {
 	let files: string[] = [];
 	try {
 		files = markFiles();
-		if (files.length > 0) ensurePracticeBackfill(stores.practiceReviewStore, stores.chatStore);
+		if (files.length > 0) addOldResults();
 	} catch (error) {
 		return failed(error);
 	}

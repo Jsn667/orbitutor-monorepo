@@ -13,11 +13,11 @@ import { readyFolder, removeReady } from "../../store/sync-commit.ts";
 import { countGrowth, limitFor, type Growth } from "../../store/sync-received.ts";
 import type { Position } from "@orbitutor/core/contracts";
 import type { GraphMergeAnswer } from "../../store/graph-sync.ts";
-import { ensurePracticeBackfill } from "../practice.ts";
 import { stores } from "../stores.ts";
 import { SyncServiceError } from "./answers.ts";
 import { SERVICE_LIMITS } from "./limits.ts";
 import { checkPaired } from "./request.ts";
+import { addOldResults } from "./old-results.ts";
 import { runAside, runWork, takePlace, workEnds } from "./run-work.ts";
 import type { FoldersState, GraphState, SharedInput, SharedProblem } from "./work-shared.ts";
 import type { RefusalCode } from "@orbitutor/core/sync/index";
@@ -192,7 +192,7 @@ export async function sendFolders(): Promise<Uint8Array> {
 
 export async function sendLedger(): Promise<Uint8Array> {
 	// The old lessons of this computer have no lines before the first use of the practice.
-	ensurePracticeBackfill(stores.practiceReviewStore, stores.chatStore);
+	addOldResults();
 	const read = await runWork("readLedger", undefined);
 	if (read.state !== "ok") throw problemOf(read);
 	return read.body;

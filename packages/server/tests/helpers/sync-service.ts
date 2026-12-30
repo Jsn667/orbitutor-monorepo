@@ -90,4 +90,5 @@ export function png(size: number): { id: string; bytes: Uint8Array; data: string
 export function wipe(root: string): void {
 	for (const name of fs.readdirSync(root)) fs.rmSync(path.join(root, name), { recursive: true, force: true });
 	(globalThis as { __lhSyncRequests?: Map<string, number[]> }).__lhSyncRequests?.clear();
+	delete (globalThis as Record<string, unknown>).__lhSyncOldResults;
 }

@@ -26,8 +26,9 @@ const { shortSkipped } = await import("../src/server/sync/work-shared.ts");
 const { SERVICE_LIMITS } = await import("../src/server/sync/limits.ts");
 const { readyFolder } = await import("../src/store/sync-commit.ts");
 const { receivedTotals, STORE_LIMITS } = await import("../src/store/sync-received.ts");
+const { PRACTICE_LEDGER_FILE } = await import("../src/store/practice-reviews.ts");
 const { writeLessonFolders } = await import("../src/store/source-organization.ts");
-const { graphStore, syncStore, practiceReviewStore, sourceOrganizationStore } = stores;
+const { chatStore, graphStore, syncStore, practiceReviewStore, sourceOrganizationStore } = stores;
 
 beforeEach(() => wipe(root));
 after(() => {
@@ -425,6 +426,48 @@ describe("the practice ledger for a phone", () => {
 		const { practice, graph: lines, families } = (await quiet(() => manifest())).json;
 		practiceReviewStore.appendEvents = appendEvents;
 		assert.deepEqual([practice, lines.state, families[0].state], [{ state: "busy" }, "ok", "ok"]);
+	});
+	describe("the first read of the old lessons", () => {
+		/** How often the server thread reads all lessons and the full ledger. */
+		const counted = async (work: (reads: { lessons: number; ledger: number }) => Promise<void>) => {
+			const reads = { lessons: 0, ledger: 0 };
+			const { getChat } = chatStore;
+			const { appendEvents, readEvents } = practiceReviewStore;
+			chatStore.getChat = (id) => { reads.lessons++; return getChat(id); };
+			practiceReviewStore.readEvents = () => { reads.ledger++; return readEvents(); };
+			try { await quiet(() => work(reads)); } finally { Object.assign(chatStore, { getChat }); Object.assign(practiceReviewStore, { appendEvents, readEvents }); }
+		};
+		it("comes one time, also when the ledger gets new lines", () => counted(async (reads) => {
+			save(L, version([user("a")]));
+			for (let i = 0; i < 3; i++) {
+				assert.equal((await manifest()).json.practice.state, "ok");
+				practiceReviewStore.appendEvents([done(`s${i}`)]);
+			}
+			await getShared("practice");
+			assert.deepEqual(reads, { lessons: 1, ledger: 1 });
+		}));
+		it("comes again for a new ledger file, for example after the learner put an old one back", () => counted(async (reads) => {
+			save(L, version([user("a")]));
+			await manifest();
+			fs.rmSync(PRACTICE_LEDGER_FILE);
+			assert.equal((await manifest()).json.practice.state, "ok");
+			fs.writeFileSync(PRACTICE_LEDGER_FILE, "");
+			await manifest();
+			assert.deepEqual(reads, { lessons: 3, ledger: 3 });
+			assert.ok(practiceReviewStore.readEvents().some((event) => event.type === "backfill"));
+		}));
+		it("after a failed write, the next try comes a minute later, and not with each request", (t) => counted(async (reads) => {
+			save(L, version([user("a")]));
+			const { appendEvents } = practiceReviewStore;
+			practiceReviewStore.appendEvents = () => { throw new Error("a disk error"); };
+			for (let i = 0; i < 3; i++) assert.equal((await manifest()).json.practice.state, "busy");
+			assert.deepEqual(reads, { lessons: 1, ledger: 1 });
+			practiceReviewStore.appendEvents = appendEvents;
+			const now = Date.now();
+			t.mock.method(Date, "now", () => now + 60_000);
+			assert.equal((await manifest()).json.practice.state, "ok");
+			assert.equal(reads.lessons, 2);
+		}));
 	});
 	it("takes no line from a phone: there is no such request", async () => {
 		assert.deepEqual(Object.keys(await import("#server/routes/sync/practice.ts")), ["GET"]);

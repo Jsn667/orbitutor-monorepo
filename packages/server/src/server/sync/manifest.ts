@@ -7,10 +7,10 @@ import { organizationStamp, readLessonFolders } from "../../store/source-organiz
 import { familyFileIds, familyStamp } from "../../store/sync-files.ts";
 import { dataFolderId } from "../../store/sync-folder-id.ts";
 import { lessonIndex, stampsOf } from "../../store/sync-load.ts";
-import { ensurePracticeBackfill } from "../practice.ts";
 import { stores } from "../stores.ts";
 import { isLessonBusy } from "./busy.ts";
 import { SERVICE_LIMITS } from "./limits.ts";
+import { addOldResults } from "./old-results.ts";
 import { runWork } from "./run-work.ts";
 import { isGraphBusy } from "./shared.ts";
 
@@ -77,7 +77,7 @@ async function partOf(name: keyof typeof PARTS): Promise<ManifestPart> {
 	const { work, stamp } = PARTS[name];
 	try {
 		// Else a phone with no ledger sees the hash of an empty one, and does not ask for the results of the old lessons.
-		if (name === "practice") ensurePracticeBackfill(stores.practiceReviewStore, stores.chatStore);
+		if (name === "practice") addOldResults();
 		const now = stamp();
 		const saved = knownParts().get(name);
 		if (saved?.stamp === now) return saved.value;
