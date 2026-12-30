@@ -40,6 +40,15 @@ export const SESSION_DELETE_COPY: DeleteDialogCopy = {
 	traces: TRACES_COPY,
 };
 
+type DeletedChat = Pick<ChatListItem, "id" | "title" | "versionKey">;
+/** The code for "this lesson has another version now". Nothing was deleted. */
+export const LESSON_BUSY = "lesson_busy";
+/** The lesson as it is now, for a new try after `LESSON_BUSY`. Undefined: not known. */
+const lessonNow = async (id: string): Promise<DeletedChat | undefined> => {
+	const list = (await (await fetch("/api/chats", { cache: "no-store" })).json()) as { chats?: DeletedChat[] };
+	return list.chats?.find((chat) => chat.id === id);
+};
+
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** The folder Delete's wording (owner, 2026-11-18): the session dialog's
@@ -91,7 +100,7 @@ export function DeleteSessionDialog({
 	onDeleted,
 }: {
 	/** The session up for deletion; null = closed. */
-	chat: Pick<ChatListItem, "id" | "title"> | null;
+	chat: DeletedChat | null;
 	onClose: () => void;
 	/** Success path — the sidebar owns navigation + list patching. */
 	onDeleted: (id: string, mode: ChatDeleteMode, graphRevision: number) => void;
@@ -119,8 +128,8 @@ export function DeleteFolderDialog({
 interface DeleteAnswer { error?: string; code?: string; graphRevision?: number; deletedChatIds?: string[] }
 
 /** The state and the request of both dialogs. It is mounted only while the dialog is open, so each one starts with a clean state. */
-function DeleteDialog({ chat, path, copy, scope, onClose, onDone, onStale }: {
-	chat: Pick<ChatListItem, "id" | "title">;
+function DeleteDialog({ chat: selected, path, copy, scope, onClose, onDone, onStale }: {
+	chat: DeletedChat;
 	/** The route, before the id. */
 	path: string;
 	copy?: DeleteDialogCopy;
@@ -130,6 +139,8 @@ function DeleteDialog({ chat, path, copy, scope, onClose, onDone, onStale }: {
 	/** The folder is not the one that the learner reviewed. */
 	onStale?: (message: string) => void;
 }) {
+	// A press deletes only the version that the dialog shows.
+	const [chat, setChat] = useState<DeletedChat>(selected);
 	const [traces, setTraces] = useState(false);
 	const [busy, setBusy] = useState(false);
 	// Retry IS pressing Delete again: the mode always derives from the
@@ -148,7 +159,7 @@ function DeleteDialog({ chat, path, copy, scope, onClose, onDone, onStale }: {
 		setBusy(true);
 		setFailure(null);
 		try {
-			const res = await fetch(`/api/${path}/${encodeURIComponent(chat.id)}?mode=${mode}`, {
+			const res = await fetch(`/api/${path}/${encodeURIComponent(chat.id)}?mode=${mode}${chat.versionKey === undefined ? "" : `&version=${chat.versionKey}`}`, {
 				method: "DELETE",
 				...(scope ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(scope) } : {}),
 			});
@@ -157,6 +168,7 @@ function DeleteDialog({ chat, path, copy, scope, onClose, onDone, onStale }: {
 				onStale(body.error ?? "This folder changed. Nothing was deleted.");
 				return;
 			}
+			if (body.code === LESSON_BUSY) setChat((await lessonNow(chat.id).catch(() => undefined)) ?? chat);
 			if (!res.ok) {
 				// 409 (turn/jobs running) and 503 (extraction winding down) are
 				// both retryable — keep the dialog open, show the server's line.

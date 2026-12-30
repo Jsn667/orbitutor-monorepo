@@ -680,11 +680,11 @@ function SessionsSidebar() {
 	const onDeleted = useCallback(
 		(id: string, _mode: ChatDeleteMode, graphRevision: number) => {
 			setDeleting(null);
-			setChats((prev) => (prev ? prev.filter((c) => c.id !== id) : prev));
+			setChats((prev) => (prev ? prev.filter((c) => c.id !== id) : prev)); void refresh(); // another version can have this id now
 			if (pathname === `/chat/${id}`) router.push("/");
 			window.dispatchEvent(new CustomEvent("lh:graph-revision", { detail: { revision: graphRevision } }));
 		},
-		[pathname, router],
+		[pathname, router, refresh],
 	);
 
 	useEffect(() => {

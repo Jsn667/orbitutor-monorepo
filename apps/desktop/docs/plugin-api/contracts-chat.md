@@ -118,6 +118,7 @@ jobs do not make the session busy. These flags are not persisted status.
 export interface ChatListItem extends ChatSummary {
     busy: boolean;
     compacting: boolean;
+    versionKey?: string;
 }
 ```
 
@@ -127,6 +128,7 @@ export interface ChatListItem extends ChatSummary {
 
 - [busy](#chatlistitem-busy)
 - [compacting](#chatlistitem-compacting)
+- [versionKey](#chatlistitem-versionkey)
 
 ### ChatListItem busy
 
@@ -141,6 +143,15 @@ Supplied by the live compaction registry, not by saved compaction markers.
 
 ```ts
 compacting: boolean;
+```
+
+### ChatListItem versionKey
+
+The version that the list shows. A delete request names it, so that it
+cannot delete another one. Absent in an app where a delete is final.
+
+```ts
+versionKey?: string;
 ```
 
 ## ChatRecord

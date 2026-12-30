@@ -63,6 +63,9 @@ export function openedChat(chatId: string): void {
 	if (name && stores.syncStore.isInTrash(name)) stopped.delete(chatId);
 }
 
+/** True for a version that is in the Trash: the request came two times. */
+export const isDeletedVersion = (chatId: string, key: string): boolean => stores.syncStore.isInTrash({ family: familyOf(chatId), key });
+
 const familyOf = (chatId: string): string => stopped.get(chatId)?.family ?? stores.syncStore.familyIdOf(chatId);
 
 /** The other versions of the selected lessons. Their record ids can change, so no work can run in them. */
@@ -77,11 +80,18 @@ interface Selected {
 	chatId: string;
 	names: VersionName[];
 }
-/** The selected records of each family. The delete of one version can change the record ids of the others, so all go together. */
-function byFamily(chatIds: readonly string[]): Map<string, Selected[]> {
+/** `trashKey` of the version that the learner saw, by record id (`versionKeyOf`). */
+export type VersionKeys = Readonly<Record<string, string | undefined>>;
+/**
+ * The selected records of each family. The delete of one version can change the
+ * record ids of the others, so all go together. A key selects only its own
+ * version: not the one of an earlier try, and not the one that is there now.
+ */
+function byFamily(chatIds: readonly string[], keys: VersionKeys): Map<string, Selected[]> {
 	const out = new Map<string, Selected[]>();
 	for (const chatId of chatIds) {
-		const names = [stopped.get(chatId), stores.syncStore.versionNameOf(chatId)].filter((name) => name != null);
+		const key = Object.hasOwn(keys, chatId) ? keys[chatId] : undefined;
+		const names = key === undefined ? [stopped.get(chatId), stores.syncStore.versionNameOf(chatId)].filter((name) => name != null) : [{ family: familyOf(chatId), key }];
 		const family = names[0]?.family ?? familyOf(chatId);
 		out.set(family, [...(out.get(family) ?? []), { chatId, names: names.filter((name) => name.family === family) }]);
 	}
@@ -92,12 +102,12 @@ function byFamily(chatIds: readonly string[]): Map<string, Selected[]> {
  * Moves lessons to the Trash. The learner knows about it, so their days start at
  * once. No `await`: the caller checked that nothing runs in them. First it reads
  * each family. Thus a lesson that this app cannot read stops the delete before
- * the first change.
+ * the first change. With a key of another version, nothing changes and the error is "busy".
  */
-export const moveChatsToTrash = (chatIds: readonly string[], mode: ChatDeleteMode): { stats: ChatDeletionStats; jobsRemoved: number } => stores.syncStore.readJobsOnce(() => {
+export const moveChatsToTrash = (chatIds: readonly string[], mode: ChatDeleteMode, keys: VersionKeys = {}): { stats: ChatDeletionStats; jobsRemoved: number } => stores.syncStore.readJobsOnce(() => {
 	const { syncStore } = stores;
 	try {
-		const selected = byFamily(chatIds);
+		const selected = byFamily(chatIds, keys);
 		for (const family of selected.keys()) syncStore.checkFamily(family);
 		const siblings = siblingsOf(chatIds);
 		const before = linesOf();

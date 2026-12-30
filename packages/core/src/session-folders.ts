@@ -171,6 +171,8 @@ export interface FolderDeletionScope {
 	folderIds: string[];
 	chatIds: string[];
 	noteIds: string[];
+	/** The versions of the sessions, by id. Another version needs a new review. */
+	versionKeys?: Record<string, string>;
 }
 
 /** The sidebar confirmation and server guard use the same unfiltered inventory.
@@ -182,13 +184,17 @@ export function folderDeletionScope(directory: SourceDirectory, folderId: string
 	const folderIds = folderAndDescendants(organization, folderId).sort();
 	const inside = new Set(folderIds);
 	const chatIds: string[] = [], noteIds: string[] = [];
+	const versionKeys: Record<string, string> = {};
 	for (const source of sources) {
 		const placed = placementOf(organization, source.id)?.folderId;
 		if (placed == null || !inside.has(placed)) continue;
-		if (source.kind === "chat") chatIds.push(source.id);
+		if (source.kind === "chat") {
+			chatIds.push(source.id);
+			if (source.versionKey !== undefined) versionKeys[source.id] = source.versionKey;
+		}
 		if (source.kind === "notes") noteIds.push(source.id);
 	}
-	return { parentId: folder.parentId, folderIds, chatIds: chatIds.sort(), noteIds: noteIds.sort() };
+	return { parentId: folder.parentId, folderIds, chatIds: chatIds.sort(), noteIds: noteIds.sort(), ...(Object.keys(versionKeys).length > 0 ? { versionKeys } : {}) };
 }
 
 /**

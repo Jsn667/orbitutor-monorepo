@@ -232,6 +232,18 @@ export function versionNameOf(recordId: string): VersionName | null {
 	const read = readChat(recordId);
 	return read.state === "ok" ? { family: familyIdOf(recordId), key: trashKey(keptOf(read.record, NO_FOLDER).version) } : null;
 }
+/** The keys that the lists sent, each with the stamp of its file. A list thus reads only the files that changed. */
+const versionKeys = new Map<string, { stamp: string; key: string }>();
+/** The name of the version in a lesson file, for a delete request. Undefined: no such file, or the app cannot read it. */
+export function versionKeyOf(recordId: string): string | undefined {
+	const stamp = chatStamp(recordId);
+	const known = versionKeys.get(recordId);
+	if (stamp !== null && known?.stamp === stamp) return known.key;
+	const key = stamp === null ? undefined : versionNameOf(recordId)?.key;
+	if (stamp === null || key === undefined) versionKeys.delete(recordId);
+	else versionKeys.set(recordId, { stamp, key });
+	return key;
+}
 /** True when the version is in the Trash and no write of its family waits. */
 export function isInTrash({ family, key }: VersionName): boolean {
 	const read = readHead(family);

@@ -18,6 +18,7 @@ export async function GET() {
 		...c,
 		busy: isTurnRunning(c.id),
 		compacting: compactionInFlight(c.id),
+		versionKey: stores.syncStore.versionKeyOf(c.id),
 	}));
 	return Response.json({ chats });
 }

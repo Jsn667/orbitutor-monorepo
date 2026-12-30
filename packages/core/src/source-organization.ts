@@ -28,6 +28,8 @@ export interface SourceEntry {
 	label: string | null;
 	createdAt: string | null;
 	filePath?: string;
+	/** Only for a chat in an app with a Trash: the version that a delete request names. */
+	versionKey?: string;
 }
 export interface SourceDirectory {
 	organization: SourceOrganization;

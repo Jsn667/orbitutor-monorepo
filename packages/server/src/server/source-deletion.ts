@@ -6,12 +6,19 @@ import { stores } from "./stores.ts";
 import { sourceDirectory } from "./source-organization.ts";
 import { deleteIdleChatRecord, runningWorkBlocker, settleChatsForDeletion } from "./chats.ts";
 import { graphRevision } from "./graph.ts";
-import { deleteFromGraph, moveChatsToTrash, siblingsOf, TrashError } from "./trash.ts";
+import { SyncStoreError } from "../store/sync-load.ts";
+import { deleteFromGraph, moveChatsToTrash, siblingsOf, TrashError, type VersionKeys } from "./trash.ts";
 
 export class SourceDeletionError extends Error {
 	constructor(message: string, public status = 400, public code = "invalid_source_deletion") { super(message); }
 }
-export interface SourceDeletionRequest { sourceIds: string[]; folderIds: string[]; deleteSessions: boolean }
+export interface SourceDeletionRequest { sourceIds: string[]; folderIds: string[]; deleteSessions: boolean; versionKeys: VersionKeys }
+/** The versions that the learner saw. An app that does not know them sends none. */
+function parseVersionKeys(raw: unknown, invalid: () => SourceDeletionError): Record<string, string> {
+	if (raw === undefined) return {};
+	if (!raw || typeof raw !== "object" || Array.isArray(raw) || !Object.values(raw).every((key) => typeof key === "string")) throw invalid();
+	return { ...raw } as Record<string, string>;
+}
 export function parseSourceDeletion(raw: unknown): SourceDeletionRequest {
 	if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new SourceDeletionError("Invalid source deletion request.");
 	const r = raw as Record<string, unknown>;
@@ -20,17 +27,17 @@ export function parseSourceDeletion(raw: unknown): SourceDeletionRequest {
 		return [...new Set(value)] as string[];
 	};
 	if (typeof r.deleteSessions !== "boolean") throw new SourceDeletionError("Session deletion must be explicitly selected or declined.");
-	const result = { sourceIds: ids(r.sourceIds), folderIds: ids(r.folderIds), deleteSessions: r.deleteSessions };
+	const result = { sourceIds: ids(r.sourceIds), folderIds: ids(r.folderIds), deleteSessions: r.deleteSessions, versionKeys: parseVersionKeys(r.versionKeys, () => new SourceDeletionError("The versions of the sessions must be text.")) };
 	if (!result.sourceIds.length && !result.folderIds.length) throw new SourceDeletionError("Select at least one source or folder.");
 	return result;
 }
 
 /** Moves the lessons to the Trash, or deletes them where there is none. The
  * caller deletes the graph traces itself where there is no Trash. */
-function deleteChats(ids: readonly string[], mode: ChatDeleteMode): void {
+function deleteChats(ids: readonly string[], mode: ChatDeleteMode, keys: VersionKeys): void {
 	if (stores.syncStore.hasTrash()) {
 		try {
-			moveChatsToTrash(ids, mode);
+			moveChatsToTrash(ids, mode, keys);
 			return;
 		} catch (error) {
 			throw error instanceof TrashError ? new SourceDeletionError(error.message, error.status, error.code) : error;
@@ -51,6 +58,8 @@ function deleteSelected(request: SourceDeletionRequest): SourceDirectory & { gra
 	const directory = sourceDirectory.read(); // validate organization before any destructive write
 	const targets = directory.sources.filter((s) => request.sourceIds.includes(s.id));
 	if (targets.length && extractionStatuses().length) throw new SourceDeletionError("An extraction is running — try again when the activity dock drains.", 409, "extraction_running");
+	const isOther = ({ id, versionKey }: { id: string; versionKey?: string }) => Object.hasOwn(request.versionKeys, id) && request.versionKeys[id] !== versionKey;
+	if (targets.some(isOther)) throw new SourceDeletionError(new SyncStoreError("busy").message, 409, "lesson_busy");
 	const deletedChats = request.deleteSessions ? targets.filter((entry) => entry.kind === "chat").map((entry) => entry.id) : [];
 	for (const id of [...deletedChats, ...siblingsOf(deletedChats)]) {
 		const blocker = runningWorkBlocker(id);
@@ -61,14 +70,14 @@ function deleteSelected(request: SourceDeletionRequest): SourceDirectory & { gra
 	// With a Trash, the ideas of a deleted chat stay in the files until the Trash
 	// is empty. The ideas of all versions of a lesson have one id.
 	const { hasTrash, familyIdOf, addRemoved } = stores.syncStore;
-	if (hasTrash()) deleteChats(deletedChats, "delete-nodes");
+	if (hasTrash()) deleteChats(deletedChats, "delete-nodes", request.versionKeys);
 	const inTrash = new Set(hasTrash() ? deletedChats : []);
 	const purged = new Set(targets.filter((s) => !inTrash.has(s.id)).map((s) => (s.kind === "chat" ? familyIdOf(s.id) : s.id)));
 	const noteIds = new Set(targets.filter((s) => s.kind === "notes").map((s) => s.id));
 	if (noteIds.size > 0) addRemoved([], stores.graphStore.readSources().filter((note) => noteIds.has(note.id)));
 	deleteFromGraph((graph) => deleteSourcesTraces(graph, purged, "delete-nodes"));
 	stores.graphStore.deleteSources(noteIds);
-	if (!hasTrash()) deleteChats(deletedChats, "delete-nodes");
+	if (!hasTrash()) deleteChats(deletedChats, "delete-nodes", {});
 	const removed = new Set(request.sourceIds.filter((id) => !directory.sources.some((s) => s.id === id)));
 	for (const entry of targets) if (entry.kind !== "chat" || request.deleteSessions) removed.add(entry.id);
 	// Read again: the other versions of a deleted lesson can have another record id now.
@@ -103,14 +112,15 @@ function parseFolderDeletionScope(raw: unknown): FolderDeletionScope {
 		return [...value].sort();
 	};
 	if (r.parentId !== null && (typeof r.parentId !== "string" || !r.parentId)) throw invalid();
-	return { parentId: r.parentId, folderIds: ids(r.folderIds), chatIds: ids(r.chatIds), noteIds: ids(r.noteIds) };
+	return { parentId: r.parentId, folderIds: ids(r.folderIds), chatIds: ids(r.chatIds), noteIds: ids(r.noteIds), versionKeys: parseVersionKeys(r.versionKeys, invalid) };
 }
 
 function requireFolderDeletionScope(directory: SourceDirectory, folderId: string, expected: FolderDeletionScope) {
 	const actual = folderDeletionScope(directory, folderId);
 	if (!actual) throw new SourceDeletionError("This folder no longer exists.", 404, "not_found");
 	const equalIds = (a: string[], b: string[]) => a.length === b.length && a.every((id, i) => id === b[i]);
-	if (actual.parentId !== expected.parentId || !equalIds(actual.folderIds, expected.folderIds)
+	const isOther = (id: string) => expected.versionKeys?.[id] !== undefined && expected.versionKeys[id] !== actual.versionKeys?.[id];
+	if (actual.parentId !== expected.parentId || actual.chatIds.some(isOther) || !equalIds(actual.folderIds, expected.folderIds)
 		|| !equalIds(actual.chatIds, expected.chatIds) || !equalIds(actual.noteIds, expected.noteIds)) {
 		throw new SourceDeletionError("The folder changed. Nothing was deleted. Open Delete again to review its current contents.", 409, "folder_scope_changed");
 	}
@@ -167,7 +177,7 @@ export async function deleteFolderWithSessions(folderId: string, mode: ChatDelet
 	});
 	const chatIds = new Set(targets.chatIds);
 	if (!stores.syncStore.hasTrash()) deleteSourcesTraces(stores.graphStore, chatIds, mode);
-	deleteChats([...chatIds], mode);
+	deleteChats([...chatIds], mode, targets.versionKeys ?? {});
 	const remaining = sourceDirectory.read();
 	const state = structuredClone(remaining.organization);
 	const kept = new Set(remaining.sources.filter((s) => s.kind === "chat").map((s) => s.id));
@@ -180,5 +190,5 @@ export async function deleteFolderWithSessions(folderId: string, mode: ChatDelet
 		return [[id, placement]];
 	}));
 	stores.sourceOrganizationStore.write(state);
-	return { ...sourceDirectory.read(), graphRevision: graphRevision(), deletedChatIds: [...chatIds] };
+	return { ...sourceDirectory.read(), graphRevision: graphRevision(), deletedChatIds: [...chatIds].filter((id) => !kept.has(id)) };
 }

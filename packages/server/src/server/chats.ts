@@ -7,7 +7,7 @@ import { graphRevision } from "./graph.ts";
 import { stores } from "./stores.ts";
 import { isTurnRunning } from "./turn-liveness.ts";
 import { forgetChat } from "./chat-memory.ts";
-import { isStoppedDelete, moveChatsToTrash, siblingsOf, TrashError } from "./trash.ts";
+import { isDeletedVersion, isStoppedDelete, moveChatsToTrash, siblingsOf, TrashError } from "./trash.ts";
 
 /**
  * Server-side chat entries for the transport layer (app/api/chats*,
@@ -102,8 +102,9 @@ export function runningWorkBlocker(chatId: string): WorkBlocker | null {
 	return null;
 }
 
-export async function deleteChatSession(chatId: string, mode: ChatDeleteMode): Promise<ChatDeleteOutcome> {
-	if (!stores.chatStore.getChat(chatId) && !isStoppedDelete(chatId)) {
+/** `versionKey` names the version that the learner saw. An app that does not know it sends none. */
+export async function deleteChatSession(chatId: string, mode: ChatDeleteMode, versionKey?: string): Promise<ChatDeleteOutcome> {
+	if (!stores.chatStore.getChat(chatId) && !isStoppedDelete(chatId) && !(versionKey !== undefined && isDeletedVersion(chatId, versionKey))) {
 		return { ok: false, status: 404, code: "not_found", error: "No such session" };
 	}
 	// The other versions of the lesson can get another record id (ADR 0005), so nothing can run in them.
@@ -117,7 +118,7 @@ export async function deleteChatSession(chatId: string, mode: ChatDeleteMode): P
 		if (lateBlocker) return lateBlocker;
 	}
 
-	return finishChatDeletion(chatId, mode);
+	return finishChatDeletion(chatId, mode, versionKey);
 }
 
 /** Folder deletion's gates and wind-down for several sessions at once —
@@ -162,12 +163,12 @@ export function deleteIdleChatRecord(chatId: string): Exclude<ChatDeleteOutcome,
 	return { ok: true };
 }
 
-function finishChatDeletion(chatId: string, mode: ChatDeleteMode): ChatDeleteOutcome {
+function finishChatDeletion(chatId: string, mode: ChatDeleteMode, versionKey: string | undefined): ChatDeleteOutcome {
 	// THE SYNC BLOCK — no awaits below (see the doc comment). Order:
 	// ledgers → jobs → the chat record.
 	if (stores.syncStore.hasTrash()) {
 		try {
-			return { ok: true, mode, ...moveChatsToTrash([chatId], mode), graphRevision: graphRevision() };
+			return { ok: true, mode, ...moveChatsToTrash([chatId], mode, { [chatId]: versionKey }), graphRevision: graphRevision() };
 		} catch (error) {
 			if (error instanceof TrashError) return { ok: false, status: error.status, code: error.code, error: error.message };
 			throw error;

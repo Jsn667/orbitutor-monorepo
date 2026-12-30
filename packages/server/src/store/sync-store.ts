@@ -11,7 +11,7 @@ import { forgetPracticeLines } from "./practice-reviews.ts";
 import { commitGraph } from "./graph-sync.ts";
 import { readJobsOnce } from "./jobs.ts";
 import { familiesChangedAt, PRACTICE_MARKS_DIR } from "./sync-files.ts";
-import { checkFamily, familyIdOf, isInTrash, knowsFamily, lessonIndex, readFamily, recordIdsOf, versionNameOf } from "./sync-load.ts";
+import { checkFamily, familyIdOf, isInTrash, knowsFamily, lessonIndex, readFamily, recordIdsOf, versionKeyOf, versionNameOf } from "./sync-load.ts";
 import { recoverFamilies, updateFamily } from "./sync-records.ts";
 import { receivedTotals } from "./sync-received.ts";
 import { cleanReady } from "./sync-commit.ts";
@@ -42,6 +42,7 @@ const files = {
 	readFamily,
 	checkFamily,
 	versionNameOf,
+	versionKeyOf,
 	isInTrash,
 	/** What the learner does. For the data of another device, use `commitLesson`. */
 	updateFamily,
@@ -95,6 +96,7 @@ export const noSyncStore: SyncStore = {
 	readFamily: noSync,
 	checkFamily: noSync,
 	versionNameOf: noSync,
+	versionKeyOf: () => undefined,
 	isInTrash: () => false,
 	updateFamily: noSync,
 	commitLesson: noSync,

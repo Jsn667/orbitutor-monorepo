@@ -126,7 +126,10 @@ describe("an import starts nothing", () => {
 		visit(path.join(src, "server/sync/worker.ts"));
 		const files = [...seen].map((file) => path.relative(src, file).split(path.sep).join("/"));
 		assert.ok(files.includes("store/sync-prepare.ts"));
-		assert.deepEqual(files.filter((file) => (file.startsWith("server/") && !file.startsWith("server/sync/")) || file.startsWith("agent/")), []);
+		// This file only reads numbers from bytes. It imports nothing.
+		const reader = "agent/tools/learner-image-dimensions.ts";
+		assert.doesNotMatch(fs.readFileSync(path.join(src, reader), "utf8"), /^import /m);
+		assert.deepEqual(files.filter((file) => file !== reader && ((file.startsWith("server/") && !file.startsWith("server/sync/")) || file.startsWith("agent/"))), []);
 	});
 });
 

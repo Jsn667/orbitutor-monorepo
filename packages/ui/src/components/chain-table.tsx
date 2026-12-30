@@ -73,7 +73,7 @@ import { chainRow, useChainNavigation } from "./chain-navigation";
 import { useServerEvent, useServerResync } from "./server-events";
 import { TopBar } from "#ui/components/top-bar.tsx";
 import { InteractionLayerOwner, useInteractionLayer } from "./interaction-layers";
-import { DeleteSourceDialog } from "#ui/components/delete-source-dialog.tsx";
+import { DeleteSourceDialog, requestSourceDeletion } from "#ui/components/delete-source-dialog.tsx";
 import { LatexGlyph } from "#ui/components/latex-glyph.tsx";
 import { ToolContentResponse } from "#ui/components/ai-elements/message.tsx";
 import { TreeCell, TreeCheckbox, TreeDisclosure, TreeGuide, TreeHeader, TreeSelectionSpacer, TreeSeparator, treeBranchLayout, treeColumnLayout, treeRowLayout } from "./tree-presentation";
@@ -756,13 +756,10 @@ export function ChainTableOverlay({
 					const operation = mutationTail.current.catch(() => {}).then(async () => {
 						let graphRevision: number | undefined;
 						try {
-							const response = await fetch("/api/graph/sources", { method: "DELETE", headers: { "Content-Type": "application/json" },
-								body: JSON.stringify({ sourceIds: deletion?.sources.map((s) => s.id) ?? [], folderIds: deletion?.folders.map((f) => f.id) ?? [], deleteSessions }) });
-							const body = await response.json();
-							if (!response.ok) throw new Error(typeof body.error === "string" ? body.error : "Could not delete sources.");
+							const body = await requestSourceDeletion(deletion ?? { sources: [], folders: [] }, deleteSessions, (sources) => setDeletion((now) => now && { ...now, sources }));
 							graphRevision = body.graphRevision;
 							if (opening === directoryOpening.current) {
-								requestVersion.current++; setDirectory(body as SourceDirectory); setDirectoryPending(false); setDirectoryFailure("");
+								requestVersion.current++; setDirectory(body); setDirectoryPending(false); setDirectoryFailure("");
 							}
 							setEntrySelection({ sources: new Set(), folders: new Set() });
 						} finally {
