@@ -20,7 +20,7 @@ import type { LessonFolder } from "./source-organization.ts";
 import { Changed, commitWrite, type FamilyWrite } from "./sync-commit.ts";
 import { countDay, daysLeftOf, localDay, readDays } from "./sync-days.ts";
 import { familyFileIds, familyFileParts, familyStamp, isFileId, putFamilyFile, readHead, type FamilyBody, type LocalParts, type TrashedRecord } from "./sync-files.ts";
-import { FOR_LEARNER, FOR_REPAIR, FOR_SYNC, folderStamp, foldersOrState, load, NO_FOLDER, recordIdsOf, stampsOf, SyncStoreError, trashJobsId, type Access, type Kept, type Loaded, type Stamps } from "./sync-load.ts";
+import { FOR_LEARNER, FOR_REPAIR, folderStamp, foldersOrState, load, NO_FOLDER, recordIdsOf, stampsOf, SyncStoreError, trashJobsId, type Access, type Kept, type Loaded, type Stamps } from "./sync-load.ts";
 
 type Origins = readonly (Kept & { compared: Compared })[];
 /** The saved version that a new version continues: the longest one, and first one in the lessons. */
@@ -215,8 +215,6 @@ function change(id: string, access: Access, update: (family: SyncFamily | null) 
 }
 /** A change by the learner. It also works for a lesson that cannot sync. */
 export const updateFamily = (id: string, update: (family: SyncFamily | null) => SyncFamily): SyncFamily => change(id, FOR_LEARNER, update);
-/** A change by another device. It refuses a lesson that the rules cannot read completely. */
-export const updateSyncedFamily = (id: string, update: (family: SyncFamily | null) => SyncFamily): SyncFamily => change(id, FOR_SYNC, update);
 
 /**
  * Completes the writes that a stop of the app or an error interrupted. One bad

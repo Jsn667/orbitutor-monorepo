@@ -1,9 +1,9 @@
-/** What another device sends goes into a family only through this function (ADR 0005, sections 2 and 9). */
+/** What another device sends goes into a family only through this file (ADR 0005, sections 2 and 9): `sync-prepare.ts` calls the merge in a worker, and then the server calls `commitLesson`. */
 import { mergeFamily, type Arrival, type SyncFamily, type WireFamily } from "@orbitutor/core/sync/index";
 import { Changed, changesNothing, commitWrite, type FamilyWrite } from "./sync-commit.ts";
 import { folderStamp, foldersOrState, recordIdsOf, stampsOf } from "./sync-load.ts";
-import { isSame, updateSyncedFamily } from "./sync-records.ts";
-import { countGrowth, countReceived, familySize, STORE_LIMITS, versionsThatFit, type Growth } from "./sync-received.ts";
+import { isSame } from "./sync-records.ts";
+import { countGrowth, familySize, STORE_LIMITS, versionsThatFit, type Growth } from "./sync-received.ts";
 import { strangeFamilies } from "./sync-trash.ts";
 
 export type ReceivedFamily = ReturnType<typeof mergeFamily> & {
@@ -19,24 +19,6 @@ export function mergeReceived(id: string, mine: SyncFamily | null, received: Wir
 	const size = familySize(result.family);
 	if (versions.length === 0 || size <= limit || size <= familySize(mine)) return result;
 	return { ...mergeFamily(id, mine, { ...received, versions: [] }, arrival, others), tooLarge: received.versions.length };
-}
-
-/**
- * Merges and saves what a phone sent. A family over its limit still takes the
- * delete records and the versions that fit. Throws `SyncStoreError` or the error
- * of the disk. Then nothing is lost, and the same request can come again. The
- * sync service does the same in two steps: `sync-prepare.ts` and `commitLesson`.
- */
-export function receiveFamily(id: string, received: WireFamily, arrival: Arrival, limit = STORE_LIMITS.familyBytes): ReceivedFamily {
-	let before: SyncFamily | null = null;
-	let result: ReceivedFamily | undefined;
-	const family = updateSyncedFamily(id, (mine) => {
-		before = mine;
-		result = mergeReceived(id, mine, received, arrival, limit);
-		return result.family;
-	});
-	countReceived(before, family, arrival.now);
-	return { ...result!, family };
 }
 
 /** No file of the lesson changed after the preparation. */

@@ -23,7 +23,7 @@ const { readFamily, recordIdsOf, SyncStoreError } = await import("../src/store/s
 const { recoverFamilies, updateFamily } = await import("../src/store/sync-records.ts");
 const { sourceOrganizationStore } = await import("../src/store/source-organization.ts");
 const { listTrash } = await import("../src/store/sync-trash.ts");
-const { countReceived } = await import("../src/store/sync-received.ts");
+const { countGrowth, growthOf } = await import("../src/store/sync-received.ts");
 const { addRemoved } = await import("../src/store/sync-removed.ts");
 
 const clean = () => { for (const name of fs.readdirSync(root)) fs.rmSync(path.join(root, name), { recursive: true, force: true }); };
@@ -161,7 +161,7 @@ describe("each field stays the same after a save and a load", () => {
 		oldLesson(L, "a b");
 		receive([version(messages("a x"))]);
 		updateFamily(L, (mine) => deleteVersion(mine!, mine!.versions[0]!, "preserve-graph", "d", clock()));
-		countReceived(null, family(), NOW);
+		countGrowth(growthOf(null, family()), NOW);
 		addRemoved(["n"]);
 		const sync = path.join(root, "sync");
 		const files = fs.readdirSync(sync, { recursive: true, withFileTypes: true });

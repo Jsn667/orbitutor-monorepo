@@ -12,8 +12,15 @@ import { removeLeftoverTemps, writeFileAtomicSync } from "./atomic-write.ts";
 import { graphStore } from "./graph.ts";
 import { SYNC_DIR } from "./sync-files.ts";
 
-const REMOVED_FILE = path.join(/* turbopackIgnore: true */ SYNC_DIR, "removed.json");
+export const REMOVED_FILE = path.join(/* turbopackIgnore: true */ SYNC_DIR, "removed.json");
 const REMOVED_VERSION = 1;
+/** A newer app saved the list. */
+export class NewerListError extends Error {
+	constructor() {
+		super("A newer version of OrbiTutor saved the list of the deleted ideas. Update the app, and then try again.");
+		this.name = "NewerListError";
+	}
+}
 
 function parse(raw: string): (Partial<RemovalList> & { version?: unknown }) | null {
 	try {
@@ -33,7 +40,7 @@ export function readRemoved(): RemovalList {
 		throw error;
 	}
 	const list = parse(raw);
-	if (typeof list?.version === "number" && list.version > REMOVED_VERSION) throw new Error("A newer version of OrbiTutor saved the list of the deleted ideas. Update the app, and then try again.");
+	if (typeof list?.version === "number" && list.version > REMOVED_VERSION) throw new NewerListError();
 	if (Array.isArray(list?.ids) && Array.isArray(list.notes)) return { ids: list.ids, notes: list.notes };
 	console.error("[sync] the list of the deleted ideas is damaged. The app starts a new one. A phone can bring back ideas that were on it.");
 	fs.renameSync(REMOVED_FILE, `${REMOVED_FILE}.damaged`);

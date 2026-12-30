@@ -8,7 +8,7 @@ import { GRADE_RANK, parsePracticeEvent, stepCompletions, stepKey, type Complete
 import { parsePracticeSource, sessionStepGrades } from "../practice-source.ts";
 import { cutToBudget, Intake } from "./budget.ts";
 import { isTimeText } from "./checks.ts";
-import { canonicalJson } from "./hash.ts";
+import { canonicalJson, hashOfSet } from "./hash.ts";
 import { isMessageId } from "./ids.ts";
 import { BUDGETS, SYNC_LIMITS } from "./limits.ts";
 import { SyncRefusal, type SyncFamily } from "./types.ts";
@@ -98,6 +98,9 @@ const withoutIds = (event: PracticeEvent): WireEvent[] => {
 	const { device, carrier: _carrier, ...line } = event;
 	return [{ ...line, ...(device === undefined ? {} : { device: A_PHONE }) } as WireEvent];
 };
+
+/** The hash of the lines that a computer sends. The order does not matter. */
+export const ledgerHash = (lines: readonly WireEvent[]): string => hashOfSet(lines.map(canonicalJson));
 
 /** The ledger lines that a phone gets from a computer. A bad line and a line in the future do not count. */
 export function parseLedger(raw: unknown, now: number): WireEvent[] {

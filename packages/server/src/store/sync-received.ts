@@ -112,7 +112,6 @@ export function countGrowth({ bytes, lessons, deletes }: Growth, now = Date.now(
 	fs.mkdirSync(/* turbopackIgnore: true */ SYNC_DIR, { recursive: true, mode: 0o700 });
 	writeFileAtomicSync(RECEIVED_FILE, JSON.stringify(next), { mode: 0o600 });
 }
-export const countReceived = (before: SyncFamily | null, after: SyncFamily, now = Date.now()): void => countGrowth(growthOf(before, after), now);
 
 /**
  * The received versions that fit in the limit of a family. Call it before

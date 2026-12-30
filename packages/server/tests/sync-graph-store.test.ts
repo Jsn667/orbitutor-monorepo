@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, beforeEach, describe, it } from "node:test";
 import type { GraphChain, GraphNode } from "@orbitutor/core";
-import { emptyOrganization, fromStoredLine, mergeOrganization, toStoredLine, type SyncOrganization } from "@orbitutor/core/sync/index";
+import { emptyOrganization, fromStoredLine, toStoredLine, type SyncOrganization } from "@orbitutor/core/sync/index";
 import { goldenLines, iso, NOW } from "./helpers/sync-records.ts";
 import { stopAfter } from "./helpers/sync-disk.ts";
 
@@ -16,7 +16,7 @@ const root = fs.mkdtempSync(path.join(os.tmpdir(), "lh-sync-graph-store-"));
 process.env.LH_DATA_DIR = root;
 const { LEDGER_FILES, SOURCE_ORGANIZATION_FILE } = await import("#server/config.ts");
 const { graphStore } = await import("../src/store/graph.ts");
-const { sourceOrganizationStore } = await import("../src/store/source-organization.ts");
+const { prepareOrganization, sourceOrganizationStore, writeLessonFolders } = await import("../src/store/source-organization.ts");
 const { syncStore } = await import("../src/store/sync-store.ts");
 const { shownGraphStore, keepsRedundantChains } = await import("../src/server/shown-graph.ts");
 
@@ -94,14 +94,18 @@ describe("the graph files", () => {
 	it("saves the notes with their marks", () => {
 		const note = { id: "src_1", filePath: "a.md", importedAt: iso(NOW), carrier: "p" };
 		graphStore.upsertSource({ id: "src_0", filePath: "b.md", importedAt: iso(NOW) });
-		syncStore.writeSyncedSources([...graphStore.readSources(), note]);
+		graphStore.upsertSource(note);
 		assert.deepEqual(graphStore.readSources().map(({ id, ...rest }) => [id, (rest as { carrier?: string }).carrier]), [["src_0", undefined], ["src_1", "p"]]);
 	});
 });
 
 describe("the folders", () => {
 	const folder = (id: string, name: string, parentId: string | null = null) => ({ id, name, parentId, createdAt: iso(NOW) });
-	const phone = (organization: Partial<SyncOrganization>, used: string[] = []) => syncStore.writeSyncedOrganization(mergeOrganization(syncStore.readSyncedOrganization(), { ...emptyOrganization(), ...organization }, new Set(used), { from: "phone", carrier: "p", now: Date.now() }).organization);
+	const phone = (organization: Partial<SyncOrganization>) => {
+		const folder = fs.mkdtempSync(path.join(root, "ready-"));
+		const prepared = prepareOrganization({ ...emptyOrganization(), ...organization }, { carrier: "p", now: Date.now() }, folder);
+		assert.equal(syncStore.commitOrganization(prepared.write), true);
+	};
 	const change = Date.now() - 1000;
 
 	it("a file of an older app opens, and the screens never see the sync fields", () => {
@@ -128,7 +132,9 @@ describe("the folders", () => {
 		sourceOrganizationStore.write({ version: 1, folders: [folder("f", "F")], placements: {} });
 		sourceOrganizationStore.write({ version: 1, folders: [], placements: {} });
 		assert.deepEqual([sourceOrganizationStore.read().folders, syncStore.readSyncedOrganization().folders.map((f) => f.value.deleted)], [[], [true]]);
-		phone({}, ["f"]);
+		phone({});
+		assert.deepEqual(sourceOrganizationStore.read().folders, []);
+		writeLessonFolders(new Map([["chat_1", { value: "f", change: 1, by: "computer" }]]), Date.now());
 		assert.deepEqual(sourceOrganizationStore.read().folders.map((f) => f.name), ["F"]);
 	});
 	it("a change by an older app wins over the saved number", () => {

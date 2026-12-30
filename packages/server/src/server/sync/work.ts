@@ -16,6 +16,7 @@ import { isPictureId, PICTURE_LIMITS, pictureType, savePicture, type PictureAnsw
 import { prepareReceived, type Prepared } from "../../store/sync-prepare.ts";
 import { SERVICE_LIMITS } from "./limits.ts";
 import { parseJsonBody } from "./scan.ts";
+import { hashFolders, hashGraph, hashLedger, mergeFolders, mergeGraph, placeIdeas, readFolders, readGraph, readLedger } from "./work-shared.ts";
 
 /** Why the sync cannot use the files of a lesson. */
 export type FamilyProblem = "missing" | "unreadable" | "newer";
@@ -183,5 +184,8 @@ export function readLessonPicture({ family, id }: { family: string; id: string }
 export const takePicture = ({ id, bytes }: { id: string; bytes: Uint8Array }): PictureAnswer => savePicture(id, bytes);
 
 /** All work items, by name. */
-export const WORK = { receive, checkFamily, hashFamily, readLesson, readLessonPicture, takePicture };
+export const WORK = {
+	receive, checkFamily, hashFamily, readLesson, readLessonPicture, takePicture,
+	mergeGraph, hashGraph, readGraph, placeIdeas, mergeFolders, hashFolders, readFolders, hashLedger, readLedger,
+};
 export type Work = typeof WORK;

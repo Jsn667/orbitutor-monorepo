@@ -10,6 +10,10 @@ export const SERVICE_LIMITS = Object.freeze({
 	unavailable: 5_000,
 	/** One work item of the worker. */
 	workMs: 60_000,
+	/** The graph of a phone. The first one can need the messages of all lessons. */
+	graphMs: 180_000,
+	/** The places of new ideas on the map. After this time, the map makes its own places. */
+	placesMs: 20_000,
 	/** The places in the line. A lesson from a phone takes two. */
 	queue: 16,
 	/** A worker with no work goes away, so it keeps no lesson in memory. */

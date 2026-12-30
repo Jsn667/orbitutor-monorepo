@@ -55,7 +55,10 @@ function appendEvents(events: readonly PracticeEvent[]): void {
 	fs.appendFileSync(PRACTICE_LEDGER_FILE, endsInsideLine() ? `\n${lines}` : lines, { mode: 0o600 });
 }
 
-/** Changes with each new line, because the ledger only grows. */
-export const ledgerStamp = (): string => String(fs.statSync(/* turbopackIgnore: true */ PRACTICE_LEDGER_FILE, { throwIfNoEntry: false })?.size ?? 0);
+/** Changes with each write of the ledger. */
+export function ledgerStamp(): string {
+	const stat = fs.statSync(/* turbopackIgnore: true */ PRACTICE_LEDGER_FILE, { bigint: true, throwIfNoEntry: false });
+	return stat ? `${stat.ino}:${stat.size}:${stat.mtimeNs}` : "";
+}
 
 export const practiceReviewStore: PracticeReviewStore = { readEvents, appendEvents };

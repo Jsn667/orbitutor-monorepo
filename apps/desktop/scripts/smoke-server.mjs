@@ -104,7 +104,11 @@ async function verifySyncWorker(url) {
 	const manifest = await (await fetch(`${url}/api/sync/manifest`, { headers, signal: signal() })).json();
 	const item = manifest.families?.find((entry) => entry.family === family);
 	if (item?.state !== "ok" || item.hash !== answer.hash) throw new Error(`GET /api/sync/manifest has not the saved lesson: ${JSON.stringify(manifest)}`);
-	console.log("[smoke-server] the sync worker saved a lesson, and the manifest has its hash");
+	for (const part of ["graph", "organization", "practice"]) {
+		const read = await fetch(`${url}/api/sync/${part}`, { headers, signal: signal() });
+		if (read.status !== 200 || !manifest[part]?.hash) throw new Error(`GET /api/sync/${part} → ${read.status}, and the manifest has ${JSON.stringify(manifest[part])}`);
+	}
+	console.log("[smoke-server] the sync worker saved a lesson, and the manifest has its hash and the hashes of the shared data");
 }
 
 async function main() {

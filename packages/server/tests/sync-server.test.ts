@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, beforeEach, describe, it } from "node:test";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import type { ChatRecord, CoverageEntry, GraphNode, SessionCheckpoint, SideChatThread } from "@orbitutor/core/contracts";
+import type { ChatRecord, CoverageEntry, GraphNode, NotesSource, SessionCheckpoint, SideChatThread } from "@orbitutor/core/contracts";
 import { newFamily, type SyncVersion } from "@orbitutor/core/sync/index";
 import { DAY_MS, extraction, iso, NOW, thread, turn, user, version } from "./helpers/sync-records.ts";
 import { withDiskError } from "./helpers/sync-disk.ts";
@@ -279,7 +279,7 @@ describe("what leaves the server", () => {
 		syncStore.updateFamily(L, () => newFamily(L, [version([user("m")], { ...mark, turns: [{ ...turn("t", "m"), ...mark }] as never, extractions: [{ ...extraction(1), ...mark }] as never, sideChats: [side] })]));
 		graphStore.appendNode({ ...node("n", [[L, "m"]]), ...mark } as GraphNode);
 		syncStore.startGraphSync();
-		syncStore.writeSyncedSources([{ id: "src_1", filePath: "a.md", importedAt: iso(NOW), ...mark }]);
+		graphStore.upsertSource({ id: "src_1", filePath: "a.md", importedAt: iso(NOW), ...mark } as NotesSource);
 		graphStore.appendCoverage({ chatId: L, fp: "f", tokens: 1, foldedAt: iso(NOW), ...mark } as CoverageEntry);
 		graphStore.appendCheckpoint({ chatId: L, foldedAt: iso(NOW), ...mark } as SessionCheckpoint);
 		const plugin = createPluginLearningData({ directory: root, chatStore, graphStore: shownGraphStore, isBusy: () => false, isCompacting: () => false, readMetadata: () => ({ some: "settings, with no device" }) });

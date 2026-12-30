@@ -250,9 +250,21 @@ export const readGraphLines = (): GraphLines => ({
 	checkpoints: graphStore.readCheckpoints(),
 });
 
-/** Saves the notes of a merge. The files of the lines change with `rewriteLedgers`. */
-export function writeSyncedSources(notes: readonly Carried<NotesSource>[]): void {
-	writeSourceMap(Object.fromEntries(notes.map((note) => [note.id, note])), false);
+/**
+ * Throws when a file of the graph is there and the app cannot read it, or when
+ * the list of the notes is damaged. The reads above give an empty graph then,
+ * and a write from an empty graph would erase the real one.
+ */
+export function checkGraphFiles(): void {
+	for (const file of [...Object.values(FILES), SOURCES_FILE]) {
+		try {
+			fs.accessSync(file, fs.constants.R_OK);
+		} catch (error) {
+			if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+			continue;
+		}
+		if (file === SOURCES_FILE && !isRecord(JSON.parse(fs.readFileSync(file, "utf-8")))) throw new Error("the list of the notes is damaged");
+	}
 }
 
 /** Changes with each write of the ideas or the arguments. */
@@ -270,6 +282,7 @@ export const graphStamp = (): string =>
  */
 export function startGraphSync(): void {
 	if (isGraphSynced()) return;
+	checkGraphFiles();
 	const lines = readGraphLines();
 	stampGraphSynced();
 	graphStore.rewriteLedgers(lines);
@@ -331,10 +344,10 @@ function readSourceMap(): Record<string, NotesSource> {
 	}
 }
 
-function writeSourceMap(map: Record<string, NotesSource>, allowInPlaceFallback = true): void {
+function writeSourceMap(map: Record<string, NotesSource>): void {
 	fs.mkdirSync(path.dirname(SOURCES_FILE), { recursive: true });
 	ensureGraphFormat(); // the lazy format stamp (graph-format.ts)
-	writeFileAtomicSync(SOURCES_FILE, JSON.stringify(map, null, "\t"), { allowInPlaceFallback });
+	writeFileAtomicSync(SOURCES_FILE, JSON.stringify(map, null, "\t"), { allowInPlaceFallback: true });
 }
 
 // ─── one-way purges at adapter load: dead ledgers are exactly the confusion

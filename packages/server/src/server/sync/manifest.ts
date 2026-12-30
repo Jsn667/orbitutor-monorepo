@@ -1,7 +1,9 @@
 /** The manifest of the sync (ADR 0005, section 1): the hash of each lesson. A phone gets only the lessons with another hash. */
 import { CURRENT_CHAT_VERSION } from "@orbitutor/core/contracts";
 import { registryState } from "../../agent/registry-scope.ts";
-import { readLessonFolders } from "../../store/source-organization.ts";
+import { graphSyncStamp } from "../../store/graph-sync.ts";
+import { ledgerStamp } from "../../store/practice-reviews.ts";
+import { organizationStamp, readLessonFolders } from "../../store/source-organization.ts";
 import { familyFileIds, familyStamp } from "../../store/sync-files.ts";
 import { dataFolderId } from "../../store/sync-folder-id.ts";
 import { lessonIndex, stampsOf } from "../../store/sync-load.ts";
@@ -9,6 +11,7 @@ import { stores } from "../stores.ts";
 import { isLessonBusy } from "./busy.ts";
 import { SERVICE_LIMITS } from "./limits.ts";
 import { runWork } from "./run-work.ts";
+import { isGraphBusy } from "./shared.ts";
 
 /** The version of the requests and the bodies. */
 export const SYNC_FORMAT = 1;
@@ -20,12 +23,22 @@ export interface ManifestFamily {
 	hash?: string;
 	nameHash?: string;
 }
+/** One hash for what all lessons share. */
+export interface ManifestPart {
+	state: ManifestState;
+	/** Only with the state `ok` or `busy`. */
+	hash?: string;
+}
 export interface Manifest {
 	/** The id of the data folder. */
 	folder: string;
 	/** The clock of the computer in milliseconds. */
 	now: number;
 	formats: { sync: number; lesson: number };
+	/** The knowledge graph with the notes, the folders, and the practice ledger. */
+	graph: ManifestPart;
+	organization: ManifestPart;
+	practice: ManifestPart;
 	families: ManifestFamily[];
 	/** The `after` of the next page. Null: this is the last one. */
 	next: string | null;
@@ -52,6 +65,34 @@ async function stateOf(family: string, stamp: string): Promise<Known["value"]> {
 	}
 }
 
+const PARTS = {
+	graph: { work: "hashGraph", stamp: graphSyncStamp },
+	organization: { work: "hashFolders", stamp: organizationStamp },
+	practice: { work: "hashLedger", stamp: ledgerStamp },
+} as const;
+const knownParts = () => registryState("__lhSyncParts", () => new Map<string, { stamp: string; value: ManifestPart }>());
+/** A problem with one part does not stop the lessons and the other parts. */
+async function partOf(name: keyof typeof PARTS): Promise<ManifestPart> {
+	const { work, stamp } = PARTS[name];
+	try {
+		const now = stamp();
+		const saved = knownParts().get(name);
+		if (saved?.stamp === now) return saved.value;
+		const read = await runWork(work, undefined, name === "graph" ? SERVICE_LIMITS.graphMs : undefined);
+		const value: ManifestPart = read.state === "ok" ? { state: "ok", hash: read.hash } : { state: read.state };
+		if (read.state === "ok") knownParts().set(name, { stamp: now, value });
+		return value;
+	} catch (error) {
+		console.error(`[sync] the hash of "${name}" is not known:`, error);
+		return { state: "busy" };
+	}
+}
+async function partsOf(): Promise<Pick<Manifest, keyof typeof PARTS>> {
+	const graph = await partOf("graph");
+	const parts = { graph, organization: await partOf("organization"), practice: await partOf("practice") };
+	return { ...parts, graph: graph.state === "ok" && isGraphBusy() ? { ...graph, state: "busy" } : graph };
+}
+
 /** After this many lessons, other requests get their turn. */
 const TURN = 50;
 
@@ -74,11 +115,13 @@ export async function readManifest(after: string | null, { page, pageMs }: { pag
 	stores.syncStore.readJobsOnce(() => {
 		for (const item of families) if (item.state === "ok" && isLessonBusy(index.get(item.family) ?? [])) item.state = "busy";
 	});
+	const parts = await partsOf();
 	for (const family of known().keys()) if (!index.has(family) && familyStamp(family) === null) known().delete(family);
 	return {
 		folder: dataFolderId(),
 		now: Date.now(),
 		formats: { sync: SYNC_FORMAT, lesson: CURRENT_CHAT_VERSION },
+		...parts,
 		families,
 		next: families.length < waiting.length ? families.at(-1)!.family : null,
 	};
