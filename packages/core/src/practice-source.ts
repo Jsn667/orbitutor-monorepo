@@ -248,10 +248,21 @@ export interface SessionStepGrade {
 	at: number;
 }
 
+/** Without the messages of another device that use the id of a call of this
+ *  device. Else a result of a phone could make a failed own call a good one. */
+function withoutOwnCallIds(messages: readonly LhMessage[]): readonly LhMessage[] {
+	const callIds = (m: LhMessage): string[] =>
+		m.role === "toolResult" ? [m.toolCallId] : m.role === "assistant" ? m.content.flatMap((block) => (block.type === "toolCall" ? [block.id] : [])) : [];
+	const own = new Set(messages.flatMap((m) => (m.role === "assistant" && !m.received ? callIds(m) : [])));
+	return messages.filter((m) => !((m.role === "assistant" || m.role === "toolResult") && m.received && callIds(m).some((id) => own.has(id))));
+}
+
 /** Each step's lowest grade in the session, from the clean `conclude` calls.
  *  A problem's step is its `step` field; with no field, the session's only
- *  step. A dismissed problem gives no grade. */
-export function sessionStepGrades(stepIds: readonly string[], messages: readonly LhMessage[], now: number = Date.now(), ownOnly = false): SessionStepGrade[] {
+ *  step. A dismissed problem gives no grade. With `ownOnly`, only a conclusion
+ *  of this device gives one (ADR 0005, section 6). */
+export function sessionStepGrades(stepIds: readonly string[], all: readonly LhMessage[], now: number = Date.now(), ownOnly = false): SessionStepGrade[] {
+	const messages = ownOnly ? withoutOwnCallIds(all) : all;
 	const clean = new Set<string>();
 	for (const m of messages) if (m.role === "toolResult" && !m.isError) clean.add(m.toolCallId);
 	const out = new Map<string, SessionStepGrade>();

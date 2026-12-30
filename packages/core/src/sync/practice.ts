@@ -18,6 +18,8 @@ export interface PracticeContext {
 	now: number;
 	/** The device that sent the lesson or the session. Undefined for one of this device. */
 	device: string | undefined;
+	/** Only the results of the messages of this device. The messages of another device have the mark `received`. */
+	ownOnly?: boolean;
 	/** The family of a lesson record id. A copy has the family of its lesson. */
 	familyIdOf: (recordId: string) => string;
 }
@@ -29,13 +31,13 @@ const isPast = (at: number | null, now: number): at is number => at !== null && 
  * of the session are one review for each step: the lowest grade at the first
  * time. A known result gives no line.
  */
-export function newReviewLines(ledger: readonly PracticeEvent[], family: SyncFamily, { now, device, familyIdOf }: PracticeContext): ReviewEvent[] {
+export function newReviewLines(ledger: readonly PracticeEvent[], family: SyncFamily, { now, device, familyIdOf, ownOnly }: PracticeContext): ReviewEvent[] {
 	const results = new Map<string, { lesson: string; stepId: string; grade: ReviewEvent["grade"]; at: number }>();
 	for (const version of family.versions) {
 		const source = version.kind === "practice" ? parsePracticeSource(version.practiceSource) : null;
 		if (!source) continue;
 		const lesson = familyIdOf(source.lessonChatId);
-		for (const { stepId, grade, at } of sessionStepGrades(source.stepIds, version.messages, Number.NaN)) {
+		for (const { stepId, grade, at } of sessionStepGrades(source.stepIds, version.messages, Number.NaN, ownOnly)) {
 			if (!isPast(at, now)) continue;
 			const key = stepKey(lesson, stepId);
 			const known = results.get(key);
@@ -60,11 +62,11 @@ export function newReviewLines(ledger: readonly PracticeEvent[], family: SyncFam
  * The lines for the completed steps of a synced lesson. Each step of a family is
  * complete one time. A line from another device does not replace one of this device.
  */
-export function newCompletedLines(ledger: readonly PracticeEvent[], family: SyncFamily, { now, device }: Omit<PracticeContext, "familyIdOf">): CompletedEvent[] {
+export function newCompletedLines(ledger: readonly PracticeEvent[], family: SyncFamily, { now, device, ownOnly }: Omit<PracticeContext, "familyIdOf">): CompletedEvent[] {
 	const first = new Map<string, number>();
 	for (const { kind, tree, messages } of family.versions) {
 		if (kind === "practice" || !tree) continue;
-		for (const { stepId, at } of stepCompletions(tree, messages)) if (isPast(at, now)) first.set(stepId, Math.min(first.get(stepId) ?? at, at));
+		for (const { stepId, at } of stepCompletions(tree, messages, ownOnly)) if (isPast(at, now)) first.set(stepId, Math.min(first.get(stepId) ?? at, at));
 	}
 	const known = new Set(ledger.flatMap((e) => (e.type === "completed" && e.lessonChatId === family.id && (device !== undefined || e.device === undefined) ? [e.stepId] : [])));
 	return [...first]

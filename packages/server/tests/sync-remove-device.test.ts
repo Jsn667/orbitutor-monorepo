@@ -81,6 +81,41 @@ describe("the practice lines of another device", () => {
 		turn(P, solve(2, "solved"));
 		assert.deepEqual(reviews(), [["again", PHONE], ["good", undefined]]);
 	});
+	it("a result of the phone for a failed call of this computer makes no own line", async () => {
+		practiceReviewStore.appendEvents([{ type: "backfill", version: 1, at: iso(T0) }]);
+		const failed = solve(1, "solved").map((message) => (message.role === "toolResult" && message.toolCallId === "e1" ? { ...message, isError: true } : message)) as LhMessage[];
+		const session = { kind: "practice" as const, practiceSource: { lessonChatId: L, stepIds: ["a"] } };
+		save(P, version(failed, session));
+		const own = [...familyOf(P).versions[0]!.messages];
+		assert.equal((await post(P, body(version([...own, result("good", "e1", "conclude", "ok")], session)))).status, 200);
+		turn(P, [user("own")]);
+		assert.deepEqual(reviews().filter(([, device]) => device === undefined), []);
+	});
+	it("a call id of this computer in a message of the phone does not change the step of an own result", async () => {
+		practiceReviewStore.appendEvents([{ type: "backfill", version: 1, at: iso(T0) }]);
+		const [, , conclude, concluded] = solve(1, "solved") as [LhMessage, LhMessage, LhMessage, LhMessage];
+		const problem = (step: string) => call(`t_${step}`, "problem", { statement: "S", mode: "recall", modelSolution: "M", step });
+		const theirs = [
+			{ ...reply("x1", [problem("b")]), timestamp: T0, received: true } as LhMessage, { ...result("x2", "t_b", "problem", "ok"), received: true } as LhMessage,
+			{ ...reply("x3", [call("e1", "conclude", { outcome: "solved" })]), timestamp: T0, received: true } as LhMessage,
+		];
+		save(P, version([...theirs, { ...reply("x4", [problem("a")]), timestamp: T0 } as LhMessage, result("x5", "t_a", "problem", "ok"), conclude, concluded], { kind: "practice", practiceSource: { lessonChatId: L, stepIds: ["a", "b"] } }));
+		turn(P, [user("own")]);
+		assert.deepEqual(lines().map((line) => [line.stepId, line.device]), [["a", undefined]]);
+	});
+	it("an own result with no line yet gets an own line when the phone sends the lesson", async () => {
+		practiceReviewStore.appendEvents([{ type: "backfill", version: 1, at: iso(T0) }]);
+		const own = [teach("a", "a", T0), teach("b", "b", T0 + 1000)];
+		save(L, version(own, { tree }));
+		await post(L, body(version([...own, teach("c", "c", T0 + 2000)])));
+		assert.deepEqual(completed(), [["a", undefined], ["b", PHONE]]);
+		const session = { kind: "practice" as const, practiceSource: { lessonChatId: L, stepIds: ["a"] } };
+		save(P, version(solve(1, "solved"), session));
+		await post(P, body(version([...solve(1, "solved"), ...solve(2, "surrendered")], session)));
+		assert.deepEqual(reviews(), [["good", undefined], ["again", PHONE]]);
+		await removeDevice(PHONE, none);
+		assert.deepEqual([completed(), reviews()], [[["a", undefined]], [["good", undefined]]]);
+	});
 	it("a step id of more than 200 characters gives no line", async () => {
 		const long = "s".repeat(201);
 		save(L, version([teach("a", long, T0)], { tree: { nodes: [long, "b", "c"].map((id) => ({ id, title: "x" })), edges: [], version: 1 } as never }));

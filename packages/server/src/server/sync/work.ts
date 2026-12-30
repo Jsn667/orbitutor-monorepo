@@ -104,7 +104,11 @@ export function checkFamily({ family: id, newIds, carrier, now }: CheckInput): C
 	const events = practiceReviewStore.readEvents();
 	const newLines = (known: PracticeEvent[], versions: SyncVersion[]): PracticeEvent[] => {
 		const lesson = { ...family, versions };
-		return [...newCompletedLines(known, lesson, { now, device: carrier }), ...newReviewLines(known, lesson, { now, device: carrier, familyIdOf })];
+		const linesOf = (all: PracticeEvent[], from: { device: string | undefined; ownOnly?: boolean }) =>
+			[...newCompletedLines(all, lesson, { now, ...from }), ...newReviewLines(all, lesson, { now, ...from, familyIdOf })];
+		// The own results first. Else "Remove device" would also remove them.
+		const own = linesOf(known, { device: undefined, ownOnly: true });
+		return [...own, ...linesOf([...known, ...own], { device: carrier })];
 	};
 	const lines = newLines(events, family.versions);
 	return {
