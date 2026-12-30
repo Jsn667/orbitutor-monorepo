@@ -480,7 +480,7 @@ function SessionsSidebar() {
 	 * titles only, and each tree level ranks by match while searching.
 	 * Outside search every level orders by recent activity. Any active
 	 * filter or search hides folders without matches. */
-	const { directory, failure: folderFailure, clearFailure: clearFolderFailure, reportFailure: reportFolderFailure, change: changeFolders } = useSourceDirectory(open);
+	const { directory, failure: folderFailure, clearFailure: clearFolderFailure, reportFailure: reportFolderFailure, change: changeFolders, read: readFolders } = useSourceDirectory(open);
 	const organization = directory?.organization;
 	const { openFolders, setOpen: setFolderOpen } = useOpenFolders();
 	const searching = query.trim() !== "";
@@ -701,7 +701,7 @@ function SessionsSidebar() {
 	const [creatingFolder, setCreatingFolder] = useState<{ parentId: string | null } | null>(null);
 	const [renamingFolderId, setRenamingFolderId] = useState<string | null>(null);
 	const [ctxFolderId, setCtxFolderId] = useState<string | null>(null);
-	const { folder: deletingFolder, busyIds: busyFolderIds, start: startFolderDeletion, close: closeFolderDeletion } = useFolderDeletion(directory, reportFolderFailure);
+	const { folder: deletingFolder, busyIds: busyFolderIds, start: startFolderDeletion, close: closeFolderDeletion } = useFolderDeletion(directory, reportFolderFailure, readFolders);
 	const folderAnchorRef = useRef<HTMLElement | null>(null);
 	const openFolderContext = (e: React.MouseEvent<HTMLButtonElement>, id: string) => {
 		e.preventDefault();

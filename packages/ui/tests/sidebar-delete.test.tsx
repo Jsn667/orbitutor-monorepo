@@ -168,17 +168,62 @@ describe("the delete of a folder", () => {
 		await f.openFolderDelete();
 		await f.openFolderDelete();
 		assert.equal(f.find("sidebar-folder-f")!.getAttribute("aria-busy"), "true");
+		let list!: (value: unknown) => void;
+		waits = { on: "GET /api/graph/sources", until: new Promise((resolve) => { list = resolve; }) };
 		end(undefined);
 		await f.settle();
 		await f.openFolderDelete();
 		assert.deepEqual([deletes().length, f.find("sidebar-folder-error"), f.find("delete-folder-dialog")], [1, null, null]);
-		await f.send("sources-changed", {});
+		list(undefined);
 		await f.settle();
 		assert.equal(f.find("sidebar-folder-f"), null);
 		folders = [{ id: "f", name: "Physics", parentId: null }];
 		await f.send("sources-changed", {});
 		await f.settle();
 		assert.equal(f.find("sidebar-folder-f")!.getAttribute("aria-busy"), null, "a sync can bring the folder back");
+	});
+	it("an empty folder that a sync brings back before the list is new can go again", async () => {
+		lessons = [];
+		const f = await mount();
+		let end!: (value: unknown) => void;
+		waits = { on: "DELETE /api/graph/sources/folders/f", until: new Promise((resolve) => { end = resolve; }) };
+		await f.openFolderDelete();
+		folders = [{ id: "f", name: "Physics", parentId: null }];
+		await f.send("sources-changed", {});
+		await f.settle();
+		assert.equal(f.find("sidebar-folder-f")!.getAttribute("aria-busy"), "true", "the delete has no answer yet");
+		waits = undefined;
+		end(undefined);
+		await f.settle();
+		assert.equal(f.find("sidebar-folder-f")!.getAttribute("aria-busy"), null);
+		await f.openFolderDelete();
+		assert.deepEqual([deletes().length, folders, f.find("sidebar-folder-error")], [2, [], null]);
+	});
+	it("a delete with no answer stops after a time, says nothing false, and shows the folders of now", async () => {
+		const f = await mount();
+		const { setTimeout: later } = globalThis;
+		globalThis.setTimeout = ((work: () => void, ms?: number) => later(work, ms === 10_000 ? 60 : ms)) as typeof setTimeout;
+		try {
+			for (const isGone of [false, true]) {
+				lessons = [];
+				folders = [{ id: "f", name: "Physics", parentId: null }];
+				await f.send("sources-changed", {});
+				await f.settle();
+				requests = [];
+				waits = { on: "DELETE /api/graph/sources/folders/f", until: new Promise(() => {}) };
+				await f.openFolderDelete();
+				assert.equal(f.find("sidebar-folder-f")!.getAttribute("aria-busy"), "true");
+				if (!isGone) folders = [{ id: "f", name: "Biology", parentId: null }];
+				await f.settle(100);
+				const row = f.find("sidebar-folder-f");
+				assert.deepEqual([row?.getAttribute("aria-busy") ?? null, row?.textContent?.includes("Biology") ?? null], isGone ? [null, null] : [null, true]);
+				assert.deepEqual([f.find("sidebar-folder-error"), deletes().length], [null, 1]);
+				if (isGone) continue;
+				waits = undefined;
+				await f.openFolderDelete();
+				assert.deepEqual([deletes().length, folders], [2, []], "the learner can try again");
+			}
+		} finally { globalThis.setTimeout = later; }
 	});
 	it("after an error, the learner can delete the empty folder again", async () => {
 		lessons = [];

@@ -13,7 +13,7 @@ export interface FolderUpForDeletion {
 const NO_ANSWER = "Could not delete the folder — network error.";
 const refusal = (status: number) => `Could not delete the folder (${status}).`;
 
-const READ_MS = 10_000;
+const ANSWER_MS = 10_000;
 
 async function readDirectory(signal: AbortSignal): Promise<SourceDirectory | number> {
 	const answer = await fetch("/api/graph/sources", { cache: "no-store", signal });
@@ -29,43 +29,60 @@ async function readDirectory(signal: AbortSignal): Promise<SourceDirectory | num
  *
  * `start` reads the folders again. Each turn gives a session a new version, and
  * the server deletes only the versions that the learner saw in the dialog.
+ *
+ * `readAgain` gives a new `shown`. A sync can bring a deleted folder back at
+ * once, so the first list after the answer ends the delete, also with the folder
+ * in it. With no answer, the app does not know if the folder is gone. Then the
+ * new list shows it.
  */
-export function useFolderDeletion(shown: SourceDirectory | undefined, reportFailure: (message: string) => void) {
+export function useFolderDeletion(shown: SourceDirectory | undefined, reportFailure: (message: string) => void, readAgain: () => void) {
 	const [folder, setFolder] = useState<FolderUpForDeletion | null>(null);
 	/** The folder that the learner chose last, while the read of the folders runs. */
 	const reading = useRef<{ id: string; stop: AbortController } | null>(null);
-	/** The folders that go at once. Each one stays here until the list does not have it any more. */
-	const deleting = useRef(new Set<string>());
+	/** The folders that go at once. Each one stays here until the list is new. */
+	const deleting = useRef(new Map<string, "sent" | "deleted">());
 	const [busyIds, setBusyIds] = useState<readonly string[]>([]);
-	const showBusy = useCallback(() => setBusyIds([...deleting.current, ...(reading.current ? [reading.current.id] : [])]), []);
+	const showBusy = useCallback(() => setBusyIds([...deleting.current.keys(), ...(reading.current ? [reading.current.id] : [])]), []);
 	const latest = useRef(shown);
 	latest.current = shown;
 
 	useEffect(() => {
 		const before = deleting.current.size;
-		for (const id of deleting.current) if (!shown?.organization.folders.some((f) => f.id === id)) deleting.current.delete(id);
+		for (const [id, state] of deleting.current) if (state === "deleted" || !shown?.organization.folders.some((f) => f.id === id)) deleting.current.delete(id);
 		if (deleting.current.size !== before) showBusy();
 	}, [shown, showBusy]);
 
 	const deleteNow = useCallback(async (id: string, scope: FolderDeletionScope) => {
-		deleting.current.add(id);
+		deleting.current.set(id, "sent");
 		showBusy();
-		const fail = (message: string) => {
+		const stop = () => {
 			deleting.current.delete(id);
 			showBusy();
+		};
+		const fail = (message: string) => {
+			stop();
 			reportFailure(message);
 		};
+		const limit = new AbortController();
+		const timer = setTimeout(() => limit.abort(), ANSWER_MS);
 		try {
 			const res = await fetch(`/api/graph/sources/folders/${encodeURIComponent(id)}?mode=preserve-graph`, {
 				method: "DELETE",
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify(scope),
+				signal: limit.signal,
 			});
-			if (!res.ok) fail(((await res.json().catch(() => ({}))) as { error?: string }).error ?? refusal(res.status));
+			if (!res.ok) return fail(((await res.json().catch(() => ({}))) as { error?: string }).error ?? refusal(res.status));
+			if (deleting.current.has(id)) deleting.current.set(id, "deleted");
+			readAgain();
 		} catch {
-			fail(NO_ANSWER);
+			if (!limit.signal.aborted) return fail(NO_ANSWER);
+			stop();
+			readAgain();
+		} finally {
+			clearTimeout(timer);
 		}
-	}, [reportFailure, showBusy]);
+	}, [reportFailure, readAgain, showBusy]);
 
 	const start = useCallback(async (id: string) => {
 		if (reading.current?.id === id || deleting.current.has(id)) return; // the same Delete again
@@ -74,7 +91,7 @@ export function useFolderDeletion(shown: SourceDirectory | undefined, reportFail
 		reading.current = current;
 		showBusy();
 		const known = latest.current ? folderDeletionScope(latest.current, id) : null;
-		const timer = setTimeout(() => current.stop.abort(), READ_MS);
+		const timer = setTimeout(() => current.stop.abort(), ANSWER_MS);
 		const directory = await readDirectory(current.stop.signal).catch(() => null);
 		clearTimeout(timer);
 		if (reading.current !== current) return; // the learner chose another folder during the read
