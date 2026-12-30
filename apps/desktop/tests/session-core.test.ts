@@ -1781,6 +1781,7 @@ describe("needsContinuation (the native lastAssistantMessageIsCompleteWithToolCa
 			["a plan block after the last result: the turn ended", [...asked, answer, plan], false],
 			["a plan block and a summary after the last result", [...asked, answer, plan, summary], false],
 			["plan blocks before and after the last result", [...asked, plan, answer, entry("plan-block")], false],
+			["an empty record", [], false],
 			["no answer", [...asked, plan, summary], false],
 			["an answer with no question before it", [plan, answer], false],
 			["a dismissed question", [...asked, plan, dismissed], false],
