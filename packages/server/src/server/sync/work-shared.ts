@@ -5,6 +5,7 @@
  */
 import * as fs from "node:fs";
 import type { Position } from "@orbitutor/core/contracts";
+import { deriveView, getGraph } from "@orbitutor/core/graph";
 import { settleGraphLayout } from "@orbitutor/core/layout-settle";
 import { graphHash, ledgerHash, organizationHash, parseOrganization, placesLeftOut, SyncRefusal, wireLedger, wireOrganization, type RefusalCode, type SkippedLine, type SyncOrganization } from "@orbitutor/core/sync/index";
 import { isGraphNewer } from "../../store/graph-format.ts";
@@ -78,10 +79,15 @@ export function readGraph(): Body {
 	const graph = readSyncedGraph();
 	return typeof graph === "string" ? { state: graph } : bodyFrom(wireOf(graph));
 }
-/** The places of the ideas on the map, also of the new ones. The server saves them. */
-export function placeIdeas(): Record<string, Position> | null {
+/** Is there an idea or an argument with no place on the map? */
+export function lacksPlaces(): boolean {
+	const places = graphStore.readPositions();
+	return deriveView(getGraph(graphStore)).nodes.some((node) => !Object.hasOwn(places, node.id));
+}
+/** The places of the ideas on the map, also of the new ones. The server saves them. `isQuick`: each new idea gets its start place near its neighbors, with no calculation. */
+export function placeIdeas({ isQuick }: { isQuick: boolean }): Record<string, Position> | null {
 	let places: Record<string, Position> | null = null;
-	settleGraphLayout({ ...graphStore, writePositions: (next) => void (places = next) });
+	settleGraphLayout({ ...graphStore, writePositions: (next) => void (places = next) }, isQuick ? { ticks: 0 } : {});
 	return places;
 }
 

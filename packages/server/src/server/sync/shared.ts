@@ -11,6 +11,7 @@ import { registryState } from "../../agent/registry-scope.ts";
 import { extractionStatuses } from "../../agent/subagents/extraction.ts";
 import { readyFolder, removeReady } from "../../store/sync-commit.ts";
 import { countGrowth, limitFor, type Growth } from "../../store/sync-received.ts";
+import type { Position } from "@orbitutor/core/contracts";
 import type { GraphMergeAnswer } from "../../store/graph-sync.ts";
 import { ensurePracticeBackfill } from "../practice.ts";
 import { stores } from "../stores.ts";
@@ -104,7 +105,7 @@ interface Placing {
 const placing = (): Placing => registryState("__lhSyncPlacing", (): Placing => ({ isRunning: false, isStale: false }));
 
 /** It never throws. One run at a time: ideas that come during a run get one more run after it. */
-async function placeNewIdeas(): Promise<void> {
+export async function placeNewIdeas(): Promise<void> {
 	const state = placing();
 	state.isStale = true;
 	if (state.isRunning) return;
@@ -118,17 +119,33 @@ async function placeNewIdeas(): Promise<void> {
 		state.isRunning = false;
 	}
 }
-/** A failure here is no error: the map then makes its own places. */
+/** `false`: the graph or the map changed during the work, so the places are old. */
+function savePlaces(places: Record<string, Position> | null, before: string): boolean {
+	if (!places || placesStamp() !== before) return false;
+	stores.graphStore.writePositions(places);
+	emit("activity-changed", {}); // the open map reads the graph again
+	return true;
+}
+const placesStamp = (): string => `${stores.syncStore.graphStamp()} ${JSON.stringify(stores.graphStore.readPositions())}`;
+/** After an error, a stop by its limits or too many requests, the ideas get simple places. Thus no idea stays without a place. */
 async function placeOnce(): Promise<void> {
-	const stamp = () => `${stores.syncStore.graphStamp()} ${JSON.stringify(stores.graphStore.readPositions())}`;
-	const before = stamp();
 	try {
-		const places = await runAside("placeIdeas", undefined, SERVICE_LIMITS.placesMs);
-		if (places && stamp() === before) stores.graphStore.writePositions(places);
+		for (let i = 0; i < SERVICE_LIMITS.placesTries; i++) {
+			if (!(await runWork("lacksPlaces", undefined))) return;
+			const before = placesStamp();
+			const result = await runAside("placeIdeas", { isQuick: false }, SERVICE_LIMITS.placesMs).catch((error: unknown) => {
+				console.error("[sync] the new ideas get simple places on the map:", error);
+				return null;
+			});
+			if (result === null) break;
+			if (result.state === "stopped" || (result.state === "done" && savePlaces(result.output, before))) return;
+		}
+		for (let i = 0; i < SERVICE_LIMITS.placesTries; i++) {
+			const before = placesStamp();
+			if (savePlaces(await runWork("placeIdeas", { isQuick: true }), before)) return;
+		}
 	} catch (error) {
-		console.error("[sync] the new ideas have no place on the map yet:", error);
-	} finally {
-		emit("activity-changed", {}); // the open map reads the graph again
+		console.error("[sync] the new ideas have no place on the map yet:", error); // the next pass of `startTrash` tries again
 	}
 }
 

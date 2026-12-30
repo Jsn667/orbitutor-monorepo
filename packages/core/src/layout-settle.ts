@@ -28,7 +28,7 @@ export function settleGraphLayout(graphStore: {
 	readChains(): GraphChain[];
 	readPositions(): Record<string, Position>;
 	writePositions(positions: Record<string, Position>): void;
-}): void {
+}, options: { ticks?: number } = {}): void {
 	const graph = getGraph(graphStore);
 	if (graph.nodes.length === 0) return;
 	const view = deriveView(graph);
@@ -49,6 +49,7 @@ export function settleGraphLayout(graphStore: {
 		clusters: communities,
 		logicalEdges: view.logicalEdges,
 		impLinks: view.impLinks,
+		...options,
 	});
 	graphStore.writePositions(Object.fromEntries(next));
 }
