@@ -7,6 +7,7 @@ declare module "lh-solo-engine" {
 	import type {
 		CallUsage,
 		ChatRecord,
+		ChatSettings,
 		ChatStore,
 		GraphCostSummary,
 		GraphNode,
@@ -15,6 +16,7 @@ declare module "lh-solo-engine" {
 		JobRecord,
 		JobStore,
 		LhMessage,
+		PracticeSource,
 		SearchEngineId,
 		SearchProvider,
 		SearchStatus,
@@ -91,7 +93,13 @@ declare module "lh-solo-engine" {
 		runExtraction(chatId: string): Promise<unknown>;
 	}
 	export function createExtractionPipeline(
-		deps: Stores & { engineFor(): PiEngine | undefined },
+		deps: Stores & {
+			engineFor(): PiEngine | undefined;
+			/** What the models read. The merge always uses `graphStore`. */
+			shownGraphStore?: GraphStore;
+			/** True when the merge must erase no redundant argument. */
+			keepRedundantChains?: () => boolean;
+		},
 	): ExtractionPipeline;
 	/** Starts a graph update when the session has enough new text. Never throws. */
 	export function triggerExtraction(
@@ -158,6 +166,15 @@ declare module "lh-solo-engine" {
 		messages: readonly LhMessage[],
 		aborted: boolean,
 	): LhMessage[];
+	/** Makes a practice session from steps of a lesson. The status is 200, 404, 409 or 500. */
+	export function startStepPractice(
+		deps: {
+			chatStore: ChatStore;
+			graphStore: Pick<GraphStore, "readNodes" | "readChains">;
+			strong: ChatSettings | undefined;
+		},
+		source: PracticeSource,
+	): { status: number; body: unknown };
 	export class TurnPersistenceError extends Error {}
 	export function chatGPTStreamError(message: string): string;
 	export function configureChatGPT(accessToken: () => Promise<string>): void;

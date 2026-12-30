@@ -40,6 +40,7 @@ it("gives an empty, calm summary with no sessions", async () => {
 		lessonsStarted: 0,
 		practiceSessions: 0,
 		problemsSolved: 0,
+		stepsComplete: 0,
 	});
 });
 

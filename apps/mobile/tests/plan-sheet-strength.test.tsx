@@ -1,8 +1,7 @@
 /**
  * Slice L1 on the phone: the Plan sheet and the strength rings
  * (src/components/plan-sheet.tsx, docs/ISSUES.md L1 error states). The
- * read goes to the computer only in the "On computer" mode, and only with a
- * lesson id. A body that the phone cannot read shows its error and no ring.
+ * read goes to the place where the lesson runs, and only with a lesson id. A body that the phone cannot read shows its error and no ring.
  */
 import { render, screen, waitFor } from "@testing-library/react-native";
 
@@ -87,15 +86,11 @@ describe("the Plan sheet strength rings", () => {
 		expect(mac.calls).toEqual(["/api/practice/steps?lesson=chat_1"]);
 	});
 
-	it("does not read and shows no ring for a lesson that runs on the phone (error state: solo lessons)", async () => {
-		const mac = computer(good);
-		await showSheet("onPhone", mac.fetchImpl, "chat_1");
-		expect(screen.getByTestId("plan-step-a")).toBeTruthy();
-		// Let a read that must not happen settle.
-		await new Promise((resolve) => setTimeout(resolve, 20));
-		expect(mac.calls).toEqual([]);
-		expect(screen.queryByTestId("plan-step-ring-a")).toBeNull();
-		expect(screen.queryByTestId("plan-strength-error")).toBeNull();
+	it("shows the ring of a lesson that runs on this phone (ADR 0005, slice S8)", async () => {
+		const phone = computer(good);
+		await showSheet("onPhone", phone.fetchImpl, "chat_1");
+		expect(await screen.findByTestId("plan-step-ring-a")).toBeTruthy();
+		expect(phone.calls).toEqual(["/api/practice/steps?lesson=chat_1"]);
 	});
 
 	it("does not read without a lesson id", async () => {

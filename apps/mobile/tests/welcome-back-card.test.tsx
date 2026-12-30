@@ -397,10 +397,15 @@ it.each<[string, Answer, string]>([
 	expect(mockPush).not.toHaveBeenCalled();
 });
 
-it("shows no Warm me up for a lesson that runs on this phone", async () => {
+it("Warm me up starts a practice for a lesson that runs on this phone", async () => {
 	await open(lesson(3), { mode: "onPhone" });
-	expect(await screen.findByTestId("welcome-back")).toBeTruthy();
-	expect(screen.queryByTestId("welcome-back-warm-up")).toBeNull();
+	await fireEvent.press(await screen.findByTestId("welcome-back-warm-up"));
+	await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1));
+	expect(posts).toEqual([
+		expect.objectContaining({
+			practiceSource: { lessonChatId: "chat_1", stepIds: ["a", "b"], maxProblems: 3 },
+		}),
+	]);
 });
 
 it("makes one practice for a second tap while the practice screen slides in", async () => {

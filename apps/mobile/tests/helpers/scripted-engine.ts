@@ -6,7 +6,10 @@ type Block =
 	| { type: "toolCall"; id: string; name: string; arguments: unknown };
 /** The blocks of a reply, an error text, a reply that waits until the test ends it, or one made from the request. */
 export type Scripted =
-	Block[] | { error: string } | Promise<Block[]> | ((context: unknown) => Block[]);
+	| Block[]
+	| { error: string }
+	| Promise<Block[]>
+	| ((context: unknown) => Block[] | Promise<Block[]>);
 
 let calls = 0;
 export const say = (text: string): Block => ({ type: "text", text });

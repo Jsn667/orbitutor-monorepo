@@ -280,7 +280,7 @@ it("dismisses a question with no reply from the teacher", async () => {
 
 it("refuses the features that are not on the phone yet", async () => {
 	const a = app([]);
-	const res = await a.post("/api/graph/sources", {});
+	const res = await a.post("/api/graph/merge", {});
 	expect([res.status, await res.json()]).toEqual([503, { error: "solo:notYet" }]);
 });
 

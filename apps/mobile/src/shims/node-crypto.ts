@@ -39,9 +39,8 @@ class RandomBytes extends Uint8Array {
 }
 
 export function randomBytes(size: number): RandomBytes {
-	const out = new RandomBytes(size);
-	globalThis.crypto.getRandomValues(out);
-	return out;
+	// The native code needs a plain typed array. The app quits for a class of our own.
+	return new RandomBytes(globalThis.crypto.getRandomValues(new Uint8Array(size)));
 }
 
 export function randomUUID(): string {

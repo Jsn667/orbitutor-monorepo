@@ -167,6 +167,8 @@ it("opens a copy whose probe ended: the handoff has the id of the family, so not
 	const id = chats.map((chat) => chat.id).find((other) => other !== FAMILY)!;
 	const before = store.chats.getChat(id)!.messages;
 	expect(before.map((m) => m.id)).toEqual(["a", "c", "d", "e", `steer_probe_${FAMILY}`, "f"]);
-	await app().read(`/api/chats/${id}`);
+	// The screen shows the same messages: no failed reply, and no Try again.
+	const shown = (await app().read(`/api/chats/${id}`)) as unknown as { messages: LhMessage[] };
+	expect(shown.messages.map((m) => m.id)).toEqual(before.map((m) => m.id));
 	expect(store.chats.getChat(id)!.messages.map((m) => m.id)).toEqual(before.map((m) => m.id));
 });

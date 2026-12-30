@@ -237,6 +237,29 @@ describe("the deletes", () => {
 		deleteSources({ sourceIds: [id], folderIds: [], deleteSessions: false });
 		assert.deepEqual([syncStore.readRemoved().ids, !!chatStore.getChat(id), graphStore.readNodes().map((line) => line.id)], [["one", "arg_1", "three", "two"], true, ["both"]]);
 	});
+	it("a link to an idea that a delete hides during the audit makes a new idea", async () => {
+		const [gone, kept] = [lesson("Gone"), lesson("Kept")];
+		for (const line of [node("n_gone", [[gone, "m"]]), node("n_kept", [[kept, "m"]])]) graphStore.appendNode(line);
+		const engine = (name: string, reply: () => object | Promise<object>) => {
+			const faux = createFauxCore({});
+			faux.setResponses([async () => fauxAssistantMessage([fauxToolCall(name, (await reply()) as never)])]);
+			return { model: faux.getModel(), streamFn: faux.streamSimple };
+		};
+		const propositions = ["p1", "p2"].map((id) => ({ id, name: `Again ${id}`, statement: "An idea.", messageId: "t" }));
+		chatStore.saveMessages(kept, [user("m"), quiz("t", "a", T0)]);
+		await createExtractionPipeline({
+			chatStore, graphStore, shownGraphStore,
+			extractor: engine("submit_findings", () => ({ propositions, chains: [] })),
+			auditor: engine("submit_review", async () => {
+				await deleteChatSession(gone, "delete-nodes");
+				return { links: [{ id: "p1", linkTo: "n_gone" }, { id: "p2", linkTo: "n_kept" }] };
+			}),
+		}).runExtraction(kept);
+		const shown = shownGraphStore.readNodes();
+		assert.deepEqual(shown.map((line) => line.name), ["n_kept", "Again p1", "Again p2"]);
+		assert.deepEqual([shown[2]!.id, new Set(shown.map((line) => line.id)).size], ["n_kept", 2]);
+		assert.equal(graphStore.readNodes().find((line) => line.id === "n_gone")!.provenance.length, 1);
+	});
 	it("new places of the shown ideas keep the places of the hidden ones", async () => {
 		const id = lesson("Tides");
 		for (const line of [node("hidden", [[id, "m"]]), node("shown", [["other", "k"]])]) graphStore.appendNode(line);

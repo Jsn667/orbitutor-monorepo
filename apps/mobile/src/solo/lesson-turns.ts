@@ -42,7 +42,6 @@ import {
 	hasUnresolvedQuestion,
 	inputAppends,
 	needsContinuation,
-	newMessageId,
 	newUserSteer,
 	resolveSettings,
 	retryDrops,
@@ -56,20 +55,22 @@ import {
 import type { LocalStore } from "@/store/local-store";
 
 import { createAssistants, type AssistantsOptions } from "./assistants";
+import { failedReply, REPLY_STOPPED } from "./failed-reply";
+import { phoneChats } from "./phone-chats";
+import { createPhonePractice } from "./phone-practice";
+import { shownGraph } from "./shown-graph";
 import { SoloRefusal, type SoloCode } from "./solo-refusal";
+import { createWaitingInputs } from "./waiting-inputs";
 
 export { SoloRefusal, type SoloCode };
 
 /** The same session already has a turn. */
 export class TurnRunningError extends Error {}
 
-/** The saved text of a reply that stopped with the app. */
-export const REPLY_STOPPED = "The reply stopped before it was complete.";
-
 type TurnInput = ChatInput | { type: "steers"; steers: LhMessage[] };
 
 export interface LessonTurnsDeps {
-	store: Pick<LocalStore, "chats" | "graph" | "jobs" | "settings">;
+	store: Pick<LocalStore, "chats" | "db" | "graph" | "jobs" | "settings" | "sync">;
 	/** The model for a session. Throws a SoloRefusal. */
 	openEngine(record: ChatRecord): Promise<PiEngine>;
 	/** The Cheap model, for the graph updates. Null: they use the model of the lesson. */
@@ -82,6 +83,11 @@ export interface LessonTurnsDeps {
 	/** In place of the saved settings: new text that starts a graph update, and context that starts a summary, in tokens. */
 	limits?: { graph: number; context: number };
 }
+
+/** False for an entry of the app for the screen or for the model. */
+const isSaid = (m: LhMessage) =>
+	m.role !== "custom" || !["plan-block", "compaction"].includes(m.customType);
+const lastSaid = (messages: readonly LhMessage[]) => messages.findLast(isSaid);
 
 /** Messages of the learner (or of the app for them) that a reply must follow. */
 const NEEDS_REPLY = [
@@ -96,25 +102,46 @@ const NO_ASSISTANTS: AssistantsOptions = {
 	search: async () => null,
 };
 
+interface LiveTurn {
+	agent: LessonAgent;
+	engine: PiEngine;
+	handle?: PiTurnHandle;
+	/** Runs when the turn is over and its messages are in the record. */
+	onEnd: (() => void)[];
+}
+
 export type LessonTurns = ReturnType<typeof createLessonTurns>;
 
 export function createLessonTurns(deps: LessonTurnsDeps) {
-	const { chats, graph, jobs } = deps.store;
+	const { graph, jobs } = deps.store;
+	/** What the models read. The graph updates write to `graph`, which has all lines. */
+	const shown = shownGraph(deps.store);
+	const practiceResults = createPhonePractice(deps.store);
+	const chats = phoneChats(deps.store.chats);
 	const stores = { chatStore: chats, graphStore: graph };
 	const settings = () => resolveSettings(deps.store.settings.readSettings());
 	const now = deps.now ?? (() => new Date().toISOString());
-	const live = new Map<string, { agent: LessonAgent; engine: PiEngine; handle?: PiTurnHandle }>();
+	const live = new Map<string, LiveTurn>();
 	/** The model of the graph updates, from the newest turn. */
 	let newest: PiEngine | undefined;
-	const extraction = createExtractionPipeline({ ...stores, engineFor: () => newest });
+	const extraction = createExtractionPipeline({
+		...stores,
+		shownGraphStore: shown,
+		keepRedundantChains: deps.store.sync.graph.keepsRedundantChains,
+		engineFor: () => newest,
+	});
 	const failures = new Map<string, string>();
+	const preparing = createWaitingInputs();
 	/** Messages that the learner sent during a turn and that no turn took yet. */
 	const waiting = new Map<string, LhMessage[]>();
 	const dismissals = new Map<string, DismissInput>();
 	/** The probe ended: the teacher starts after this turn. */
 	const handoffs = new Map<string, LhMessage>();
-	/** Sessions that this app run already checked for a reply that stopped. */
-	const checked = new Set<string>();
+	/**
+	 * For a reply that stopped: what the screen shows after the last message, and no
+	 * file has. Null: this app run found no such reply.
+	 */
+	const stopped = new Map<string, { after: string; shown: LhMessage[] } | null>();
 
 	const assistants = createAssistants(deps.store, deps.assistants ?? NO_ASSISTANTS, {
 		running: (id) => live.has(id),
@@ -137,49 +164,40 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 			: inputAppends(record, input);
 	}
 
-	/** Puts a failed reply at the end of the session, so the learner can try again. */
-	function saveFailedReply(id: string, messages: LhMessage[]) {
-		const zero = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 };
-		const reply = {
-			id: newMessageId(),
-			role: "assistant",
-			api: "openai-responses",
-			provider: "chatgpt",
-			model: chats.getChat(id)?.settings?.model?.id ?? "unknown",
-			content: [],
-			stopReason: "error",
-			errorMessage: REPLY_STOPPED,
-			timestamp: Date.now(),
-			usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: zero },
-		} as unknown as LhMessage;
-		save(id, [...messages, reply]);
+	/** What the app needs after the last message of a turn that stopped. Empty: nothing. */
+	function missingAfter(record: ChatRecord): LhMessage[] {
+		const { id, conflictOf, messages } = record;
+		// The handoff of a copy has the id of its lesson (ADR 0005).
+		const handoff = buildProbeHandoffSteer(id, conflictOf);
+		if (hasProbeDone(messages) && !steerDelivered(messages, handoff.id))
+			return [handoff, failedReply(record)];
+		const last = lastSaid(messages);
+		const unanswered =
+			last?.role === "user" || (last?.role === "custom" && NEEDS_REPLY.includes(last.customType));
+		// The plan or a summary can be between a question and its answer.
+		return unanswered || needsContinuation(messages.filter(isSaid)) ? [failedReply(record)] : [];
 	}
 
 	/**
 	 * A turn that stopped with the app leaves an input with no reply. No turn
-	 * starts by itself: the session shows the failure and Try again.
+	 * starts by itself: the session shows the failure and Try again. This saves
+	 * nothing (ADR 0005, section 2). The next input of the learner saves it.
 	 */
-	function repair(id: string) {
-		const record = chats.getChat(id);
-		if (!record || live.has(id)) return;
-		const { messages } = record;
-		const handoff = buildProbeHandoffSteer(id, record.conflictOf);
-		if (hasProbeDone(messages) && !steerDelivered(messages, handoff.id))
-			return saveFailedReply(id, [...messages, handoff]);
-		const last = messages.findLast(
-			(m) => m.role !== "custom" || !["plan-block", "compaction"].includes(m.customType),
-		);
-		const unanswered =
-			last?.role === "user" || (last?.role === "custom" && NEEDS_REPLY.includes(last.customType));
-		if (unanswered || needsContinuation(messages)) saveFailedReply(id, messages);
+	function noteStop(record: ChatRecord) {
+		const after = lastSaid(record.messages)?.id;
+		const shown = after === undefined || live.has(record.id) ? [] : missingAfter(record);
+		stopped.set(record.id, shown.length > 0 ? { after: after!, shown } : null);
 	}
 
+	/** The record as the screen shows it: a reply that stopped is a failed reply at its end. */
 	function get(id: string): ChatRecord | null {
-		if (!checked.has(id)) {
-			checked.add(id);
-			repair(id);
-		}
-		return chats.getChat(id);
+		const record = chats.getChat(id);
+		if (!record) return null;
+		if (!stopped.has(id)) noteStop(record);
+		const stop = stopped.get(id);
+		return stop && !live.has(id) && lastSaid(record.messages)?.id === stop.after
+			? { ...record, messages: [...record.messages, ...stop.shown] }
+			: record;
 	}
 
 	function applyDismissal(id: string) {
@@ -215,19 +233,22 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 		} as const;
 	}
 
-	/** The turn ended and its record is saved (or could not be saved). `done`: with a complete reply. */
-	function end(id: string, done: boolean) {
-		const engine = live.get(id)?.engine;
+	/** The turn ended. `done`: with a complete reply. `isSaved`: false when the record has no reply of it. */
+	function end(id: string, done: boolean, isSaved = true) {
+		const { engine, onEnd = [] } = live.get(id) ?? {};
 		try {
 			applyDismissal(id);
 		} catch (error) {
 			console.warn("lesson: the dismissal was not saved", error);
 		}
 		live.delete(id);
-		const saved = new Set(chats.getChat(id)?.messages.map((m) => m.id));
+		const record = chats.getChat(id);
+		if (record && !isSaved) noteStop(record);
+		const saved = new Set(record?.messages.map((m) => m.id));
 		const left = (waiting.get(id) ?? []).filter((m) => !saved.has(m.id));
 		if (left.length > 0) waiting.set(id, left);
 		else waiting.delete(id);
+		for (const next of onEnd) next();
 		emit("turn-settled", { chatId: id });
 		assistants.turnEnded(id, done);
 		// The summary starts now, while the learner reads.
@@ -241,7 +262,8 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 			run(id, { type: "steers", steers: [steer] }).catch((error: unknown) => {
 				console.warn("lesson: the teacher did not start", error);
 				if (error instanceof SoloRefusal) failures.set(id, error.message);
-				repair(id);
+				const record = chats.getChat(id);
+				if (record) noteStop(record);
 				emit("record-changed", { chatId: id });
 			});
 	}
@@ -256,7 +278,9 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 		// The learner was faster: their turn took the results, or it asked a question.
 		if (input.type === "steers" && (appends.length === 0 || hasUnresolvedQuestion(merged))) return;
 		if (!open && live.has(id)) throw new TurnRunningError();
-		if (appends.length > 0) save(id, merged);
+		// "Try again" adds no message, but the reply that stopped is now a part of the lesson.
+		if (appends.length > 0 || stopped.get(id)) save(id, merged);
+		stopped.set(id, null);
 		if (open) return emit("record-changed", { chatId: id });
 		const { provider, id: modelId } = engine.model;
 		const effective = settings();
@@ -290,8 +314,8 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 					{
 						chatId: id,
 						chatStore: chats,
-						graphNodes: () => graph.readNodes(),
-						...(graphTools ? { graph: stores } : {}),
+						graphNodes: () => shown.readNodes(),
+						...(graphTools ? { graph: { ...stores, graphStore: shown } } : {}),
 						jobs: context,
 					},
 					options,
@@ -301,12 +325,12 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 				: createProberAgent(
 						{
 							...context,
-							...(graphTools ? { graphStore: graph } : {}),
+							...(graphTools ? { graphStore: shown } : {}),
 							deliver: (steer) => void handoffs.set(id, steer),
 						},
 						options,
 					);
-		const turn: { agent: LessonAgent; engine: PiEngine; handle?: PiTurnHandle } = { agent, engine };
+		const turn: LiveTurn = { agent, engine, onEnd: [] };
 		live.set(id, turn);
 		newest = cheap ?? engine;
 		failures.delete(id);
@@ -325,10 +349,11 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 				onSettleError: errorText,
 				onSettleFailure: (error, reported) => {
 					failures.set(id, reported ?? errorText(error));
-					end(id, false);
+					end(id, false, false);
 				},
 				onFinish: (all, aborted) => {
 					const added = persistTurn(chats, id, messages.length, all, aborted);
+					practiceResults.recordTurn(id);
 					const reply = added.find((m) => m.role === "assistant");
 					if (reply && steps.length > 0)
 						chats.appendTurnUsage(id, {
@@ -357,14 +382,17 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 
 	/** Starts a turn. Throws ChatInputError, TurnRunningError or SoloRefusal. */
 	async function run(id: string, input: TurnInput): Promise<void> {
-		const before = get(id);
-		if (!before) throw new ChatInputError("Unknown chat");
-		// The input must fit the record before the phone asks for a model.
-		if (input.type !== "steers") assertNativeSubmissionTarget(before.messages, input);
-		if (input.type === "retry") retryDrops(before.messages);
-		else appendsFor(before, input);
-		const engine = await deps.openEngine(before);
-		const cheap = (await deps.openCheapEngine?.()) ?? null;
+		await preparing.during(id, (orStopped) => prepare(id, input, orStopped));
+	}
+
+	/** The model of the lesson, and the cheap one for the graph. */
+	const openModels = async (record: ChatRecord) => ({
+		engine: await deps.openEngine(record),
+		cheap: (await deps.openCheapEngine?.()) ?? null,
+	});
+
+	/** Makes a summary first when the lesson is too long for the model. */
+	async function compactFor(id: string, input: TurnInput, before: ChatRecord, engine: PiEngine) {
 		await ensureCompacted(
 			{
 				...summaryOf(before, engine),
@@ -372,29 +400,74 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 					try {
 						return [...current.messages, ...appendsFor(current, input)];
 					} catch {
-						return current.messages; // the checks below refuse this input
+						return current.messages; // the checks of `start` refuse this input
 					}
 				},
 			},
 			id,
 		);
-		const record = chats.getChat(id);
+		return true;
+	}
+
+	/**
+	 * "Stop" came before the turn. The record keeps the input, and the learner can
+	 * try again. The reply that "Stop" also ended comes first in the record.
+	 */
+	async function keepInput(id: string, input: TurnInput) {
+		const turn = live.get(id);
+		if (turn) await new Promise<void>((done) => turn.onEnd.push(done));
+		const record = get(id);
 		if (!record) throw new ChatInputError("Unknown chat");
-		start(record, input, engine, cheap);
+		const appends = input.type === "retry" ? [] : appendsFor(record, input);
+		if (appends.length > 0) {
+			save(id, [...record.messages, ...appends]);
+			noteStop(chats.getChat(id)!);
+		}
+		emit("record-changed", { chatId: id });
+	}
+
+	async function prepare(
+		id: string,
+		input: TurnInput,
+		orStopped: <T>(step: Promise<T>) => Promise<T | null>,
+	): Promise<void> {
+		const before = get(id);
+		if (!before) throw new ChatInputError("Unknown chat");
+		// The input must fit the record before the phone asks for a model.
+		if (input.type !== "steers") assertNativeSubmissionTarget(before.messages, input);
+		if (input.type === "retry") retryDrops(before.messages);
+		else appendsFor(before, input);
+		const models = await orStopped(openModels(before));
+		if (!models || !(await orStopped(compactFor(id, input, before, models.engine))))
+			return keepInput(id, input);
+		const record = get(id);
+		if (!record) throw new ChatInputError("Unknown chat");
+		start(record, input, models.engine, models.cheap);
 	}
 
 	return {
 		get,
 		run,
 		assistants,
+		practice: practiceResults,
 		running: (id: string) => live.has(id),
+		/** True while a reply runs or starts. Then the lesson cannot be deleted. */
+		busy: (id: string) => live.has(id) || preparing.has(id),
+		/** Throws a SoloRefusal when a new session has no model. */
+		mustHaveModel: async () => void (await deps.openEngine({} as ChatRecord)),
+		/** These lessons changed their place, for example to the Trash: another one can get the id. */
+		forget(ids: readonly string[]) {
+			for (const id of ids)
+				for (const map of [failures, waiting, dismissals, handoffs, stopped]) map.delete(id);
+		},
 		failure: (id: string) => failures.get(id),
 		/** The live turn's events, or null when no turn runs. */
 		events: (id: string) => live.get(id)?.handle?.subscribe() ?? null,
 		abort(id: string): boolean {
 			const handle = live.get(id)?.handle;
+			const isStopped = preparing.stop(id);
 			handle?.abort();
-			return handle !== undefined;
+			return handle !== undefined || isStopped;
 		},
 		/** A message during a turn. False when no turn runs. */
 		steer(id: string, text: string, steerId: string): boolean {
@@ -411,7 +484,7 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 				dismissals.set(id, input);
 				return true;
 			}
-			const record = chats.getChat(id);
+			const record = get(id);
 			if (!record) throw new ChatInputError("Unknown chat");
 			save(id, [...record.messages, ...dismissAppends(record, input)]);
 			emit("record-changed", { chatId: id });
