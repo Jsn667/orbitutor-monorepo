@@ -1057,13 +1057,13 @@ export function reconstructRequestCause(messages: readonly LhMessage[]): Reconst
 }
 
 export function needsContinuation(record: readonly LhMessage[]): boolean {
-	const messages = tailIgnoringSideQuestions(record);
-	if (pluginQuestionCallsOf(messages).some(call => call.status === "answerable" || call.status === "unreadable")) return false;
+	const tail = tailIgnoringSideQuestions(record);
+	// The app can put a plan block or a summary between a question and its answer.
+	const messages = tail.filter((m) => m.role !== "custom" || (m.customType !== "plan-block" && m.customType !== "compaction"));
+	if (pluginQuestionCallsOf(tail).some(call => call.status === "answerable" || call.status === "unreadable")) return false;
 	const last = messages[messages.length - 1];
 	if (!last || (last as { role?: string }).role !== "toolResult") return false;
-	// The trailing results batch (contiguous by construction — the agent
-	// appends its batch; the question gate keeps a quiz call and its
-	// learner answer adjacent).
+	// The trailing results batch (contiguous without the entries above).
 	let start = messages.length - 1;
 	while (
 		start > 0 &&
@@ -1082,7 +1082,7 @@ export function needsContinuation(record: readonly LhMessage[]): boolean {
 		return false;
 	}
 	const owner = messages[start - 1];
-	if (owner?.role !== "assistant" || messages.slice(start - 1).some((m) => m.received)) return false; // a call or a result of another device never starts a paid turn
+	if (owner?.role !== "assistant" || tail.slice(tail.indexOf(owner)).some((m) => m.received)) return false; // a call or a result of another device never starts a paid turn
 	const content = (owner as { content?: unknown }).content;
 	if (!Array.isArray(content)) return false;
 	const results = messages.slice(start) as ToolResultMessage[];

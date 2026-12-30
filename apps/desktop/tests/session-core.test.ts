@@ -930,6 +930,19 @@ describe("automatic continuation after recovery failure", () => {
 		assert.equal(posts, 1);
 	});
 
+	it("the answer to the question that came with the plan starts one reply after a reload, and no second one", async () => {
+		const entry = (customType: string) => ({ id: customType, role: "custom", customType, content: "", display: true, details: {}, timestamp: 0 }) as unknown as LhMessage;
+		const record = [question, entry("plan-block"), entry("compaction"), answered[1]!];
+		let posts = 0;
+		const open = (extra: object = {}) => model({ initialMessages: record, fetch: dietFetch({ onPost: () => posts++, stream: () => sseResponse("[DONE]") }), ...extra });
+		await open({ waitsForLearner: true }).continueIfOwed(record);
+		assert.equal(posts, 0, "a version of another device waits");
+		await open().continueIfOwed(record);
+		assert.equal(posts, 1);
+		await open().continueIfOwed([...record, assistantMsg("a2", "Right.")]);
+		assert.equal(posts, 1);
+	});
+
 	it("a healthy owed continuation still starts once through the normal send gate", async () => {
 		let posts = 0;
 		const m = model({ initialMessages: answered, fetch: dietFetch({ onPost: () => posts++, stream: () => sseResponse("[DONE]") }) });
@@ -1749,6 +1762,37 @@ describe("needsContinuation (the native lastAssistantMessageIsCompleteWithToolCa
 
 	it("an orphan result (no asking assistant) never continues", () => {
 		assert.equal(needsContinuation([userText("u1", "topic"), resultMsg("call-x")]), false);
+	});
+
+	describe("with a plan block or a summary near the answer", () => {
+		const entry = (customType: string, extra: object = {}) =>
+			({ id: customType, role: "custom", customType, content: "", display: true, details: {}, timestamp: 0, ...extra }) as unknown as LhMessage;
+		const plan = entry("plan-block");
+		const summary = entry("compaction");
+		const asked = [userText("u1", "topic"), assistantWithCall("a1", "call-q", "quiz")];
+		const answer = resultMsg("call-q", "quiz");
+		const dismissed = { ...newAnswerResult("call-q", "quiz", dismissedAnswer("quiz", "Q?")), id: "d" } as unknown as LhMessage;
+		const aborted = { ...assistantMsg("a2", "Rig"), stopReason: "aborted" } as LhMessage;
+		const cases: [string, LhMessage[], boolean][] = [
+			["a plan block before the answer", [...asked, plan, answer], true],
+			["a summary before the answer", [...asked, summary, answer], true],
+			["a plan block and a summary before the answer", [...asked, plan, summary, answer], true],
+			["a summary after the answer", [...asked, plan, answer, summary], true],
+			["no answer", [...asked, plan, summary], false],
+			["a dismissed question", [...asked, plan, dismissed], false],
+			["a dismissed question and a summary", [...asked, plan, dismissed, summary], false],
+			["a complete reply", [...asked, plan, answer, assistantMsg("a2", "Right.")], false],
+			["a complete reply and a summary", [...asked, plan, answer, assistantMsg("a2", "Right."), summary], false],
+			["a stopped reply", [...asked, plan, answer, aborted], false],
+			["a stopped reply and a summary", [...asked, plan, answer, aborted, summary], false],
+			["another custom entry", [...asked, entry("probe-handoff"), answer], false],
+			["a question of another device", [asked[0]!, { ...asked[1]!, received: true } as LhMessage, plan, answer], false],
+			["an answer of another device", [...asked, plan, { ...answer, received: true } as LhMessage], false],
+			["a plan block of another device", [...asked, entry("plan-block", { received: true }), answer], false],
+			["a plan block of another device after the answer", [...asked, answer, entry("plan-block", { received: true })], false],
+			["an old message of another device", [{ ...asked[0]!, received: true } as LhMessage, asked[1]!, plan, answer], true],
+		];
+		for (const [name, messages, owed] of cases) it(`${name}: ${owed ? "continues" : "waits"}`, () => assert.equal(needsContinuation(messages), owed));
 	});
 });
 

@@ -276,7 +276,8 @@ describe("own messages in a new sequence", () => {
 			const id = `${isOwn ? "o" : "p"}${count++}`;
 			const kind = random();
 			if (kind < 0.35) return [user(id, { timestamp: below(1e12) })];
-			if (kind < 0.7) return [reply(id, [call(`c${id}`, "read", {})], "toolUse"), result(`r${id}`, `c${id}`, "read", "t")];
+			const plan = kind > 0.55 ? [custom(`b${id}`, "plan-block", "", {})] : [];
+			if (kind < 0.7) return [reply(id, [call(`c${id}`, "read", {})], "toolUse"), ...plan, result(`r${id}`, `c${id}`, "read", "t")];
 			if (kind < 0.8) return [custom(id, "side-question", "t", { threadId: "s1" })];
 			if (kind < 0.85) return [custom(id, "probe-handoff", "t", {})];
 			return [isOwn && kind < 0.92 ? summary(id) : reply(id)];
