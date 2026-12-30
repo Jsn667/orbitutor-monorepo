@@ -457,6 +457,32 @@ describe("the practice ledger for a phone", () => {
 			assert.deepEqual(reads, { lessons: 3, ledger: 3 });
 			assert.ok(practiceReviewStore.readEvents().some((event) => event.type === "backfill"));
 		}));
+		it("comes again for another text in the same file, also when it is larger, and not when the marker is still there", () => counted(async (reads) => {
+			save(L, version([user("a")]));
+			const line = `${JSON.stringify(done("a step of an old ledger"))}\n`;
+			await manifest();
+			const { ino } = fs.statSync(PRACTICE_LEDGER_FILE);
+			fs.writeFileSync(PRACTICE_LEDGER_FILE, line.repeat(9));
+			assert.equal(fs.statSync(PRACTICE_LEDGER_FILE).ino, ino, "as on Linux, where a new file can have the number of the old one");
+			await manifest();
+			assert.equal(reads.lessons, 2);
+			await manifest();
+			practiceReviewStore.appendEvents([done("later")]);
+			await manifest();
+			assert.deepEqual(reads, { lessons: 2, ledger: 2 });
+			assert.ok(practiceReviewStore.readEvents().some((event) => event.type === "backfill"));
+		}));
+		it("does not take a step with this name, or a broken line, for the marker", () => counted(async (reads) => {
+			save(L, version([user("a")]));
+			const marker = JSON.stringify({ type: "backfill", version: 1, at: T });
+			fs.mkdirSync(path.dirname(PRACTICE_LEDGER_FILE), { recursive: true });
+			fs.writeFileSync(PRACTICE_LEDGER_FILE, `${JSON.stringify(done("backfill"))}\n${marker.slice(0, -3)}\n${marker}`);
+			for (let i = 0; i < 3; i++) {
+				await manifest();
+				practiceReviewStore.appendEvents([done(`s${i}`)]);
+			}
+			assert.deepEqual(reads, { lessons: 0, ledger: 1 });
+		}));
 		it("after a failed write, the next try comes a minute later, and not with each request", (t) => counted(async (reads) => {
 			save(L, version([user("a")]));
 			const { appendEvents } = practiceReviewStore;
