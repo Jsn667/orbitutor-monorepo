@@ -102,6 +102,10 @@ export function chatGPTStreamError(message: string): string {
 	return "ChatGPT request failed. Check your connection and ChatGPT usage, then retry. No API-key fallback was used.";
 }
 
+export function subscriptionError(provider: string, message: string): string {
+	return provider === "chatgpt" ? chatGPTStreamError(message) : nativeSubscriptionError(provider, message);
+}
+
 export function nativeSubscriptionError(provider: string, message: string): string {
 	const label = NATIVE_SUBSCRIPTIONS.find((p) => p.logicalId === provider)?.label ?? "Subscription";
 	const suffix = " No API-key fallback was used.";

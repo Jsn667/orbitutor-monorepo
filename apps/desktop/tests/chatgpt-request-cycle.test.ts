@@ -30,7 +30,7 @@ const model = piModels().getModel("openai", "gpt-5") as Model<"openai-responses"
 let epoch = 1, revision = 1, background = true;
 let cut: "lease" | "payload" | "full" | "afterFetch" | "none" = "none";
 let leases: boolean[] = [], fetches = 0, toolFirst = false;
-let onLease: (count: number) => void = () => {}, leaseFails = false;
+let onLease: (count: number) => void = () => {}, leaseFails = false, toolCalls = 1;
 let firstCall = { name: "again", arguments: "{}" };
 const status = () => ({ available: true, pending: false, allowBackgroundUse: background, activeId: "scratch", accounts: [{ id: "scratch", registration: "oaiapp_scratch", email: "dummy@example.invalid", connected: true, planEnabled: true, background: !background }], error: null });
 const ipc = (m: unknown) => (process.emit as (name: string, m: unknown) => boolean)("message", m);
@@ -48,8 +48,8 @@ before(() => {
    if (m.background && (cut === "lease" || cut === "full")) { const full = cut === "full"; cut = "none"; revoke(full); }
   }
   const value = { epoch, authorityRevision: epoch, revision, ...(m.op === "lease" ? { accountId: "scratch", accessToken: "dummy-oauth-native" } : { status: status(), accountId: "scratch", models: [{ id: model.id, name: "Scratch" }] }) };
-  const refused = m.op === "lease" && leaseFails;
-  queueMicrotask(() => ipc({ channel: "lh:chatgpt", id: m.id, op: m.op, ...(refused ? { ok: false, error: "RAW PROVIDER TEXT invalid_grant" } : { ok: true, value }) })); callback?.(); return true;
+  const refused = m.op === "lease" && (leaseFails || (m.background && !background));
+  queueMicrotask(() => ipc({ channel: "lh:chatgpt", id: m.id, op: m.op, ...(refused ? { ok: false, error: `RAW PROVIDER TEXT ${m.background && !background ? "background" : "invalid_grant"}` } : { ok: true, value }) })); callback?.(); return true;
  } });
  globalThis.fetch = async (input, init) => {
   const request = new Request(input, init);
@@ -60,7 +60,7 @@ before(() => {
   const body = JSON.parse(sent); assert.equal(body.model, model.id); assert.equal(body.store, false);
   fetches++;
   if (cut === "afterFetch") { cut = "none"; revoke(); throw new Error("admitted local abort"); }
-  if (toolFirst && fetches === 1) {
+  if (toolFirst && fetches <= toolCalls) {
    const call = { type: "function_call", id: "fc_again", call_id: "call_again", ...firstCall, namespace: "learnharness", status: "completed" };
    return new Response([{ type: "response.output_item.added", output_index: 0, item: call }, { type: "response.output_item.done", output_index: 0, item: call }, { type: "response.completed", response: { status: "completed", output: [call], usage: { input_tokens: 4, output_tokens: 2, total_tokens: 6 } } }].map((e) => `data: ${JSON.stringify(e)}\n\n`).join(""), { headers: { "content-type": "text/event-stream" } });
   }
@@ -150,7 +150,7 @@ for (const staged of [true, false]) test(`full invalidation never internally ret
  const r = await nativeRun("full", staged); assert.equal(r.fetches, 0); assert.equal(r.usage, 0); assert.deepEqual(r.leases, [true]);
  assert.equal(r.restored, 1); assert(!r.wire.includes('"id":"auto"')); assert(!r.final.some((m) => (m as { id?: string }).id === "auto"));
  assert.deepEqual(r.final.slice(-2).map((m) => m.role), ["user", "assistant"], "the learner's message keeps its stopped reply");
- assert.equal(r.events.filter((e) => e.type === "message_end" && e.message.role === "assistant").length, 1, "the open page gets it too");
+ assert.equal(r.events.filter((e) => e.type === "message_end" && e.message.role === "assistant" && e.message.stopReason === "error").length, 1, "the open page gets the same reply");
 });
 test("successful staged prefix commits once before native dispatch and is visible exactly once", async () => {
  const r = await nativeRun("none", true, false); assert.equal(r.fetches, 1); assert.equal(r.committed, 1); assert.equal(await r.cycle.admission, true);
@@ -166,6 +166,7 @@ test("invalidation after fetch commitment cannot replay an admitted request", as
 test("automatic arrival after completed foreground prose cannot manufacture another foreground request", async () => {
  const r = await nativeRun("lease", false, false, false, true);
  assert.equal(r.fetches, 1); assert.equal(r.usage, 1); assert.equal(r.restored, 1); assert.deepEqual(r.leases, [false, true]);
+ assert.deepEqual(r.final.filter((m) => m.role === "assistant").map((m) => m.stopReason), ["stop"], "a complete reply gets no failed one after it");
  assert(!r.wire.includes('"id":"auto"'));
 });
 test("unfinished foreground ordinary-tool chain recovers without rerunning the completed tool", async () => {
@@ -257,10 +258,11 @@ test("full native record reconstruction preserves original causes and reports ge
 
 /** One lesson with an open page: the real handler, routes, turn and `SessionModel`. */
 async function openLesson(messages: LhMessage[]) {
- epoch++; revision++; background = true; cut = "none"; leases = []; fetches = 0; toolFirst = false; leaseFails = false; onLease = () => {};
+ epoch++; revision++; background = true; cut = "none"; leases = []; fetches = 0; toolFirst = false; toolCalls = 1; leaseFails = false; onLease = () => {};
  await refreshChatGPTModels([model]);
  const { chatStore } = await import("@orbitutor/server/store/chats.ts");
- const { handleChatRequest } = await import("@orbitutor/server/server/chat-handler.ts");
+ const { handleChatInput, handleChatRequest } = await import("@orbitutor/server/server/chat-handler.ts");
+ const { steerLiveChat } = await import("@orbitutor/server/server/jobs.ts");
  const { abortTurn, clearTurnFailure } = await import("@orbitutor/server/server/turn-runs.ts");
  const { isTurnRunning } = await import("@orbitutor/server/server/turn-liveness.ts");
  const { GET: readChat } = await import("@orbitutor/server/routes/chats/[id].ts");
@@ -283,7 +285,9 @@ async function openLesson(messages: LhMessage[]) {
  };
  /** The same after a restart of the app, which forgets each error in memory. */
  const restarted = async () => { clearTurnFailure(id); const page = open(); await page.continueIfOwed(saved()); await synced(page); return page; };
- return { saved, posts, open, synced, restarted, stop: () => abortTurn(id) };
+ /** A job result or a handoff starts a turn without the page. */
+ const startSteer = async (steer: LhMessage) => { const { status } = await handleChatInput(id, { type: "steers", steers: [steer] } as never); await settled(); return status; };
+ return { saved, posts, open, synced, restarted, startSteer, join: (message: LhMessage) => steerLiveChat(id, message), stop: () => abortTurn(id) };
 }
 const said = (id: string, content: unknown[], stopReason = "toolUse") => ({ role: "assistant", id, api: "openai-responses", provider: "chatgpt", model: model.id, content, stopReason, timestamp: 1, usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } } }) as unknown as LhMessage;
 const probed = () => [newUserMessage("Teach me tides"), said("p", [{ type: "toolCall", id: "pd", name: "probe_done", arguments: { assessment: { strands: [] } } }]),
@@ -345,4 +349,96 @@ test("Stop after the plan, before the next request: nothing starts by itself", {
  assert.deepEqual(kindsOf(lesson.saved()).slice(-4), ["assistant:toolUse", "toolResult", "assistant:aborted", "plan-block"]);
  await lesson.restarted();
  assert.deepEqual([lesson.posts, fetches], [["text"], 1]);
+});
+
+const EXPIRED = "Your ChatGPT session expired. Reconnect in Providers. No API-key fallback was used.";
+const BACKGROUND_OFF = "ChatGPT background use is off in this app. Enable Allow background use for all ChatGPT accounts in Providers to run this work. No API-key fallback was used.";
+const CLOSED = "ChatGPT request cancelled or connection closed. No API-key fallback was used.";
+type Lesson = Awaited<ReturnType<typeof openLesson>>;
+type Page = ReturnType<Lesson["open"]>;
+/** What ends the turn at the sign-in step of request `at`, and the message that the learner gets. */
+const ENDS: Record<string, { end: (lesson: Lesson, page: Page) => void; text?: string }> = {
+ "Stop": { end: (lesson, page) => { page.stop(); lesson.stop(); } },
+ "a sign-in error": { end: () => { leaseFails = true; }, text: EXPIRED },
+ "background use off": { end: () => revoke(), text: BACKGROUND_OFF },
+};
+const endsAt = (at: number, end: () => void) => { onLease = (count) => { if (count === at) end(); }; };
+/** The turn left its reply. No reply starts by itself, and the next step of the learner sends one request. */
+async function endedOnce(lesson: Lesson, page: Page, posts: string[], paid: number, text?: string) {
+ await lesson.synced(page);
+ assert.deepEqual([lesson.posts, fetches], [posts, paid]);
+ assert.equal(kindsOf(lesson.saved()).at(-1), text ? "assistant:error" : "assistant:aborted");
+ assert.equal(page.getState().error?.message, text);
+ assert.equal(endsInFailedTurn(lesson.saved()), text !== undefined);
+ assert(!JSON.stringify(lesson.saved()).includes("RAW PROVIDER TEXT"));
+ onLease = () => {}; leaseFails = false; toolFirst = false;
+ const again = await lesson.restarted();
+ assert.deepEqual([lesson.posts, fetches], [posts, paid], "nothing starts after a restart");
+ await again.send(text ? { type: "retry" } : { type: "text", text: "Go on" });
+ await lesson.synced(again);
+ assert.deepEqual([lesson.posts, fetches], [[...posts, text ? "retry" : "text"], paid + 1]);
+ assert.equal(kindsOf(lesson.saved()).at(-1), "assistant:stop");
+}
+const summaryEntry = { id: "sum", role: "custom", customType: "compaction", content: "Summary", display: true, details: { at: "2026-01-01T00:00:00.000Z", firstKeptMessageId: "t", model: "m", tokensBefore: 1 }, timestamp: 3 } as unknown as LhMessage;
+const toolDone = () => [said("r", [{ type: "toolCall", id: "rd", name: "list_sessions", arguments: {} }]), { id: "rr", role: "toolResult", toolCallId: "rd", toolName: "list_sessions", content: [{ type: "text", text: "ok" }], isError: false, timestamp: 1 } as unknown as LhMessage];
+const jobResult = () => automatic("job-1") as unknown as LhMessage;
+const handoff = () => ({ ...jobResult(), id: "handoff-1", customType: "probe-handoff", details: {} }) as unknown as LhMessage;
+
+for (const [name, { end, text }] of Object.entries(ENDS)) {
+ for (const withSummary of [false, true]) test(`${name} in a background continue${withSummary ? ", with a summary at the end" : ""}: one post, and the reply stays`, { timeout: 20_000 }, async () => {
+  const lesson = await openLesson([...probed(), jobResult(), ...toolDone(), ...(withSummary ? [summaryEntry] : [])]);
+  const page = lesson.open();
+  endsAt(1, () => end(lesson, page));
+  await page.continueIfOwed(lesson.saved());
+  assert.deepEqual(leases, [true], "it counts as background work");
+  await endedOnce(lesson, page, ["continue"], 0, text);
+ });
+ for (const [kind, steer, seed] of [["a handoff", handoff, () => probed().slice(0, 3)], ["a job result", jobResult, probed]] as const) test(`${name} after ${kind} and a tool: the reply stays`, { timeout: 20_000 }, async () => {
+  const lesson = await openLesson(seed());
+  const page = lesson.open();
+  toolFirst = true; firstCall = { name: "list_sessions", arguments: "{}" };
+  endsAt(2, () => end(lesson, page));
+  assert.equal(await lesson.startSteer(steer()), 200);
+  await endedOnce(lesson, page, [], 1, text);
+  assert.equal(lesson.saved().filter((m) => m.id === steer().id).length, 1);
+ });
+ test(`${name} in a learner's turn that a job result joined: the reply stays`, { timeout: 20_000 }, async () => {
+  const lesson = await openLesson(probed());
+  const page = lesson.open();
+  toolFirst = true; toolCalls = 2; firstCall = { name: "list_sessions", arguments: "{}" };
+  onLease = (count) => { if (count === 1) lesson.join(jobResult()); if (count === 3) end(lesson, page); };
+  await page.send({ type: "text", text: "Go" });
+  await lesson.synced(page);
+  assert.deepEqual(leases.slice(0, 3), [false, true, true]);
+  await endedOnce(lesson, page, ["text"], 2, text);
+ });
+ test(`${name} at the first request of a job result: no reply, and nothing of it in the record`, { timeout: 20_000 }, async () => {
+  const lesson = await openLesson(probed());
+  const page = lesson.open(), before = lesson.saved();
+  endsAt(1, () => end(lesson, page));
+  assert.equal(await lesson.startSteer(jobResult()), 403);
+  await lesson.synced(page);
+  assert.deepEqual([lesson.saved(), lesson.posts, fetches], [before, [], 0]);
+ });
+}
+test("a handoff that sent no request leaves no reply, also when the record owes one", { timeout: 20_000 }, async () => {
+ const lesson = await openLesson(probed().slice(0, 3));
+ const before = lesson.saved();
+ leaseFails = true;
+ assert.equal(await lesson.startSteer(handoff()), 403);
+ assert.deepEqual(lesson.saved(), before);
+});
+test("background use that was off before a continue: one post and the clear message", { timeout: 20_000 }, async () => {
+ const lesson = await openLesson([...probed(), jobResult(), ...toolDone()]);
+ const page = lesson.open();
+ revoke();
+ await page.continueIfOwed(lesson.saved());
+ await endedOnce(lesson, page, ["continue"], 0, BACKGROUND_OFF);
+});
+test("a changed account during the sign-in step: a message, and no request starts by itself under the new account", { timeout: 20_000 }, async () => {
+ const lesson = await openLesson([...probed(), asked]);
+ const page = lesson.open();
+ endsAt(1, () => revoke(true));
+ await page.submitAnswer("quiz", "q1", learnerAnswer as never);
+ await endedOnce(lesson, page, ["answer"], 0, CLOSED);
 });
