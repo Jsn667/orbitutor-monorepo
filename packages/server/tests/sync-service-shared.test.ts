@@ -451,7 +451,8 @@ describe("the practice ledger for a phone", () => {
 			await manifest();
 			fs.rmSync(PRACTICE_LEDGER_FILE);
 			assert.equal((await manifest()).json.practice.state, "ok");
-			fs.writeFileSync(PRACTICE_LEDGER_FILE, "");
+			fs.rmSync(PRACTICE_LEDGER_FILE);
+			fs.writeFileSync(PRACTICE_LEDGER_FILE, `${JSON.stringify(done("a step of an old ledger"))}\n`.repeat(9));
 			await manifest();
 			assert.deepEqual(reads, { lessons: 3, ledger: 3 });
 			assert.ok(practiceReviewStore.readEvents().some((event) => event.type === "backfill"));

@@ -175,6 +175,10 @@ describe("the delete of a folder", () => {
 		await f.send("sources-changed", {});
 		await f.settle();
 		assert.equal(f.find("sidebar-folder-f"), null);
+		folders = [{ id: "f", name: "Physics", parentId: null }];
+		await f.send("sources-changed", {});
+		await f.settle();
+		assert.equal(f.find("sidebar-folder-f")!.getAttribute("aria-busy"), null, "a sync can bring the folder back");
 	});
 	it("after an error, the learner can delete the empty folder again", async () => {
 		lessons = [];
@@ -195,7 +199,11 @@ describe("the delete of a folder", () => {
 		globalThis.setTimeout = ((work: () => void, ms?: number) => later(work, ms === 10_000 ? 60 : ms)) as typeof setTimeout;
 		try {
 			waits = { on: "GET /api/graph/sources", until: new Promise(() => {}) };
+			let reads = 0;
+			failure = () => { reads++; return Response.json(sources()); };
 			await f.openFolderDelete();
+			await f.openFolderDelete();
+			assert.equal(reads, 1, "a second Delete on the same folder starts no new read");
 			const row = f.find("sidebar-folder-f")!;
 			assert.deepEqual([row.getAttribute("aria-busy"), row.className.includes("animate-pulse")], ["true", true]);
 			await f.settle(100);

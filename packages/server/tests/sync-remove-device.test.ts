@@ -190,6 +190,31 @@ describe("what a phone sends makes no own practice line", () => {
 			isRight("a sync after a turn");
 		});
 	}
+	it("a version that the phone made of two own versions gives no own line before the learner continues it", async () => {
+		save(L, lesson(a, b), lesson(a, c));
+		forget(isRead);
+		assert.equal((await post(L, body(lesson(b, c, plan("a", "b", "c"))))).status, 200);
+		assert.equal(familyOf(L).versions.length, 3);
+		assert.deepEqual(ownLines(), ["a"], "the sync");
+		forget();
+		ensurePracticeBackfill(practiceReviewStore, chatStore);
+		assert.deepEqual(ownLines(), ["a"], "the first read of the old lessons");
+		forget(isRead);
+		for (const { id } of chatStore.listChats()) persistTurn(chatStore, id, 0, [], true, practiceReviewStore);
+		assert.deepEqual(ownLines(), ["a"], "a turn that added nothing");
+	});
+	it("a practice of a copy of the lesson counts for the lesson, on each path", async () => {
+		save(L, lesson(a, b), lesson(a, c));
+		const copy = chatStore.listChats().find(({ id }) => id !== L)!.id;
+		const practice = version([...pose(1, "a"), ...end(2, "solved")], { kind: "practice", practiceSource: { lessonChatId: copy, stepIds: ["a"] } });
+		save(P, practice);
+		const lessonsOf = () => lines().filter((line) => line.type === "review").map((line) => [line.lessonChatId, line.device]);
+		forget(isRead);
+		turn(P, [user("next")]);
+		assert.deepEqual(lessonsOf(), [[L, undefined]]);
+		await post(P, body({ ...practice, messages: [...practice.messages, user("next"), user("more")] }));
+		assert.deepEqual(lessonsOf(), [[L, undefined]], "the sync finds the same line");
+	});
 	it("a lower grade of the phone does not stop an own line", async () => {
 		save(P, session(...pose(1, "a"), ...end(2, "solved")));
 		forget(isRead, { type: "review", lessonChatId: L, stepId: "a", practiceChatId: P, grade: "again", at: iso(T0), device: PHONE });
