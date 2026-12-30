@@ -41,7 +41,7 @@ it("GET projects practice kind without removing or rewriting sessions, historica
 	}));
 	const before = bytes();
 	const directory = await (await GET()).json();
-	assert.deepEqual(directory.sources.find((s: { id: string }) => s.id === practice.id), { id: practice.id, kind: "chat", chatKind: "practice", label: practice.title, createdAt: practice.createdAt });
+	assert.deepEqual(directory.sources.find((s: { id: string }) => s.id === practice.id), { id: practice.id, kind: "chat", chatKind: "practice", label: practice.title, createdAt: practice.createdAt, versionKey: stores.syncStore.versionKeyOf(practice.id) });
 	assert.equal(directory.organization.placements[practice.id].folderId, created.createdFolderId);
 	assert.deepEqual(bytes(), before);
 });
