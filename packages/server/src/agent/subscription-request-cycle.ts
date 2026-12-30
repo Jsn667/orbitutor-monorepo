@@ -135,8 +135,16 @@ export class SubscriptionRequestCycle implements SubscriptionDispatchLifecycle {
   const retainedIds = new Set(messages.map(idOf).filter((id): id is string => !!id));
   this.options.restoreAutomatic(this.automatic, retainedIds);
   this.resolveFirst(false); // queue deferral is installed before initial fire cargo returns
-  this.held = this.held.filter((e) => (e.type === "turn_start") || ((e.type === "message_start" || e.type === "message_end") && e.message.role !== "assistant" && !this.automatic.has(idOf(e.message) ?? "")));
   const retry = this.denied === "background" && !this.userAborted && !this.resumed && this.foregroundOwed && !!this.scope && this.options.scopeCurrent(this.scope);
+  // The learner's own turn ends here. Keep its stopped or failed reply, as with an own API key.
+  // Without it, the record looks like an interrupted turn, and a reply starts by itself.
+  const last = settledMessages[settledMessages.length - 1];
+  if (!retry && this.foregroundOwed && last?.role === "assistant" && (last.stopReason === "error" || last.stopReason === "aborted")) {
+   for (const event of this.held) if (!("message" in event && this.automatic.has(idOf(event.message) ?? ""))) this.release?.(event);
+   this.held = [];
+   return { action: "settle", messages: [...messages, last] };
+  }
+  this.held = this.held.filter((e) => (e.type === "turn_start") || ((e.type === "message_start" || e.type === "message_end") && e.message.role !== "assistant" && !this.automatic.has(idOf(e.message) ?? "")));
   if (retry) {
    this.resumed = true; this.options.purpose.background = false;
    this.seen = retainedIds;

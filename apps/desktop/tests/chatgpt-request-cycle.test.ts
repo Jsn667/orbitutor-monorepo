@@ -19,6 +19,7 @@ const { bootDesktop } = await import("../src/server/boot.ts");
 bootDesktop();
 const { runPiTurn } = await import("@orbitutor/server/server/pi/ui-stream.ts");
 const { projectedContextTokens } = await import("@orbitutor/server/server/compaction.ts");
+import { endsInFailedTurn } from "@orbitutor/core/input-events";
 import { newUserMessage, newNextMessage, newThinkingMessage, newAnswerResult, reconstructRequestCause, concludedByDismissalPair, type LhMessage } from "@orbitutor/core/native-messages";
 
 const originalSend = Object.getOwnPropertyDescriptor(process, "send");
@@ -29,6 +30,8 @@ const model = piModels().getModel("openai", "gpt-5") as Model<"openai-responses"
 let epoch = 1, revision = 1, background = true;
 let cut: "lease" | "payload" | "full" | "afterFetch" | "none" = "none";
 let leases: boolean[] = [], fetches = 0, toolFirst = false;
+let onLease: (count: number) => void = () => {}, leaseFails = false;
+let firstCall = { name: "again", arguments: "{}" };
 const status = () => ({ available: true, pending: false, allowBackgroundUse: background, activeId: "scratch", accounts: [{ id: "scratch", registration: "oaiapp_scratch", email: "dummy@example.invalid", connected: true, planEnabled: true, background: !background }], error: null });
 const ipc = (m: unknown) => (process.emit as (name: string, m: unknown) => boolean)("message", m);
 function revoke(full = false) {
@@ -40,12 +43,13 @@ before(() => {
  Object.defineProperty(process, "connected", { configurable: true, value: true });
  Object.defineProperty(process, "send", { configurable: true, value: (m: any, callback?: () => void) => {
   if (m.op === "lease") {
-   leases.push(m.background);
+   leases.push(m.background); onLease(leases.length);
    assert.equal(m.expectedAccountId, "scratch"); assert.equal(m.expectedAuthorityRevision, epoch); assert.equal(m.selectedModelId, model.id);
    if (m.background && (cut === "lease" || cut === "full")) { const full = cut === "full"; cut = "none"; revoke(full); }
   }
   const value = { epoch, authorityRevision: epoch, revision, ...(m.op === "lease" ? { accountId: "scratch", accessToken: "dummy-oauth-native" } : { status: status(), accountId: "scratch", models: [{ id: model.id, name: "Scratch" }] }) };
-  queueMicrotask(() => ipc({ channel: "lh:chatgpt", id: m.id, op: m.op, ok: true, value })); callback?.(); return true;
+  const refused = m.op === "lease" && leaseFails;
+  queueMicrotask(() => ipc({ channel: "lh:chatgpt", id: m.id, op: m.op, ...(refused ? { ok: false, error: "RAW PROVIDER TEXT invalid_grant" } : { ok: true, value }) })); callback?.(); return true;
  } });
  globalThis.fetch = async (input, init) => {
   const request = new Request(input, init);
@@ -57,7 +61,7 @@ before(() => {
   fetches++;
   if (cut === "afterFetch") { cut = "none"; revoke(); throw new Error("admitted local abort"); }
   if (toolFirst && fetches === 1) {
-   const call = { type: "function_call", id: "fc_again", call_id: "call_again", name: "again", namespace: "learnharness", arguments: "{}", status: "completed" };
+   const call = { type: "function_call", id: "fc_again", call_id: "call_again", ...firstCall, namespace: "learnharness", status: "completed" };
    return new Response([{ type: "response.output_item.added", output_index: 0, item: call }, { type: "response.output_item.done", output_index: 0, item: call }, { type: "response.completed", response: { status: "completed", output: [call], usage: { input_tokens: 4, output_tokens: 2, total_tokens: 6 } } }].map((e) => `data: ${JSON.stringify(e)}\n\n`).join(""), { headers: { "content-type": "text/event-stream" } });
   }
   const item = { id: "msg_native", type: "message", role: "assistant", content: [{ type: "output_text", text: "Accepted learner", annotations: [] }] };
@@ -140,10 +144,13 @@ for (const where of ["lease", "payload"] as const) for (const staged of [false, 
  });
 }
 test("initial automatic denial without learner creates no usage/visible marker/durable prefix", async () => {
- const r = await nativeRun("lease", true, false); assert.equal(r.fetches, 0); assert.equal(r.usage, 0); assert.equal(r.committed, 0); assert.equal(await r.cycle.admission, false); assert(!r.wire.includes('"id":"auto"'));
+ const r = await nativeRun("lease", true, false); assert(!r.final.some((m) => m.role === "assistant"), "no failed reply"); assert.equal(r.fetches, 0); assert.equal(r.usage, 0); assert.equal(r.committed, 0); assert.equal(await r.cycle.admission, false); assert(!r.wire.includes('"id":"auto"'));
 });
 test("full invalidation never internally retries under a new authority", async () => {
  const r = await nativeRun("full", true); assert.equal(r.fetches, 0); assert.equal(r.usage, 0); assert.deepEqual(r.leases, [true]);
+ assert.equal(r.restored, 1); assert(!r.wire.includes('"id":"auto"')); assert(!r.final.some((m) => (m as { id?: string }).id === "auto"));
+ assert.deepEqual(r.final.slice(-2).map((m) => m.role), ["user", "assistant"], "the learner's message keeps its stopped reply");
+ assert.equal(r.events.filter((e) => e.type === "message_end" && e.message.role === "assistant").length, 1, "the open page gets it too");
 });
 test("successful staged prefix commits once before native dispatch and is visible exactly once", async () => {
  const r = await nativeRun("none", true, false); assert.equal(r.fetches, 1); assert.equal(r.committed, 1); assert.equal(await r.cycle.admission, true);
@@ -246,4 +253,96 @@ test("full native record reconstruction preserves original causes and reports ge
  assert.equal(reconstructRequestCause([auto, question, { ...newAnswerResult("question", "quiz", {}), details: null }]), "background");
  assert.equal(reconstructRequestCause([auto, question, newAnswerResult("orphan", "quiz", {})]), "ambiguous");
  assert.equal(reconstructRequestCause([user, { ...user, content: "conflict" }]), "ambiguous");
+});
+
+/** One lesson with an open page: the real handler, routes, turn and `SessionModel`. */
+async function openLesson(messages: LhMessage[]) {
+ epoch++; revision++; background = true; cut = "none"; leases = []; fetches = 0; toolFirst = false; leaseFails = false; onLease = () => {};
+ await refreshChatGPTModels([model]);
+ const { chatStore } = await import("@orbitutor/server/store/chats.ts");
+ const { handleChatRequest } = await import("@orbitutor/server/server/chat-handler.ts");
+ const { abortTurn, clearTurnFailure } = await import("@orbitutor/server/server/turn-runs.ts");
+ const { isTurnRunning } = await import("@orbitutor/server/server/turn-liveness.ts");
+ const { GET: readChat } = await import("@orbitutor/server/routes/chats/[id].ts");
+ const { GET: readStream } = await import("@orbitutor/server/routes/chats/[id]/stream.ts");
+ const { SessionModel } = await import("@orbitutor/core/session-core");
+ const { id } = chatStore.createChat("Tides");
+ chatStore.saveSettings(id, { model: { provider: "chatgpt", id: model.id } }); chatStore.saveMessages(id, messages);
+ const saved = () => chatStore.getChat(id)!.messages;
+ const posts: string[] = [];
+ const open = () => new SessionModel({ chatId: id, initialMessages: saved(), fetch: (async (url: string, init?: RequestInit) => {
+  const request = new Request(`http://127.0.0.1${url}`, init);
+  if (init?.method === "POST") { posts.push(JSON.parse(String(init.body)).input.type); return handleChatRequest(request); }
+  return (url.includes("/stream") ? readStream : readChat)(request, { params: Promise.resolve({ id }) });
+ }) as typeof fetch });
+ const settled = async () => { for (let i = 0; i < 400 && isTurnRunning(id); i++) await new Promise((done) => setTimeout(done, 5)); assert(!isTurnRunning(id)); };
+ /** What the page does after each turn: read the record, then continue if a reply is owed. */
+ const synced = async (page: ReturnType<typeof open>) => {
+  await settled();
+  for (let i = 0; i < 3; i++) { const record = await page.readRecord(); if (record) await page.continueIfOwed(record.messages); await settled(); }
+ };
+ /** The same after a restart of the app, which forgets each error in memory. */
+ const restarted = async () => { clearTurnFailure(id); const page = open(); await page.continueIfOwed(saved()); await synced(page); return page; };
+ return { saved, posts, open, synced, restarted, stop: () => abortTurn(id) };
+}
+const said = (id: string, content: unknown[], stopReason = "toolUse") => ({ role: "assistant", id, api: "openai-responses", provider: "chatgpt", model: model.id, content, stopReason, timestamp: 1, usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } } }) as unknown as LhMessage;
+const probed = () => [newUserMessage("Teach me tides"), said("p", [{ type: "toolCall", id: "pd", name: "probe_done", arguments: { assessment: { strands: [] } } }]),
+ { id: "pr", role: "toolResult", toolCallId: "pd", toolName: "probe_done", content: [{ type: "text", text: "ok" }], isError: false, timestamp: 1 } as unknown as LhMessage, said("t", [{ type: "text", text: "Hello" }], "stop")];
+const planEntry = { id: "pb", role: "custom", customType: "plan-block", content: "", display: true, details: { planCallId: "pl", block: { kind: "full", at: "2026-01-01T00:00:00.000Z", current: null, nodes: [], edges: [] } }, timestamp: 1 } as unknown as LhMessage;
+const asked = said("q", [{ type: "toolCall", id: "q1", name: "quiz", arguments: { question: "Why?", options: [{ label: "A" }, { label: "B" }], correctAnswer: "A", explanation: "x", type: "check", nodeId: "a" } }]);
+const learnerAnswer = { kind: "quiz" as const, questionText: "Why?", dontKnow: false, answers: [{ label: "A", value: "A" }], answeredAt: "2026-12-01T00:00:00Z", correct: true };
+const kindsOf = (messages: readonly LhMessage[]) => messages.map((m) => m.role === "custom" ? m.customType : m.role === "assistant" ? `assistant:${m.stopReason}` : m.role);
+
+for (const withPlan of [false, true]) {
+ const seed = () => [...probed(), asked, ...(withPlan ? [planEntry] : [])];
+ const where = withPlan ? "with a plan block" : "with no plan block";
+ test(`Stop before the request, ${where}: the record keeps the answer and the stopped reply, and nothing starts by itself`, { timeout: 20_000 }, async () => {
+  const lesson = await openLesson(seed());
+  const page = lesson.open();
+  onLease = (count) => { if (count === 1) { page.stop(); lesson.stop(); } };
+  await page.submitAnswer("quiz", "q1", learnerAnswer as never);
+  await lesson.synced(page);
+  assert.deepEqual([lesson.posts, fetches], [["answer"], 0]);
+  assert.deepEqual(kindsOf(lesson.saved()).slice(-2), ["toolResult", "assistant:aborted"]);
+  const again = await lesson.restarted();
+  assert.deepEqual([lesson.posts, fetches], [["answer"], 0]);
+  await again.send({ type: "text", text: "Go on" });
+  await lesson.synced(again);
+  assert.deepEqual([lesson.posts, fetches], [["answer", "text"], 1]);
+  assert.equal(lesson.saved().filter((m) => m.role === "toolResult" && m.toolCallId === "q1").length, 1);
+ });
+ test(`a repeated sign-in error, ${where}: a clear message, no repeated posts, and Try again sends one request`, { timeout: 20_000 }, async () => {
+  const lesson = await openLesson(seed());
+  const page = lesson.open();
+  leaseFails = true;
+  await page.submitAnswer("quiz", "q1", learnerAnswer as never);
+  await lesson.synced(page);
+  assert.deepEqual([lesson.posts, fetches], [["answer"], 0]);
+  const text = "Your ChatGPT session expired. Reconnect in Providers. No API-key fallback was used.";
+  assert.equal(page.getState().error?.message, text);
+  const again = await lesson.restarted();
+  assert.equal(again.getState().error?.message, text);
+  assert(endsInFailedTurn(lesson.saved()), "the page shows Try again");
+  await again.send({ type: "retry" });
+  await lesson.synced(again);
+  assert.deepEqual([lesson.posts, fetches], [["answer", "retry"], 0]);
+  assert(!JSON.stringify(lesson.saved()).includes("RAW PROVIDER TEXT"));
+  leaseFails = false;
+  await again.send({ type: "retry" });
+  await lesson.synced(again);
+  assert.deepEqual([lesson.posts, fetches], [["answer", "retry", "retry"], 1]);
+  assert.equal(kindsOf(lesson.saved()).at(-1), "assistant:stop");
+  assert.equal(lesson.saved().filter((m) => m.role === "toolResult" && m.toolCallId === "q1").length, 1);
+ });
+}
+test("Stop after the plan, before the next request: nothing starts by itself", { timeout: 20_000 }, async () => {
+ const lesson = await openLesson(probed());
+ const page = lesson.open();
+ toolFirst = true; firstCall = { name: "plan_init", arguments: JSON.stringify({ mermaid: "graph TD\n  a[Moon] --> b[Tides]" }) };
+ onLease = (count) => { if (count === 2) { page.stop(); lesson.stop(); } };
+ await page.send({ type: "text", text: "Make the plan" });
+ await lesson.synced(page);
+ assert.deepEqual(kindsOf(lesson.saved()).slice(-4), ["assistant:toolUse", "toolResult", "assistant:aborted", "plan-block"]);
+ await lesson.restarted();
+ assert.deepEqual([lesson.posts, fetches], [["text"], 1]);
 });
