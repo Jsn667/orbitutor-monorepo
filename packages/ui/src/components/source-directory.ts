@@ -2,16 +2,19 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { OrganizationAction, SourceDirectory } from "@orbitutor/core";
+import { useAfterPause } from "#ui/components/refresh.ts";
 import { useServerEvent, useServerResync } from "#ui/components/server-events.tsx";
 
 /** Everything that changes the list of the sources, or the version of a
- * session in it. A delete names the versions that the learner saw. */
+ * session in it. A delete names the versions that the learner saw. A sync can
+ * change many sessions at once, so the events have the pause of the sidebar. */
 export function useSourceEvents(onChange: () => void): void {
-	useServerEvent("sources-changed", onChange);
-	useServerEvent("chats-changed", onChange);
-	useServerEvent("turn-settled", onChange);
-	useServerEvent("record-changed", onChange);
-	useServerEvent("compaction-changed", onChange);
+	const onEvent = useAfterPause(onChange);
+	useServerEvent("sources-changed", onEvent);
+	useServerEvent("chats-changed", onEvent);
+	useServerEvent("turn-settled", onEvent);
+	useServerEvent("record-changed", onEvent);
+	useServerEvent("compaction-changed", onEvent);
 	useServerResync(onChange);
 }
 

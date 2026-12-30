@@ -19,6 +19,7 @@ import { cn } from "#ui/lib/utils.ts";
 import { buildSessionTree, flattenSessionTree, kbdEventForAction, placementOf, type ChatDeleteMode, type ChatListItem, type SessionTreeNode, type ThemeMode } from "@orbitutor/core";
 import { DuePracticeSidebarEntry } from "#ui/components/due-practice.tsx";
 import { useFolderDeletion } from "#ui/components/folder-deletion.ts";
+import { useAfterPause, useOneAtATime } from "#ui/components/refresh.ts";
 import { useSourceDirectory } from "#ui/components/source-directory.ts";
 import { NewFolderRow, SidebarFolderRow, SidebarFolderRule, SIDEBAR_COMPACT_ROW, sidebarNameFont, sidebarRail, sidebarRowBox, useOpenFolders, useSidebarDrop } from "#ui/components/sidebar-folders.tsx";
 import { useAppearance } from "#ui/components/settings/appearance.tsx";
@@ -508,13 +509,8 @@ function SessionsSidebar() {
 	// The keyboard walk follows the visible session rows in tree order.
 	const shown = useMemo(() => rows?.flatMap((r) => r.type === "session" ? [r.session] : []) ?? null, [rows]);
 
-	const refreshInFlightRef = useRef(false);
-	const refresh = useCallback(async () => {
-		// In-flight coalesce (S6): event bursts may land several refresh
-		// calls at once — one fetch serves them all; anything newer arrives
-		// with the next event's fetch.
-		if (refreshInFlightRef.current) return;
-		refreshInFlightRef.current = true;
+	// Many events can ask at once: one read serves them all, and one more comes for an event during the read.
+	const refresh = useOneAtATime(useCallback(async () => {
 		try {
 			const res = await fetch("/api/chats", { cache: "no-store" });
 			const d = (await res.json()) as { chats: ChatListItem[] };
@@ -522,10 +518,8 @@ function SessionsSidebar() {
 		} catch {
 			// a transient failure keeps the last snapshot
 			setChats((prev) => prev ?? []);
-		} finally {
-			refreshInFlightRef.current = false;
 		}
-	}, []);
+	}, []));
 
 	/* Instant rename propagation (2026-09-17): the chat header's rename
 	   commits dispatch lh:chat-renamed; patch the snapshot in place instead
@@ -578,28 +572,14 @@ function SessionsSidebar() {
 	   (reconnect / dev-restart) is immediate. lh:turn-state +
 	   lh:chat-renamed stay for same-tab INSTANTS — local beats any
 	   round-trip. */
-	const refreshRef = useRef(refresh);
-	refreshRef.current = refresh;
-	const eventDebounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-	const scheduleEventRefresh = () => {
-		if (eventDebounceRef.current) clearTimeout(eventDebounceRef.current);
-		eventDebounceRef.current = setTimeout(() => {
-			eventDebounceRef.current = undefined;
-			void refreshRef.current();
-		}, 250);
-	};
+	const scheduleEventRefresh = useAfterPause(() => void refresh());
 	useServerEvent("chats-changed", scheduleEventRefresh);
 	useServerEvent("turn-started", scheduleEventRefresh);
 	useServerEvent("turn-settled", scheduleEventRefresh);
 	useServerEvent("compaction-changed", scheduleEventRefresh);
 	useServerEvent("record-changed", scheduleEventRefresh); // a closed question gives the lesson a new version with no turn
-	useServerResync(() => void refreshRef.current());
-	useEffect(
-		() => () => {
-			if (eventDebounceRef.current) clearTimeout(eventDebounceRef.current);
-		},
-		[],
-	);
+	useServerResync(() => void refresh());
+
 
 	/* ── Keyboard seams (shortcut wave A, 2026-09-17; search-walk round
 	   2026-10-10) ── ⌘⇧F focuses the search field — and THE SEARCH OWNS THE
@@ -721,7 +701,7 @@ function SessionsSidebar() {
 	const [creatingFolder, setCreatingFolder] = useState<{ parentId: string | null } | null>(null);
 	const [renamingFolderId, setRenamingFolderId] = useState<string | null>(null);
 	const [ctxFolderId, setCtxFolderId] = useState<string | null>(null);
-	const { folder: deletingFolder, start: startFolderDeletion, close: closeFolderDeletion } = useFolderDeletion(reportFolderFailure);
+	const { folder: deletingFolder, busyIds: busyFolderIds, start: startFolderDeletion, close: closeFolderDeletion } = useFolderDeletion(directory, reportFolderFailure);
 	const folderAnchorRef = useRef<HTMLElement | null>(null);
 	const openFolderContext = (e: React.MouseEvent<HTMLButtonElement>, id: string) => {
 		e.preventDefault();
@@ -811,6 +791,7 @@ function SessionsSidebar() {
 					draggable={Boolean(organization)}
 					dropActive={folderDrop.dropTarget === folder.id}
 					renaming={renamingFolderId === folder.id}
+					busy={busyFolderIds.includes(folder.id)}
 					onToggle={() => toggleFolder(folder.id)}
 					onContextMenu={(e) => openFolderContext(e, folder.id)}
 					onRename={(name) => changeFolders({ action: "rename-folder", id: folder.id, name })}

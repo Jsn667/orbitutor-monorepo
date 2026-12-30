@@ -12,8 +12,14 @@ const originalError = console.error;
 const STALE = "The folder changed. Nothing was deleted.";
 const now = "2026-12-20T10:00:00.000Z";
 interface Lesson { id: string; title: string; versionKey: string; folderId: string | null }
+interface Folder { id: string; name: string; parentId: string | null }
 
 let lessons: Lesson[];
+let folders: Folder[];
+/** The imported notes in the folder "f". */
+let notes: string[];
+/** The answers to these requests wait for this promise. */
+let waits: { on: string; until: Promise<unknown> } | undefined;
 /** The reads and the deletes, in their order. */
 let requests: string[];
 /** What a read of the folders gives instead of its answer. */
@@ -22,8 +28,11 @@ let close: (() => Promise<void>) | undefined;
 beforeEach(() => {
 	console.error = () => {}; // the other reads of the frame have no answer here
 	lessons = [{ id: "c", title: "Tides", versionKey: "one", folderId: "f" }];
+	folders = [{ id: "f", name: "Physics", parentId: null }];
+	notes = [];
 	requests = [];
 	failure = undefined;
+	waits = undefined;
 });
 afterEach(async () => {
 	await close?.();
@@ -32,11 +41,22 @@ afterEach(async () => {
 });
 
 const sources = () => ({
-	organization: { version: 1, folders: [{ id: "f", name: "Physics", parentId: null, createdAt: now }], placements: Object.fromEntries(lessons.map(({ id, folderId }) => [id, { folderId }])) },
-	sources: lessons.map(({ id, title, versionKey }) => ({ id, kind: "chat", label: title, createdAt: now, versionKey })),
+	organization: { version: 1, folders: folders.map((folder) => ({ ...folder, createdAt: now })), placements: Object.fromEntries([...lessons.map(({ id, folderId }) => [id, { folderId }]), ...notes.map((id) => [id, { folderId: "f" }])]) },
+	sources: [...lessons.map(({ id, title, versionKey }) => ({ id, kind: "chat", label: title, createdAt: now, versionKey })), ...notes.map((id) => ({ id, kind: "notes", label: id, createdAt: now }))],
 });
+const deletes = () => requests.filter((request) => request.startsWith("delete"));
 /** The rules of the server: a delete names the versions that the learner saw. */
 async function answer(url: string, init?: RequestInit): Promise<Response> {
+	if (waits && `${init?.method ?? "GET"} ${url.split("?")[0]}` === waits.on) {
+		const stopped = new Promise((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(new DOMException("stopped", "AbortError"))));
+		const { until } = waits;
+		const reply = await answerNow(url, init);
+		await Promise.race([until, stopped]);
+		return reply;
+	}
+	return answerNow(url, init);
+}
+async function answerNow(url: string, init?: RequestInit): Promise<Response> {
 	if (init?.method !== "DELETE") {
 		if (url === "/api/chats") {
 			requests.push("read lessons");
@@ -54,10 +74,12 @@ async function answer(url: string, init?: RequestInit): Promise<Response> {
 		return Response.json({ graphRevision: 1 });
 	}
 	const scope = JSON.parse(String(init.body)) as { chatIds: string[]; versionKeys?: Record<string, string> };
+	if (!folders.some(({ id }) => at.pathname.endsWith(`/${id}`))) return Response.json({ error: "This folder changed. Nothing was deleted.", code: "not_found" }, { status: 404 });
 	const inside = lessons.filter(({ folderId }) => folderId === "f");
 	const isSame = scope.chatIds.length === inside.length && inside.every(({ id, versionKey }) => scope.versionKeys?.[id] === versionKey);
 	if (!isSame) return Response.json({ error: STALE, code: "folder_scope_changed" }, { status: 409 });
 	lessons = lessons.filter(({ folderId }) => folderId !== "f");
+	folders = folders.filter(({ id, parentId }) => !at.pathname.endsWith(`/${id}`) && parentId !== "f");
 	return Response.json({ deletedChatIds: inside.map(({ id }) => id), graphRevision: 1 });
 }
 
@@ -88,7 +110,7 @@ async function mount() {
 		find, press, settle,
 		text: () => f.document.querySelector("aside")!.textContent!,
 		send: (name: ServerEventType, data: object) => act(async () => events.get(name)!(JSON.stringify(data))),
-		openFolderDelete: async () => { await menu('[data-testid="sidebar-folder-f"]'); await press("folder-ctx-delete"); },
+		openFolderDelete: async (id = "f") => { await menu(`[data-testid="sidebar-folder-${id}"]`); await press("folder-ctx-delete"); },
 		openLessonDelete: async () => { await menu('[data-session-id="c"]'); await press("ctx-delete"); },
 	};
 }
@@ -121,6 +143,88 @@ describe("the delete of a folder", () => {
 		await f.openFolderDelete();
 		assert.deepEqual([lessons.length, requests.filter((request) => request.startsWith("delete")), f.find("delete-folder-dialog") !== null], [1, [], true]);
 	});
+	for (const [what, add] of [
+		["a subfolder", () => folders.push({ id: "g", name: "Waves", parentId: "f" })],
+		["a note", () => notes.push("n")],
+	] as const) it(`asks first when ${what} came into the empty folder`, async () => {
+		lessons = [];
+		const f = await mount();
+		add();
+		await f.openFolderDelete();
+		assert.deepEqual([deletes(), f.find("delete-folder-dialog") !== null], [[], true]);
+	});
+	it("an empty folder with a subfolder that the learner sees goes at once", async () => {
+		lessons = [];
+		folders.push({ id: "g", name: "Waves", parentId: "f" });
+		const f = await mount();
+		await f.openFolderDelete();
+		assert.deepEqual([folders, f.find("delete-folder-dialog")], [[], null]);
+	});
+	it("a second Delete on the same empty folder does nothing, also before the list is new", async () => {
+		lessons = [];
+		const f = await mount();
+		let end!: (value: unknown) => void;
+		waits = { on: "DELETE /api/graph/sources/folders/f", until: new Promise((resolve) => { end = resolve; }) };
+		await f.openFolderDelete();
+		await f.openFolderDelete();
+		assert.equal(f.find("sidebar-folder-f")!.getAttribute("aria-busy"), "true");
+		end(undefined);
+		await f.settle();
+		await f.openFolderDelete();
+		assert.deepEqual([deletes().length, f.find("sidebar-folder-error"), f.find("delete-folder-dialog")], [1, null, null]);
+		await f.send("sources-changed", {});
+		await f.settle();
+		assert.equal(f.find("sidebar-folder-f"), null);
+	});
+	it("after an error, the learner can delete the empty folder again", async () => {
+		lessons = [];
+		const f = await mount();
+		const before = folders;
+		folders = [];
+		failure = () => Response.json({ ...sources(), organization: { version: 1, folders: before.map((folder) => ({ ...folder, createdAt: now })), placements: {} } });
+		await f.openFolderDelete();
+		assert.notEqual(f.find("sidebar-folder-error"), null);
+		assert.equal(f.find("sidebar-folder-f")!.getAttribute("aria-busy"), null);
+		folders = before;
+		await f.openFolderDelete();
+		assert.deepEqual([folders, deletes().length], [[], 2]);
+	});
+	it("shows on the row that it reads the contents, and stops after a time with no answer", async () => {
+		const f = await mount();
+		const { setTimeout: later } = globalThis;
+		globalThis.setTimeout = ((work: () => void, ms?: number) => later(work, ms === 10_000 ? 60 : ms)) as typeof setTimeout;
+		try {
+			waits = { on: "GET /api/graph/sources", until: new Promise(() => {}) };
+			await f.openFolderDelete();
+			const row = f.find("sidebar-folder-f")!;
+			assert.deepEqual([row.getAttribute("aria-busy"), row.className.includes("animate-pulse")], ["true", true]);
+			await f.settle(100);
+			assert.deepEqual([row.getAttribute("aria-busy"), f.find("delete-folder-dialog"), lessons.length], [null, null, 1]);
+			assert.ok(f.text().includes("Could not delete the folder — network error."));
+		} finally { globalThis.setTimeout = later; }
+		waits = undefined;
+		await f.openFolderDelete();
+		assert.notEqual(f.find("delete-folder-dialog"), null);
+	});
+	it("the last click wins, and the late answer for the first folder shows nothing", async () => {
+		for (const first of [() => Response.json(sources()), () => Response.json({}, { status: 500 })]) {
+			folders = [{ id: "f", name: "Physics", parentId: null }, { id: "h", name: "History", parentId: null }];
+			lessons = [{ id: "c", title: "Tides", versionKey: "one", folderId: "f" }, { id: "d", title: "Rome", versionKey: "one", folderId: "h" }];
+			const f = await mount();
+			let end!: (value: unknown) => void;
+			waits = { on: "GET /api/graph/sources", until: new Promise((resolve) => { end = resolve; }) };
+			failure = first;
+			await f.openFolderDelete("f");
+			waits = failure = undefined;
+			await f.openFolderDelete("h");
+			end(undefined);
+			await f.settle();
+			assert.match(f.find("delete-folder-dialog")!.textContent!, /History/);
+			assert.deepEqual([f.find("sidebar-folder-error"), f.find("sidebar-folder-f")!.getAttribute("aria-busy")], [null, null]);
+			await close?.();
+			close = undefined;
+		}
+	});
 	it("with no answer about the contents deletes nothing and says so", async () => {
 		const f = await mount();
 		for (const [broken, message] of [
@@ -146,6 +250,24 @@ describe("the delete of a lesson", () => {
 		await f.openLessonDelete();
 		await f.press("delete-confirm");
 		assert.deepEqual([lessons, f.find("delete-session-dialog")], [[], null]);
+	});
+	it("an event during a read of the list gives one more read at the end", async () => {
+		const f = await mount();
+		let end!: (value: unknown) => void;
+		waits = { on: "GET /api/chats", until: new Promise((resolve) => { end = resolve; }) };
+		await f.send("turn-started", { chatId: "c" });
+		await f.settle(300);
+		const reads = requests.length;
+		lessons[0]!.versionKey = "two";
+		for (let i = 0; i < 3; i++) { await f.send("turn-settled", { chatId: "c" }); await f.settle(300); }
+		assert.equal(requests.length, reads, "one read at a time");
+		waits = undefined;
+		end(undefined);
+		await f.settle();
+		assert.equal(requests.length, reads + 1);
+		await f.openLessonDelete();
+		await f.press("delete-confirm");
+		assert.deepEqual(lessons, []);
 	});
 	it("reads the list again after it, because another version can have this id now", async () => {
 		const f = await mount();

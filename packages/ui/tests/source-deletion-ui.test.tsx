@@ -76,9 +76,17 @@ for (const event of ["turn-settled", "record-changed", "compaction-changed"]) it
 	};
 	await mount(<ChainTableOverlay open nodes={[]} chains={[]} sessions={{}} fileSources={{}} onClose={() => {}} />);
 	versionKey = "two";
-	await act(async () => { events.get(event)!("{}"); await new Promise((resolve) => setTimeout(resolve, 0)); });
+	await act(async () => { events.get(event)!("{}"); await new Promise((resolve) => setTimeout(resolve, 300)); });
 	await click("cluster-checkbox-c"); await click("chain-delete"); await click("source-delete-confirm");
 	assert.deepEqual(sent, [{ c: "two" }]);
+});
+it("many events in a short time give one read", async () => {
+	let reads = 0;
+	globalThis.fetch = async () => { reads++; return Response.json(directory()); };
+	await mount(<ChainTableOverlay open nodes={[]} chains={[]} sessions={{}} fileSources={{}} onClose={() => {}} />);
+	reads = 0;
+	await act(async () => { for (let i = 0; i < 100; i++) events.get(i % 2 ? "record-changed" : "sources-changed")!("{}"); await new Promise((resolve) => setTimeout(resolve, 300)); });
+	assert.equal(reads, 1);
 });
 it("clearing ordinary source selection does not clear the caller's independent practice node picks", async () => {
 	let changes = 0; globalThis.fetch = async () => Response.json(directory());
