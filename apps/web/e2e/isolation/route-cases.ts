@@ -103,6 +103,8 @@ export function pathValues(pattern: string, ids: ForeignIds): Record<string, str
 	if (pattern.startsWith("/api/keys/")) v.id = "OPENAI_API_KEY";
 	v.threadId = ids.threadId;
 	v.snapshotId = ids.snapshotId;
+	v.family = ids.chatId;
+	v.sha256 = "a".repeat(64);
 	v.section = "appearance";
 	v.segment = ["teacher"];
 	v.file = ["index.js"];
@@ -199,6 +201,9 @@ export const ROUTE_CASES: Record<string, RouteCases> = {
 	"/api/stt/token": { methods: { GET: own("stt", ["WS4"], { note: "mints from A's Deepgram key, never B's or a shared one" }) } },
 	"/api/subscriptions": { methods: { "*": { kind: "hosted-off", resource: "subscription", owner: "WS7", note: "ChatGPT/Copilot/xAI sign-in is out of web v1 (ChatGPT is \"Coming soon\")" } } },
 	"/api/subscriptions/browser": { methods: { "*": { kind: "hosted-off", resource: "subscription", owner: "WS7", note: "subscription browser hand-off is out of web v1" } } },
+	"/api/sync/images/[sha256]": { methods: { "*": { kind: "hosted-off", resource: "chat", owner: "WS7", note: "the sync with a phone is only in the desktop app (ADR 0005)" } } },
+	"/api/sync/lessons/[family]": { methods: { "*": { kind: "hosted-off", resource: "chat", owner: "WS7", note: "the sync with a phone is only in the desktop app (ADR 0005)" } } },
+	"/api/sync/manifest": { methods: { "*": { kind: "hosted-off", resource: "chat", owner: "WS7", note: "the sync with a phone is only in the desktop app (ADR 0005)" } } },
 	"/api/themes": { methods: { GET: own("theme"), POST: own("theme") } },
 	"/api/themes/[id]": { methods: { DELETE: { kind: "foreign-path", resource: "theme", waitsOn: ["WS2"] } } },
 

@@ -24,16 +24,18 @@ export interface UseChatSessionOptions {
 	initialMessages: LhMessage[];
 	/** Transient settlement failure retained by the server, not the transcript. */
 	initialError?: string;
+	/** A version of another device never continues by itself. */
+	waitsForLearner?: boolean;
 	/** Reattach on mount: a turn is running server-side with no live view. */
 	initiallyInFlight?: boolean;
 }
 
-export function useChatSession({ chatId, initialMessages, initialError, initiallyInFlight }: UseChatSessionOptions) {
+export function useChatSession({ chatId, initialMessages, initialError, waitsForLearner, initiallyInFlight }: UseChatSessionOptions) {
 	// The model is per-mount (chatId-keyed component); onChange forces the
 	// re-render. The ref pattern keeps it stable across renders.
 	const modelRef = useRef<SessionModel | null>(null);
 	if (modelRef.current === null) {
-		modelRef.current = new SessionModel({ chatId, initialMessages, initialError });
+		modelRef.current = new SessionModel({ chatId, initialMessages, initialError, waitsForLearner });
 	}
 	const model = modelRef.current;
 	// The render VERSION — bumped by every model change, so the state memo

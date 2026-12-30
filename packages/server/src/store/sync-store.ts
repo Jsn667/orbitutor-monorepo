@@ -3,17 +3,27 @@
  * and the state of the graph. The desktop keeps them in files. An app with no
  * Trash uses `noSyncStore`: a delete there is final, and nothing syncs.
  */
+import { removeLeftoverTempsIn } from "./atomic-write.ts";
 import { isGraphSynced } from "./graph-format.ts";
 import { graphStamp, readGraphLines, startGraphSync, writeSyncedSources } from "./graph.ts";
 import { readSyncedOrganization, writeSyncedOrganization } from "./source-organization.ts";
 import { readJobsOnce } from "./jobs.ts";
-import { familiesChangedAt } from "./sync-files.ts";
+import { familiesChangedAt, PRACTICE_MARKS_DIR } from "./sync-files.ts";
 import { checkFamily, familyIdOf, isInTrash, knowsFamily, lessonIndex, readFamily, recordIdsOf, versionNameOf } from "./sync-load.ts";
 import { recoverFamilies, updateFamily } from "./sync-records.ts";
 import { receivedTotals } from "./sync-received.ts";
-import { receiveFamily } from "./sync-receive.ts";
+import { cleanReady } from "./sync-commit.ts";
+import { cleanPictures } from "./sync-pictures.ts";
+import { commitLesson, isUnchanged, receiveFamily } from "./sync-receive.ts";
 import { addRemoved, checkRemoved, readRemoved } from "./sync-removed.ts";
 import { eraseFromTrash, finishErasing, forgetDevice, hidingFamilies, hidingStamp, isDeletedHere, listTrash, passDay, restoreFromTrash, startDays } from "./sync-trash.ts";
+
+/** Removes the pictures and the ready files that no lesson took, and the half files that a stop left beside the practice marks. */
+function cleanFolders(): void {
+	cleanPictures();
+	cleanReady();
+	removeLeftoverTempsIn(PRACTICE_MARKS_DIR);
+}
 
 const files = {
 	/** False: a delete is final, and the other functions have no data. */
@@ -34,6 +44,9 @@ const files = {
 	/** What the learner does. For the data of another device, use `receiveFamily`. */
 	updateFamily,
 	receiveFamily,
+	commitLesson,
+	isUnchanged,
+	cleanFolders,
 	isDeletedHere,
 	recoverFamilies,
 	forgetDevice,
@@ -83,6 +96,9 @@ export const noSyncStore: SyncStore = {
 	isInTrash: () => false,
 	updateFamily: noSync,
 	receiveFamily: noSync,
+	commitLesson: noSync,
+	isUnchanged: () => true,
+	cleanFolders: () => undefined,
 	isDeletedHere: () => false,
 	recoverFamilies: () => 0,
 	forgetDevice: async () => 0,
@@ -106,5 +122,5 @@ export const noSyncStore: SyncStore = {
 	checkRemoved: () => undefined,
 	readSyncedOrganization: noSync,
 	writeSyncedOrganization: noSync,
-	receivedTotals: () => ({ dayBytes: 0, totalBytes: 0, totalLessons: 0 }),
+	receivedTotals: () => ({ dayBytes: 0, totalBytes: 0, totalLessons: 0, dayDeletes: 0 }),
 };

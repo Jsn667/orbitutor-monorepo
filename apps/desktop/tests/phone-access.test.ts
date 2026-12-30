@@ -115,6 +115,17 @@ test("allowlist passes GET of the practice steps and the due list only", () => {
 	]) assert.equal(phoneRouteAllowed(method, p), false, `${method} ${p}`);
 });
 
+// ADR 0005, S4: the server has the sync routes. Slice S5 opens them with a permission for each phone.
+test("allowlist refuses each sync route", () => {
+	for (const [method, p] of [
+		["GET", "/api/sync/manifest"],
+		["GET", "/api/sync/lessons/chat_mv27rrra_feff23b6"],
+		["POST", "/api/sync/lessons/chat_mv27rrra_feff23b6"],
+		["GET", `/api/sync/images/${"a".repeat(64)}`],
+		["PUT", `/api/sync/images/${"a".repeat(64)}`],
+	] as const) assert.equal(phoneRouteAllowed(method, p), false, `${method} ${p}`);
+});
+
 test("allowlist decodes the path once before the traversal check", () => {
 	for (const [method, p] of [
 		["GET", "/api/chats/%2e%2e%2fkeys"],

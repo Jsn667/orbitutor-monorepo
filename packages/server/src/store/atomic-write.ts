@@ -72,6 +72,24 @@ export function writeFileAtomicSync(file: string, text: string | readonly (strin
 	removeTemp(tmp);
 }
 
+/** The new content of a file: its text, or a complete file that a worker wrote (`writeReadyFile`). */
+export type NewFile = { parts: () => readonly (string | Uint8Array)[] } | { ready: string };
+/** Writes a complete new file to the disk. `putFileSync` gives it its place later. */
+export function writeReadyFile(file: string, parts: readonly (string | Uint8Array)[], mode = 0o600): void {
+	const fd = fs.openSync(file, "wx", mode);
+	try {
+		writeParts(fd, parts);
+		fs.fsyncSync(fd);
+	} finally {
+		fs.closeSync(fd);
+	}
+}
+/** Puts new content in the place of `file`. It never writes directly into the file. A ready file must be on the same disk. */
+export function putFileSync(file: string, content: NewFile, options?: { mode?: number }): void {
+	if ("parts" in content) return writeFileAtomicSync(file, content.parts(), options);
+	renameRetryingSync(content.ready, file, false);
+}
+
 /** Makes the names in a folder safe against a power loss. Call it between the
  *  write of a new copy and the delete of the old one. Windows and some network
  *  disks cannot do it. */

@@ -65,14 +65,14 @@ test("every gated route still exists and serves the gated methods", () => {
 test("every route the e2e isolation matrix marks hosted-off is gated or not in this app", () => {
 	for (const [pattern, entry] of Object.entries(ROUTE_CASES)) for (const [method, c] of Object.entries(entry.methods)) {
 		if (c?.kind !== "hosted-off") continue;
-		if (!pattern.includes("[") && !fs.existsSync(path.join(app, routeFile(pattern))) && !HOSTED_ROUTE_GATES.some((g) => g.pathname === pattern)) continue; // not mounted
+		if (!fs.existsSync(path.join(app, routeFile(pattern))) && !HOSTED_ROUTE_GATES.some((g) => g.pathname === pattern)) continue; // not mounted
 		const methods = method === "*" ? ["GET", "POST"] : [method];
 		for (const m of methods) assert(HOSTED_ROUTE_GATES.some((g) => g.pathname === pattern && gateMethods(g).includes(m)), `${m} ${pattern}`);
 	}
 });
 
 test("the desktop-only routes are not in this app (not mounted, so absent)", () => {
-	for (const pattern of ["/api/claude-code", "/api/subscriptions", "/api/subscriptions/browser"]) {
+	for (const pattern of ["/api/claude-code", "/api/subscriptions", "/api/subscriptions/browser", "/api/sync/manifest", "/api/sync/lessons/[family]", "/api/sync/images/[sha256]"]) {
 		assert.equal(fs.existsSync(path.join(app, routeFile(pattern))), false, pattern);
 	}
 });

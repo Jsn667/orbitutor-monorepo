@@ -22,8 +22,8 @@ import type { LhMessage } from "@orbitutor/core/native-messages";
 import { activeProblemOf, danglingQuestionOf, problemCountOf } from "@orbitutor/core/native-messages";
 import { phaseAt3Lh } from "@orbitutor/core/phases";
 import { nextChange } from "@orbitutor/core/sync/index";
-import { removeLeftoverTemps, syncFolder, writeFileAtomicSync } from "./atomic-write.ts";
-import { nameOf } from "./record-sync.ts";
+import { putFileSync, removeLeftoverTemps, syncFolder, writeFileAtomicSync, type NewFile } from "./atomic-write.ts";
+import { nameOf, syncAfterRename, syncAfterServer } from "./record-sync.ts";
 
 function chatFile(id: string): string {
 	if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new Error(`Invalid chat id: ${id}`);
@@ -97,10 +97,11 @@ function getChat(id: string): ChatRecord | null {
 /** For the store of the families (sync-records.ts). No fallback that writes
  *  directly into the file: a stop there would leave a half lesson. The caller
  *  emits the event after its last write. */
-export function writeSyncedChat(record: ChatRecord): void {
+export function putSyncedChat(id: string, content: NewFile): void {
 	fs.mkdirSync(PATHS.chats, { recursive: true });
-	writeFileAtomicSync(chatFile(record.id), JSON.stringify({ ...record, version: CURRENT_CHAT_VERSION }, null, "\t"));
+	putFileSync(chatFile(id), content);
 }
+export const chatFileText = (record: ChatRecord): string => JSON.stringify({ ...record, version: CURRENT_CHAT_VERSION }, null, "\t");
 /** Throws when the file stays there. A missing file is not an error. */
 export function removeChatFile(id: string): void {
 	try {
@@ -213,9 +214,11 @@ function listChats(): ChatSummary[] {
 /** Persist the full native message list (the record IS the agent state —
  *  Wave B: replay is state.messages = record.messages). SILENT by the
  *  events law — see the SILENCE LAW comment at createChat. */
-function saveMessages(id: string, messages: LhMessage[]): void {
+function saveMessages(id: string, messages: LhMessage[], { byServer = false } = {}): void {
 	const record = getChat(id);
 	if (!record) throw new Error(`Chat not found: ${id}`);
+	const sync = byServer ? syncAfterServer(record, messages) : undefined;
+	if (sync) record.sync = sync;
 	// Side-delivery watermarks are part of the appended native entries,
 	// so input + updates commit together without mutating thread history.
 	record.messages = messages;
@@ -290,7 +293,7 @@ function renameChat(id: string, title: string): ChatRecord {
 	record.title = title.trim() || "Untitled session";
 	// The number of the change, for the sync. The learner named the lesson, so
 	// it is a lesson of the learner now, also when another device sent it.
-	record.sync = { name: { value: record.title, change: nextChange(last.change, Date.now()), by: "computer" } };
+	record.sync = syncAfterRename(record, { value: record.title, change: nextChange(last.change, Date.now()), by: "computer" });
 	writeChat(record);
 	emit("chats-changed", {});
 	return record;

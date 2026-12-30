@@ -9,7 +9,7 @@ export { SYNC_LIMITS } from "./limits.ts";
 export { asOwn, isOwn, type Mark, type Marked } from "./budget.ts";
 export { mustSync, settledHashes, type SettledHashes } from "./settled.ts";
 export { SyncRefusal } from "./types.ts";
-export type { Arrival, DeleteRecord, DeviceKind, Numbered, OtherText, RefusalCode, SyncClock, SyncFamily, SyncSideChat, SyncVersion, TrashedVersion, WireDelete, WireFamily } from "./types.ts";
+export type { Arrival, DeleteRecord, DeviceKind, MergedVersion, Numbered, OtherText, RefusalCode, SyncClock, SyncFamily, SyncSideChat, SyncVersion, TrashedVersion, WireDelete, WireFamily } from "./types.ts";
 
 // Ids and pictures.
 export { acceptsFamilyId, handoffIdOf, isCopyId, sameFileId } from "./ids.ts";
@@ -20,6 +20,8 @@ export { parseFamily, parseOrganization, parseSkipped } from "./parse.ts";
 export { teacherTexts, type TeacherText } from "./teacher-text.ts";
 
 // Lessons, deletes and the Trash.
+export type { Budget } from "./budget.ts";
+export { isLessonSize } from "./message.ts";
 export { comparedOf, isStartOf, messagesHash, versionOfRecord, versionsToSend, wireVersion, type Compared } from "./version.ts";
 export {
 	continueVersion,
@@ -41,7 +43,7 @@ export {
 	type MergeResult,
 	type VersionRecord,
 } from "./lesson.ts";
-export { emptyTrash, isNewTrashDay, passTrashDay, startTrashDays, trashKey, wireDeletes, type LeftTrash } from "./deletes.ts";
+export { emptyTrash, isDeleted, isNewTrashDay, passTrashDay, startTrashDays, trashKey, wireDeletes, type LeftTrash } from "./deletes.ts";
 
 // The knowledge graph and the imported notes.
 export {

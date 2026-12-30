@@ -150,9 +150,9 @@ describe("signatures on the wire", () => {
 		const wire = parseFamily(sent({ versions: [wireVersion(other.versions[0]!, "phone")], deletes: [] }), L, "phone");
 		assert.deepEqual(mergeFamily(L, own, wire, { from: "phone", carrier: "p", now: NOW }, () => []).family.otherTexts, []);
 	});
-	it("only a reply has the mark of a received message, and the mark does not travel", () => {
+	it("a reply and a tool result have the mark of a received message, and the mark does not travel", () => {
 		const saved = received(messages).versions[0]!;
-		assert.deepEqual(saved.messages.map((m) => m.received), [undefined, true, undefined, undefined]);
+		assert.deepEqual(saved.messages.map((m) => m.received), [undefined, true, true, undefined]);
 		assert.equal(JSON.stringify(wireVersion(saved, "computer")).includes("received"), false);
 		assert.throws(() => received([{ ...reply("a"), received: true } as LhMessage]), { code: "field" });
 	});

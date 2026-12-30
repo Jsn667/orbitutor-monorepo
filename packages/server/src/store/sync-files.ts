@@ -15,9 +15,11 @@ import * as path from "node:path";
 import { PATHS } from "#server/config.ts";
 import type { ChatRecord } from "@orbitutor/core/contracts";
 import type { DeleteRecord, Mark, OtherText, SyncVersion } from "@orbitutor/core/sync/index";
-import { removeLeftoverTemps, removeLeftoverTempsIn, syncFolder, writeFileAtomicSync } from "./atomic-write.ts";
+import { putFileSync, removeLeftoverTemps, removeLeftoverTempsIn, syncFolder, writeFileAtomicSync, type NewFile } from "./atomic-write.ts";
 
 export const SYNC_DIR = path.join(/* turbopackIgnore: true */ PATHS.data, "sync");
+/** The marks of the lessons whose practice results are not in the ledger yet (`practice-marks.ts`). */
+export const PRACTICE_MARKS_DIR = path.join(/* turbopackIgnore: true */ SYNC_DIR, "practice");
 const FAMILIES_DIR = path.join(/* turbopackIgnore: true */ SYNC_DIR, "families");
 const SUFFIX = ".jsonl";
 const FAMILY_FILE_VERSION = 1;
@@ -213,15 +215,20 @@ export function readBody(id: string, head: FamilyHead): FamilyBody | null {
 
 const text = (value: unknown): Buffer => Buffer.from(`${JSON.stringify(value)}\n`, "utf8");
 
-/** Writes a complete family file. No fallback that writes directly into the file. */
-export function writeFamilyFile(head: Omit<FamilyHead, "version" | "size" | "pending">, { trash, otherTexts, pending }: FamilyBody): void {
+/** The bytes of a complete family file. */
+export function familyFileParts(head: Omit<FamilyHead, "version" | "size" | "pending">, { trash, otherTexts, pending }: FamilyBody): Buffer[] {
 	const lines: BodyLine[] = [...trash.map((record) => ({ trash: record })), ...otherTexts.map((otherText) => ({ otherText }))];
 	if (pending) lines.push(...pending.records.map((record) => ({ pending: record })), { jobs: pending.jobs });
 	const body = lines.map(text);
-	if (fs.mkdirSync(/* turbopackIgnore: true */ FAMILIES_DIR, { recursive: true, mode: 0o700 })) for (const folder of [SYNC_DIR, PATHS.data]) syncFolder(folder);
 	const size = body.reduce((sum, part) => sum + part.length, 0);
-	writeFileAtomicSync(familyFile(head.id), [text({ version: FAMILY_FILE_VERSION, ...head, ...(pending ? { pending: true } : {}), size }), ...body], { mode: 0o600 });
-	removeLeftoverTemps(familyFile(head.id)); // the parts of a stopped write would keep an erased lesson on the disk
+	return [text({ version: FAMILY_FILE_VERSION, ...head, ...(pending ? { pending: true } : {}), size }), ...body];
+}
+
+/** Puts a complete family file in its place. No fallback that writes directly into the file. */
+export function putFamilyFile(id: string, content: NewFile): void {
+	if (fs.mkdirSync(/* turbopackIgnore: true */ FAMILIES_DIR, { recursive: true, mode: 0o700 })) for (const folder of [SYNC_DIR, PATHS.data]) syncFolder(folder);
+	putFileSync(familyFile(id), content, { mode: 0o600 });
+	removeLeftoverTemps(familyFile(id)); // the parts of a stopped write would keep an erased lesson on the disk
 }
 
 /** Writes a new head, and copies the large parts as they are. For many files, call `removeFamilyTemps` one time after it. */

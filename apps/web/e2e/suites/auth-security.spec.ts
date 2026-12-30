@@ -15,7 +15,7 @@ import { fillPattern, routeInventory } from "../lib/route-inventory.ts";
 import { createAppInstance, runBuild } from "../stack/app-instance.ts";
 import { freePort } from "../stack/ports.ts";
 
-const SAMPLE = { id: "x0", threadId: "t0", snapshotId: "s0", section: "appearance", segment: ["teacher"], file: ["index.js"], all: ["x"], key: ["u", "x", "uploads", "u_0", "x.pdf"] };
+const SAMPLE = { id: "x0", family: "x0", sha256: "a".repeat(64), threadId: "t0", snapshotId: "s0", section: "appearance", segment: ["teacher"], file: ["index.js"], all: ["x"], key: ["u", "x", "uploads", "u_0", "x.pdf"] };
 const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const inventory = routeInventory();
 /** Every route + method that needs a session (not exempt). `hostedOff`:

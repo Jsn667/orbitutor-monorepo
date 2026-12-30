@@ -700,8 +700,8 @@ madeOn?: "phone";
 
 ### MessageOrigin received
 
-A reply that came from another device in a sync. It has no signature of its
-provider, and it stays marked only on this device.
+A reply or a tool result that came from another device in a sync. A reply has
+no signature of its provider. The message stays marked only on this device.
 
 ```ts
 received?: true;
@@ -728,6 +728,10 @@ export interface RecordSync {
         messages: number;
         last: string;
     };
+    waits?: {
+        messages: number;
+        last: string;
+    };
 }
 ```
 
@@ -742,6 +746,9 @@ export interface RecordSync {
 - [mark.relayed](#recordsync-markrelayed)
 - [mark.messages](#recordsync-markmessages)
 - [mark.last](#recordsync-marklast)
+- [waits](#recordsync-waits)
+- [waits.messages](#recordsync-waitsmessages)
+- [waits.last](#recordsync-waitslast)
 
 ### RecordSync name
 
@@ -805,6 +812,29 @@ messages: number;
 ```
 
 ### RecordSync mark.last
+
+```ts
+last: string;
+```
+
+### RecordSync waits
+
+Another device added the last messages of a lesson of the learner. It counts like `mark`.
+
+```ts
+waits?: {
+    messages: number;
+    last: string;
+};
+```
+
+### RecordSync waits.messages
+
+```ts
+messages: number;
+```
+
+### RecordSync waits.last
 
 ```ts
 last: string;

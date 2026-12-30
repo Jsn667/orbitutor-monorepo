@@ -53,6 +53,7 @@ export interface SessionRecordSnapshot {
 	turnError?: string;
 	pluginQuestionAvailability?: PluginQuestionAvailability;
 	turnInFlight?: boolean;
+	waitsForLearner?: boolean; // a version of another device: it never continues by itself
 	turns?: TurnUsage[];
 	pricing?: SessionPricing;
 }
@@ -265,6 +266,7 @@ export interface SessionModelOptions extends SessionModelDeps {
 	initialMessages: LhMessage[];
 	/** Retained, memory-only server failure when reopening a session. */
 	initialError?: string;
+	waitsForLearner?: boolean;
 	/** Fires on every state change (the hook re-renders). */
 	onChange?: () => void;
 	/** The reattach settled terminal (turn-settled): no turn running, the
@@ -327,6 +329,7 @@ export class SessionModel {
 	private errorValue: { message: string } | null = null;
 	/** Dismissing a banner must not authorize an automatic replacement turn. */
 	private automaticContinuationBlocked = false;
+	private waitsForLearner: boolean;
 	/** A completed failure from THIS consume, not the previous attempt's record. */
 	private liveFailureId: string | null = null;
 	// The single live consume (POST response or reattach stream): a newer
@@ -335,8 +338,7 @@ export class SessionModel {
 	/** Retain the latest request across stop(): an opening POST still owns
 	 * its refusal after view detachment, but never after a newer request. */
 	private latestRequest: AbortController | null = null;
-	/** Synchronous ready check for the gate (send/read mount logic). */
-	readyRef = true;
+	readyRef = true; // synchronous ready check for the gate (send/read mount logic)
 
 	private history?: { base: LhMessage[]; tail: LhMessage[]; messages: LhMessage[] };
 
@@ -347,10 +349,9 @@ export class SessionModel {
 		if (pluginQuestionCallsOf(this.base).some(call => call.status === "answerable" || call.status === "unreadable")) { this.reconciliationValue = "syncing"; this.readyRef = false; }
 		this.errorValue = opts.initialError === undefined ? null : { message: opts.initialError };
 		this.automaticContinuationBlocked = opts.initialError !== undefined;
-		// BOUND: the browser's native fetch is a Window method — storing it
-		// unbound makes every call throw "Illegal invocation" in the browser
-		// (Node's undici doesn't care, so the tests never saw it). Always go
-		// through a receiver-preserving wrapper.
+		this.waitsForLearner = opts.waitsForLearner === true;
+		// BOUND: the browser's native fetch is a Window method. An unbound call
+		// throws "Illegal invocation" there, and Node does not show it in a test.
 		this.fetch = opts.fetch ?? ((...args) => globalThis.fetch(...args));
 		this.pollMs = opts.pollMs ?? TURN_POLL_MS;
 		this.waitMaxMs = opts.waitMaxMs ?? TURN_WAIT_MAX_MS;
@@ -472,9 +473,9 @@ export class SessionModel {
 		const record = JSON.parse(text) as SessionRecordSnapshot;
 		if (!Array.isArray(record.messages)) throw new Error("Could not sync the saved session.");
 		if (epoch !== this.canonicalEpoch || ticket < this.canonicalAcknowledged || options.signal?.aborted || options.isCurrent?.() === false) return undefined;
+		this.waitsForLearner = record.waitsForLearner === true;
 		const mode = options.adoption ?? "replace";
-		// Returning undefined also prevents callers from certifying a deferred
-		// append/replace as applied canonical authority. No stale snapshot is queued.
+		// Undefined: no caller certifies a deferred append/replace. No stale snapshot is queued.
 		if (mode !== "none" && this.imagePostOwner) return undefined;
 		if (mode === "replace" && !options.allowInFlight && (this.statusValue === "submitted" || this.statusValue === "streaming")) return undefined;
 		if (mode === "append") {
@@ -1272,10 +1273,9 @@ export class SessionModel {
 		return true;
 	}
 
-	/** Automatic mount/sync continuation is never permission to retry a
-	 * failed turn. Read current model truth, not a stale React closure. */
+	/** Never a retry of a failed turn. Read current model truth, not a stale React closure. */
 	async continueIfOwed(record: readonly LhMessage[]): Promise<void> {
-		if (this.readyRef && !this.automaticContinuationBlocked && this.getState().error === null && needsContinuation(record)) {
+		if (this.readyRef && !this.waitsForLearner && !this.automaticContinuationBlocked && this.getState().error === null && needsContinuation(record)) {
 			await this.send({ type: "continue" });
 		}
 	}

@@ -1,14 +1,13 @@
 import type { Usage } from "@earendil-works/pi-ai";
 import {
-	createPracticeAgent,
+	composeInstructions, createPracticeAgent,
 	createProberAgent,
 	createTeacherAgent,
 	type AgentBuildOptions,
 	type TeachingAgent,
 } from "../agent/teacher-agent.ts";
 import { piEngineForSpec, type PiEngine } from "../agent/models.ts";
-import { connectionBackgroundAllowed as subscriptionBackgroundAllowed, connectionScopeCurrent, isSubscriptionProvider } from "../agent/subscription-providers.ts";
-import { chatGPTStreamError, nativeSubscriptionError } from "../agent/subscription-providers.ts";
+import { chatGPTStreamError, connectionBackgroundAllowed as subscriptionBackgroundAllowed, connectionScopeCurrent, isSubscriptionProvider, nativeSubscriptionError } from "../agent/subscription-providers.ts";
 import { SubscriptionRequestCycle, type SubscriptionDispatchLifecycle } from "../agent/subscription-request-cycle.ts";
 import { reconstructRequestCause } from "@orbitutor/core/native-messages";
 import { createJobRunner } from "../agent/subagents/runner.ts";
@@ -47,22 +46,21 @@ import {
 	resolveRoleSpec,
 } from "@orbitutor/core/settings-resolution";
 import { modelsNotConfigured, providerKeyMissing as providerKeyMissingEnvelope, ROLE_SLOT, type ModelSlotName, type ProviderKeyMissing } from "@orbitutor/core/settings";
+import { refuseAutomaticTurn } from "./automatic-turn.ts";
 import { beginTurn, endTurn, isTurnRunning } from "./turn-liveness.ts";
 import { claimPreparingTurn, type TurnPreparation } from "./turn-preparation.ts";
 import { applyParkedDismissal } from "./dismissal-park.ts";
 import { sideConversationEntries } from "@orbitutor/core/side-chat";
 import { sideChats, type SideChatService } from "./side-chat.ts";
 import { SIDE_CONTEXT_BUDGET_ERROR, sideBudgetRetryDrops, sideContextWindow } from "./side-context-budget.ts";
-import { registerTurn, rememberTurnFailure, unregisterTurn } from "./turn-runs.ts";
+import { registerTurn, rememberTurnFailure, settledTurnResponse, unregisterTurn } from "./turn-runs.ts";
 import { persistTurn, triggerExtraction, TurnPersistenceError } from "./turn-service.ts";
 import { hasProbeDone, hasUnresolvedQuestion, pendingPluginQuestionOf, pluginQuestionCallsOf, questionCallsOf } from "@orbitutor/core/native-messages";
 import { samePluginQuestionOccurrence } from "@orbitutor/core/plugin-questions";
-import { composeInstructions } from "../agent/teacher-agent.ts";
 import { ensureCompacted, kickCompaction, effectiveThresholdTokens, projectedContextTokens, compactionInFlight } from "./compaction.ts";
 import { COMPACTION_RESERVE_TOKENS } from "@orbitutor/core/compaction";
 import { catalogContextLimits, refreshConnectionCatalog } from "./model-catalog.ts";
 import { emit } from "@orbitutor/core/events";
-import { settledTurnResponse } from "./turn-runs.ts";
 import { asAgentMessages, type LhMessage } from "@orbitutor/core/native-messages";
 import { QUESTION_TOOLS } from "@orbitutor/core/pending";
 import {
@@ -222,6 +220,7 @@ export async function handleChatInput(
 		return Response.json({ error: "Unknown chat" }, { status: 404 });
 	}
 	let record = initialRecord;
+	const refusal = refuseAutomaticTurn(record, input); if (refusal) return refusal;
 
 	const capturedSession = { createdAt: record.createdAt, kind: record.kind };
 	const freshSubmission = input.type === "text" || input.type === "thinking" || input.type === "answer" || input.type === "plugin-question-answer" || input.type === "plugin-problem-submission";
@@ -443,6 +442,7 @@ export async function handleChatInput(
 	const compactedRecord = stores.chatStore.getChat(chatId);
 	if (!compactedRecord) return Response.json({ error: "Unknown chat" }, { status: 404 });
 	record = compactedRecord;
+	const lateRefusal = refuseAutomaticTurn(record, input); if (lateRefusal) return lateRefusal;
 	// Final admission seam: every image/preflight await is over. Resolve via
 	// the SAME conversation chain, never a parallel role catalog. No await
 	// may intervene before the save-only write or beginTurn/write below.

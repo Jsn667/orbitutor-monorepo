@@ -4,8 +4,8 @@
  * signature makes no false "other text".
  */
 import type { LhMessage } from "../native-messages.ts";
-import { cleanStoredErrors } from "../saved-errors.ts";
-import { sizeOf, type Size } from "./budget.ts";
+import { cleanStoredErrors, cleanToolResult } from "../saved-errors.ts";
+import { sizeOf, type Budget, type Size } from "./budget.ts";
 import { canonicalJson } from "./hash.ts";
 import { detachImages, type ImageBytes } from "./images.ts";
 import { BUDGETS, SYNC_LIMITS } from "./limits.ts";
@@ -55,12 +55,21 @@ function wireDetails(message: LhMessage): LhMessage {
 export function wireMessage(message: LhMessage, images?: Map<string, ImageBytes>): LhMessage {
 	const { received: _received, ...rest } = wireDetails(withoutSignatures(message)) as LhMessage & Json;
 	const copy = detachImages(rest, images) as unknown as LhMessage;
+	if (copy.role === "toolResult") {
+		// The calls inside a tool can have the words of a provider, and no device shows them.
+		const { nestedCalls: _nestedCalls, ...result } = cleanToolResult(copy);
+		return result as LhMessage;
+	}
+	if (copy.role === "assistant") delete copy.rawStopReason;
 	cleanStoredErrors({ messages: [copy] });
 	return copy;
 }
 
-/** A new message from another device. `toLlmMessages` uses the mark of a reply. */
-export const asReceived = (message: LhMessage): LhMessage => (message.role === "assistant" ? { ...message, received: true } : message);
+/**
+ * A new message from another device. `toLlmMessages` uses the mark of a reply.
+ * `needsContinuation` uses both marks: such a lesson never starts a paid turn by itself.
+ */
+export const asReceived = (message: LhMessage): LhMessage => (message.role === "assistant" || message.role === "toolResult" ? { ...message, received: true } : message);
 
 /** The same text for two equal messages, on each device. */
 export const contentOf = (message: LhMessage): string => canonicalJson(wireMessage(message));
@@ -73,8 +82,7 @@ const sizes = new WeakMap<LhMessage, Size>();
  * send. Thus a lesson that a device saved or sent passes the parser of each
  * other device. The list has no summaries, because they do not travel.
  */
-export function isLessonSize(messages: readonly LhMessage[]): boolean {
-	const { items, bytes, values } = BUDGETS.lesson;
+export function isLessonSize(messages: readonly LhMessage[], { items, bytes, values }: Required<Budget> = BUDGETS.lesson): boolean {
 	const sum = { bytes: 0, values: 0 };
 	for (const message of messages) {
 		let size = sizes.get(message);

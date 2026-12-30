@@ -61,7 +61,11 @@
 		"/api/themes",
 		"/api/themes/[id]"
 	],
-	"exclude": {},
+	"exclude": {
+		"/api/sync/images/[sha256]": "the sync of a phone with a computer is only in the desktop app (ADR 0005)",
+		"/api/sync/lessons/[family]": "the sync of a phone with a computer is only in the desktop app (ADR 0005)",
+		"/api/sync/manifest": "the sync of a phone with a computer is only in the desktop app (ADR 0005)"
+	},
 	"testOnly": [
 		"/api/runtime-check"
 	]

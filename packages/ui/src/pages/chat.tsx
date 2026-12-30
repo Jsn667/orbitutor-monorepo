@@ -10,6 +10,8 @@ export interface ChatPageView {
 	 * server's 503 stays the truth; this only decides whether the pill rides. */
 	record: UserSettings | null;
 	failure: string | undefined;
+	/** The lesson is a version of another device, so it never continues by itself. */
+	waitsForLearner: boolean;
 	inFlight: boolean;
 	compacting: boolean;
 }
@@ -28,6 +30,7 @@ export function ChatPage({ view, prompt }: { view: ChatPageView; prompt: string 
 				// native messages).
 				initialMessages={chat.messages}
 			initialError={view.failure}
+			waitsForLearner={view.waitsForLearner}
 			initialConfigured={slotsConfigured(record?.models)}
 			initialPrompt={prompt}
 			// A teacher turn that outlived its client: the remounted view must

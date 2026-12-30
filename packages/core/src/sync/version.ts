@@ -11,7 +11,7 @@ import { copyJson, hashOf } from "./hash.ts";
 import type { ImageBytes } from "./images.ts";
 import { BUDGETS } from "./limits.ts";
 import { contentOf, isLessonSize, wireMessage } from "./message.ts";
-import type { DeviceKind, Numbered, SyncFamily, SyncSideChat, SyncVersion } from "./types.ts";
+import type { DeviceKind, MergedVersion, Numbered, SyncFamily, SyncSideChat, SyncVersion } from "./types.ts";
 
 export const isCompaction = (m: LhMessage): m is LhMarkerMessage => m.role === "custom" && m.customType === "compaction";
 
@@ -129,7 +129,7 @@ export function itemsToSend(version: Pick<SyncVersion, "turns" | "extractions" |
  * sends no plan, because the computer makes it again from the messages.
  */
 export function wireVersion(version: SyncVersion, from: DeviceKind, images?: Map<string, ImageBytes>): SyncVersion {
-	const { tree, imageSnapshots: _snapshots, ...rest } = onWire(version);
+	const { tree, imageSnapshots: _snapshots, waits: _waits, ...rest } = onWire<MergedVersion>(version);
 	const { turns, extractions, sideChats, pictures } = itemsToSend(version);
 	const snapshots = pictures.map(({ id, ...image }) => {
 		if (image.data) images?.set(id, { mimeType: image.mimeType, data: image.data });

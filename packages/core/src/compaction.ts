@@ -157,7 +157,9 @@ export function lastAssistantUsageIndex(
 		const m = messages[i]!;
 		if ((m as { role?: string }).role === "custom" && (m as LhMarkerMessage).customType === "compaction") return null;
 		if ((m as { role?: string }).role !== "assistant") continue;
-		const a = m as AssistantMessage & { stopReason?: string };
+		const a = m as AssistantMessage & { stopReason?: string; received?: true };
+		// Another device sent the reply. A false number must not start a paid summary.
+		if (a.received) continue;
 		if (a.stopReason === "aborted" || a.stopReason === "error") continue;
 		if (calculateContextTokens((a.usage ?? {}) as Parameters<typeof calculateContextTokens>[0]) === 0) continue;
 		return i;

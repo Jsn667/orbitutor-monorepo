@@ -1,4 +1,4 @@
-import { compactionInFlight, deleteChatSession, foreignChatRefusal, getChat, isTurnRunning, sessionCoverage, sessionCost, stores, turnFailure, withoutMarks, type ChatDeleteMode, pluginQuestionAvailabilityOf, reconcilePluginQuestionCompatibility, type QuestionTypeResolver, getPluginQuestionTypeResolver, getPluginHost, pluginProblemAvailabilityOf, type ProblemTypeResolver } from "#server/server/index.ts";
+import { compactionInFlight, deleteChatSession, foreignChatRefusal, getChat, isTurnRunning, sessionCoverage, sessionCost, stores, turnFailure, waitsForLearner, withoutMarks, type ChatDeleteMode, pluginQuestionAvailabilityOf, reconcilePluginQuestionCompatibility, type QuestionTypeResolver, getPluginQuestionTypeResolver, getPluginHost, pluginProblemAvailabilityOf, type ProblemTypeResolver } from "#server/server/index.ts";
 import { openedChat } from "#server/server/trash.ts";
 import { pendingPluginQuestionOf, activeProblemOf } from "@orbitutor/core";
 import { cutName } from "@orbitutor/core/lesson-name";
@@ -47,6 +47,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 		pluginQuestionAvailability: pluginQuestionAvailabilityOf(chat, questionResolver),
 		pluginProblemAvailability: pluginProblemAvailabilityOf(chat, problemResolver),
 		pricing: sessionCost(chat),
+		waitsForLearner: waitsForLearner(chat),
 		turnInFlight: isTurnRunning(id),
 		// Also reaches idle views that missed the failing turn's stream.
 		turnError: turnFailure(id),

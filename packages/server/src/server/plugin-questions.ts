@@ -236,6 +236,6 @@ export async function reconcilePluginQuestionCompatibility(chatStore: ChatStore,
 	if (!record) return;
 	const appends = pluginQuestionCompatibilityAppends(record, (pluginId, typeId, version) => host.resolveQuestionType(pluginId, typeId, version));
 	if (!appends.length) return;
-	chatStore.saveMessages(chatId, [...record.messages, ...appends]);
+	chatStore.saveMessages(chatId, [...record.messages, ...appends], { byServer: true });
 	emit("record-changed", { chatId });
 }

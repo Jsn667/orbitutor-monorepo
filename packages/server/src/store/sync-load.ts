@@ -5,11 +5,11 @@
  */
 import { createHash } from "node:crypto";
 import type { ChatRecord } from "@orbitutor/core/contracts";
-import { comparedOf, copyRecordId, isCopyId, isOwn, newFamily, sameFileId, settleFamily, trashKey, versionOfRecord, type SyncFamily, type SyncVersion } from "@orbitutor/core/sync/index";
+import { comparedOf, copyRecordId, isCopyId, isOwn, newFamily, sameFileId, settleFamily, trashKey, versionOfRecord, type MergedVersion, type SyncFamily, type SyncVersion } from "@orbitutor/core/sync/index";
 import { chatIds, chatStamp, chatStore, readChat } from "./chats.ts";
 import { isGraphNewer } from "./graph-format.ts";
 import { isCleanLesson, versionOfRaw } from "./raw-lesson.ts";
-import { markOf, nameOf } from "./record-sync.ts";
+import { markOf, nameOf, waitsForLearner } from "./record-sync.ts";
 import { readLessonFolders, type LessonFolder } from "./source-organization.ts";
 import { daysLeftOf, readDays } from "./sync-days.ts";
 import { familyFileIds, familyStamp, isFileId, readBody, readHead, type FamilyBody, type FamilyHead, type LocalFields, type LocalParts } from "./sync-files.ts";
@@ -58,13 +58,18 @@ export interface Loaded {
 	pending: FamilyBody["pending"];
 	/** Null: the list of the folders is damaged. */
 	folders: ReadonlyMap<string, LessonFolder> | null;
-	stamps: Stamps;
+	stamps: LoadStamps;
 }
 /** The stamps of the files before the read. They show a write of another program. */
 export interface Stamps {
 	family: string | null;
 	records: ReadonlyMap<string, string | null>;
 }
+/** Also the places of the lessons in the folders. The learner can move a lesson, and no lesson file changes. */
+export interface LoadStamps extends Stamps {
+	folders: string;
+}
+export const folderStamp = (records: readonly string[], folders: ReadonlyMap<string, LessonFolder> | null): string => JSON.stringify(records.map((id) => folders?.get(id) ?? null));
 type LoadRead = Exclude<FamilyRead, { state: "ok" }> | ({ state: "ok" } & Loaded);
 
 export const NO_FOLDER: LessonFolder = { value: null, change: 0, by: "computer" };
@@ -101,19 +106,22 @@ export const trashJobsId = (family: string, key: string): string => `trash_${cre
 
 // ─── Read ────────────────────────────────────────────────────────────────────
 
-/** The place of each field of a version in a lesson record. A new field of `SyncVersion` gives a type error here, so nothing loses it. */
+/** The place of each field of a version in a lesson record. A new field of `MergedVersion` gives a type error here, so nothing loses it. */
 const FIELD_OF = {
 	messages: "messages", name: "title", createdAt: "createdAt", updatedAt: "updatedAt", kind: "kind", practiceSource: "practiceSource", tree: "tree",
-	turns: "turns", extractions: "extractions", sideChats: "sideChats", imageSnapshots: "imageSnapshots", carrier: "sync", relayed: "sync",
+	turns: "turns", extractions: "extractions", sideChats: "sideChats", imageSnapshots: "imageSnapshots", carrier: "sync", relayed: "sync", waits: "sync",
 	folder: null, // in the list of the folders
-} as const satisfies Record<keyof SyncVersion, keyof ChatRecord | null>;
+} as const satisfies Record<keyof MergedVersion, keyof ChatRecord | null>;
 /** Also the fields that the store makes. All others stay on this computer. */
 const VERSION_FIELDS: ReadonlySet<string | null> = new Set([...Object.values(FIELD_OF), "id", "conflictOf", "version"]);
 const localOf = (record: ChatRecord): LocalFields => Object.fromEntries(Object.entries(record).filter(([field]) => !VERSION_FIELDS.has(field)));
 
 function keptOf(record: ChatRecord, { own, ...folder }: LessonFolder): Kept {
 	if (!isCleanLesson(record)) return { version: versionOfRaw(record, folder), local: {}, raw: record, jobsId: record.id, record };
-	return { version: versionOfRecord(record, nameOf(record), folder, own ? {} : markOf(record)), local: localOf(record), jobsId: record.id, record };
+	const version: MergedVersion = versionOfRecord(record, nameOf(record), folder, own ? {} : markOf(record));
+	// The learner can move a lesson of another device to a folder. That is not a new message.
+	if (isOwn(version) && waitsForLearner(record)) version.waits = true;
+	return { version, local: localOf(record), jobsId: record.id, record };
 }
 
 export const stampsOf = (id: string, records: readonly string[]): Stamps => ({ family: familyStamp(id), records: new Map(records.map((record) => [record, chatStamp(record)])) });
@@ -145,7 +153,7 @@ export function foldersOrState(): ReadonlyMap<string, LessonFolder> | "unreadabl
 export function load(id: string, access: Access): LoadRead {
 	if (!isFileId(id) || isCopyId(id) || sameFileId(id, [...chatIds(), ...familyFileIds()]) !== null) return { state: "unreadable" };
 	const records = recordIdsOf(id);
-	const stamps = stampsOf(id, records);
+	const files = stampsOf(id, records);
 	const read = readHead(id);
 	if (read.state === "newer" || read.state === "unreadable") return read;
 	const head = read.state === "ok" ? read.head : null;
@@ -156,7 +164,7 @@ export function load(id: string, access: Access): LoadRead {
 	const folders = foldersOrState();
 	if (typeof folders === "string" && !(access.noFolders && folders === "unreadable")) return { state: folders };
 	const folderOf = (recordId: string) => (typeof folders === "string" ? NO_FOLDER : folders.get(recordId) ?? NO_FOLDER);
-	const files: Kept[] = [];
+	const lessons: Kept[] = [];
 	for (const recordId of records) {
 		const lesson = readChat(recordId);
 		if (lesson.state === "missing") continue;
@@ -164,11 +172,11 @@ export function load(id: string, access: Access): LoadRead {
 		if (lesson.record.id !== recordId) return { state: "unreadable" };
 		const kept = keptOf(lesson.record, folderOf(recordId));
 		if (kept.raw && !access.raw) return { state: "unreadable" };
-		files.push(kept);
+		lessons.push(kept);
 	}
 	// The made-up messages of such a version must never merge with the ones of another device.
 	if (!access.raw && [...(body?.trash ?? []), ...(body?.pending?.records ?? [])].some((parts) => parts.raw)) return { state: "unreadable" };
-	const live = inSavedOrder(id, files);
+	const live = inSavedOrder(id, lessons);
 	const trash = (body?.trash ?? []).map((entry): Kept => ({ ...entry }));
 	const days = trash.length > 0 ? readDays() : null;
 	const family: SyncFamily = {
@@ -178,7 +186,8 @@ export function load(id: string, access: Access): LoadRead {
 		otherTexts: body?.otherTexts ?? [],
 	};
 	const pending = body?.pending;
-	const loaded: Loaded = { family, kept: [...live, ...trash], head, pending, folders: typeof folders === "string" ? null : folders, stamps };
+	const places = typeof folders === "string" ? null : folders;
+	const loaded: Loaded = { family, kept: [...live, ...trash], head, pending, folders: places, stamps: { ...files, folders: folderStamp(records, places) } };
 	return { state: "ok", ...(pending ? completed(loaded, pending) : loaded) };
 }
 
