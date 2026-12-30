@@ -1,5 +1,5 @@
 /** What each sync route does before its own work: the store, the phone, the size of the body and the errors. */
-import { isRemovedDevice } from "../../store/removed-devices.ts";
+import { isDeviceId, isRemovedDevice } from "../../store/removed-devices.ts";
 import { SyncStoreError } from "../../store/sync-load.ts";
 import { stores } from "../stores.ts";
 import { bad, SyncServiceError } from "./answers.ts";
@@ -11,7 +11,6 @@ import { isDiskFull, WorkError } from "./run-work.ts";
  * name that the phone sent (slice S5).
  */
 export const DEVICE_HEADER = "x-orbitutor-sync-device";
-const DEVICE = /^dev_[A-Za-z0-9_-]{8,64}$/;
 
 function asServiceError(error: unknown): SyncServiceError {
 	if (error instanceof SyncServiceError) return error;
@@ -31,7 +30,7 @@ export async function syncRequest(request: Request, work: (device: string) => Pr
 	try {
 		if (!stores.syncStore.hasTrash()) throw new SyncServiceError("not-found");
 		const device = request.headers.get(DEVICE_HEADER);
-		if (device === null || !DEVICE.test(device)) throw new SyncServiceError("no-device");
+		if (device === null || !isDeviceId(device)) throw new SyncServiceError("no-device");
 		checkPaired(device);
 		return await work(device);
 	} catch (error) {

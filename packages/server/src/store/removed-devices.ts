@@ -1,56 +1,62 @@
 /**
  * The devices that the learner removes (ADR 0005, S4), in
- * `<dataDir>/sync/removing.json`. A device is in the list before its first data
- * goes away, and until its token and its data are gone. Thus a stop in the
- * middle leaves no part behind. The id of a device never comes back: a new
- * pairing gets a new id.
+ * `<dataDir>/sync/removing/<device id>.json`. A device has its file before its
+ * first data goes away, and until its token and its data are gone. Thus a stop
+ * in the middle leaves no part behind. The id is the name of the file: when the
+ * text is damaged, the app still refuses this device, and no other one. The id
+ * of a device never comes back: a new pairing gets a new id.
  */
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { registryState } from "../agent/registry-scope.ts";
-import { writeFileAtomicSync } from "./atomic-write.ts";
+import { removeLeftoverTemps, writeFileAtomicSync } from "./atomic-write.ts";
 import { SYNC_DIR } from "./sync-files.ts";
 
-const FILE = path.join(/* turbopackIgnore: true */ SYNC_DIR, "removing.json");
+const DIR = path.join(/* turbopackIgnore: true */ SYNC_DIR, "removing");
+const DEVICE = /^dev_[A-Za-z0-9_-]{8,64}$/;
+export const isDeviceId = (id: string): boolean => DEVICE.test(id);
 export interface Removal {
 	id: string;
 	/** The token of the device is not gone yet. */
 	hasToken: boolean;
 }
 
-function readFile(): Removal[] {
-	let text: string;
+const fileOf = (id: string): string => path.join(/* turbopackIgnore: true */ DIR, `${id}.json`);
+/** With a damaged text, the token can still be there. */
+function hasToken(id: string): boolean {
+	const text = fs.readFileSync(/* turbopackIgnore: true */ fileOf(id), "utf8");
 	try {
-		text = fs.readFileSync(/* turbopackIgnore: true */ FILE, "utf8");
+		return (JSON.parse(text) as { hasToken?: unknown } | null)?.hasToken !== false;
+	} catch {
+		console.error(`[sync] the record of the removal of ${id} is damaged. The app removes the device again.`);
+		return true;
+	}
+}
+const save = (removal: Removal): void => writeFileAtomicSync(fileOf(removal.id), JSON.stringify({ hasToken: removal.hasToken }), { mode: 0o600 });
+
+function removalIds(): string[] {
+	try {
+		return fs.readdirSync(/* turbopackIgnore: true */ DIR).flatMap((name) => (name.endsWith(".json") && isDeviceId(name.slice(0, -5)) ? [name.slice(0, -5)] : [])).sort();
 	} catch (error) {
 		if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
 		throw error;
 	}
-	try {
-		const list = (JSON.parse(text) as { devices: Removal[] }).devices;
-		return list.filter(({ id }) => typeof id === "string").map(({ id, hasToken }) => ({ id, hasToken: hasToken !== false }));
-	} catch {
-		console.error("[sync] the list of the removed devices is damaged. The app starts a new one.");
-		fs.renameSync(FILE, `${FILE}.damaged`);
-		return [];
-	}
 }
-function writeFile(devices: readonly Removal[]): void {
-	if (devices.length === 0) return fs.rmSync(/* turbopackIgnore: true */ FILE, { force: true });
-	fs.mkdirSync(/* turbopackIgnore: true */ SYNC_DIR, { recursive: true, mode: 0o700 });
-	writeFileAtomicSync(FILE, JSON.stringify({ devices }), { mode: 0o600 });
-}
+export const listRemovals = (): Removal[] => removalIds().map((id) => ({ id, hasToken: hasToken(id) }));
 
-/** The ids of the file, and of the devices that were removed since the start of the app: a request of such a device can still run. */
-const refused = (): Set<string> => registryState("__lhRemovedDevices", () => new Set(readFile().map((device) => device.id)));
+/** The ids on the disk, and the ones that were removed since the start of the app: a request of such a device can still run. */
+const refused = (): Set<string> => registryState("__lhRemovedDevices", () => new Set(removalIds()));
 export const isRemovedDevice = (id: string): boolean => refused().has(id);
 
-export const listRemovals = (): Removal[] => readFile();
 /** From now on, the app refuses the device. */
 export function startRemoval(id: string): void {
-	const devices = readFile();
-	if (!devices.some((device) => device.id === id)) writeFile([...devices, { id, hasToken: true }]);
+	if (!isDeviceId(id)) throw new Error("This is not the id of a device");
+	fs.mkdirSync(/* turbopackIgnore: true */ DIR, { recursive: true, mode: 0o700 });
+	if (!fs.existsSync(/* turbopackIgnore: true */ fileOf(id))) save({ id, hasToken: true });
 	refused().add(id);
 }
-export const tokenIsGone = (id: string): void => writeFile(readFile().map((device) => (device.id === id ? { id, hasToken: false } : device)));
-export const endRemoval = (id: string): void => writeFile(readFile().filter((device) => device.id !== id));
+export const tokenIsGone = (id: string): void => save({ id, hasToken: false });
+export function endRemoval(id: string): void {
+	fs.rmSync(/* turbopackIgnore: true */ fileOf(id), { force: true });
+	removeLeftoverTemps(fileOf(id));
+}

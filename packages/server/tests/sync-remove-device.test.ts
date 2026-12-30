@@ -139,6 +139,8 @@ describe("\"Remove device\"", () => {
 	const isClean = () => {
 		assert.deepEqual([completed(), syncStore.readFamily(blocked).state, carriers()], [[["a", undefined], ["c", OTHER_PHONE]], "missing", [OTHER_PHONE]]);
 	};
+	const removals = path.join(root, "sync", "removing");
+	const removalFiles = () => (fs.existsSync(removals) ? fs.readdirSync(removals).map((name) => path.join(removals, name)) : []);
 	it("first the disk has the removal, then the token goes, then the data", async () => {
 		await fill();
 		const steps: unknown[] = [];
@@ -173,7 +175,7 @@ describe("\"Remove device\"", () => {
 		const stop = startTrash();
 		t.mock.timers.tick(31_000);
 		t.mock.timers.reset();
-		for (let i = 0; i < 100 && fs.existsSync(path.join(root, "sync", "removing.json")); i++) await new Promise((resolve) => setTimeout(resolve, 20));
+		for (let i = 0; i < 100 && removalFiles().length > 0; i++) await new Promise((resolve) => setTimeout(resolve, 20));
 		stop();
 		assert.deepEqual(completed(), [["a", undefined], ["c", OTHER_PHONE]]);
 		assert.equal(syncStore.readFamily(blocked).state, "missing");
@@ -206,10 +208,10 @@ describe("\"Remove device\"", () => {
 		syncStore.forgetDevice = async () => 1;
 		assert.equal(await removeDevice(PHONE, none), false);
 		syncStore.forgetDevice = forgetDevice;
-		assert.ok(fs.existsSync(path.join(root, "sync", "removing.json")));
+		assert.equal(removalFiles().length, 1);
 		await continueRemovals();
 		isClean();
-		assert.equal(fs.existsSync(path.join(root, "sync", "removing.json")), false);
+		assert.deepEqual(removalFiles(), []);
 	});
 	it("the practice results of a lesson that was saved before the removal do not come after it", async () => {
 		save(L, version([teach("a", "a", T0), { ...teach("b", "b", T0 + 1000), received: true } as LhMessage], { tree }));
@@ -244,9 +246,32 @@ describe("\"Remove device\"", () => {
 			assert.deepEqual(completed(), [["a", undefined]]);
 		}
 	});
-	it("a damaged list of the removals stops no phone", async () => {
-		fs.mkdirSync(path.join(root, "sync"), { recursive: true });
-		fs.writeFileSync(path.join(root, "sync", "removing.json"), "{ damaged");
-		assert.equal((await quiet(() => manifest())).status, 200);
+	it("a damaged record of a removal: the app refuses that phone and no other one, and the next start ends the removal", async () => {
+		for (const text of ["{ damaged", "", "null", "[]", '{"hasToken":7}']) {
+			wipe(root);
+			restart();
+			await fill();
+			await assert.rejects(removeDevice(PHONE, () => { throw new Error("a stop"); }), /a stop/);
+			const damage = () => { for (const file of removalFiles()) fs.writeFileSync(file, text); };
+			damage();
+			restart();
+			assert.deepEqual([(await manifest()).status, (await manifest(undefined, OTHER_PHONE)).status], [401, 200], text);
+			assert.deepEqual(devicesWithToken(), [PHONE], "its token can still be there");
+			await continueRemovals();
+			isClean();
+			restart();
+			assert.equal((await manifest()).status, 401, "until the token is gone");
+			damage();
+			assert.equal(await removeDevice(PHONE, none), true);
+			assert.deepEqual([devicesWithToken(), removalFiles()], [[], []]);
+		}
+	});
+	it("a strange file beside the records stops no phone, and an id of another form starts no removal", async () => {
+		await assert.rejects(removeDevice(PHONE, () => { throw new Error("a stop"); }));
+		const dir = path.dirname(removalFiles()[0]!);
+		for (const name of [".DS_Store", `${OTHER_PHONE}.json.tmp-1`, "x.json"]) fs.writeFileSync(path.join(dir, name), "");
+		restart();
+		assert.deepEqual([(await manifest(undefined, OTHER_PHONE)).status, devicesWithToken()], [200, [PHONE]]);
+		await assert.rejects(removeDevice("../x", none), /not the id of a device/);
 	});
 });
