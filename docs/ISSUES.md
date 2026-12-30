@@ -327,15 +327,17 @@ The slices S1 to S9 are in ADR 0005, "Slices". No slice shows sync to a learner 
   - The long random run is `npm run test:sync -w @orbitutor/server`.
 - **S2, desktop stores: done** (PR #68, with its audits and reviews). The rules for S4 are in ADR 0005.
 - **S3, phone stores: built** (PR #67). Open: check these on a real iPhone, with a Release build and a copy of a real store: the change to schema version 2, its copy, `VACUUM` and the time of the hashes.
-- **S4, desktop sync service:** in progress on `feat/sync-s4-desktop-service`.
-- **S5 and S6:** not started.
-  - **S6, added by S3:** the limits for families and bytes from one computer, the checks of a picture before the download, the cleanup of unused picture files, no merge of a busy lesson, a measurement of `strangeFamilies`, the error states of the stores, and the earliest refused time in place of the 5 days.
+- **S4, desktop sync service:** part 1 (lessons, pictures, manifest) is done (PR #71). Part 2 (graph, folders, practice, delete request with the version, "Remove device") is in progress on `feat/sync-s4-part2`.
+- **S5:** not started. The rules are in ADR 0005, S5. Open question: does a plugin get `waitsForLearner`?
+- **S6:** not started. The rules S6-1 to S6-6 and the other rules are in ADR 0005, S6.
+  - **Added by S3:** the limits for families and bytes from one computer, the checks of a picture before the download, the cleanup of unused picture files, no merge of a busy lesson, a measurement of `strangeFamilies`, the error states of the stores, and the earliest refused time in place of the 5 days.
+  - **Needs the owner's approval:** the text "This lesson has changes from another device. Send a message to continue it."
 - **S7:** not started.
   - **Added by S3:** show the lessons that "Restore all", "OK" and "Empty the Trash" skipped. Say that the lessons and ideas of a removed computer stay.
   - **Added by the owner (2026-12-28):** a row menu for practice sessions on the phone.
-- **S8, practice, folders and delete on the phone alone:** PR #69 is open.
-  - **Added by S3:** a message for a broken lesson that cannot be deleted. (The probe steer already uses the family id, since PR #68.)
+- **S8, practice, folders and delete on the phone alone: done** (PR #69). Open: a practice session has no menu on the phone, and the Trash has no screen before S7. A check on a real iPhone is open.
 - **S9:** not started.
+- Open on a real iPhone: the checks of S3 and S8.
 - Not proven in S1: no real provider answer, and no time measurement on an iPhone. The mutation check did not run, because the change is over 300 lines.
 
 ## F. Assistants on the phone

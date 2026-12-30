@@ -49,6 +49,28 @@ The lessons, the settings and the keys of these apps are in this folder. The des
 - **Diagram (desktop and web).** Ask for a Mermaid diagram. It shows as before. A picture from another website does not show.
 - **Long lesson name (desktop, web and phone).** Rename a lesson with more than 200 characters. The name is cut at 200.
 
+## Phone alone (new on 2026-12-30)
+
+Caution: these checks use a real key or your ChatGPT plan. They cost money.
+
+Caution: you cannot restore a deleted lesson before slice S7. Delete only test lessons.
+
+Do steps 1 to 3 of "Phone assistants" above first. Then:
+
+1. **Lesson.** Start a lesson. Answer until one plan step is complete.
+2. **Due list.** Open the "Practice" tab. The step shows under "Due".
+3. **Practice from a step.** Go back to the lesson. Open the lesson plan, tap the step, and select "Practice this step". Solve the problem. The ring of the step changes.
+4. **Rename.** In the "Teach" tab, press and hold the lesson. Select "Rename", type a name, and select "Save".
+5. **Folders.** Press and hold the lesson. Select "Move to folder…", then "New folder…". Type a name, and select "Save". The lesson shows in the folder.
+6. **Folder menu.** Tap "…" on the folder, and select "Delete". The phone shows "Move the sessions out first." Move the lesson to "Not in a folder". Then delete the folder.
+7. **Graph.** Open Settings, "Graph". Keep "Extraction" on, and set "Extraction chunk budget" to 500. Start a second lesson, and continue it for some replies. Open the "Graph" tab. New ideas show. Then delete the number in "Extraction chunk budget" to get the default again.
+8. **Delete and keep the ideas.** In the "Teach" tab, press and hold one lesson, and select "Delete". Do not check "Also remove its graph traces". Select "Delete". The lesson leaves the list, and its ideas stay in the "Graph" tab.
+9. **Delete with the ideas.** Delete the other lesson, and check "Also remove its graph traces". The ideas that only this lesson made leave the "Graph" tab.
+10. **Stop during a reply.** Start a lesson, and send a message. When words show, tap the stop button, and select "Stop". The part of the reply stays.
+11. **Stop before a reply.** Answer a question, and tap the stop button before words show. Select "Stop". "Try again" shows. Tap it, and the reply starts.
+
+A practice session has no menu on the phone before S7.
+
 ## After one day or more
 
 7. **Due list.** The desktop shows it on the home screen, the web app on the new chat screen, and the phone in the Practice tab. Click a step. After the practice, it leaves the list.

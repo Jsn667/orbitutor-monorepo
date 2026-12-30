@@ -66,9 +66,9 @@ A sync runs only while the phone app is open. It starts when the app opens, some
 | 3    | `PUT /api/sync/images/<sha256>`         | An image that the desktop does not have goes to a staging folder                                                                                                                                                                  | 2 MB                                                                                  |
 | 4    | `POST /api/sync/lessons/<family>`       | The phone sends its delete records and one version, or only the records. The desktop merges and answers with the hash of the family                                                                                               | 26 MB                                                                                 |
 | 5    | `GET /api/sync/lessons/<family>`        | The phone gets the versions and the delete records of a family with a different hash. The Trash does not travel                                                                                                                   | 26 MB for one version. The query `version` gives them one at a time                   |
-| 6    | `GET /api/sync/images/<sha256>`         | The phone gets an image that it does not have                                                                                                                                                                                     | 2 MB                                                                                  |
+| 6    | `GET /api/sync/images/<sha256>`         | The phone gets an image that it does not have. The query `family` names the lesson                                                                                                                                                | 2 MB                                                                                  |
 | 7    | `POST` and `GET /api/sync/graph`        | Lessons go first, because the graph points to lessons                                                                                                                                                                             | 26 MB                                                                                 |
-| 8    | `POST` and `GET /api/sync/organization` | Folders, and the folders of notes                                                                                                                                                                                                 | 16 MB                                                                                 |
+| 8    | `POST` and `GET /api/sync/organization` | Folders, and the folders of notes                                                                                                                                                                                                 | 26 MB                                                                                 |
 | 9    | `GET /api/sync/practice`                | The ledger, only from the computer to the phone                                                                                                                                                                                   | 26 MB                                                                                 |
 
 Rules for all steps:
@@ -268,6 +268,8 @@ One parser in `packages/core/src/sync/parse.ts` checks each received record on b
 | `graph-context` of a practice session                                                 | It has lesson excerpts that are not in the details, so the row shows                                                                                                            |
 | `side-question-told`, `plugin-problem-submission`                                     | The app has no exact copy of the text, so the row shows                                                                                                                         |
 | `toolResult`                                                                          | From the details, for the tools that make their text from them. For each other tool, the row shows                                                                              |
+
+**No import starts a paid turn.** A version of another device never starts work by itself. A version of the learner with its last messages from another device does not start it either (the mark `waits`). New code that starts work by itself checks this first (`waitsForLearner`, or `refuseAutomaticTurn` for a turn).
 
 A refused lesson stays on its own device, and the learner sees error state 16. The other lessons sync.
 
@@ -669,6 +671,38 @@ Acceptance:
 - The ledger goes out only through `wireLedger`. A family goes out only through `versionsToSend`, `wireVersion` and `wireDeletes`. Each answer always has `full` and `early` of the merge, and `leftOut` or `placesLeftOut` of the computer, also when `full` is 0. A body with no version and no record is good, because all versions can be too large to travel. S2 saves no family that has no version, no Trash and no record.
 - An old record with a raw provider error leaves the computer and the phone only with the fixed text. This includes old `toolResult` messages with raw provider text. A missing image gets the list.
 
+Built in two parts. Part 1 (lessons, pictures, manifest) is merged (PR #71). Part 2 is in work: the graph, the folders and the practice routes, their hashes in the manifest, the delete request with the version, and "Remove device".
+
+Decisions of S4, part 1 (2026-12-30):
+
+1. A worker reads the body, checks its bytes, depth and values, parses it, reads the lesson, merges it and writes the new files to `sync/ready/`. A time limit of 60 seconds can stop it at each point. No lesson changes in this step.
+2. The server then does one step with no `await`: the busy check, the check that no file changed, the limits, the count of the new data, and the names of the ready files. The sequence of the writes is the one of S2.
+3. The worker reads the lesson again from the disk. The answer has the hashes of the disk. The practice results go to the ledger. A mark in `sync/practice/` is on the disk before the save, so the app also writes them after a stop.
+4. The device id is in the header `x-orbitutor-sync-device`. A request with no device id gets 401.
+5. `GET /api/sync/images/<sha256>` needs the query `family`, so the server reads one lesson and not all.
+6. The proxy cuts a body at 26 MB with no error. Thus a body of 26 MB or more gets 413.
+7. One request has at most one version. The answer names its place: `here`, `trash`, `deleted`, `too-large` or `full`.
+8. Limits of the service: 200 requests for one lesson in 10 minutes, 16 places for waiting work (a lesson takes two), 2,000 unknown lessons for each phone, and 5,000 new delete records in one day.
+9. The app saves the count of new data before the lesson. A stop between the two counts too much, never too little.
+10. A reply of another device never gives the number of tokens for a summary, the window of the model or the number on the token meter.
+11. The worker can use 2,048 MB. In Electron, the server and its workers share one memory area of 4 GB.
+12. `rawStopReason` and `nestedCalls` do not travel. No screen shows them.
+13. A good tool result with the raw words of a provider in its text does not change when it travels, because no lesson saves the results of those tools. The fixed forms `Research failed:`, `PDF failed:` and `FAILED:` get the fixed text.
+14. The limit for the learner's place (about 14 MB, 4,500 messages, 800,000 values) counts the messages as the merge saves them.
+15. While a version with missing practice results is in the Trash, one mark stays for the lesson and the phone. A restore completes it at the next run of the timer. When the version leaves the Trash for ever, the mark goes away.
+16. A picture that a phone lost is a short text for the model.
+17. Each write to `record.sync` keeps `mark` or `waits`, unless the learner continued the lesson. The writes are in `recordSyncOf`, `syncAfterServer` and `syncAfterRename`.
+18. `needsContinuation` is false when the last reply or one of its results is received. A tool result from another device has the mark `received`.
+19. The screen gets only yes or no (`waitsForLearner` of `GET /api/chats/<id>` and of the page). The device id stays on the server. The server refuses `continue` and the result of a job with 403 for such a lesson. A message, an answer and "Retry" of the learner work.
+
+Not blocked: a plugin that the learner installed sees `record-changed` after an import, and it can start its own work. S5 decides about this.
+
+For part 2:
+
+- `receiveFamily` has no caller in the app now. Remove it, or use it.
+- The limit of `/api/sync/organization` is 26 MB.
+- Limit the width and the height of a picture. Today a PNG that says 60,000 x 60,000 pixels is accepted.
+
 **S5. Gateway and permission.** Files: new `apps/desktop/electron/phone-access-sync.cjs`, `phone-access.cjs` (also its header), the Phone Access window (also the list "Arrived through this phone" and the names of removed phones), `.claude/claude-security-guidance.md`, `apps/mobile/docs/TRANSPORT-SECURITY.md`.
 Acceptance:
 
@@ -677,6 +711,18 @@ Acceptance:
 - "Arrived through this phone" marks a lesson that also has messages from a computer.
 - The permission goes away while a body arrives: nothing is written. A removed phone gets 401 in the middle of a sync.
 - Parallel bodies, slow bodies, a false length and each limit of section 9 have a test. A device id header from the phone is dropped. The query `after` must have the form of a family id.
+
+Rules from S4 for S5:
+
+- Remove the header `x-orbitutor-sync-device` from each request of a phone, and set it from the token. Test it with other letter cases and with two headers. The sync routes trust this header.
+- Permit one open request for each phone.
+- Permit 600 requests in a minute.
+- Set a time limit for the open body before the server reads it.
+- The sync permission alone never starts a turn.
+- Run the sequences 1 to 3 of the test "own messages in a new sequence" through the real gateway. Test the rename there too.
+- Decide if a plugin gets `waitsForLearner` (the plugin question of S4).
+- Call `forgetDevice` for "Remove device" (the acceptance rule of S4).
+- Add to the threat model: "The sync routes trust the header `x-orbitutor-sync-device`. Only the gateway writes it."
 
 **S6. Phone sync client.** Files: new `apps/mobile/src/sync/`, and integration tests in `packages/mobile-desktop-parity`.
 Acceptance:
@@ -713,6 +759,25 @@ Rules from S3 for S6:
 - Use the rule of decision 16 of S3 for a false time.
 - Do the measurements of the Trash and the pictures again on the iPhone.
 
+Rules from S8 for S6:
+
+- **S6-1 (must).** A computer cannot write practice lines that look like the lines of the learner. A `completed` or `review` line gets the mark of the lesson or message that it comes from, or the phone skips what has a `carrier`. This is for the first read of the due list and for the end of each turn.
+- **S6-2.** The sync does not merge a lesson while it is busy. If it does, a message of a computer can get `madeOn: "phone"`.
+- **S6-3.** Folder names from a computer go through `syncName`.
+- **S6-4.** Folder changes add no `outbox` row. The sync client must find them in another way.
+- **S6-5.** After each merge, the sync client calls `turns.forget(ids)` for the changed lessons. If not, a lesson with an unanswered message shows no "Try again" until the next start of the app.
+- **S6-6.** A practice session has the family id of its lesson as `lessonChatId`, never the id of a copy. A copy can get another id after a delete. `startStepPractice` saves the family id, on the phone and on the desktop. A received session can still name a copy, so the sync must change that id to the family id on arrival. The desktop has the same need: `recordPracticeReviews` uses the saved id as it is.
+
+Rules from S4 for S6:
+
+- Save the mark `waits` in the store of the phone, and then move the field from `MergedVersion` to `SyncVersion`.
+- Pass `waitsForLearner` of the first read to `SessionModel`, so that the phone asks for nothing that the server refuses.
+- Use the same rule for a rename on the phone: the lesson still waits.
+- `lesson-turns.ts` uses `needsContinuation` to show "Try again" after a stop. A lesson of the computer that ends with a received tool result shows no "Try again" on the phone. The learner can write a message. Decide if the phone shows "Try again" there. This is a click of the learner, so it is permitted.
+- The owner must approve the text "This lesson has changes from another device. Send a message to continue it." (the refusal of the server).
+- The token meter of the phone shows no number until the first own reply.
+- After "Restore", call `finishPractice`. Now the timer does it in an hour or less.
+
 **S7. Phone and desktop screens.** Files: `apps/mobile/src/app/` (Settings, "Where lessons run", lesson list, Trash), the Trash and the notice on the desktop (`packages/ui`), and `apps/mobile/src/lib/user-error.ts`.
 Acceptance:
 
@@ -730,8 +795,14 @@ Added from S3 and by the owner (2026-12-28):
 - Tell the learner that the lessons and ideas of a removed computer stay.
 - The Practice tab of the phone gets a row menu for practice sessions.
 
+Added from S4:
+
+- The desktop screen shows a broken picture for a lost picture. Show the text of error state 19.
+
 **S8. Practice, folders and delete on the phone alone.** Files: `apps/mobile/src/solo/` (also `lesson-turns.ts`), the delete and folder screens.
 Acceptance: a solo lesson writes `completed` and `review` events. The due list works without a computer. A lesson delete has the two modes of the desktop, writes a delete record with the message ids and uses the Trash. Opening a lesson with an unanswered message writes nothing. A move of a lesson to a folder goes through `moveVersion`, and a test shows that the lesson has no `carrier` after it. New messages have `madeOn: "phone"`. A test reads the real request body to each provider, on both apps, and finds no `madeOn`.
+
+Built (PR #69). A delete on the phone also stops for a busy copy of the lesson. It stops a graph update and waits a maximum of 10 seconds for a summary. The failed reply of an unanswered message is only on the screen until the next input of the learner. A practice start is one transaction, so a failed start leaves nothing in the Trash. A practice session keeps the text that it took from a lesson, also when that lesson is deleted later, because it is a separate session. The due list does not read the messages, so it can show a lesson with broken messages.
 
 Rules from S3 for S8:
 

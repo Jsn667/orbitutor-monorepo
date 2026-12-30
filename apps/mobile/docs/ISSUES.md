@@ -1108,6 +1108,8 @@ Good to know:
 - Checked on 2026-12-04 on the iPhone SE Simulator (Release build), alone and with the test computer. Found and fixed: the text of the iOS status bar did not follow the theme, the switches of all settings were too high, and "Set up your models" opened at each start of the app.
 - Not checked: the iPhone, and the web pages inside a lesson (math, charts, demos) in the new themes.
 
+Since PR #69 (ADR 0005, slice S8): lessons on this phone have rings, practice from steps, the due list, folders, rename, move and delete. The message "Lessons on this phone cannot do this yet." no longer shows for these.
+
 ### Slice F: figures, demos, research and PDFs (planned 2026-12-04, approved by the user on 2026-12-27)
 
 The mockup is `first-screen-mockup/assistants.html` and `.png` (session notes folder). The user approved the four screens and the network rule. Branch for F1: `feat/phone-assistants`, into `feat/learning`.
