@@ -43,6 +43,8 @@ const note = (id = NOTE, filePath = "Biology.md"): Pick<NotesSource, "id" | "fil
 const graph = (lines: Partial<WireGraph>): object => ({ nodes: [], chains: [], coverage: [], checkpoints: [], notes: [], ...lines });
 const good = () => graph({ notes: [note()], nodes: [idea(1), idea(2), idea(3)], chains: [argument(1, [1, 2], 3)] });
 const save = (id: string, ...versions: SyncVersion[]) => syncStore.updateFamily(id, () => newFamily(id, versions));
+/** Without the places of the ideas on the map: they come a moment after the answer. */
+const filesNow = () => { const { "graph/positions.json": _places, ...files } = diskOf(root); return files; };
 const markIn = (line: object | undefined) => (line as { carrier?: string } | undefined)?.carrier;
 const onDisk = () => { const { nodes, chains, coverage, checkpoints } = syncStore.readGraphLines(); return { nodes, chains, coverage, checkpoints, notes: graphStore.readSources() }; };
 const quiet = async <V>(work: () => Promise<V>): Promise<V> => {
@@ -73,11 +75,11 @@ describe("the graph of a phone", () => {
 	});
 	it("the same request again changes no file and gives the same answer", async () => {
 		const first = await postShared("graph", good());
-		const disk = diskOf(root);
+		const disk = filesNow();
 		const totals = receivedTotals();
 		assert.ok(totals.totalBytes > 0, "the lines count for the limits");
 		const second = await postShared("graph", good());
-		assert.deepEqual([second.json, diskOf(root), receivedTotals()], [first.json, disk, totals]);
+		assert.deepEqual([second.json, filesNow(), receivedTotals()], [first.json, disk, totals]);
 	});
 	it("an idea with no evidence waits, and the others come in", async () => {
 		save(L, version([user("a"), reply("b")]));
@@ -138,6 +140,7 @@ describe("the graph of a phone", () => {
 	});
 	it("the new ideas get a place on the map, and the old places stay near", async () => {
 		await postShared("graph", good());
+		for (let i = 0; i < 100 && Object.keys(graphStore.readPositions()).length < 3; i++) await new Promise((resolve) => setTimeout(resolve, 20));
 		const places = graphStore.readPositions();
 		for (const n of [1, 2, 3]) assert.ok(places[idea(n).id], `idea ${n}`);
 	});
@@ -222,9 +225,9 @@ describe("the graph waits or stays as it is", () => {
 		const format = path.join(root, "graph", "format.json");
 		const old = fs.readFileSync(format, "utf8");
 		fs.writeFileSync(format, JSON.stringify({ version: 9 }));
-		const disk = diskOf(root);
+		const disk = filesNow();
 		assert.equal((await quiet(() => postShared("graph", graph({ nodes: [idea(4)] })))).status, 409);
-		assert.deepEqual([diskOf(root), (await quiet(() => manifest())).json.graph], [disk, { state: "newer" }]);
+		assert.deepEqual([filesNow(), (await quiet(() => manifest())).json.graph], [disk, { state: "newer" }]);
 		fs.writeFileSync(format, old);
 		fs.writeFileSync(path.join(root, "sync", "removed.json"), JSON.stringify({ version: 9, ids: [], notes: [] }));
 		assert.equal((await quiet(() => postShared("graph", graph({ nodes: [idea(4)] })))).json.code, "shared-newer");
@@ -301,9 +304,9 @@ describe("the folders of a phone", () => {
 		const request = folders([folder(F, "Biology")], [place(NOTE, F)]);
 		const first = await postShared("organization", request);
 		const inode = () => fs.statSync(SOURCE_ORGANIZATION_FILE).ino;
-		const [disk, totals, file] = [diskOf(root), receivedTotals(), inode()];
+		const [disk, totals, file] = [filesNow(), receivedTotals(), inode()];
 		assert.ok(totals.totalBytes > 0);
-		assert.deepEqual([(await postShared("organization", request)).json, diskOf(root), receivedTotals(), inode()], [first.json, disk, totals, file]);
+		assert.deepEqual([(await postShared("organization", request)).json, filesNow(), receivedTotals(), inode()], [first.json, disk, totals, file]);
 	});
 	it("a delete applies only to an empty folder", async () => {
 		await postShared("organization", folders([folder(F, "Full"), folder(G, "Empty")]));
@@ -388,12 +391,12 @@ describe("each request for what the lessons share", () => {
 		const deep = `{"nodes":${"[".repeat(200)}${"]".repeat(200)}}`;
 		for (const name of ["graph", "organization"] as const) {
 			await postShared(name, name === "graph" ? good() : folders());
-			const disk = diskOf(root);
+			const disk = filesNow();
 			for (const [request, status, code] of [["{", 400, "bad-body"], ["[]", 400, "bad-body"], [deep, 400, "bad-body"], [new Uint8Array(SERVICE_LIMITS.bodyBytes), 413, "too-large"]] as const) {
 				const answer = await postShared(name, request);
 				assert.deepEqual([answer.status, answer.json.code], [status, code], name);
 			}
-			assert.deepEqual(diskOf(root), disk);
+			assert.deepEqual(filesNow(), disk);
 		}
 	});
 	it("too many requests get 429", async () => {

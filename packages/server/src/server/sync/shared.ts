@@ -88,13 +88,14 @@ export const receiveGraph = (body: Uint8Array, carrier: string): Promise<GraphMe
 		return stores.syncStore.commitGraph(output.write, output.growth, now);
 	});
 	if (prepared.state !== "ready") throw problemOf(prepared);
-	if (prepared.write.files.length > 0) await placeNewIdeas();
 	const state = await runWork("hashGraph", undefined, undefined, place);
 	if (state.state !== "ok") throw problemOf(state);
+	// The phone does not wait for the map: with very many ideas, it needs seconds.
+	if (prepared.write.files.length > 0) void placeNewIdeas();
 	return { ...prepared.answer, hash: state.hash, cut: state.cut };
 });
 
-/** A failure here is no error: the map then makes its own places. */
+/** It never throws. A failure here is no error: the map then makes its own places. */
 async function placeNewIdeas(): Promise<void> {
 	const stamp = () => `${stores.syncStore.graphStamp()} ${JSON.stringify(stores.graphStore.readPositions())}`;
 	const before = stamp();
