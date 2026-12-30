@@ -18,7 +18,7 @@ import { stores } from "../stores.ts";
 import { SyncServiceError } from "./answers.ts";
 import { SERVICE_LIMITS } from "./limits.ts";
 import { checkPaired } from "./request.ts";
-import { runAside, runWork, takePlace } from "./run-work.ts";
+import { runAside, runWork, takePlace, workEnds } from "./run-work.ts";
 import type { FoldersState, GraphState, SharedInput, SharedProblem } from "./work-shared.ts";
 import type { RefusalCode } from "@orbitutor/core/sync/index";
 
@@ -129,20 +129,23 @@ function savePlaces(places: Record<string, Position> | null, before: string): bo
 const placesStamp = (): string => `${stores.syncStore.graphStamp()} ${JSON.stringify(stores.graphStore.readPositions())}`;
 /** After an error, a stop by its limits or too many requests, the ideas get simple places. Thus no idea stays without a place. */
 async function placeOnce(): Promise<void> {
+	const ends = workEnds();
+	const isEnded = () => workEnds() !== ends;
 	try {
 		for (let i = 0; i < SERVICE_LIMITS.placesTries; i++) {
-			if (!(await runWork("lacksPlaces", undefined))) return;
+			if (!(await runWork("lacksPlaces", undefined)) || isEnded()) return;
 			const before = placesStamp();
 			const result = await runAside("placeIdeas", { isQuick: false }, SERVICE_LIMITS.placesMs).catch((error: unknown) => {
 				console.error("[sync] the new ideas get simple places on the map:", error);
 				return null;
 			});
+			if (isEnded()) return;
 			if (result === null) break;
-			if (result.state === "stopped" || (result.state === "done" && savePlaces(result.output, before))) return;
+			if (result.state === "done" && savePlaces(result.output, before)) return;
 		}
 		for (let i = 0; i < SERVICE_LIMITS.placesTries; i++) {
 			const before = placesStamp();
-			if (savePlaces(await runWork("placeIdeas", { isQuick: true }), before)) return;
+			if (savePlaces(await runWork("placeIdeas", { isQuick: true }), before) || isEnded()) return;
 		}
 	} catch (error) {
 		console.error("[sync] the new ideas have no place on the map yet:", error); // the next pass of `startTrash` tries again

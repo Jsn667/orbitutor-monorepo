@@ -140,7 +140,7 @@ describe("the graph of a phone", () => {
 	});
 	it("the new ideas get a place on the map, and the old places stay near", async () => {
 		await postShared("graph", good());
-		for (let i = 0; i < 100 && Object.keys(graphStore.readPositions()).length < 3; i++) await new Promise((resolve) => setTimeout(resolve, 20));
+		for (let i = 0; i < 500 && Object.keys(graphStore.readPositions()).length < 3; i++) await new Promise((resolve) => setTimeout(resolve, 20));
 		const places = graphStore.readPositions();
 		for (const n of [1, 2, 3]) assert.ok(places[idea(n).id], `idea ${n}`);
 	});

@@ -30,6 +30,8 @@ interface Runner {
 	idle?: NodeJS.Timeout;
 	/** The items in the line, and the time of the last end. */
 	busy: number;
+	/** The number of `endWork` calls. */
+	ends: number;
 	lastEnd: number;
 	/** The running call of `runAside`. There is one at a time. */
 	aside: Aside | null;
@@ -43,7 +45,7 @@ interface Aside {
 	worker: Worker | null;
 	end: "interrupted" | "stopped" | null;
 }
-const runner = (): Runner => registryState("__lhSyncWork", (): Runner => ({ worker: null, aside: null, live: new Set(), stopped: Promise.resolve(), line: Promise.resolve(), waits: 0, busy: 0, lastEnd: 0, next: 1 }));
+const runner = (): Runner => registryState("__lhSyncWork", (): Runner => ({ worker: null, aside: null, live: new Set(), stopped: Promise.resolve(), line: Promise.resolve(), waits: 0, busy: 0, ends: 0, lastEnd: 0, next: 1 }));
 
 /** All workers together have the memory of `workerMemory`, so the last one must be gone. */
 function startWorker(): Worker {
@@ -52,6 +54,7 @@ function startWorker(): Worker {
 	// The worker gets no key and no token of the learner: only the place of the data.
 	const { NODE_ENV } = process.env;
 	const worker = new Worker(new URL("./worker.ts", import.meta.url), {
+		name: "sync",
 		env: { LH_DATA_DIR: PATHS.data, ...(NODE_ENV ? { NODE_ENV } : {}) } as NodeJS.ProcessEnv,
 		resourceLimits: { maxOldGenerationSizeMb: SERVICE_LIMITS.workerMemory },
 	});
@@ -192,8 +195,11 @@ export async function runAside<K extends keyof Work>(name: K, input: Parameters<
 		if (state.aside === aside) state.aside = null;
 	}
 }
+/** A new number after each `endWork`, for work with more than one item. */
+export const workEnds = (): number => runner().ends;
 /** Stops all work, and forgets what the worker keeps in memory. */
 export function endWork(): void {
+	runner().ends++;
 	stopWorker();
 	endAside("stopped");
 }
