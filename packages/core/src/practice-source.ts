@@ -10,7 +10,7 @@ import type { GraphNode } from "./contracts/graph.ts";
 import type { PlanTree } from "./contracts/plan.ts";
 import { planRunsLh } from "./contracts/plan.ts";
 import { cutName } from "./lesson-name.ts";
-import { escapeTag } from "./quoted-text.ts";
+import { BREAKS, escapeTag, inQuotes, MAX_NAME, MAX_TEXT } from "./quoted-text.ts";
 import { sha256Hex } from "./sync/hash.ts";
 import {
 	PRACTICE_CONCLUDE_TOOL,
@@ -159,24 +159,7 @@ export interface PracticeContextDetails {
  *  close its own quote. */
 const escapeExcerptTag = (text: string): string => escapeTag("lesson-excerpt", text);
 
-const MAX_NAME = 200;
-const MAX_TEXT = 1000;
-/** Everything that a model or a screen can show as a new line, also U+2028. */
-const BREAKS = /[\s\p{Cc}]+/gu;
-/** Characters that nobody sees and that no script needs. The joiners (U+200C
- *  and U+200D) and the number signs of old scripts stay. */
-const INVISIBLE = /(?![\u200C\u200D\u0600-\u0605\u06DD\u070F\u0890\u0891\u08E2\u{110BD}\u{110CD}\u{13430}-\u{1343F}])\p{Cf}/gu;
-/** A name or a short text in quotes, on one line. Another device can write it
- *  (ADR 0005), so it must not look like a line of the app. A quote mark
- *  becomes U+201D, so a measure in inches keeps its meaning. A backslash belongs
- *  to a formula and stays. At the end it gets a space, so that it does not look
- *  like an escape of the last quote mark. */
-function inQuotes(text: string, max: number): string {
-	const line = text.replace(INVISIBLE, "").replace(BREAKS, " ").trim();
-	const cut = line.length > max ? `${cutName(line, max - 1).trimEnd()}…` : line;
-	return `"${cut.replaceAll('"', "\u201D").replace(/\\$/, "\\ ")}"`;
-}
-/** The same for the text of the context, which also has the excerpt tags. */
+/** A text in quotes for the context, which also has the excerpt tags. */
 const quoted = (text: string, max: number): string => escapeExcerptTag(inQuotes(text, max));
 
 /** The step ids that the plan tool normally makes. */

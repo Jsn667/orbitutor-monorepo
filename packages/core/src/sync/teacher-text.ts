@@ -23,6 +23,7 @@ import {
 import { QUESTION_TOOLS } from "../pending.ts";
 import { gradeForOutcome } from "../practice-ledger.ts";
 import { compactAnswerForModel, type QuestionAnswerData } from "../question-core.ts";
+import { oneLine } from "../quoted-text.ts";
 import { SIDE_UPDATE_KINDS, SIDE_UPDATE_STATES, sideUpdateText } from "../side-update-text.ts";
 import { canonicalJson } from "./hash.ts";
 import { isIdeaId } from "./ids.ts";
@@ -179,7 +180,19 @@ function showsCustom({ customType, content, details }: LhMarkerMessage, threads:
 
 /** The card shows the names, the statements and the chains. It does not show an id, so an id can have no words. */
 function showsPicks(content: string, { propositions, chains, steps }: { propositions: GraphContextPick[]; chains: string[]; steps?: unknown }): boolean {
-	return steps === undefined && propositions.every((pick) => isIdeaId(pick.id)) && content === newGraphContextMessage(propositions, chains).content;
+	if (steps !== undefined || !propositions.every((pick) => isIdeaId(pick.id))) return false;
+	return content === newGraphContextMessage(propositions, chains).content || content === oldPicksText(propositions, chains);
+}
+/** The text of the apps before the names were in quotes. Null: a name in it can look like a line of the app. */
+function oldPicksText(picks: readonly GraphContextPick[], chains: readonly string[]): string | null {
+	if ([...picks.flatMap((pick) => [pick.name, pick.statement]), ...chains].some((text) => oneLine(text) !== text)) return null;
+	return [
+		"[Session context] — picked from the learner's knowledge map when starting this session:",
+		"",
+		"Propositions (id — name: statement; the problem tool's target field uses these ids):",
+		...picks.map((pick) => `- [${pick.id}] ${pick.name}: ${pick.statement}`),
+		...(chains.length > 0 ? ["", "Reasoning chains among them (premises → conclusion):", ...chains.map((chain) => `- ${chain}`)] : []),
+	].join("\n");
 }
 
 /** The transcript shows no update. The learner sees its text only in the saved side chat. */

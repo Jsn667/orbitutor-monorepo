@@ -5,6 +5,7 @@ import { serverExecute } from "../tool-execute.ts";
 import { getGraph, graphSessionIndex, graphSessionPropositions } from "@orbitutor/core/graph";
 import type { ChatStore, GraphStore } from "@orbitutor/core/ports";
 import { createPropositionCandidateSearch, propositionCandidateBatch, type CandidateBatch, type CandidateProposition, type CandidateRequest } from "@orbitutor/core/proposition-candidates";
+import { oneLine } from "@orbitutor/core/quoted-text";
 
 /**
  * THE PROBER'S GRAPH TOOLS (wave 7, owner-locked 2026-09-23): context
@@ -55,7 +56,7 @@ export function proberGraphTools(ctx: GraphToolContext): Record<string, AgentToo
 				const sessions = graphSessionIndex(deps);
 				if (sessions.length === 0) return "The knowledge graph is empty — no session has contributed propositions yet.";
 				const lines = sessions.map((s, i) =>
-					`${i + 1}. ${s.name} (${s.kind}, ${s.propositions} proposition${s.propositions === 1 ? "" : "s"}, ` +
+					`${i + 1}. ${oneLine(s.name)} (${s.kind}, ${s.propositions} proposition${s.propositions === 1 ? "" : "s"}, ` +
 					`born ${s.createdAt ?? "unknown date"}${s.updatedAt ? `, last active ${s.updatedAt}` : ""}) — id: ${s.id}`,
 				);
 				return `${sessions.length} session(s) in the knowledge graph, most recent first:\n${lines.join("\n")}`;
@@ -182,7 +183,7 @@ export function prepareAuditorReview(ctx: GraphToolContext, propositions: readon
 			execute: serverExecute("list_sessions", Type.Object({}), async (): Promise<string> => {
 				const sessions = graphSessionIndex(deps);
 				if (sessions.length === 0) return "The knowledge graph is empty — no session has contributed propositions yet.";
-				const lines = sessions.map((s, i) => `${i + 1}. ${s.name} (${s.kind}, ${s.propositions} proposition${s.propositions === 1 ? "" : "s"}) — id: ${s.id}`);
+				const lines = sessions.map((s, i) => `${i + 1}. ${oneLine(s.name)} (${s.kind}, ${s.propositions} proposition${s.propositions === 1 ? "" : "s"}) — id: ${s.id}`);
 				return `${sessions.length} session(s):\n${lines.join("\n")}`;
 			}),
 		},
@@ -199,7 +200,7 @@ export function prepareAuditorReview(ctx: GraphToolContext, propositions: readon
 				const nodes = new Map(getGraph(deps.graphStore).nodes.map((n) => [n.id, n]));
 				const lines = propositions.map((p) => {
 					const node = nodes.get(p.nodeId);
-					return `- ${p.nodeId} :: ${p.name}\n  statement: ${node?.statement ?? "(unknown)"}`;
+					return `- ${p.nodeId} :: ${oneLine(p.name)}\n  statement: ${node ? oneLine(node.statement) : "(unknown)"}`;
 				});
 				return `${propositions.length} proposition(s) born in this session:\n${lines.join("\n")}`;
 			}),
