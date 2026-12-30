@@ -69,4 +69,4 @@ export { eraseAfterTrash, graphView, type GraphView } from "./graph-view.ts";
 
 // Folders and practice results.
 export { emptyOrganization, mergeOrganization, organizationHash, placesLeftOut, shownOrganization, wireOrganization, type FolderState, type OrganizationMergeResult, type SyncFolder, type SyncOrganization, type SyncPlacement } from "./organization.ts";
-export { countedEvents, ledgerHash, newCompletedLines, newLedgerLines, newReviewLines, parseLedger, wireLedger, type PracticeContext } from "./practice.ts";
+export { countedEvents, ledgerHash, newCompletedLines, newLedgerLines, newReviewLines, ownPracticeLines, parseLedger, wireLedger, type PracticeContext, type PracticeVersion } from "./practice.ts";

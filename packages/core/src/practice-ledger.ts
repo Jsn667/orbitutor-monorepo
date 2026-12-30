@@ -8,7 +8,7 @@
  * Pure: no `node:` import, no clock (the callers give "now").
  */
 import type { PlanTree } from "./contracts/plan.ts";
-import { planRunsLh } from "./contracts/plan.ts";
+import { planRunsLh, type PlanRun } from "./contracts/plan.ts";
 import type { LhMessage } from "./native-messages.ts";
 import { type FsrsGrade, type MemoryState, retrievability, scheduleReview } from "./practice-fsrs.ts";
 
@@ -272,18 +272,41 @@ export interface StepCompletion {
 
 /** The steps that are complete in a lesson transcript, in order. A step is
  *  complete when the lesson moves past it (it becomes "visited" in the plan
- *  statuses). A revisit keeps the first completion. With `ownOnly`, a message
- *  of another device completes no step (ADR 0005, section 6). */
-export function stepCompletions(tree: PlanTree, messages: readonly LhMessage[], ownOnly = false): StepCompletion[] {
+ *  statuses). A revisit keeps the first completion. */
+export function stepCompletions(tree: PlanTree, messages: readonly LhMessage[]): StepCompletion[] {
 	const runs = planRunsLh(tree, messages);
-	const out: StepCompletion[] = [];
+	return firstOfEach(runs.slice(1).map((next, i) => ({ stepId: runs[i]!.nodeId, at: timeOf(messages, next) })));
+}
+
+const timeOf = (messages: readonly LhMessage[], run: PlanRun): number | null => {
+	const { timestamp } = messages[run.messageIndex] as { timestamp?: unknown };
+	return isDateTime(timestamp) ? timestamp : null;
+};
+function firstOfEach(completions: readonly StepCompletion[]): StepCompletion[] {
 	const seen = new Set<string>();
-	for (let i = 0; i + 1 < runs.length; i += 1) {
-		const stepId = runs[i]!.nodeId;
-		if (seen.has(stepId) || (ownOnly && messages[runs[i + 1]!.messageIndex]!.received)) continue;
-		seen.add(stepId);
-		const timestamp = (messages[runs[i + 1]!.messageIndex] as { timestamp?: unknown }).timestamp;
-		out.push({ stepId, at: isDateTime(timestamp) ? timestamp : null });
+	return completions.filter(({ stepId }) => !seen.has(stepId) && seen.add(stepId));
+}
+
+/**
+ * The steps that the learner completed on this computer (ADR 0005, section 6).
+ * A phone can add messages, and it can put own messages in another sequence or
+ * leave some out. Thus the messages of another device do not count, and a step
+ * is complete only when a later step has a later time. A call that the app
+ * refused is no step: a plan of a phone can have its step id.
+ */
+export function ownCompletions(tree: PlanTree, all: readonly LhMessage[]): StepCompletion[] {
+	const messages = all.filter((m) => !m.received);
+	const refused = new Set(messages.flatMap((m) => (m.role === "toolResult" && m.isError ? [m.toolCallId] : [])));
+	const out: StepCompletion[] = [];
+	// The steps that have no later step yet, the newest one last.
+	const open: { stepId: string; time: number }[] = [];
+	for (const run of planRunsLh(tree, messages, refused)) {
+		const at = timeOf(messages, run);
+		while (open.length > 0 && open.at(-1)!.time <= (at ?? Number.POSITIVE_INFINITY)) {
+			const { stepId } = open.pop()!;
+			if (stepId !== run.nodeId) out.push({ stepId, at });
+		}
+		open.push({ stepId: run.nodeId, time: at ?? Number.NEGATIVE_INFINITY });
 	}
-	return out;
+	return firstOfEach(out);
 }

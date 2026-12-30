@@ -10,9 +10,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, afterEach, describe, it } from "node:test";
+import type { ChatRecord } from "@orbitutor/core/contracts";
 import type { LhMessage } from "@orbitutor/core/native-messages";
 import type { ChatStore, PracticeReviewStore } from "@orbitutor/core/ports";
 import type { PracticeEvent } from "@orbitutor/core/practice-ledger";
+import type { PracticeSource } from "@orbitutor/core/practice-source";
 
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), "lh-practice-start-"));
 process.env.LH_DATA_DIR = path.join(directory, "data");
@@ -22,7 +24,8 @@ const { POST } = await import("#server/routes/chats.ts");
 const { chatStore } = await import("#server/store/chats.ts");
 const { writeSettings } = await import("#server/store/settings.ts");
 const { configureOwnershipGates } = await import("#server/server/ownership-gates.ts");
-const { startStepPractice, recordPracticeReviews, PRACTICE_START_FAILED } = await import("#server/server/practice-start.ts");
+const { startStepPractice, PRACTICE_START_FAILED } = await import("#server/server/practice-start.ts");
+const { recordOwnPractice } = await import("#server/server/practice.ts");
 
 const T0 = Date.UTC(2026, 11, 1, 9);
 const teach = (nodeId: string, text: string, id: string, timestamp = T0) =>
@@ -252,7 +255,9 @@ describe("startStepPractice", () => {
 	});
 });
 
-describe("recordPracticeReviews", () => {
+describe("recordOwnPractice (end of a turn in a practice session)", () => {
+	const recordPracticeReviews = (store: PracticeReviewStore, id: string, practiceSource: PracticeSource, messages: LhMessage[]) =>
+		recordOwnPractice(store, chatStore, { id, kind: "practice", practiceSource, messages } as ChatRecord);
 	const memoryStore = (events: PracticeEvent[] = []): PracticeReviewStore & { events: PracticeEvent[] } => ({
 		events,
 		readEvents() { return [...this.events]; },

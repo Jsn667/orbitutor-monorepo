@@ -7,7 +7,7 @@ import * as fs from "node:fs";
 import type { LhMessage } from "@orbitutor/core/native-messages";
 import type { PracticeEvent } from "@orbitutor/core/practice-ledger";
 import {
-	familyHash, leftOut, messagesHash, nameHash, newCompletedLines, newFamily, newReviewLines, parseFamily, SyncRefusal, trashKey, versionsToSend, wireDeletes, wireVersion,
+	familyHash, leftOut, messagesHash, nameHash, newCompletedLines, newFamily, newReviewLines, ownPracticeLines, parseFamily, SyncRefusal, trashKey, versionsToSend, wireDeletes, wireVersion,
 	type ImageBytes, type LeftOut, type RefusalCode, type SyncFamily, type SyncVersion, type WireDelete, type WireFamily,
 } from "@orbitutor/core/sync/index";
 import { ledgerStamp, practiceReviewStore } from "../../store/practice-reviews.ts";
@@ -103,12 +103,12 @@ export function checkFamily({ family: id, newIds, carrier, now }: CheckInput): C
 	const ledger = ledgerStamp();
 	const events = practiceReviewStore.readEvents();
 	const newLines = (known: PracticeEvent[], versions: SyncVersion[]): PracticeEvent[] => {
-		const lesson = { ...family, versions };
-		const linesOf = (all: PracticeEvent[], from: { device: string | undefined; ownOnly?: boolean }) =>
-			[...newCompletedLines(all, lesson, { now, ...from }), ...newReviewLines(all, lesson, { now, ...from, familyIdOf })];
+		const lesson = { id, versions };
 		// The own results first. Else "Remove device" would also remove them.
-		const own = linesOf(known, { device: undefined, ownOnly: true });
-		return [...own, ...linesOf([...known, ...own], { device: carrier })];
+		const own = ownPracticeLines(known, lesson, { now, familyIdOf });
+		const all = [...known, ...own];
+		const context = { now, device: carrier, familyIdOf };
+		return [...own, ...newCompletedLines(all, lesson, context), ...newReviewLines(all, lesson, context)];
 	};
 	const lines = newLines(events, family.versions);
 	return {

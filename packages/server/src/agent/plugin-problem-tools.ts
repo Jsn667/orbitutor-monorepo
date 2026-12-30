@@ -29,7 +29,7 @@ export function pluginProblemTools(contributions: readonly NativePluginProblemCo
         const nodes = graphNodes();
         return { ...healed, target: healed.target.map(target => typeof target === "string" ? resolveTargetId(target, nodes) ?? target : target) };
       },
-      async execute(_toolCallId: string, input: unknown, signal?: AbortSignal) {
+      async execute(toolCallId: string, input: unknown, signal?: AbortSignal) {
         contribution.requireActive();
         if (signal?.aborted || contribution.signal.aborted) throw new Error("Operation aborted");
         const accepted = validatePluginProblemInput(definition, { chatId, input });
@@ -41,7 +41,7 @@ export function pluginProblemTools(contributions: readonly NativePluginProblemCo
           requiresSubmissionRefinement: !!definition.validateSubmission, requiresProcessing: !!definition.processSubmission,
         });
         contribution.requireActive();
-        const refused = admitPracticeProblem(gate, accepted.value, graphNodes, definition.tool.toolName);
+        const refused = admitPracticeProblem(gate, accepted.value, toolCallId, graphNodes, definition.tool.toolName);
         return refused ?? { ...problemResult(), details: { pluginProblem } };
       },
     };

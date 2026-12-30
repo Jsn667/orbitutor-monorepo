@@ -248,37 +248,77 @@ export interface SessionStepGrade {
 	at: number;
 }
 
-/** Without the messages of another device that use the id of a call of this
- *  device. Else a result of a phone could make a failed own call a good one. */
-function withoutOwnCallIds(messages: readonly LhMessage[]): readonly LhMessage[] {
-	const callIds = (m: LhMessage): string[] =>
-		m.role === "toolResult" ? [m.toolCallId] : m.role === "assistant" ? m.content.flatMap((block) => (block.type === "toolCall" ? [block.id] : [])) : [];
-	const own = new Set(messages.flatMap((m) => (m.role === "assistant" && !m.received ? callIds(m) : [])));
-	return messages.filter((m) => !((m.role === "assistant" || m.role === "toolResult") && m.received && callIds(m).some((id) => own.has(id))));
+type Conclusion = { grade: PracticeGrade | null; at: number };
+
+/** The step of a problem: its `step` field; with no field, the session's only step. */
+function stepOfProblem(input: unknown, stepIds: readonly string[]): string | undefined {
+	const step = (input as { step?: unknown } | null | undefined)?.step;
+	return typeof step === "string" ? stepIdOf(step, stepIds) : stepIds.length === 1 ? stepIds[0] : undefined;
 }
+/** Null for a problem that the learner dismissed. */
+const conclusionOf = (args: unknown, at: number): Conclusion => ({ grade: gradeForOutcome(String((args as { outcome?: unknown } | undefined)?.outcome)), at });
+
+/** The lowest grade of each step, at the time of its first conclusion. */
+class Grades {
+	private readonly steps = new Map<string, SessionStepGrade>();
+	add(stepId: string | undefined, { grade, at }: Conclusion): void {
+		if (stepId === undefined || !grade) return;
+		const known = this.steps.get(stepId);
+		if (!known) this.steps.set(stepId, { stepId, grade, at });
+		else if (GRADE_RANK[grade] < GRADE_RANK[known.grade]) known.grade = grade;
+	}
+	list = (): SessionStepGrade[] => [...this.steps.values()];
+}
+const cleanResults = (messages: readonly LhMessage[]) => new Map(messages.flatMap((m) => (m.role === "toolResult" && !m.isError ? [[m.toolCallId, m.details as unknown]] : [])));
 
 /** Each step's lowest grade in the session, from the clean `conclude` calls.
- *  A problem's step is its `step` field; with no field, the session's only
- *  step. A dismissed problem gives no grade. With `ownOnly`, only a conclusion
- *  of this device gives one (ADR 0005, section 6). */
-export function sessionStepGrades(stepIds: readonly string[], all: readonly LhMessage[], now: number = Date.now(), ownOnly = false): SessionStepGrade[] {
-	const messages = ownOnly ? withoutOwnCallIds(all) : all;
-	const clean = new Set<string>();
-	for (const m of messages) if (m.role === "toolResult" && !m.isError) clean.add(m.toolCallId);
-	const out = new Map<string, SessionStepGrade>();
+ *  A dismissed problem gives no grade. */
+export function sessionStepGrades(stepIds: readonly string[], messages: readonly LhMessage[], now: number = Date.now()): SessionStepGrade[] {
+	const clean = cleanResults(messages);
+	const out = new Grades();
 	for (const m of messages) {
-		if (m.role !== "assistant" || (ownOnly && m.received)) continue;
+		if (m.role !== "assistant") continue;
 		for (const block of m.content) {
 			if (block.type !== "toolCall" || block.name !== PRACTICE_CONCLUDE_TOOL || !clean.has(block.id)) continue;
-			const grade = gradeForOutcome(String((block.arguments as { outcome?: unknown } | undefined)?.outcome));
-			if (!grade) continue;
-			const tagged = problemInputForConclude(messages, block.id) as { step?: unknown } | undefined;
-			const stepId = typeof tagged?.step === "string" ? stepIdOf(tagged.step, stepIds) : stepIds.length === 1 ? stepIds[0] : undefined;
-			if (stepId === undefined) continue;
-			const known = out.get(stepId);
-			if (!known) out.set(stepId, { stepId, grade, at: typeof m.timestamp === "number" ? m.timestamp : now });
-			else if (GRADE_RANK[grade] < GRADE_RANK[known.grade]) known.grade = grade;
+			out.add(stepOfProblem(problemInputForConclude(messages, block.id), stepIds), conclusionOf(block.arguments, typeof m.timestamp === "number" ? m.timestamp : now));
 		}
 	}
-	return [...out.values()];
+	return out.list();
+}
+
+/** What the result of `conclude` says of its problem. */
+export interface ConcludeDetails {
+	problemCallId: string;
+	/** Another device posed the problem. */
+	received?: true;
+}
+
+/**
+ * The grades of the problems that this computer posed and ended (ADR 0005,
+ * section 6). A phone can add messages, and it can put own messages in another
+ * sequence or leave some out. Thus the messages of another device do not count,
+ * a conclusion needs an own open problem before it, and it counts only for the
+ * problem that its result names. An older app saved no name there.
+ */
+export function ownStepGrades(stepIds: readonly string[], all: readonly LhMessage[], now: number = Date.now()): SessionStepGrade[] {
+	const messages = all.filter((m) => !m.received);
+	const clean = cleanResults(messages);
+	const out = new Grades();
+	let open: { callId: string; stepId: string | undefined; at: number } | null = null;
+	for (const m of messages) {
+		if (m.role !== "assistant") continue;
+		const at = typeof m.timestamp === "number" ? m.timestamp : now;
+		for (const [contentIndex, block] of m.content.entries()) {
+			if (block.type !== "toolCall" || !clean.has(block.id)) continue;
+			if (block.name === PRACTICE_CONCLUDE_TOOL) {
+				const { problemCallId, received } = (clean.get(block.id) ?? {}) as Partial<ConcludeDetails>;
+				if (open && !received && open.at <= at && (problemCallId ?? open.callId) === open.callId) out.add(open.stepId, conclusionOf(block.arguments, at));
+				open = null;
+				continue;
+			}
+			const problem = practiceProblemForCall(messages, { messageId: m.id, contentIndex, toolCallId: block.id, toolName: block.name });
+			if (problem) open = { callId: block.id, stepId: stepOfProblem(problem.input, stepIds), at };
+		}
+	}
+	return out.list();
 }

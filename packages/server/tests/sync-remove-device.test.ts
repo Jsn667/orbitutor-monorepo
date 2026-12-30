@@ -50,7 +50,7 @@ const turn = (id: string, added: LhMessage[]) => persistTurn(chatStore, id, 0, a
 
 describe("the practice lines of another device", () => {
 	const solve = (k: number, outcome: string): LhMessage[] => [
-		{ ...reply(`p${k}`, [call(`t${k}`, "present_problem", { step: "a", problem: "x" })]), timestamp: T0 + k * 1000 } as LhMessage, result(`r${k}`, `t${k}`, "present_problem", "ok"),
+		{ ...reply(`p${k}`, [call(`t${k}`, "problem", { step: "a", statement: "S", mode: "recall", modelSolution: "M" })]), timestamp: T0 + k * 1000 } as LhMessage, result(`r${k}`, `t${k}`, "problem", "ok"),
 		{ ...reply(`c${k}`, [call(`e${k}`, "conclude", { outcome })]), timestamp: T0 + k * 1000 + 1 } as LhMessage, result(`s${k}`, `e${k}`, "conclude", "ok"),
 	];
 	it("the next turn of the learner does not save a result of the phone as an own one", async () => {
@@ -60,12 +60,12 @@ describe("the practice lines of another device", () => {
 		fs.rmSync(PRACTICE_LEDGER_FILE);
 		practiceReviewStore.appendEvents([{ type: "backfill", version: 1, at: iso(T0) }]);
 		turn(L, [user("own"), teach("c", "c", T0 + 2000)]);
-		assert.deepEqual(completed(), [["b", undefined]], "only the step that the learner left on this computer");
+		assert.deepEqual(completed(), [["a", undefined]], "the step that this computer taught, and not the one of the phone");
 	});
 	it("the first practice start does not save them as own ones", () => {
 		save(L, version([teach("a", "a", T0), { ...teach("b", "b", T0 + 1000), received: true } as LhMessage, teach("c", "c", T0 + 2000)], { tree }));
 		ensurePracticeBackfill(practiceReviewStore, chatStore);
-		assert.deepEqual(completed(), [["b", undefined]]);
+		assert.deepEqual(completed(), [["a", undefined]]);
 	});
 	it("an own completion also gets its line when the phone has one", () => {
 		practiceReviewStore.appendEvents([{ type: "backfill", version: 1, at: iso(T0) }, { type: "completed", lessonChatId: L, stepId: "a", at: iso(T0), device: PHONE }]);
@@ -122,6 +122,79 @@ describe("the practice lines of another device", () => {
 		practiceReviewStore.appendEvents([{ type: "backfill", version: 1, at: iso(T0) }]);
 		await post(L, body(version([teach("a", long, T0), teach("b", "b", T0 + 1000), teach("c", "c", T0 + 2000)])));
 		assert.deepEqual(completed(), [["b", PHONE]]);
+	});
+});
+
+/**
+ * Only the work of this computer makes a line with no device. The phone sends own
+ * messages of the learner with other ones around them, in another sequence, or
+ * with parts left out. The three paths have the same rule.
+ */
+describe("what a phone sends makes no own practice line", () => {
+	const at = (message: LhMessage, k: number, extra: object = {}) => ({ ...message, timestamp: T0 + k * 1000, ...extra }) as LhMessage;
+	const pose = (k: number, step: string, callId = `t${k}`) => [
+		at(reply(`p${k}`, [call(callId, "problem", { statement: "S", mode: "recall", modelSolution: "M", step })]), k), result(`r${k}`, callId, "problem", "ok", { details: null }),
+	];
+	/** `of` is the problem that the tool names in its result. An older app saved null. */
+	const end = (k: number, outcome: string, of?: string) => [
+		at(reply(`c${k}`, [call(`e${k}`, "conclude", { outcome })]), k), result(`s${k}`, `e${k}`, "conclude", "ok", { details: of ? { problemCallId: of } : null }),
+	];
+	const plan = (...ids: string[]) => result("pl", "cpl", "plan_init", "{}", { details: { ok: true, tree: { nodes: ids.map((id) => ({ id, title: id })), edges: [], version: 1 } } });
+	const lesson = (...messages: LhMessage[]) => version(messages, { tree });
+	const session = (...messages: LhMessage[]) => version(messages, { kind: "practice", practiceSource: { lessonChatId: L, stepIds: ["a", "b", "c"] } });
+	const [a, b, c] = [teach("a", "a", T0), teach("b", "b", T0 + 1000), teach("c", "c", T0 + 2000)];
+	const refused = [teach("z", "z", T0 + 500), result("z-r", "c-z", "quiz", "no such step", { isError: true })];
+	const first = [...pose(1, "a"), ...end(2, "solved", "t1")];
+	const second = [...pose(3, "b"), ...end(4, "surrendered", "t3")];
+	const third = [...pose(5, "c"), ...end(6, "surrendered", "t5")];
+	const cases: Record<string, { id: string; own: SyncVersion[]; sent: SyncVersion; right: string[] }> = {
+		"a step of the phone between two own steps": { id: L, own: [lesson(a, b)], sent: lesson(a, teach("x", "c", T0 + 500), b, plan("a", "b", "c")), right: ["a"] },
+		"the own steps in another sequence": { id: L, own: [lesson(a, b, c)], sent: lesson(c, b, a, plan("a", "b", "c")), right: ["a", "b"] },
+		"a plan with a step that the app refused": { id: L, own: [lesson(a, ...refused, b)], sent: lesson(a, ...refused, b, plan("a", "z", "b")), right: ["a"] },
+		"a problem of the phone before an own conclusion": { id: P, own: [session(...pose(1, "a"), ...end(2, "solved"))], sent: session(...pose(1, "a"), ...pose(9, "b"), ...end(2, "solved")), right: ["a good"] },
+		"a problem of the phone with the id of an own call": { id: P, own: [session(...pose(1, "a"), ...end(2, "solved"))], sent: session(...pose(9, "b", "t1"), ...end(2, "solved")), right: ["a good"] },
+		"an own conclusion before its problem": { id: P, own: [session(...pose(1, "a"), ...end(2, "solved"), ...pose(3, "b"))], sent: session(...pose(3, "b"), ...end(2, "solved")), right: ["a good"] },
+		"an own problem with the conclusion of another one": { id: P, own: [session(...first, ...second)], sent: session(...first.slice(0, 2), ...second.slice(2)), right: ["a good", "b again"] },
+		"a lesson of the learner that continues with a part of another version": { id: P, own: [session(...first, ...pose(3, "b")), session(...first, ...third)], sent: session(...first, ...pose(3, "b"), ...third.slice(2)), right: ["a good", "c again"] },
+	};
+	const ownLines = () => [...new Set(lines().filter((line) => line.device === undefined).map((line) => (line.type === "review" ? `${line.stepId} ${line.grade}` : line.stepId)))].sort();
+	const forget = (...events: PracticeEvent[]) => {
+		fs.rmSync(PRACTICE_LEDGER_FILE, { force: true });
+		practiceReviewStore.appendEvents(events);
+	};
+	const isRead: PracticeEvent = { type: "backfill", version: 1, at: iso(T0) };
+	const turnInEach = () => { for (const { id } of chatStore.listChats()) turn(id, [user(`next-${id}`)]); };
+	for (const [name, { id, own, sent, right }] of Object.entries(cases)) {
+		it(name, async () => {
+			save(id, ...own);
+			forget(isRead);
+			turnInEach();
+			assert.deepEqual(ownLines(), right, "the work of the learner");
+			wipe(root);
+			save(id, ...own);
+			forget(isRead);
+			assert.equal((await post(id, body(sent))).status, 200);
+			const isRight = (path: string) => assert.deepEqual(ownLines().filter((line) => !right.includes(line)), [], path);
+			assert.deepEqual(ownLines(), right, "the sync");
+			forget();
+			ensurePracticeBackfill(practiceReviewStore, chatStore);
+			isRight("the first read of the old lessons");
+			forget(isRead);
+			turnInEach();
+			isRight("the turn");
+			forget();
+			ensurePracticeBackfill(practiceReviewStore, chatStore);
+			isRight("the first read after a turn");
+			forget(isRead);
+			assert.equal((await post(id, body({ ...sent, messages: [...familyOf(id).versions[0]!.messages.map(({ received: _received, ...message }) => message as LhMessage), user("more")] }))).status, 200);
+			isRight("a sync after a turn");
+		});
+	}
+	it("a lower grade of the phone does not stop an own line", async () => {
+		save(P, session(...pose(1, "a"), ...end(2, "solved")));
+		forget(isRead, { type: "review", lessonChatId: L, stepId: "a", practiceChatId: P, grade: "again", at: iso(T0), device: PHONE });
+		await post(P, body(session(...pose(1, "a"), ...end(2, "solved"), user("more"))));
+		assert.deepEqual(reviews(), [["again", PHONE], ["good", undefined]]);
 	});
 });
 
@@ -265,6 +338,20 @@ describe("\"Remove device\"", () => {
 			assert.equal(await removeDevice(PHONE, none), true);
 			assert.deepEqual([devicesWithToken(), removalFiles()], [[], []]);
 		}
+	});
+	it("a record that the app cannot read: its token can still be there, and the other removals continue", async () => {
+		await fill();
+		await assert.rejects(removeDevice(PHONE, () => { throw new Error("a stop"); }), /a stop/);
+		fs.mkdirSync(path.join(removals, `${OTHER_PHONE}.json`));
+		restart();
+		await quiet(async () => {
+			assert.deepEqual([(await manifest()).status, (await manifest(undefined, OTHER_PHONE)).status], [401, 401]);
+			assert.deepEqual(devicesWithToken(), [PHONE, OTHER_PHONE].sort());
+			await continueRemovals();
+			assert.deepEqual(completed(), [["a", undefined]]);
+			assert.equal(await removeDevice(PHONE, none), true);
+			assert.deepEqual(devicesWithToken(), [OTHER_PHONE]);
+		});
 	});
 	it("a strange file beside the records stops no phone, and an id of another form starts no removal", async () => {
 		await assert.rejects(removeDevice(PHONE, () => { throw new Error("a stop"); }));

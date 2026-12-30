@@ -22,13 +22,13 @@ export interface Removal {
 }
 
 const fileOf = (id: string): string => path.join(/* turbopackIgnore: true */ DIR, `${id}.json`);
-/** With a damaged text, the token can still be there. */
+/** With a damaged text, or when the read gives an error, the token can still be there. The other removals continue. */
 function hasToken(id: string): boolean {
-	const text = fs.readFileSync(/* turbopackIgnore: true */ fileOf(id), "utf8");
 	try {
+		const text = fs.readFileSync(/* turbopackIgnore: true */ fileOf(id), "utf8");
 		return (JSON.parse(text) as { hasToken?: unknown } | null)?.hasToken !== false;
-	} catch {
-		console.error(`[sync] the record of the removal of ${id} is damaged. The app removes the device again.`);
+	} catch (error) {
+		console.error(`[sync] the record of the removal of ${id} cannot be read. The app removes the device again:`, error);
 		return true;
 	}
 }
