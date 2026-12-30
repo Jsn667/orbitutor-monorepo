@@ -1779,6 +1779,7 @@ describe("needsContinuation (the native lastAssistantMessageIsCompleteWithToolCa
 			["a plan block and a summary before the answer", [...asked, plan, summary, answer], true],
 			["a summary after the answer", [...asked, plan, answer, summary], true],
 			["no answer", [...asked, plan, summary], false],
+			["an answer with no question before it", [plan, answer], false],
 			["a dismissed question", [...asked, plan, dismissed], false],
 			["a dismissed question and a summary", [...asked, plan, dismissed, summary], false],
 			["a complete reply", [...asked, plan, answer, assistantMsg("a2", "Right.")], false],
