@@ -44,7 +44,7 @@ interface Reader {
 }
 const ALL: Reader = { completions: stepCompletions, grades: (stepIds, messages) => sessionStepGrades(stepIds, messages, Number.NaN) };
 const OWN: Reader = {
-	completions: (tree, messages, now) => ownCompletions(tree, messages).map(({ stepId, at }) => ({ stepId, at: Math.min(at ?? now, now) })),
+	completions: (tree, messages, now) => ownCompletions(tree, messages, now).map(({ stepId, at }) => ({ stepId, at: Math.min(at ?? now, now) })),
 	grades: (stepIds, messages, now) => ownStepGrades(stepIds, messages, now).map((grade) => ({ ...grade, at: Math.min(grade.at, now) })),
 };
 

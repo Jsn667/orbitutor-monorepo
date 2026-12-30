@@ -190,6 +190,45 @@ describe("what a phone sends makes no own practice line", () => {
 			isRight("a sync after a turn");
 		});
 	}
+	const HOUR = 3600;
+	it("a clock that was wrong loses no own step", async () => {
+		const taught = (id: string, k: number) => teach(id, id, T0 + k * 1000);
+		for (const [ahead, now] of [[365 * 24 * HOUR + 40 * 24 * HOUR, Date.now()], [HOUR, T0 + 10_000]] as const) {
+			wipe(root);
+			save(L, lesson(taught("a", ahead)));
+			forget(isRead);
+			const { now: clock } = Date;
+			Date.now = () => now;
+			try {
+				turn(L, [taught("b", 1)]);
+				turn(L, [taught("c", 2)]);
+			} finally { Date.now = clock; }
+			assert.deepEqual(ownLines(), ["a", "b"], `${ahead} seconds ahead`);
+		}
+	});
+	it("a clock that was wrong loses no own grade", () => {
+		for (const ahead of [365 * 24 * HOUR + 40 * 24 * HOUR, HOUR]) {
+			wipe(root);
+			save(P, session(...pose(1, "a").map((message) => at(message, ahead))));
+			forget(isRead);
+			turn(P, end(2, "solved", "t1"));
+			assert.deepEqual(ownLines(), ["a good"], `${ahead} seconds ahead`);
+		}
+		wipe(root);
+		save(P, session(...pose(1, "a").map((message) => at(message, 400 * 24 * HOUR))));
+		forget(isRead);
+		turn(P, end(2, "solved"));
+		assert.deepEqual(ownLines(), ["a good"], "an old conclusion with no name");
+	});
+	it("a grade with a time in the future gets the time of now", () => {
+		save(P, session(...pose(1, "a")));
+		forget(isRead);
+		turn(P, end(400 * 24 * HOUR, "solved", "t1"));
+		turn(P, [user("next")]);
+		assert.deepEqual(ownLines(), ["a good"]);
+		assert.equal(lines().length, 1);
+		assert.ok(Math.abs(Date.parse(lines()[0]!.at) - Date.now()) < 60_000);
+	});
 	it("a version that the phone made of two own versions gives no own line before the learner continues it", async () => {
 		save(L, lesson(a, b), lesson(a, c));
 		forget(isRead);

@@ -298,7 +298,9 @@ export interface ConcludeDetails {
  * section 6). A phone can add messages, and it can put own messages in another
  * sequence or leave some out. Thus the messages of another device do not count,
  * a conclusion needs an own open problem before it, and it counts only for the
- * problem that its result names. An older app saved no name there.
+ * problem that its result names. An older app saved no name there: then the
+ * problem must not have a later time, apart from a time in the future, which came
+ * from a wrong clock.
  */
 export function ownStepGrades(stepIds: readonly string[], all: readonly LhMessage[], now: number = Date.now()): SessionStepGrade[] {
 	const messages = all.filter((m) => !m.received);
@@ -312,7 +314,8 @@ export function ownStepGrades(stepIds: readonly string[], all: readonly LhMessag
 			if (block.type !== "toolCall" || !clean.has(block.id)) continue;
 			if (block.name === PRACTICE_CONCLUDE_TOOL) {
 				const { problemCallId, received } = (clean.get(block.id) ?? {}) as Partial<ConcludeDetails>;
-				if (open && !received && open.at <= at && (problemCallId ?? open.callId) === open.callId) out.add(open.stepId, conclusionOf(block.arguments, at));
+				const isItsProblem = (problem: { callId: string; at: number }) => (problemCallId === undefined ? problem.at <= at || problem.at > now : problemCallId === problem.callId);
+				if (open && !received && isItsProblem(open)) out.add(open.stepId, conclusionOf(block.arguments, at));
 				open = null;
 				continue;
 			}

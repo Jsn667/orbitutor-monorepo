@@ -291,10 +291,11 @@ function firstOfEach(completions: readonly StepCompletion[]): StepCompletion[] {
  * The steps that the learner completed on this computer (ADR 0005, section 6).
  * A phone can add messages, and it can put own messages in another sequence or
  * leave some out. Thus the messages of another device do not count, and a step
- * is complete only when a later step has a later time. A call that the app
- * refused is no step: a plan of a phone can have its step id.
+ * is complete only when a later step has a later time. A time in the future came
+ * from a wrong clock, so each step after it with a past time is later. A call
+ * that the app refused is no step: a plan of a phone can have its step id.
  */
-export function ownCompletions(tree: PlanTree, all: readonly LhMessage[]): StepCompletion[] {
+export function ownCompletions(tree: PlanTree, all: readonly LhMessage[], now: number): StepCompletion[] {
 	const messages = all.filter((m) => !m.received);
 	const refused = new Set(messages.flatMap((m) => (m.role === "toolResult" && m.isError ? [m.toolCallId] : [])));
 	const out: StepCompletion[] = [];
@@ -302,7 +303,9 @@ export function ownCompletions(tree: PlanTree, all: readonly LhMessage[]): StepC
 	const open: { stepId: string; time: number }[] = [];
 	for (const run of planRunsLh(tree, messages, refused)) {
 		const at = timeOf(messages, run);
-		while (open.length > 0 && open.at(-1)!.time <= (at ?? Number.POSITIVE_INFINITY)) {
+		const next = at ?? Number.POSITIVE_INFINITY;
+		const isBefore = (time: number) => time <= next || (time > now && next <= now);
+		while (open.length > 0 && isBefore(open.at(-1)!.time)) {
 			const { stepId } = open.pop()!;
 			if (stepId !== run.nodeId) out.push({ stepId, at });
 		}
