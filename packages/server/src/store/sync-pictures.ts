@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { detectSupportedImageMimeType } from "../agent/image-processing/mime.mjs";
+import { checkImageDimensions } from "../agent/tools/learner-image-dimensions.ts";
 import { writeFileAtomicSync } from "./atomic-write.ts";
 import { SYNC_DIR } from "./sync-files.ts";
 
@@ -32,6 +33,15 @@ function pictureFile(id: string): string {
 export function pictureType(bytes: Uint8Array): string | null {
 	const type = detectSupportedImageMimeType(bytes);
 	return TYPES.includes(type) ? type : null;
+}
+
+/** The size of a picture in pixels, from its first bytes. Null: it is too large, also when its file is small, or it is damaged. */
+export function pictureSize(bytes: Uint8Array, type: string): { width: number; height: number } | null {
+	try {
+		return checkImageDimensions(bytes, type);
+	} catch {
+		return null;
+	}
 }
 
 /** The files that wait, each with its size. The old ones go away. */
@@ -61,7 +71,8 @@ export type PictureAnswer = "ok" | "bad-hash" | "bad-type" | "too-large" | "full
 export function savePicture(id: string, bytes: Uint8Array, now = Date.now()): PictureAnswer {
 	if (bytes.length > PICTURE_LIMITS.bytes) return "too-large";
 	if (createHash("sha256").update(bytes).digest("hex") !== id) return "bad-hash";
-	if (!pictureType(bytes)) return "bad-type";
+	const type = pictureType(bytes);
+	if (!type || !pictureSize(bytes, type)) return "bad-type";
 	const known = waiting(now);
 	if (known.has(id)) return "ok";
 	const size = [...known.values()].reduce((sum, item) => sum + item, 0);

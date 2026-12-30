@@ -8,7 +8,7 @@ import type { LhMessage } from "@orbitutor/core/native-messages";
 import { attachImages, comparedOf, isDeleted, isLessonSize, isStartOf, recordsOf, trashKey, type Arrival, type Budget, type SyncFamily, type SyncVersion, type WireFamily } from "@orbitutor/core/sync/index";
 import { changesNothing, readyWrite, type FamilyWrite } from "./sync-commit.ts";
 import { FOR_SYNC, load, SyncStoreError, type Loaded } from "./sync-load.ts";
-import { readPicture } from "./sync-pictures.ts";
+import { pictureSize, readPicture } from "./sync-pictures.ts";
 import { mergeReceived } from "./sync-receive.ts";
 import { growthOf, STORE_LIMITS, type Growth } from "./sync-received.ts";
 import { emptyLoad, familyWrite } from "./sync-records.ts";
@@ -163,7 +163,8 @@ function withPictures(mine: SyncFamily | null, version: SyncVersion, pictures: P
 	const kept = Object.entries(imageSnapshots ?? {}).flatMap(([id, image]) => {
 		if (Object.hasOwn(snapshots, id)) return [[id, snapshots[id]!] as const];
 		const data = pictures.read(id, image.mimeType);
-		return data === null ? [] : [[id, { ...image, data }] as const];
+		// The size also comes from the bytes: the screen makes a place for it.
+		return data === null ? [] : [[id, { ...image, ...pictureSize(Buffer.from(data, "base64"), image.mimeType), data }] as const];
 	});
 	return {
 		...rest,

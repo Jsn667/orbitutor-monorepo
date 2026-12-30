@@ -1,5 +1,6 @@
 /** The lesson requests of the sync service (ADR 0005, S4): good, bad, repeated and too large bodies, the limits and what the answer says. */
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -464,6 +465,19 @@ describe("a lesson to a phone", () => {
 });
 
 describe("the pictures of a lesson", () => {
+	it("a picture with a very large width or height is refused, also when its file is small", async () => {
+		const sized = (width: number, height: number) => {
+			const bytes = Buffer.from(png(3).bytes);
+			bytes.writeUInt32BE(width, 16);
+			bytes.writeUInt32BE(height, 20);
+			return { id: createHash("sha256").update(bytes).digest("hex"), bytes: new Uint8Array(bytes) };
+		};
+		for (const [width, height, status] of [[60_000, 60_000, 400], [8193, 1, 400], [1, 8193, 400], [8000, 2001, 400], [0, 5, 400], [8000, 2000, 200]] as const) {
+			const { id, bytes } = sized(width, height);
+			const answer = await putImage(id, bytes);
+			assert.deepEqual([answer.status, answer.json.code], [status, status === 200 ? undefined : "bad-picture"], `${width} x ${height}`);
+		}
+	});
 	const picture = (id: string, mimeType = "image/png") => ({ type: "image", mimeType, sha256: id });
 	/** The body of a phone: the picture is only its id. */
 	const withPicture = (id: string, extra: object = {}, mimeType?: string) => ({ ...body(version([user("a")])), versions: [{ ...(body(version([user("a")])) as { versions: object[] }).versions[0], messages: [{ ...user("a"), content: [picture(id, mimeType)] }] }], ...extra });
@@ -495,7 +509,6 @@ describe("the pictures of a lesson", () => {
 		const one = png(3);
 		assert.equal((await putImage(png(4).id, one.bytes)).json.code, "bad-picture");
 		const text = Buffer.from("<svg onload=alert(1)>");
-		const { createHash } = await import("node:crypto");
 		assert.equal((await putImage(createHash("sha256").update(text).digest("hex"), text)).json.code, "bad-picture");
 		assert.deepEqual([(await putImage("../../x", one.bytes)).json.code, (await putImage(one.id, new Uint8Array(2 * 1024 * 1024 + 1))).status, waiting()], ["bad-id", 413, []]);
 		await putImage(one.id, one.bytes);
@@ -504,13 +517,14 @@ describe("the pictures of a lesson", () => {
 	it("a snapshot of a page takes its picture the same way", async () => {
 		const one = png(5);
 		const sent = body(version([user("a")]));
-		const versions = [{ ...(sent as { versions: object[] }).versions[0], imageSnapshots: { [one.id]: { mimeType: "image/png", data: "", width: 1, height: 1 } } }];
+		const versions = [{ ...(sent as { versions: object[] }).versions[0], imageSnapshots: { [one.id]: { mimeType: "image/png", data: "", width: 60_000, height: -1 } } }];
 		const refused = await post(L, { ...sent, versions });
 		if (refused.status === 400) assert.fail(JSON.stringify(refused.json));
 		assert.deepEqual(refused.json.missing, [one.id]);
 		await putImage(one.id, one.bytes);
 		assert.equal((await post(L, { ...sent, versions })).status, 200);
 		assert.equal(familyOf().versions[0]!.imageSnapshots?.[one.id]?.data, one.data);
+		assert.deepEqual([familyOf().versions[0]!.imageSnapshots?.[one.id]?.width, familyOf().versions[0]!.imageSnapshots?.[one.id]?.height], [1, 1], "the size comes from the bytes");
 	});
 	it("a picture that no lesson takes goes away after a day, and the folder has a limit", async () => {
 		const one = png(6);
