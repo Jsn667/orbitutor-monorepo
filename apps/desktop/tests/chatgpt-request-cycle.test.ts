@@ -261,8 +261,10 @@ async function openLesson(messages: LhMessage[]) {
  epoch++; revision++; background = true; cut = "none"; leases = []; fetches = 0; toolFirst = false; toolCalls = 1; leaseFails = false; onLease = () => {};
  await refreshChatGPTModels([model]);
  const { chatStore } = await import("@orbitutor/server/store/chats.ts");
+ const { jobStore } = await import("@orbitutor/server/store/jobs.ts");
+ const { buildProbeHandoffSteer, buildSubagentSteer } = await import("@orbitutor/core/contracts");
  const { handleChatInput, handleChatRequest } = await import("@orbitutor/server/server/chat-handler.ts");
- const { steerLiveChat } = await import("@orbitutor/server/server/jobs.ts");
+ const { deliverJobResult, discardChatDeliveries, steerLiveChat } = await import("@orbitutor/server/server/jobs.ts");
  const { abortTurn, clearTurnFailure } = await import("@orbitutor/server/server/turn-runs.ts");
  const { isTurnRunning } = await import("@orbitutor/server/server/turn-liveness.ts");
  const { GET: readChat } = await import("@orbitutor/server/routes/chats/[id].ts");
@@ -287,7 +289,17 @@ async function openLesson(messages: LhMessage[]) {
  const restarted = async () => { clearTurnFailure(id); const page = open(); await page.continueIfOwed(saved()); await synced(page); return page; };
  /** A job result or a handoff starts a turn without the page. */
  const startSteer = async (steer: LhMessage) => { const { status } = await handleChatInput(id, { type: "steers", steers: [steer] } as never); await settled(); return status; };
- return { saved, posts, open, synced, restarted, startSteer, join: (message: LhMessage) => steerLiveChat(id, message), stop: () => abortTurn(id) };
+ /** The same through the real queue, which starts the turn when the lesson is idle. It gives the id of the message. */
+ const deliver = async (kind: "a handoff" | "a job result") => {
+  after(() => { discardChatDeliveries(id); jobStore.deleteJobsForChat(id); });
+  const count = leases.length, result = { brief: "Dummy result", sources: [] };
+  const steer = kind === "a handoff" ? buildProbeHandoffSteer(id) : buildSubagentSteer(jobStore.updateJob(jobStore.createJob({ kind: "research", chatId: id, toolCallId: "dummy-call" }).id, { status: "done", result, delivery: { kind: "result", status: "pending" } })!, result);
+  void deliverJobResult(steer).catch(() => {});
+  for (let i = 0; i < 1000 && leases.length === count; i++) await new Promise((done) => setTimeout(done, 5));
+  await settled();
+  return steer.id;
+ };
+ return { saved, posts, open, synced, restarted, startSteer, deliver, join: (message: LhMessage) => steerLiveChat(id, message), stop: () => abortTurn(id) };
 }
 const said = (id: string, content: unknown[], stopReason = "toolUse") => ({ role: "assistant", id, api: "openai-responses", provider: "chatgpt", model: model.id, content, stopReason, timestamp: 1, usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } } }) as unknown as LhMessage;
 const probed = () => [newUserMessage("Teach me tides"), said("p", [{ type: "toolCall", id: "pd", name: "probe_done", arguments: { assessment: { strands: [] } } }]),
@@ -421,10 +433,10 @@ for (const [name, { end, text }] of Object.entries(ENDS)) {
   assert.deepEqual([lesson.saved(), lesson.posts, fetches], [before, [], 0]);
  });
 }
-test("a handoff that sent no request leaves no reply, also when the record owes one", { timeout: 20_000 }, async () => {
+for (const name of ["a sign-in error", "background use off"]) test(`${name} at the first request of a handoff leaves no reply, also when the record owes one`, { timeout: 20_000 }, async () => {
  const lesson = await openLesson(probed().slice(0, 3));
  const before = lesson.saved();
- leaseFails = true;
+ endsAt(1, () => ENDS[name]!.end(lesson, lesson.open()));
  assert.equal(await lesson.startSteer(handoff()), 403);
  assert.deepEqual(lesson.saved(), before);
 });
@@ -441,4 +453,27 @@ test("a changed account during the sign-in step: a message, and no request start
  endsAt(1, () => revoke(true));
  await page.submitAnswer("quiz", "q1", learnerAnswer as never);
  await endedOnce(lesson, page, ["answer"], 0, CLOSED);
+});
+for (const [kind, steer] of [["a handoff", handoff], ["a job result", jobResult]] as const) test(`Stop at the first request of ${kind}, when the record owes a reply: the stopped reply stays, and nothing starts by itself`, { timeout: 20_000 }, async () => {
+ const lesson = await openLesson(probed().slice(0, 3));
+ const page = lesson.open();
+ endsAt(1, () => ENDS["Stop"]!.end(lesson, page));
+ assert.equal(await lesson.startSteer(steer()), 403);
+ await endedOnce(lesson, page, [], 0);
+ assert(!lesson.saved().some((m) => m.id === steer().id), "the automatic message is not in the record");
+});
+for (const [kind, end] of [["a handoff", ["user", "assistant:stop", "probe-handoff", "assistant:stop"]], ["a job result", ["user", "subagent-steer", "assistant:stop"]]] as const) for (const owed of [true, false]) test(`Stop at the first request of ${kind} from the queue, when the record owes ${owed ? "a reply" : "nothing"}: only a new message starts a request, and the queue keeps ${kind}`, { timeout: 20_000 }, async () => {
+ const lesson = await openLesson(owed ? probed().slice(0, 3) : probed());
+ const page = lesson.open(), before = kindsOf(lesson.saved());
+ endsAt(1, () => ENDS["Stop"]!.end(lesson, page));
+ const steer = await lesson.deliver(kind);
+ await lesson.synced(page);
+ const stopped = [...before, ...(owed ? ["assistant:aborted"] : [])];
+ assert.deepEqual([kindsOf(lesson.saved()), lesson.posts, fetches, leases.length], [stopped, [], 0, 1]);
+ await page.send({ type: "text", text: "Go on" });
+ for (let i = 0; i < 1000 && !lesson.saved().some((m) => m.id === steer); i++) await new Promise((done) => setTimeout(done, 5));
+ await lesson.synced(page);
+ // One request for the message. A job result goes with it. A handoff always starts its own turn after it.
+ assert.deepEqual([kindsOf(lesson.saved()), lesson.posts, fetches], [[...stopped, ...end], ["text"], kind === "a handoff" ? 2 : 1]);
+ assert.equal(lesson.saved().filter((m) => m.id === steer).length, 1);
 });

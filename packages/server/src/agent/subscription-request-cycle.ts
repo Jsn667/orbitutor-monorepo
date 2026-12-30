@@ -120,11 +120,12 @@ export class SubscriptionRequestCycle implements SubscriptionDispatchLifecycle {
  private resolveFirst(value: boolean) { if (!this.firstResolved) { this.firstResolved = true; this.resolveAdmission(value); } }
  /** The stopped or failed reply that the record keeps, as with an own API key. Without it, a record
   * that owes a reply looks like an interrupted turn, and a reply starts by itself.
-  * An automatic turn that sent no request keeps none: its messages go back to the queue. */
+  * The messages of an automatic turn that sent no request go back to the queue. Such a turn keeps a
+  * reply only after a Stop of the learner, and only if the record already owed one. */
  private endedReply(last: AgentMessage | undefined, messages: readonly AgentMessage[]): AssistantMessage | undefined {
   if (last?.role !== "assistant" || (last.stopReason !== "error" && last.stopReason !== "aborted")) return undefined;
-  const savedWork = this.anyDispatch || !this.options.staged?.length;
-  if (!this.foregroundOwed && !(savedWork && needsContinuation(messages as LhMessage[]))) return undefined;
+  const keeps = this.userAborted || this.anyDispatch || !this.options.staged?.length;
+  if (!this.foregroundOwed && !(keeps && needsContinuation(messages as LhMessage[]))) return undefined;
   // Only a Stop of the learner is a stopped reply. Each other end shows its message and "Try again".
   if (this.userAborted) return last;
   const why = this.denied === "background" ? "background" : last.stopReason === "aborted" ? "cancelled" : undefined;
