@@ -146,8 +146,8 @@ for (const where of ["lease", "payload"] as const) for (const staged of [false, 
 test("initial automatic denial without learner creates no usage/visible marker/durable prefix", async () => {
  const r = await nativeRun("lease", true, false); assert(!r.final.some((m) => m.role === "assistant"), "no failed reply"); assert.equal(r.fetches, 0); assert.equal(r.usage, 0); assert.equal(r.committed, 0); assert.equal(await r.cycle.admission, false); assert(!r.wire.includes('"id":"auto"'));
 });
-test("full invalidation never internally retries under a new authority", async () => {
- const r = await nativeRun("full", true); assert.equal(r.fetches, 0); assert.equal(r.usage, 0); assert.deepEqual(r.leases, [true]);
+for (const staged of [true, false]) test(`full invalidation never internally retries under a new authority, staged=${staged}`, async () => {
+ const r = await nativeRun("full", staged); assert.equal(r.fetches, 0); assert.equal(r.usage, 0); assert.deepEqual(r.leases, [true]);
  assert.equal(r.restored, 1); assert(!r.wire.includes('"id":"auto"')); assert(!r.final.some((m) => (m as { id?: string }).id === "auto"));
  assert.deepEqual(r.final.slice(-2).map((m) => m.role), ["user", "assistant"], "the learner's message keeps its stopped reply");
  assert.equal(r.events.filter((e) => e.type === "message_end" && e.message.role === "assistant").length, 1, "the open page gets it too");
