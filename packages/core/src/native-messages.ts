@@ -1062,7 +1062,8 @@ export function needsContinuation(record: readonly LhMessage[]): boolean {
 	const messages = tail.filter((m) => m.role !== "custom" || (m.customType !== "plan-block" && m.customType !== "compaction"));
 	if (pluginQuestionCallsOf(tail).some(call => call.status === "answerable" || call.status === "unreadable")) return false;
 	const last = messages[messages.length - 1];
-	if (!last || (last as { role?: string }).role !== "toolResult") return false;
+	// `persistTurn` writes a plan block after the last message of its turn: that turn ended.
+	if (last?.role !== "toolResult" || tail.slice(tail.indexOf(last)).some((m) => m.role === "custom" && m.customType === "plan-block")) return false;
 	// The trailing results batch (contiguous without the entries above).
 	let start = messages.length - 1;
 	while (
