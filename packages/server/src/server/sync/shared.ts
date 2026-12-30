@@ -105,7 +105,7 @@ interface Placing {
 const placing = (): Placing => registryState("__lhSyncPlacing", (): Placing => ({ isRunning: false, isStale: false }));
 
 /** It never throws. One run at a time: ideas that come during a run get one more run after it. */
-export async function placeNewIdeas(): Promise<void> {
+export async function placeNewIdeas({ asideWaitMs }: { asideWaitMs: number } = SERVICE_LIMITS): Promise<void> {
 	const state = placing();
 	state.isStale = true;
 	if (state.isRunning) return;
@@ -113,7 +113,7 @@ export async function placeNewIdeas(): Promise<void> {
 	try {
 		while (state.isStale) {
 			state.isStale = false;
-			await placeOnce();
+			await placeOnce(asideWaitMs);
 		}
 	} finally {
 		state.isRunning = false;
@@ -127,20 +127,20 @@ function savePlaces(places: Record<string, Position> | null, before: string): bo
 	return true;
 }
 const placesStamp = (): string => `${stores.syncStore.graphStamp()} ${JSON.stringify(stores.graphStore.readPositions())}`;
-/** After an error, a stop by its limits or too many requests, the ideas get simple places. Thus no idea stays without a place. */
-async function placeOnce(): Promise<void> {
+/** After an error, a stop by its limits or too many requests, also with no time between them, the ideas get simple places. Thus no idea stays without a place. */
+async function placeOnce(waitMs: number): Promise<void> {
 	const ends = workEnds();
 	const isEnded = () => workEnds() !== ends;
 	try {
 		for (let i = 0; i < SERVICE_LIMITS.placesTries; i++) {
 			if (!(await runWork("lacksPlaces", undefined)) || isEnded()) return;
 			const before = placesStamp();
-			const result = await runAside("placeIdeas", { isQuick: false }, SERVICE_LIMITS.placesMs).catch((error: unknown) => {
+			const result = await runAside("placeIdeas", { isQuick: false }, SERVICE_LIMITS.placesMs, waitMs).catch((error: unknown) => {
 				console.error("[sync] the new ideas get simple places on the map:", error);
 				return null;
 			});
 			if (isEnded()) return;
-			if (result === null) break;
+			if (result === null || result.state === "waited") break;
 			if (result.state === "done" && savePlaces(result.output, before)) return;
 		}
 		for (let i = 0; i < SERVICE_LIMITS.placesTries; i++) {

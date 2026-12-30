@@ -16,6 +16,8 @@ export const SERVICE_LIMITS = Object.freeze({
 	placesMs: 20_000,
 	/** The map work starts after this time with no request. Then the worker of the requests stops. */
 	quietMs: 2_000,
+	/** The map work waits so long for a time with no request. After that, the new ideas get simple places. */
+	asideWaitMs: 60_000,
 	/** So often can a request stop the map work. After that, the new ideas get simple places. */
 	placesTries: 3,
 	/** The places in the line. A lesson from a phone takes two. */

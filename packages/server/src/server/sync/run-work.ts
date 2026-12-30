@@ -163,19 +163,22 @@ export async function runWork<K extends keyof Work>(name: K, input: Parameters<W
 		own?.release();
 	}
 }
-export type AsideResult<T> = { state: "done"; output: T } | { state: "interrupted" | "stopped" };
+export type AsideResult<T> = { state: "done"; output: T } | { state: "interrupted" | "stopped" | "waited" };
 /**
  * Runs one item that no request must wait for. It starts after a time with no
  * request, and only when no other worker runs. A request stops it
- * ("interrupted"), and `endWork` too ("stopped"). There is one call at a time.
+ * ("interrupted"), and `endWork` too ("stopped"). With no such time until
+ * `waitMs`, it does not start ("waited"). There is one call at a time.
  */
-export async function runAside<K extends keyof Work>(name: K, input: Parameters<Work[K]>[0], limitMs: number): Promise<AsideResult<ReturnType<Work[K]>>> {
+export async function runAside<K extends keyof Work>(name: K, input: Parameters<Work[K]>[0], limitMs: number, waitMs: number = SERVICE_LIMITS.asideWaitMs): Promise<AsideResult<ReturnType<Work[K]>>> {
 	const state = runner();
 	if (state.aside) throw new Error("The sync runs its side work one at a time");
 	const aside: Aside = { worker: null, end: null };
 	state.aside = aside;
+	const lastStart = Date.now() + waitMs;
 	try {
 		while (!aside.end) {
+			if (Date.now() > lastStart) return { state: "waited" };
 			const wait = state.busy > 0 ? SERVICE_LIMITS.quietMs : state.lastEnd + SERVICE_LIMITS.quietMs - Date.now();
 			if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait).unref());
 			else {

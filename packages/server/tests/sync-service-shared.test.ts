@@ -351,6 +351,15 @@ describe("the folders of a phone", () => {
 		assert.equal((await answer).status, 200);
 		assert.deepEqual(sourceOrganizationStore.read().folders.map((f) => f.name), ["Mine", "New"]);
 	});
+	it("folders that were not saved do not count for the limits", async () => {
+		await postShared("organization", folders([folder(F, "Biology")]));
+		const totals = receivedTotals();
+		const { commitOrganization } = syncStore;
+		syncStore.commitOrganization = () => false;
+		const answer = await postShared("organization", folders([folder(G, "New")]));
+		syncStore.commitOrganization = commitOrganization;
+		assert.deepEqual([answer.status, answer.json.code, receivedTotals()], [429, "try-later", totals]);
+	});
 	it("a damaged list stays as it is, and the graph and the ledger still sync", async () => {
 		fs.mkdirSync(path.dirname(SOURCE_ORGANIZATION_FILE), { recursive: true });
 		fs.writeFileSync(SOURCE_ORGANIZATION_FILE, "{ damaged");

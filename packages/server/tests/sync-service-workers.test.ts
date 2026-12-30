@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, afterEach, beforeEach, describe, it } from "node:test";
 import type { Worker } from "node:worker_threads";
+import { subscribe } from "@orbitutor/core/events";
 import { iso } from "./helpers/sync-records.ts";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "lh-sync-workers-"));
@@ -74,6 +75,16 @@ describe("the memory of the workers", () => {
 		await assert.rejects(runAside("placeIdeas", { isQuick: false }, SERVICE_LIMITS.placesMs), /one at a time/);
 		assert.equal((await first).state, "done");
 	});
+	it("a request at the moment when the map work starts goes first, and both end as usual", async () => {
+		await send(3);
+		endWork();
+		await until(() => live.size === 0, "the workers stop");
+		assert.equal((await getShared("organization")).status, 200);
+		let request: Promise<unknown> | undefined;
+		worker().once("exit", () => { request = runWork("lacksPlaces", undefined); });
+		const result = await runAside("placeIdeas", { isQuick: false }, SERVICE_LIMITS.placesMs);
+		assert.deepEqual([await request, result.state], [true, "done"]);
+	});
 	it("the end of the work stops the worker of the requests and the map work, and no worker starts after it", async () => {
 		await send(3);
 		assert.equal(live.size, 1);
@@ -121,6 +132,42 @@ describe("the map work that cannot end", () => {
 			assert.equal((await getShared("organization")).status, 200);
 		}
 		await until(allPlaced(1_500), "each idea has a place");
+	});
+	it("requests with no pause: the map work does not wait for all time, and each idea gets a simple place", async () => {
+		await send(1_500);
+		endWork();
+		await pause(100);
+		let isRunning = true;
+		const requests = (async () => {
+			while (isRunning) {
+				assert.equal((await getShared("organization")).status, 200);
+				await pause(500);
+			}
+		})();
+		try {
+			const work = placeNewIdeas({ ...SERVICE_LIMITS, asideWaitMs: 3_000 });
+			await Promise.race([work, pause(12_000)]);
+			assert.ok(allPlaced(1_500)(), "each idea has a place while the requests go on");
+		} finally {
+			isRunning = false;
+			await requests;
+		}
+	});
+	it("the learner adds an idea during the map work: the old places are not saved, and the new idea gets one too", async () => {
+		await send(1_500);
+		const before = started;
+		await until(() => started > before, "the map work starts");
+		graphStore.appendNode(idea(1_500));
+		await until(allPlaced(1_501), "each idea has a place");
+	});
+	it("the open map reads the graph again after a merge and after the places", async () => {
+		const seen: number[] = [];
+		const stop = subscribe((event) => { if (event.type === "activity-changed") seen.push(Object.keys(graphStore.readPositions()).length); });
+		await send(3);
+		assert.deepEqual(seen, [0], "after the merge");
+		await until(allPlaced(3), "each idea has a place");
+		stop();
+		assert.deepEqual(seen, [0, 3], "after the places");
 	});
 	it("a stop of the app before the places: the next start of the app gives them", async (t) => {
 		await send(3);
