@@ -70,7 +70,7 @@ import { chainsForSelection, chainSourceDirectory, chainSourceLabel, chainsOutsi
 import type { ChainSort, ChainSortCol, GraphChain, GraphNode, SourceDirectory, SourceEntry, SourceFolder, SourceEntrySelection } from "@orbitutor/core";
 import { EditableSourceName, SourceDragRow, SourceFolderTree, type OrganizationChange } from "./source-folder-tree";
 import { chainRow, useChainNavigation } from "./chain-navigation";
-import { useServerEvent, useServerResync } from "./server-events";
+import { useSourceEvents } from "./source-directory";
 import { TopBar } from "#ui/components/top-bar.tsx";
 import { InteractionLayerOwner, useInteractionLayer } from "./interaction-layers";
 import { DeleteSourceDialog, requestSourceDeletion } from "#ui/components/delete-source-dialog.tsx";
@@ -640,9 +640,7 @@ export function ChainTableOverlay({
 			setDirectoryPending(true);
 		};
 	}, [open, readDirectory]);
-	useServerEvent("sources-changed", () => { if (open) void readDirectory(); });
-	useServerEvent("chats-changed", () => { if (open) void readDirectory(); });
-	useServerResync(() => { if (open) void readDirectory(); });
+	useSourceEvents(() => { if (open) void readDirectory(); });
 	const changeOrganization: OrganizationChange = (action) => {
 		const opening = directoryOpening.current;
 		// Serialize this page's edits, and invalidate older notify-then-fetch reads.

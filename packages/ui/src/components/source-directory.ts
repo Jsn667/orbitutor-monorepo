@@ -4,6 +4,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { OrganizationAction, SourceDirectory } from "@orbitutor/core";
 import { useServerEvent, useServerResync } from "#ui/components/server-events.tsx";
 
+/** Everything that changes the list of the sources, or the version of a
+ * session in it. A delete names the versions that the learner saw. */
+export function useSourceEvents(onChange: () => void): void {
+	useServerEvent("sources-changed", onChange);
+	useServerEvent("chats-changed", onChange);
+	useServerEvent("turn-settled", onChange);
+	useServerEvent("record-changed", onChange);
+	useServerEvent("compaction-changed", onChange);
+	useServerResync(onChange);
+}
+
 /**
  * The shared source organization (folders + placements), read and changed
  * through the existing /api/graph/sources route. The session sidebar and the
