@@ -24,7 +24,8 @@ export interface DeleteDialogCopy {
 	body: string;
 	/** For an app with a Trash (the capability `trash`, ADR 0005). */
 	trashBody: string;
-	traces: { title: string; body: string };
+	/** Null: nothing here has graph traces. */
+	traces: { title: string; body: string } | null;
 }
 
 /** What the Trash does with deleted sessions. The learner cannot open it in this version. */
@@ -52,16 +53,23 @@ const lessonNow = async (id: string): Promise<DeletedChat | undefined> => {
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** The folder Delete's wording (owner, 2026-11-18): the session dialog's
- *  shape, plural, saying what goes and where notes move. */
+ *  shape, plural, saying what goes and where notes move. With no session
+ *  inside, the parts about sessions are not there. */
 export function folderDeleteCopy(input: { sessions: number; subfolders: number; notes: number; parentName: string | null }): DeleteDialogCopy {
-	const what = [count(input.sessions, "session", "sessions"), ...(input.subfolders ? [count(input.subfolders, "subfolder", "subfolders")] : [])].join(" and ");
+	const what = [
+		...(input.sessions ? [count(input.sessions, "session", "sessions")] : []),
+		...(input.subfolders ? [count(input.subfolders, "subfolder", "subfolders")] : []),
+	].join(" and ");
 	const notes = input.notes
 		? ` ${count(input.notes, "imported notes file", "imported notes files")} inside ${input.notes === 1 ? "moves" : "move"} to ${input.parentName === null ? "the top level" : `“${input.parentName}”`}.`
 		: "";
+	const names = { label: "Delete folder", testid: "delete-folder-dialog", heading: "Delete folder?" };
+	if (input.sessions === 0) {
+		const folder = `the folder${what && ` and the ${what} inside`}.${notes}`;
+		return { ...names, body: `This permanently removes ${folder} This cannot be undone.`, trashBody: `This removes ${folder}`, traces: null };
+	}
 	return {
-		label: "Delete folder",
-		testid: "delete-folder-dialog",
-		heading: "Delete folder?",
+		...names,
 		body: `This permanently removes the folder and the ${what} inside — the sessions’ messages, background jobs, and extraction records. Everything they added to the graph stays unless you check below.${notes} This cannot be undone.`,
 		trashBody: `This removes the folder and the ${what} inside${keptInTrash("the sessions")} Everything they added to the graph stays unless you check below.${notes}`,
 		traces: {
@@ -244,23 +252,25 @@ export function DeleteSessionBody({
 				</code>
 			</div>
 			<p className="mt-2 text-sm text-muted-foreground">{hasTrash ? copy.trashBody : copy.body}</p>
-			<label
-				data-testid={TRACES_COPY.testid}
-				className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-lg border border-border/60 px-4 py-3"
-			>
-				<input
-					type="checkbox"
-					data-testid={TRACES_COPY.checkbox}
-					checked={traces}
-					onChange={(e) => onTraces(e.target.checked)}
-					disabled={busy}
-					className="mt-0.5 size-4 shrink-0 accent-primary"
-				/>
-				<span className="min-w-0">
-					<span className="block text-sm text-foreground">{copy.traces.title}</span>
-					<span className="mt-1 block text-xs text-muted-foreground">{copy.traces.body}</span>
-				</span>
-			</label>
+			{copy.traces && (
+				<label
+					data-testid={TRACES_COPY.testid}
+					className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-lg border border-border/60 px-4 py-3"
+				>
+					<input
+						type="checkbox"
+						data-testid={TRACES_COPY.checkbox}
+						checked={traces}
+						onChange={(e) => onTraces(e.target.checked)}
+						disabled={busy}
+						className="mt-0.5 size-4 shrink-0 accent-primary"
+					/>
+					<span className="min-w-0">
+						<span className="block text-sm text-foreground">{copy.traces.title}</span>
+						<span className="mt-1 block text-xs text-muted-foreground">{copy.traces.body}</span>
+					</span>
+				</label>
+			)}
 			{failure && (
 				<div
 					role="alert"

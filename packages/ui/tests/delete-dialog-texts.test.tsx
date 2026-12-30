@@ -41,6 +41,26 @@ describe("the texts of the delete dialogs", () => {
 	});
 });
 
+describe("the dialog of a folder with no sessions", () => {
+	const TOP = "inside moves to the top level.";
+	for (const [name, contents, inside, notes] of [
+		["one subfolder", { subfolders: 1, notes: 0 }, " and the 1 subfolder inside", ""],
+		["two subfolders", { subfolders: 2, notes: 0 }, " and the 2 subfolders inside", ""],
+		["one note", { subfolders: 0, notes: 1 }, "", ` 1 imported notes file ${TOP}`],
+		["a subfolder with a note", { subfolders: 1, notes: 1 }, " and the 1 subfolder inside", ` 1 imported notes file ${TOP}`],
+	] as const) it(`${name}: says nothing about sessions`, () => {
+		const words = folderDeleteCopy({ sessions: 0, ...contents, parentName: null });
+		const dialog = <DeleteSessionBody chat={{ id: "f", title: "Physics" }} copy={words} traces={false} busy={false} failure={null} onTraces={nothing} onClose={nothing} onRun={nothing} />;
+		assert.equal(textOf(dialog, "on"), `Delete folder?PhysicsThis removes the folder${inside}.${notes}CancelDelete`);
+		assert.equal(textOf(dialog, "off"), `Delete folder?PhysicsThis permanently removes the folder${inside}.${notes} This cannot be undone.CancelDelete`);
+	});
+	it("with a session, the words about sessions stay", () => {
+		const words = folderDeleteCopy({ sessions: 1, subfolders: 0, notes: 0, parentName: null });
+		assert.match(words.trashBody, /the 1 session inside from your lists\. OrbiTutor keeps the sessions/);
+		assert.notEqual(words.traces, null);
+	});
+});
+
 describe("the requests of the delete dialogs", () => {
 	let root: Root | undefined;
 	let restore: () => void = nothing;
