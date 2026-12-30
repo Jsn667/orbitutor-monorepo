@@ -5,7 +5,7 @@ import { serverExecute } from "../tool-execute.ts";
 import { getGraph, graphSessionIndex, graphSessionPropositions } from "@orbitutor/core/graph";
 import type { ChatStore, GraphStore } from "@orbitutor/core/ports";
 import { createPropositionCandidateSearch, propositionCandidateBatch, type CandidateBatch, type CandidateProposition, type CandidateRequest } from "@orbitutor/core/proposition-candidates";
-import { oneLine } from "@orbitutor/core/quoted-text";
+import { inQuotes, MAX_NAME } from "@orbitutor/core/quoted-text";
 
 /**
  * THE PROBER'S GRAPH TOOLS (wave 7, owner-locked 2026-09-23): context
@@ -32,6 +32,17 @@ export interface GraphToolContext {
 	graphStore: GraphStore;
 }
 
+/** The longest list in one answer, in characters. A phone can send thousands of
+ *  ideas for one session, and each of them would cost the learner tokens. */
+const MAX_LIST = 40_000;
+/** The first lines that fit, and a last line that says what is missing. */
+function listOf(lines: readonly string[], what: string, hint = ""): string {
+	let length = 0;
+	const cut = lines.findIndex((line, i) => (length += line.length + 1) > MAX_LIST && i > 0);
+	if (cut < 0) return lines.join("\n");
+	return `${lines.slice(0, cut).join("\n")}\nThis list is not complete: ${lines.length - cut} more ${what} did not fit.${hint}`;
+}
+
 const listSessionsInput = Type.Object({});
 
 const listPropositionsInput = Type.Object({
@@ -56,10 +67,10 @@ export function proberGraphTools(ctx: GraphToolContext): Record<string, AgentToo
 				const sessions = graphSessionIndex(deps);
 				if (sessions.length === 0) return "The knowledge graph is empty — no session has contributed propositions yet.";
 				const lines = sessions.map((s, i) =>
-					`${i + 1}. ${oneLine(s.name)} (${s.kind}, ${s.propositions} proposition${s.propositions === 1 ? "" : "s"}, ` +
+					`${i + 1}. ${inQuotes(s.name, MAX_NAME)} (${s.kind}, ${s.propositions} proposition${s.propositions === 1 ? "" : "s"}, ` +
 					`born ${s.createdAt ?? "unknown date"}${s.updatedAt ? `, last active ${s.updatedAt}` : ""}) — id: ${s.id}`,
 				);
-				return `${sessions.length} session(s) in the knowledge graph, most recent first:\n${lines.join("\n")}`;
+				return `${sessions.length} session(s) in the knowledge graph, most recent first:\n${listOf(lines, "sessions")}`;
 			}),
 		},
 		list_propositions: {
@@ -74,8 +85,8 @@ export function proberGraphTools(ctx: GraphToolContext): Record<string, AgentToo
 				if (propositions.length === 0) {
 					return `No propositions born in session "${session}". Call list_sessions for the current ids.`;
 				}
-				const lines = propositions.map((p) => `- ${oneLine(p.name)}`);
-				return `${propositions.length} proposition(s) covered in this session:\n${lines.join("\n")}`;
+				const lines = propositions.map((p) => `- ${inQuotes(p.name, MAX_NAME)}`);
+				return `${propositions.length} proposition(s) covered in this session:\n${listOf(lines, "propositions")}`;
 			}),
 		},
 	};
@@ -183,8 +194,8 @@ export function prepareAuditorReview(ctx: GraphToolContext, propositions: readon
 			execute: serverExecute("list_sessions", Type.Object({}), async (): Promise<string> => {
 				const sessions = graphSessionIndex(deps);
 				if (sessions.length === 0) return "The knowledge graph is empty — no session has contributed propositions yet.";
-				const lines = sessions.map((s, i) => `${i + 1}. ${oneLine(s.name)} (${s.kind}, ${s.propositions} proposition${s.propositions === 1 ? "" : "s"}) — id: ${s.id}`);
-				return `${sessions.length} session(s):\n${lines.join("\n")}`;
+				const lines = sessions.map((s, i) => `${i + 1}. ${inQuotes(s.name, MAX_NAME)} (${s.kind}, ${s.propositions} proposition${s.propositions === 1 ? "" : "s"}) — id: ${s.id}`);
+				return `${sessions.length} session(s):\n${listOf(lines, "sessions")}`;
 			}),
 		},
 		list_propositions: {
@@ -200,9 +211,9 @@ export function prepareAuditorReview(ctx: GraphToolContext, propositions: readon
 				const nodes = new Map(getGraph(deps.graphStore).nodes.map((n) => [n.id, n]));
 				const lines = propositions.map((p) => {
 					const node = nodes.get(p.nodeId);
-					return `- ${p.nodeId} :: ${oneLine(p.name)}\n  statement: ${node ? oneLine(node.statement) : "(unknown)"}`;
+					return `- ${p.nodeId} :: ${inQuotes(p.name, MAX_NAME)}\n  statement: ${node ? inQuotes(node.statement, Number.POSITIVE_INFINITY) : "(unknown)"}`;
 				});
-				return `${propositions.length} proposition(s) born in this session:\n${lines.join("\n")}`;
+				return `${propositions.length} proposition(s) born in this session:\n${listOf(lines, "propositions", " Use find_candidates to look for one.")}`;
 			}),
 		},
 	};
