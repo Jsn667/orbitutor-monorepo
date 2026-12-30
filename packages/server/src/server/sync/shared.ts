@@ -15,6 +15,7 @@ import { ensurePracticeBackfill } from "../practice.ts";
 import { stores } from "../stores.ts";
 import { SyncServiceError } from "./answers.ts";
 import { SERVICE_LIMITS } from "./limits.ts";
+import { checkPaired } from "./request.ts";
 import { runWork, takePlace } from "./run-work.ts";
 import type { FoldersState, GraphState, SharedInput, SharedProblem } from "./work-shared.ts";
 import type { RefusalCode } from "@orbitutor/core/sync/index";
@@ -46,6 +47,7 @@ async function inTries<T>(input: Pick<SharedInput, "body" | "carrier">, prepare:
 		const folder = readyFolder();
 		try {
 			const prepared = await prepare({ ...input, now, folder });
+			checkPaired(input.carrier);
 			if (save(prepared, now)) return prepared;
 		} finally {
 			removeReady(folder);

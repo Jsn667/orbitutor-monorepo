@@ -251,12 +251,12 @@ export interface SessionStepGrade {
 /** Each step's lowest grade in the session, from the clean `conclude` calls.
  *  A problem's step is its `step` field; with no field, the session's only
  *  step. A dismissed problem gives no grade. */
-export function sessionStepGrades(stepIds: readonly string[], messages: readonly LhMessage[], now: number = Date.now()): SessionStepGrade[] {
+export function sessionStepGrades(stepIds: readonly string[], messages: readonly LhMessage[], now: number = Date.now(), ownOnly = false): SessionStepGrade[] {
 	const clean = new Set<string>();
 	for (const m of messages) if (m.role === "toolResult" && !m.isError) clean.add(m.toolCallId);
 	const out = new Map<string, SessionStepGrade>();
 	for (const m of messages) {
-		if (m.role !== "assistant") continue;
+		if (m.role !== "assistant" || (ownOnly && m.received)) continue;
 		for (const block of m.content) {
 			if (block.type !== "toolCall" || block.name !== PRACTICE_CONCLUDE_TOOL || !clean.has(block.id)) continue;
 			const grade = gradeForOutcome(String((block.arguments as { outcome?: unknown } | undefined)?.outcome));

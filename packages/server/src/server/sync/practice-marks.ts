@@ -8,6 +8,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { writeFileAtomicSync } from "../../store/atomic-write.ts";
 import { ledgerStamp } from "../../store/practice-reviews.ts";
+import { isRemovedDevice } from "../../store/removed-devices.ts";
 import { PRACTICE_MARKS_DIR } from "../../store/sync-files.ts";
 import { ensurePracticeBackfill } from "../practice.ts";
 import { stores } from "../stores.ts";
@@ -48,6 +49,7 @@ export async function addPracticeLines(input: CheckInput, file: string | null, p
 	for (let tries = 0; ; tries++) {
 		const checked: CheckOutput = await runWork("checkFamily", input, undefined, place);
 		if (checked.state !== "ok") throw new SyncServiceError(checked.state);
+		if (isRemovedDevice(input.carrier)) throw new SyncServiceError("not-paired");
 		const { lines, ledger, waits, state: _state, ...state } = checked;
 		// A new line in the ledger can be one of these.
 		if (lines.length === 0 || ledgerStamp() === ledger) {
@@ -69,18 +71,25 @@ function readMark(file: string): Mark | null {
 	}
 }
 
+const markFiles = (): string[] =>
+	fs.existsSync(PRACTICE_MARKS_DIR) ? fs.readdirSync(/* turbopackIgnore: true */ PRACTICE_MARKS_DIR).filter((name) => name.endsWith(".json")).map((name) => path.join(/* turbopackIgnore: true */ PRACTICE_MARKS_DIR, name)) : [];
+
+/** The learner removed the device, so its results do not come any more. */
+export function dropMarksOf(carrier: string): void {
+	for (const file of markFiles()) if (readMark(file)?.carrier === carrier) dropMark(file);
+}
+
 /** Completes the marks that a stop, an error or the Trash left. A mark that does not work now stays for the next time. It never throws. */
 export async function finishPractice(): Promise<void> {
 	const failed = (error: unknown) => console.error("[sync] the practice results of a lesson are not in the ledger. The app tries it again later:", error);
 	let files: string[] = [];
 	try {
-		if (fs.existsSync(PRACTICE_MARKS_DIR)) files = fs.readdirSync(/* turbopackIgnore: true */ PRACTICE_MARKS_DIR).filter((name) => name.endsWith(".json"));
+		files = markFiles();
 		if (files.length > 0) ensurePracticeBackfill(stores.practiceReviewStore, stores.chatStore);
 	} catch (error) {
 		return failed(error);
 	}
-	for (const name of files) {
-		const file = path.join(/* turbopackIgnore: true */ PRACTICE_MARKS_DIR, name);
+	for (const file of files) {
 		try {
 			const mark = readMark(file);
 			if (mark) await addPracticeLines({ ...mark, newIds: [] }, file);

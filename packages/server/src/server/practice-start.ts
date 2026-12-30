@@ -112,7 +112,8 @@ export function startStepPractice(deps: PracticeStartDeps, source: PracticeSourc
  * each step with a grade. A step that has a line of this session gets a new
  * line only when its grade goes down (the replay keeps the lowest grade at
  * the time of the first line). Idempotent: the end of each turn calls it
- * with the whole transcript. Returns the number of new events.
+ * with the whole transcript. A grade of another device is not one of this
+ * computer. Returns the number of new events.
  */
 export function recordPracticeReviews(
 	store: PracticeReviewStore,
@@ -121,11 +122,11 @@ export function recordPracticeReviews(
 	messages: readonly LhMessage[],
 	now: number = Date.now(),
 ): number {
-	const grades = sessionStepGrades(source.stepIds, messages, now);
+	const grades = sessionStepGrades(source.stepIds, messages, now, true);
 	if (grades.length === 0) return 0;
 	const lowest = new Map<string, PracticeGrade>();
 	for (const event of store.readEvents()) {
-		if (event.type !== "review" || event.practiceChatId !== practiceChatId || event.lessonChatId !== source.lessonChatId) continue;
+		if (event.type !== "review" || event.device !== undefined || event.practiceChatId !== practiceChatId || event.lessonChatId !== source.lessonChatId) continue;
 		const known = lowest.get(event.stepId);
 		if (known === undefined || GRADE_RANK[event.grade] < GRADE_RANK[known]) lowest.set(event.stepId, event.grade);
 	}

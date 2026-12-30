@@ -15,6 +15,7 @@ import { SyncStoreError, type VersionName } from "../store/sync-load.ts";
 import { forgetChat } from "./chat-memory.ts";
 import { sideChats } from "./side-chat.ts";
 import { finishPractice } from "./sync/practice-marks.ts";
+import { continueRemovals } from "./sync/remove-device.ts";
 import { shownGraphStore } from "./shown-graph.ts";
 import { stores } from "./stores.ts";
 import { isTurnRunning } from "./turn-liveness.ts";
@@ -193,7 +194,7 @@ export function startTrash(): () => void {
 		logged("the repair of the lessons", () => syncStore.recoverFamilies(isBusy));
 		logged("the day of the Trash", () => syncStore.passDay());
 		logged("the old files of the sync", () => syncStore.cleanFolders());
-		void finishPractice();
+		void continueRemovals().then(finishPractice);
 	};
 	const first = setTimeout(pass, FIRST_DAY_CHECK_MS);
 	// The app can stay open for days. A check on the same day changes nothing.

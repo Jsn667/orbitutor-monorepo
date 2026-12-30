@@ -14,6 +14,7 @@ import { SyncServiceError } from "./answers.ts";
 import { isLessonBusy } from "./busy.ts";
 import { SERVICE_LIMITS } from "./limits.ts";
 import { addPracticeLines, dropMark, saveMark } from "./practice-marks.ts";
+import { checkPaired } from "./request.ts";
 import { runWork, takePlace, type Place } from "./run-work.ts";
 import type { FamilyState, ReceiveOutput } from "./work.ts";
 
@@ -86,6 +87,7 @@ async function receiveWith(place: Place, family: string, body: Uint8Array, devic
 			}
 			if (prepared.state !== "ready") throw refusalOf(prepared);
 			checkBusy();
+			checkPaired(device);
 			const saved = save(prepared, { family, carrier: device, now });
 			if (!saved) continue;
 			const known = new Set(prepared.answer.knownIds);

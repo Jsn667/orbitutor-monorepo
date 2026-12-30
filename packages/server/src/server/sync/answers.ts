@@ -6,6 +6,7 @@ import type { RefusalCode } from "@orbitutor/core/sync/index";
 
 const ERRORS = {
 	"no-device": [401, "The request does not say which phone sent it."],
+	"not-paired": [401, "This phone is not paired, or its pairing was removed."],
 	"not-found": [404, "Not found."],
 	"bad-id": [400, "The id does not have the form of a lesson or a picture."],
 	"bad-body": [400, "The computer cannot read this body."],

@@ -7,6 +7,7 @@ import { removeLeftoverTempsIn } from "./atomic-write.ts";
 import { isGraphSynced } from "./graph-format.ts";
 import { graphStamp, readGraphLines, startGraphSync } from "./graph.ts";
 import { commitOrganization, readSyncedOrganization } from "./source-organization.ts";
+import { forgetPracticeLines } from "./practice-reviews.ts";
 import { commitGraph } from "./graph-sync.ts";
 import { readJobsOnce } from "./jobs.ts";
 import { familiesChangedAt, PRACTICE_MARKS_DIR } from "./sync-files.ts";
@@ -50,6 +51,7 @@ const files = {
 	isDeletedHere,
 	recoverFamilies,
 	forgetDevice,
+	forgetPracticeLines,
 	readJobsOnce,
 
 	// The Trash.
@@ -101,6 +103,7 @@ export const noSyncStore: SyncStore = {
 	isDeletedHere: () => false,
 	recoverFamilies: () => 0,
 	forgetDevice: async () => 0,
+	forgetPracticeLines: () => undefined,
 	readJobsOnce: (work) => work(),
 	listTrash: () => [],
 	startDays: noSync,

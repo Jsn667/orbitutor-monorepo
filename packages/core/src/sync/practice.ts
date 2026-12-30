@@ -68,7 +68,7 @@ export function newCompletedLines(ledger: readonly PracticeEvent[], family: Sync
 	}
 	const known = new Set(ledger.flatMap((e) => (e.type === "completed" && e.lessonChatId === family.id && (device !== undefined || e.device === undefined) ? [e.stepId] : [])));
 	return [...first]
-		.filter(([stepId]) => !known.has(stepId))
+		.filter(([stepId]) => !known.has(stepId) && (device === undefined || stepId.length <= SYNC_LIMITS.nameChars))
 		.map(([stepId, at]) => ({ type: "completed", lessonChatId: family.id, stepId, at: new Date(at).toISOString(), ...(device ? { device } : {}) }));
 }
 

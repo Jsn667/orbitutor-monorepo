@@ -272,14 +272,15 @@ export interface StepCompletion {
 
 /** The steps that are complete in a lesson transcript, in order. A step is
  *  complete when the lesson moves past it (it becomes "visited" in the plan
- *  statuses). A revisit keeps the first completion. */
-export function stepCompletions(tree: PlanTree, messages: readonly LhMessage[]): StepCompletion[] {
+ *  statuses). A revisit keeps the first completion. With `ownOnly`, a message
+ *  of another device completes no step (ADR 0005, section 6). */
+export function stepCompletions(tree: PlanTree, messages: readonly LhMessage[], ownOnly = false): StepCompletion[] {
 	const runs = planRunsLh(tree, messages);
 	const out: StepCompletion[] = [];
 	const seen = new Set<string>();
 	for (let i = 0; i + 1 < runs.length; i += 1) {
 		const stepId = runs[i]!.nodeId;
-		if (seen.has(stepId)) continue;
+		if (seen.has(stepId) || (ownOnly && messages[runs[i + 1]!.messageIndex]!.received)) continue;
 		seen.add(stepId);
 		const timestamp = (messages[runs[i + 1]!.messageIndex] as { timestamp?: unknown }).timestamp;
 		out.push({ stepId, at: isDateTime(timestamp) ? timestamp : null });

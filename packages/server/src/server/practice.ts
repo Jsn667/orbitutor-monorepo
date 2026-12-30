@@ -34,8 +34,9 @@ export function countedHere(events: readonly PracticeEvent[], { isDeletedHere }:
 	});
 }
 
-/** The new `completed` events of one lesson: its completions that the
- *  ledger does not hold yet. */
+/** The new `completed` events of one lesson: its completions on this computer
+ *  that the ledger does not hold yet. The ones of another device come with its
+ *  mark (`addPracticeLines`), and they go away with "Remove device". */
 function missingCompletions(
 	events: readonly PracticeEvent[],
 	lessonChatId: string,
@@ -43,9 +44,9 @@ function missingCompletions(
 	messages: readonly LhMessage[],
 	now: number,
 ): CompletedEvent[] {
-	const completions = stepCompletions(tree, messages);
+	const completions = stepCompletions(tree, messages, true);
 	if (completions.length === 0) return [];
-	const known = new Set(events.filter((e) => e.type === "completed" && e.lessonChatId === lessonChatId).map((e) => (e as CompletedEvent).stepId));
+	const known = new Set(events.filter((e) => e.type === "completed" && e.lessonChatId === lessonChatId && e.device === undefined).map((e) => (e as CompletedEvent).stepId));
 	return completions
 		.filter((c) => !known.has(c.stepId))
 		.map((c) => ({ type: "completed", lessonChatId, stepId: c.stepId, at: new Date(c.at ?? now).toISOString() }));
@@ -63,7 +64,7 @@ export function recordStepCompletions(
 	messages: readonly LhMessage[],
 	now: number = Date.now(),
 ): number {
-	if (stepCompletions(tree, messages).length === 0) return 0;
+	if (stepCompletions(tree, messages, true).length === 0) return 0;
 	const missing = missingCompletions(store.readEvents(), lessonChatId, tree, messages, now);
 	store.appendEvents(missing);
 	return missing.length;

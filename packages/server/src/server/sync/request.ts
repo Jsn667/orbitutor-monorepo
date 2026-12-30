@@ -1,4 +1,5 @@
 /** What each sync route does before its own work: the store, the phone, the size of the body and the errors. */
+import { isRemovedDevice } from "../../store/removed-devices.ts";
 import { SyncStoreError } from "../../store/sync-load.ts";
 import { stores } from "../stores.ts";
 import { bad, SyncServiceError } from "./answers.ts";
@@ -20,12 +21,18 @@ function asServiceError(error: unknown): SyncServiceError {
 	return new SyncServiceError(isDiskFull((error as NodeJS.ErrnoException | null)?.code) ? "disk-full" : "failed");
 }
 
+/** Call it again directly before a save: the learner can remove the phone while its request runs. */
+export function checkPaired(device: string): void {
+	if (isRemovedDevice(device)) throw new SyncServiceError("not-paired");
+}
+
 /** `work` gets the id of the phone. An app with no Trash has no sync and answers 404. */
 export async function syncRequest(request: Request, work: (device: string) => Promise<Response>): Promise<Response> {
 	try {
 		if (!stores.syncStore.hasTrash()) throw new SyncServiceError("not-found");
 		const device = request.headers.get(DEVICE_HEADER);
 		if (device === null || !DEVICE.test(device)) throw new SyncServiceError("no-device");
+		checkPaired(device);
 		return await work(device);
 	} catch (error) {
 		return bad(asServiceError(error));
