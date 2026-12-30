@@ -157,7 +157,8 @@ describe("the map work that cannot end", () => {
 		await send(1_500);
 		const before = started;
 		await until(() => started > before, "the map work starts");
-		graphStore.appendNode(idea(1_500));
+		// The answer of the worker is here, and the places are not saved yet.
+		worker().on("message", (response?: { id?: number }) => { if (response?.id !== undefined && graphStore.readNodes().length === 1_500) graphStore.appendNode(idea(1_500)); });
 		await until(allPlaced(1_501), "each idea has a place");
 	});
 	it("the open map reads the graph again after a merge and after the places", async () => {

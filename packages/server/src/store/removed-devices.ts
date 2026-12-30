@@ -52,7 +52,7 @@ export const isRemovedDevice = (id: string): boolean => refused().has(id);
 export function startRemoval(id: string): void {
 	if (!isDeviceId(id)) throw new Error("This is not the id of a device");
 	fs.mkdirSync(/* turbopackIgnore: true */ DIR, { recursive: true, mode: 0o700 });
-	if (!fs.existsSync(/* turbopackIgnore: true */ fileOf(id))) save({ id, hasToken: true });
+	save({ id, hasToken: true });
 	refused().add(id);
 }
 export const tokenIsGone = (id: string): void => save({ id, hasToken: false });

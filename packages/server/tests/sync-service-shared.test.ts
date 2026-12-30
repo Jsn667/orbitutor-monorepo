@@ -8,7 +8,7 @@ import type { CoverageEntry, GraphChain, GraphNode, NotesSource } from "@orbitut
 import { coverageSlots } from "@orbitutor/core/coverage";
 import type { LhMessage } from "@orbitutor/core/native-messages";
 import type { PracticeEvent } from "@orbitutor/core/practice-ledger";
-import { graphHash, ledgerHash, newFamily, organizationHash, parseLedger, parseOrganization, parseSkipped, receiveGraph, trashKey, type SkippedLine, type SyncVersion, type WireGraph } from "@orbitutor/core/sync/index";
+import { graphHash, ledgerHash, newFamily, organizationHash, parseLedger, parseOrganization, parseSkipped, receiveGraph, toStoredLine, trashKey, type SkippedLine, type SyncVersion, type WireGraph } from "@orbitutor/core/sync/index";
 import { DAY_MS, iso, reply, user, version } from "./helpers/sync-records.ts";
 import { stopAfter } from "./helpers/sync-disk.ts";
 
@@ -261,6 +261,11 @@ describe("the graph waits or stays as it is", () => {
 		assert.ok(bytes.indexOf(idea(1).id) < start && start < end, bytes.toString());
 		assert.ok(bytes.toString().endsWith('\n{"id":"n_cut\n'), bytes.toString());
 		assert.deepEqual([onDisk().nodes.map((line) => line.id), bytes.toString().match(/"hash"/g)?.length], [[idea(1).id, idea(2).id], 2]);
+	});
+	it("the first sync gives a line with a false hash its real one", async () => {
+		graphStore.appendNode({ ...idea(1), hash: "false" } as never);
+		await getShared("graph");
+		assert.equal((JSON.parse(fs.readFileSync(LEDGER_FILES.nodes, "utf8")) as { hash: string }).hash, toStoredLine("nodes", idea(1)).hash);
 	});
 	it("a change of the learner during the work of the worker stays", async () => {
 		await postShared("graph", good());
