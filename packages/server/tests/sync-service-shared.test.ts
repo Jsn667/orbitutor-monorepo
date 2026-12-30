@@ -177,8 +177,17 @@ describe("the graph waits or stays as it is", () => {
 	it("when an extraction starts during the work of the worker", async () => {
 		await postShared("graph", good());
 		const before = onDisk();
-		const answer = postShared("graph", graph({ nodes: [idea(4)] }));
-		await extracting(async () => assert.equal((await answer).json.code, "graph-busy"));
+		await extracting(async () => {
+			const { running } = (globalThis as unknown as { __lhExtractionRuns: { running: Map<string, object> } }).__lhExtractionRuns;
+			const run = running.get("x")!;
+			running.delete("x");
+			const { startGraphSync } = syncStore;
+			// The extraction starts directly after the first check of the request.
+			syncStore.startGraphSync = () => { startGraphSync(); running.set("x", run); };
+			const answer = await postShared("graph", graph({ nodes: [idea(4)] }));
+			syncStore.startGraphSync = startGraphSync;
+			assert.equal(answer.json.code, "graph-busy");
+		});
 		assert.deepEqual(onDisk(), before);
 	});
 	it("when the app cannot read a file: no line and no note is lost, and the lessons still sync", async () => {
@@ -291,9 +300,10 @@ describe("the folders of a phone", () => {
 	it("the same request again changes no file", async () => {
 		const request = folders([folder(F, "Biology")], [place(NOTE, F)]);
 		const first = await postShared("organization", request);
-		const [disk, totals] = [diskOf(root), receivedTotals()];
+		const inode = () => fs.statSync(SOURCE_ORGANIZATION_FILE).ino;
+		const [disk, totals, file] = [diskOf(root), receivedTotals(), inode()];
 		assert.ok(totals.totalBytes > 0);
-		assert.deepEqual([(await postShared("organization", request)).json, diskOf(root), receivedTotals()], [first.json, disk, totals]);
+		assert.deepEqual([(await postShared("organization", request)).json, diskOf(root), receivedTotals(), inode()], [first.json, disk, totals, file]);
 	});
 	it("a delete applies only to an empty folder", async () => {
 		await postShared("organization", folders([folder(F, "Full"), folder(G, "Empty")]));
@@ -358,6 +368,7 @@ describe("the practice ledger for a phone", () => {
 		assert.deepEqual((await manifest()).json.practice, { state: "ok", hash: ledgerHash(sent.json as never) });
 	});
 	it("a new line changes the hash in the manifest", async () => {
+		practiceReviewStore.appendEvents([done("first")]);
 		const before = (await manifest()).json.practice.hash;
 		practiceReviewStore.appendEvents([done("mine")]);
 		assert.notEqual((await manifest()).json.practice.hash, before);

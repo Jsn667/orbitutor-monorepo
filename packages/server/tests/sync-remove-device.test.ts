@@ -17,7 +17,7 @@ const { body, familyOf, getShared, L, manifest, OTHER_PHONE, P, PHONE, png, post
 const { stores } = await import("../src/server/stores.ts");
 const { persistTurn } = await import("../src/server/turn-service.ts");
 const { ensurePracticeBackfill } = await import("../src/server/practice.ts");
-const { finishPractice, saveMark } = await import("../src/server/sync/practice-marks.ts");
+const { addPracticeLines, finishPractice, saveMark } = await import("../src/server/sync/practice-marks.ts");
 const { continueRemovals, devicesWithToken, removeDevice } = await import("../src/server/sync/remove-device.ts");
 const { startTrash } = await import("../src/server/trash.ts");
 const { endWork } = await import("../src/server/sync/run-work.ts");
@@ -102,7 +102,7 @@ describe("\"Remove device\"", () => {
 	};
 	const carriers = () => marks().map((name) => (JSON.parse(fs.readFileSync(path.join(root, "sync", "practice", name), "utf8")) as { carrier: string }).carrier);
 	const isClean = () => {
-		assert.deepEqual([completed(), syncStore.knowsFamily(blocked), carriers()], [[["a", undefined], ["c", OTHER_PHONE]], false, [OTHER_PHONE]]);
+		assert.deepEqual([completed(), syncStore.readFamily(blocked).state, carriers()], [[["a", undefined], ["c", OTHER_PHONE]], "missing", [OTHER_PHONE]]);
 	};
 	it("first the disk has the removal, then the token goes, then the data", async () => {
 		await fill();
@@ -141,7 +141,7 @@ describe("\"Remove device\"", () => {
 		for (let i = 0; i < 100 && fs.existsSync(path.join(root, "sync", "removing.json")); i++) await new Promise((resolve) => setTimeout(resolve, 20));
 		stop();
 		assert.deepEqual(completed(), [["a", undefined], ["c", OTHER_PHONE]]);
-		assert.equal(syncStore.knowsFamily(blocked), false);
+		assert.equal(syncStore.readFamily(blocked).state, "missing");
 	});
 	it("a request that runs during the removal saves nothing, also when the removal is done first", async () => {
 		save(L, version([teach("a", "a", T0)], { tree }));
@@ -164,6 +164,23 @@ describe("\"Remove device\"", () => {
 		const [ended] = await Promise.all([removeDevice(PHONE, none), quiet(finishPractice)]);
 		assert.equal(ended, true);
 		assert.equal(completed().some(([, device]) => device === PHONE), false);
+	});
+	it("an error in one lesson: the removal is not done, and the next start ends it", async () => {
+		await fill();
+		const { forgetDevice } = syncStore;
+		syncStore.forgetDevice = async () => 1;
+		assert.equal(await removeDevice(PHONE, none), false);
+		syncStore.forgetDevice = forgetDevice;
+		assert.ok(fs.existsSync(path.join(root, "sync", "removing.json")));
+		await continueRemovals();
+		isClean();
+		assert.equal(fs.existsSync(path.join(root, "sync", "removing.json")), false);
+	});
+	it("the practice results of a lesson that was saved before the removal do not come after it", async () => {
+		save(L, version([teach("a", "a", T0), { ...teach("b", "b", T0 + 1000), received: true } as LhMessage], { tree }));
+		await removeDevice(PHONE, none);
+		await assert.rejects(addPracticeLines({ family: L, newIds: [], carrier: PHONE, now: Date.now() }, null), { code: "not-paired" });
+		assert.deepEqual(completed(), []);
 	});
 	it("the lessons, the ideas and a broken line of the ledger stay", async () => {
 		await post(L, body(version([user("a")])));

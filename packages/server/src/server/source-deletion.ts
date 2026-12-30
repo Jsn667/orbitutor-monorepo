@@ -6,7 +6,6 @@ import { stores } from "./stores.ts";
 import { sourceDirectory } from "./source-organization.ts";
 import { deleteIdleChatRecord, runningWorkBlocker, settleChatsForDeletion } from "./chats.ts";
 import { graphRevision } from "./graph.ts";
-import { SyncStoreError } from "../store/sync-load.ts";
 import { deleteFromGraph, moveChatsToTrash, siblingsOf, TrashError, type VersionKeys } from "./trash.ts";
 
 export class SourceDeletionError extends Error {
@@ -58,8 +57,6 @@ function deleteSelected(request: SourceDeletionRequest): SourceDirectory & { gra
 	const directory = sourceDirectory.read(); // validate organization before any destructive write
 	const targets = directory.sources.filter((s) => request.sourceIds.includes(s.id));
 	if (targets.length && extractionStatuses().length) throw new SourceDeletionError("An extraction is running — try again when the activity dock drains.", 409, "extraction_running");
-	const isOther = ({ id, versionKey }: { id: string; versionKey?: string }) => Object.hasOwn(request.versionKeys, id) && request.versionKeys[id] !== versionKey;
-	if (targets.some(isOther)) throw new SourceDeletionError(new SyncStoreError("busy").message, 409, "lesson_busy");
 	const deletedChats = request.deleteSessions ? targets.filter((entry) => entry.kind === "chat").map((entry) => entry.id) : [];
 	for (const id of [...deletedChats, ...siblingsOf(deletedChats)]) {
 		const blocker = runningWorkBlocker(id);
