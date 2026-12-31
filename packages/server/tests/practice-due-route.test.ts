@@ -144,6 +144,17 @@ describe("the lessons of GET /api/practice/due", () => {
 		syncBuiltinESMExports();
 		assert.deepEqual((await steps()).map((s) => s.lessonChatId), [id]);
 	});
+
+	for (const nodes of [5, [null]])
+		it(`skips only the lesson with the plan nodes ${JSON.stringify(nodes)} (error state: bad plan)`, async () => {
+			const bad = lesson("Bad", NOW - 3 * DAY_MS);
+			const good = lesson("Good", NOW - 2 * DAY_MS);
+			await steps();
+			chatStore.saveTree(bad, { nodes, edges: [], version: 2 } as never);
+			const error = mock.method(console, "error", () => {});
+			assert.deepEqual((await steps()).map((s) => s.lessonChatId), [good]);
+			assert.match(String(error.mock.calls[0]?.arguments[0]), new RegExp(`skipped lesson ${bad}:`));
+		});
 });
 
 describe("GET /api/practice/due with no ledger", () => {

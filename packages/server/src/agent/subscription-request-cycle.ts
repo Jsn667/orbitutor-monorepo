@@ -22,6 +22,8 @@ interface CycleOptions {
  purpose: { background: boolean };
  scopeCurrent: (scope: AdmissionScope) => boolean;
  commitStaged?: () => void;
+ /** The learner's message when background use is off, or when the connection closed or changed. */
+ endedText?: (why: "background" | "cancelled") => string;
  restoreAutomatic: (automaticIds: ReadonlySet<string>, retainedIds: ReadonlySet<string>) => void;
 }
 const idOf = (m: AgentMessage) => (m as { id?: string }).id;
@@ -116,6 +118,19 @@ export class SubscriptionRequestCycle implements SubscriptionDispatchLifecycle {
  noDispatch(kind: NoDispatchKind): void { if (!this.committed) this.denied = this.userAborted ? "all" : kind; }
  acceptsUsage(_message: AssistantMessage): boolean { return this.committed; }
  private resolveFirst(value: boolean) { if (!this.firstResolved) { this.firstResolved = true; this.resolveAdmission(value); } }
+ /** The stopped or failed reply that the record keeps, as with an own API key. Without it, a record
+  * that owes a reply looks like an interrupted turn, and a reply starts by itself.
+  * The messages of an automatic turn that sent no request go back to the queue. Such a turn keeps a
+  * reply only after a Stop of the learner, and only if the record already owed one. */
+ private endedReply(last: AgentMessage | undefined, messages: readonly AgentMessage[]): AssistantMessage | undefined {
+  if (last?.role !== "assistant" || (last.stopReason !== "error" && last.stopReason !== "aborted")) return undefined;
+  const keeps = this.userAborted || this.anyDispatch || !this.options.staged?.length;
+  if (!this.foregroundOwed && !(keeps && needsContinuation(messages as LhMessage[]))) return undefined;
+  // Only a Stop of the learner is a stopped reply. Each other end shows its message and "Try again".
+  if (this.userAborted) return last;
+  const why = this.denied === "background" ? "background" : last.stopReason === "aborted" ? "cancelled" : undefined;
+  return { ...last, stopReason: "error", errorMessage: (why && this.options.endedText?.(why)) ?? last.errorMessage };
+ }
  finishNativeCycle(settledMessages: readonly AgentMessage[] = this.snapshot): { action: "settle" | "resumeForeground"; messages: AgentMessage[] } {
   if (this.localRejection) {
    const messages = settledMessages.filter((m) => !this.automatic.has(idOf(m) ?? "") && !this.rejectedContextIds.has(idOf(m) ?? ""));
@@ -135,8 +150,17 @@ export class SubscriptionRequestCycle implements SubscriptionDispatchLifecycle {
   const retainedIds = new Set(messages.map(idOf).filter((id): id is string => !!id));
   this.options.restoreAutomatic(this.automatic, retainedIds);
   this.resolveFirst(false); // queue deferral is installed before initial fire cargo returns
-  this.held = this.held.filter((e) => (e.type === "turn_start") || ((e.type === "message_start" || e.type === "message_end") && e.message.role !== "assistant" && !this.automatic.has(idOf(e.message) ?? "")));
   const retry = this.denied === "background" && !this.userAborted && !this.resumed && this.foregroundOwed && !!this.scope && this.options.scopeCurrent(this.scope);
+  const reply = retry ? undefined : this.endedReply(settledMessages[settledMessages.length - 1], messages);
+  if (reply) {
+   for (const event of this.held) {
+    if (!("message" in event)) this.release?.(event);
+    else if (!this.automatic.has(idOf(event.message) ?? "")) this.release?.(event.message.role === "assistant" ? { ...event, message: reply } as AgentEvent : event);
+   }
+   this.held = [];
+   return { action: "settle", messages: [...messages, reply] };
+  }
+  this.held = this.held.filter((e) => (e.type === "turn_start") || ((e.type === "message_start" || e.type === "message_end") && e.message.role !== "assistant" && !this.automatic.has(idOf(e.message) ?? "")));
   if (retry) {
    this.resumed = true; this.options.purpose.background = false;
    this.seen = retainedIds;

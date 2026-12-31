@@ -174,8 +174,7 @@ export function createLessonTurns(deps: LessonTurnsDeps) {
 		const last = lastSaid(messages);
 		const unanswered =
 			last?.role === "user" || (last?.role === "custom" && NEEDS_REPLY.includes(last.customType));
-		// The plan or a summary can be between a question and its answer.
-		return unanswered || needsContinuation(messages.filter(isSaid)) ? [failedReply(record)] : [];
+		return unanswered || needsContinuation(messages) ? [failedReply(record)] : [];
 	}
 
 	/**
