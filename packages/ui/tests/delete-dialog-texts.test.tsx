@@ -51,7 +51,7 @@ describe("the dialog of a folder with no sessions", () => {
 	] as const) it(`${name}: says nothing about sessions`, () => {
 		const words = folderDeleteCopy({ sessions: 0, ...contents, parentName: null });
 		const dialog = <DeleteSessionBody chat={{ id: "f", title: "Physics" }} copy={words} traces={false} busy={false} failure={null} onTraces={nothing} onClose={nothing} onRun={nothing} />;
-		assert.equal(textOf(dialog, "on"), `Delete folder?PhysicsThis removes the folder${inside}.${notes}CancelDelete`);
+		assert.equal(textOf(dialog, "on"), `Delete folder?PhysicsThis removes the folder${inside}.${notes} This cannot be undone.CancelDelete`);
 		assert.equal(textOf(dialog, "off"), `Delete folder?PhysicsThis permanently removes the folder${inside}.${notes} This cannot be undone.CancelDelete`);
 	});
 	it("with a session, the words about sessions stay", () => {

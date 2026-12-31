@@ -10,6 +10,7 @@ import { mountPluginChrome } from "./helpers/plugin-chrome.tsx";
 
 const originalError = console.error;
 const STALE = "The folder changed. Nothing was deleted.";
+const NO_DELETE_ANSWER = "OrbiTutor got no answer to the delete. Look in the list to see if the folder is still there.";
 const now = "2026-12-20T10:00:00.000Z";
 interface Lesson { id: string; title: string; versionKey: string; folderId: string | null }
 interface Folder { id: string; name: string; parentId: string | null }
@@ -199,21 +200,17 @@ describe("the delete of a folder", () => {
 		await f.openFolderDelete();
 		assert.deepEqual([deletes().length, folders, f.find("sidebar-folder-error")], [2, [], null]);
 	});
-	it("a delete with a network error says so, and the learner can try again", async () => {
+	it("a delete whose connection breaks says that it has no answer, and shows the folders of now", async () => {
 		lessons = [];
 		const f = await mount();
 		const until = Promise.reject(new TypeError("fetch failed"));
 		until.catch(() => {});
 		waits = { on: "DELETE /api/graph/sources/folders/f", until };
 		await f.openFolderDelete();
-		assert.ok(f.text().includes("Could not delete the folder — network error."));
-		folders = [{ id: "f", name: "Physics", parentId: null }];
-		assert.equal(f.find("sidebar-folder-f")!.getAttribute("aria-busy"), null);
-		waits = undefined;
-		await f.openFolderDelete();
-		assert.deepEqual([deletes().length, folders], [2, []]);
+		assert.deepEqual([f.find("sidebar-folder-error")!.textContent!.includes(NO_DELETE_ANSWER), f.text().includes("network error")], [true, false]);
+		assert.equal(f.find("sidebar-folder-f"), null, "the server deleted it before the connection broke");
 	});
-	it("a delete with no answer stops after a time, says nothing false, and shows the folders of now", async () => {
+	it("a delete with no answer stops after a time, says so, and shows the folders of now", async () => {
 		const f = await mount();
 		const { setTimeout: later } = globalThis;
 		globalThis.setTimeout = ((work: () => void, ms?: number) => later(work, ms === 10_000 ? 60 : ms)) as typeof setTimeout;
@@ -231,7 +228,7 @@ describe("the delete of a folder", () => {
 				await f.settle(100);
 				const row = f.find("sidebar-folder-f");
 				assert.deepEqual([row?.getAttribute("aria-busy") ?? null, row?.textContent?.includes("Biology") ?? null], isGone ? [null, null] : [null, true]);
-				assert.deepEqual([f.find("sidebar-folder-error"), deletes().length], [null, 1]);
+				assert.deepEqual([f.find("sidebar-folder-error")!.textContent!.includes(NO_DELETE_ANSWER), f.text().includes("network error"), deletes().length], [true, false, 1]);
 				if (isGone) continue;
 				waits = undefined;
 				await f.openFolderDelete();

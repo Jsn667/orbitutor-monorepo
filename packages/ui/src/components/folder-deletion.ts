@@ -10,7 +10,10 @@ export interface FolderUpForDeletion {
 	copy: DeleteDialogCopy;
 	scope: FolderDeletionScope;
 }
+/** The read before the delete failed, so nothing was deleted. */
 const NO_ANSWER = "Could not delete the folder — network error.";
+/** The server can have deleted the folder, or not. */
+const NO_DELETE_ANSWER = "OrbiTutor got no answer to the delete. Look in the list to see if the folder is still there.";
 const refusal = (status: number) => `Could not delete the folder (${status}).`;
 
 const ANSWER_MS = 10_000;
@@ -55,12 +58,9 @@ export function useFolderDeletion(shown: SourceDirectory | undefined, reportFail
 	const deleteNow = useCallback(async (id: string, scope: FolderDeletionScope) => {
 		deleting.current.set(id, "sent");
 		showBusy();
-		const stop = () => {
+		const fail = (message: string) => {
 			deleting.current.delete(id);
 			showBusy();
-		};
-		const fail = (message: string) => {
-			stop();
 			reportFailure(message);
 		};
 		const limit = new AbortController();
@@ -76,8 +76,7 @@ export function useFolderDeletion(shown: SourceDirectory | undefined, reportFail
 			if (deleting.current.has(id)) deleting.current.set(id, "deleted");
 			readAgain();
 		} catch {
-			if (!limit.signal.aborted) return fail(NO_ANSWER);
-			stop();
+			fail(NO_DELETE_ANSWER);
 			readAgain();
 		} finally {
 			clearTimeout(timer);

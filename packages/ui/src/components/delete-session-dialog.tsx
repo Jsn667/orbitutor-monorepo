@@ -65,8 +65,8 @@ export function folderDeleteCopy(input: { sessions: number; subfolders: number; 
 		: "";
 	const names = { label: "Delete folder", testid: "delete-folder-dialog", heading: "Delete folder?" };
 	if (input.sessions === 0) {
-		const folder = `the folder${what && ` and the ${what} inside`}.${notes}`;
-		return { ...names, body: `This permanently removes ${folder} This cannot be undone.`, trashBody: `This removes ${folder}`, traces: null };
+		const folder = `the folder${what && ` and the ${what} inside`}.${notes} This cannot be undone.`;
+		return { ...names, body: `This permanently removes ${folder}`, trashBody: `This removes ${folder}`, traces: null };
 	}
 	return {
 		...names,
