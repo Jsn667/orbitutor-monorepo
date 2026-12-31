@@ -9,7 +9,7 @@ const ERRORS = {
 	"not-paired": [401, "This phone is not paired, or its pairing was removed."],
 	"not-found": [404, "Not found."],
 	"bad-id": [400, "The id does not have the form of a lesson or a picture."],
-	"bad-body": [400, "The computer cannot read this body."],
+	"bad-body": [400, "The computer cannot read the data from the phone."],
 	"bad-picture": [400, "The computer cannot read this picture."],
 	"too-large": [413, "This is too large for a sync."],
 	"too-many-lessons": [413, "The phone sent deletes for too many unknown lessons."],
