@@ -203,7 +203,10 @@ export const ROUTE_CASES: Record<string, RouteCases> = {
 	"/api/subscriptions/browser": { methods: { "*": { kind: "hosted-off", resource: "subscription", owner: "WS7", note: "subscription browser hand-off is out of web v1" } } },
 	"/api/sync/images/[sha256]": { methods: { "*": { kind: "hosted-off", resource: "chat", owner: "WS7", note: "the sync with a phone is only in the desktop app (ADR 0005)" } } },
 	"/api/sync/lessons/[family]": { methods: { "*": { kind: "hosted-off", resource: "chat", owner: "WS7", note: "the sync with a phone is only in the desktop app (ADR 0005)" } } },
+	"/api/sync/graph": { methods: { "*": { kind: "hosted-off", resource: "chat", owner: "WS7", note: "the sync with a phone is only in the desktop app (ADR 0005)" } } },
 	"/api/sync/manifest": { methods: { "*": { kind: "hosted-off", resource: "chat", owner: "WS7", note: "the sync with a phone is only in the desktop app (ADR 0005)" } } },
+	"/api/sync/organization": { methods: { "*": { kind: "hosted-off", resource: "chat", owner: "WS7", note: "the sync with a phone is only in the desktop app (ADR 0005)" } } },
+	"/api/sync/practice": { methods: { "*": { kind: "hosted-off", resource: "chat", owner: "WS7", note: "the sync with a phone is only in the desktop app (ADR 0005)" } } },
 	"/api/themes": { methods: { GET: own("theme"), POST: own("theme") } },
 	"/api/themes/[id]": { methods: { DELETE: { kind: "foreign-path", resource: "theme", waitsOn: ["WS2"] } } },
 

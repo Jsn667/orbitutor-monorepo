@@ -8,7 +8,7 @@ import { parseHTML } from "linkedom";
 import type { SourceEntry } from "@orbitutor/core";
 import { ALL_CAPABILITIES_ON, CapabilitiesProvider } from "../src/components/capabilities.tsx";
 import { DeleteFolderDialog, DeleteSessionBody, DeleteSessionDialog, folderDeleteCopy } from "../src/components/delete-session-dialog.tsx";
-import { DeleteSourceBody } from "../src/components/delete-source-dialog.tsx";
+import { DeleteSourceBody, requestSourceDeletion } from "../src/components/delete-source-dialog.tsx";
 import { InteractionLayersProvider } from "../src/components/interaction-layers.tsx";
 import { installModalDom } from "./helpers/modal-dom.ts";
 
@@ -38,6 +38,26 @@ describe("the texts of the delete dialogs", () => {
 		assert.doesNotMatch(desktop, /permanently|cannot be undone/);
 		assert.ok(web.includes(final), web);
 		assert.doesNotMatch(web, /30 days|restore/);
+	});
+});
+
+describe("the dialog of a folder with no sessions", () => {
+	const TOP = "inside moves to the top level.";
+	for (const [name, contents, inside, notes] of [
+		["one subfolder", { subfolders: 1, notes: 0 }, " and the 1 subfolder inside", ""],
+		["two subfolders", { subfolders: 2, notes: 0 }, " and the 2 subfolders inside", ""],
+		["one note", { subfolders: 0, notes: 1 }, "", ` 1 imported notes file ${TOP}`],
+		["a subfolder with a note", { subfolders: 1, notes: 1 }, " and the 1 subfolder inside", ` 1 imported notes file ${TOP}`],
+	] as const) it(`${name}: says nothing about sessions`, () => {
+		const words = folderDeleteCopy({ sessions: 0, ...contents, parentName: null });
+		const dialog = <DeleteSessionBody chat={{ id: "f", title: "Physics" }} copy={words} traces={false} busy={false} failure={null} onTraces={nothing} onClose={nothing} onRun={nothing} />;
+		assert.equal(textOf(dialog, "on"), `Delete folder?PhysicsThis removes the folder${inside}.${notes} This cannot be undone.CancelDelete`);
+		assert.equal(textOf(dialog, "off"), `Delete folder?PhysicsThis permanently removes the folder${inside}.${notes} This cannot be undone.CancelDelete`);
+	});
+	it("with a session, the words about sessions stay", () => {
+		const words = folderDeleteCopy({ sessions: 1, subfolders: 0, notes: 0, parentName: null });
+		assert.match(words.trashBody, /the 1 session inside from your lists\. OrbiTutor keeps the sessions/);
+		assert.notEqual(words.traces, null);
 	});
 });
 
@@ -82,6 +102,23 @@ describe("the requests of the delete dialogs", () => {
 		assert.deepEqual([f.failure(), done], ["A turn is running", []]);
 		await f.press("delete-retry");
 		assert.deepEqual([f.requests, done], [Array(2).fill(["/api/chats/c?mode=preserve-graph", "DELETE", null]), [["c", "preserve-graph", 7]]]);
+	});
+	it("a session sends the version that the dialog shows; after \"busy\" it shows the lesson of now, and the next press is for that one", async () => {
+		const done: unknown[] = [];
+		const BUSY = "Another program changed this lesson at the same time. Try again.";
+		const answers = [Response.json({ error: BUSY, code: "lesson_busy" }, { status: 409 }), Response.json({ chats: [{ id: "c", title: "Tides (phone)", versionKey: "two" }] }), Response.json({ graphRevision: 7 })];
+		const f = await open(<DeleteSessionDialog chat={{ id: "c", title: "Tides", versionKey: "one" }} onClose={nothing} onDeleted={(...all) => void done.push(all)} />, () => answers.shift()!);
+		await f.press("delete-confirm");
+		assert.deepEqual([f.failure(), document.querySelector("[data-testid='session-name-code']")!.textContent, done], [BUSY, "Tides (phone)", []]);
+		await f.press("delete-retry");
+		assert.deepEqual([f.requests, done], [[["/api/chats/c?mode=preserve-graph&version=one", "DELETE", null], ["/api/chats", undefined, null], ["/api/chats/c?mode=preserve-graph&version=two", "DELETE", null]], [["c", "preserve-graph", 7]]]);
+	});
+	it("the sources send their versions, and after \"busy\" the dialog gets the sources of now", async () => {
+		const sent: unknown[] = [], fresh: unknown[] = [];
+		const answers = [Response.json({ error: "Busy", code: "lesson_busy" }, { status: 409 }), Response.json({ sources: [{ id: "c", kind: "chat", versionKey: "two" }, { id: "other", kind: "chat" }] })];
+		globalThis.fetch = (async (url: string, init?: RequestInit) => { sent.push([url, init?.body ?? null]); return answers.shift()!; }) as typeof fetch;
+		await assert.rejects(requestSourceDeletion({ sources: [{ id: "c", kind: "chat", label: "x", createdAt: null, versionKey: "one" }], folders: [] }, true, (now) => void fresh.push(now)), /Busy/);
+		assert.deepEqual([sent, fresh], [[["/api/graph/sources", JSON.stringify({ sourceIds: ["c"], folderIds: [], deleteSessions: true, versionKeys: { c: "one" } })], ["/api/graph/sources", null]], [[{ id: "c", kind: "chat", versionKey: "two" }]]]);
 	});
 	it("a folder: it sends the reviewed scope, and gives the deleted sessions", async () => {
 		const done: unknown[] = [];

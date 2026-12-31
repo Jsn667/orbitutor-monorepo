@@ -23,6 +23,7 @@ const { GET: getChatRoute, PUT: renameChatRoute } = await import("../src/routes/
 const { handleChatInput } = await import("../src/server/chat-handler.ts");
 const { createTeacherAgent } = await import("../src/agent/teacher-agent.ts");
 const { stores } = await import("../src/server/stores.ts");
+const { receiveFamily } = await import("./helpers/receive-family.ts");
 const { deliverJobResult } = await import("../src/server/jobs.ts");
 const { sourceDirectory } = await import("../src/server/index.ts");
 const { rememberTurnFailure, turnFailure } = await import("../src/server/turn-runs.ts");
@@ -247,7 +248,7 @@ describe("own messages in a new sequence", () => {
 				throw new Error("no turn in this test");
 			}).catch(() => null);
 			for (let i = 0; i < wait; i++) await null;
-			syncStore.receiveFamily(L, wire, { from: "phone", carrier: PHONE, now: Date.now() });
+			receiveFamily(L, wire, { from: "phone", carrier: PHONE, now: Date.now() });
 			if ((await answer)?.status === 403) refused++;
 		}
 		assert.ok(refused > 0 && seen.length > 0, `${refused} refused, ${seen.length} own turns`);
@@ -306,7 +307,7 @@ describe("own messages in a new sequence", () => {
 			const deletes = random() < 0.25 ? [record(`d${count++}`, withoutSummaries(pick(versions).messages).map((message) => message.id))] : [];
 			try {
 				const wire = parseFamily(JSON.parse(JSON.stringify(body(version(messages), deletes))), L, "phone");
-				syncStore.receiveFamily(L, wire, { from: "phone", carrier: pick([PHONE, OTHER_PHONE]), now: Date.now() });
+				receiveFamily(L, wire, { from: "phone", carrier: pick([PHONE, OTHER_PHONE]), now: Date.now() });
 			} catch (error) {
 				if (!(error instanceof SyncRefusal)) throw error;
 			}

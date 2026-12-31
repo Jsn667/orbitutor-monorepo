@@ -8,12 +8,13 @@ import type { MergeAnswer } from "../../store/sync-prepare.ts";
 import { removePicture } from "../../store/sync-pictures.ts";
 import { limitFor } from "../../store/sync-received.ts";
 import { moveChatMemory } from "../chat-memory.ts";
-import { ensurePracticeBackfill } from "../practice.ts";
 import { stores } from "../stores.ts";
 import { SyncServiceError } from "./answers.ts";
 import { isLessonBusy } from "./busy.ts";
 import { SERVICE_LIMITS } from "./limits.ts";
 import { addPracticeLines, dropMark, saveMark } from "./practice-marks.ts";
+import { checkPaired } from "./request.ts";
+import { addOldResults } from "./old-results.ts";
 import { runWork, takePlace, type Place } from "./run-work.ts";
 import type { FamilyState, ReceiveOutput } from "./work.ts";
 
@@ -72,7 +73,7 @@ async function receiveWith(place: Place, family: string, body: Uint8Array, devic
 		if (isLessonBusy(recordsOf(family))) throw new SyncServiceError("lesson-busy");
 	};
 	// The old lessons of this computer first. Else their results look like results from the phone.
-	ensurePracticeBackfill(stores.practiceReviewStore, stores.chatStore);
+	addOldResults();
 	for (let tries = 0; tries < TRIES; tries++) {
 		checkBusy();
 		const folder = readyFolder();
@@ -86,6 +87,7 @@ async function receiveWith(place: Place, family: string, body: Uint8Array, devic
 			}
 			if (prepared.state !== "ready") throw refusalOf(prepared);
 			checkBusy();
+			checkPaired(device);
 			const saved = save(prepared, { family, carrier: device, now });
 			if (!saved) continue;
 			const known = new Set(prepared.answer.knownIds);

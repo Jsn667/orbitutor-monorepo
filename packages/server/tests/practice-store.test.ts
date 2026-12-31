@@ -11,7 +11,7 @@ import path from "node:path";
 import { after, beforeEach, describe, it } from "node:test";
 import type { LhMessage } from "@orbitutor/core/native-messages";
 import type { ChatStore, PracticeReviewStore } from "@orbitutor/core/ports";
-import type { PlanTree } from "@orbitutor/core/contracts";
+import type { ChatRecord, PlanTree } from "@orbitutor/core/contracts";
 import { DAY_MS, serializePracticeEvent, type PracticeEvent } from "@orbitutor/core/practice-ledger";
 
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), "lh-practice-store-"));
@@ -20,7 +20,7 @@ after(() => fs.rmSync(directory, { recursive: true, force: true }));
 
 const { practiceReviewStore, PRACTICE_LEDGER_FILE } = await import("#server/store/practice-reviews.ts");
 const { chatStore } = await import("#server/store/chats.ts");
-const { ensurePracticeBackfill, lessonPracticeSteps, recordStepCompletions } = await import("#server/server/practice.ts");
+const { ensurePracticeBackfill, lessonPracticeSteps, recordOwnPractice } = await import("#server/server/practice.ts");
 
 const T0 = Date.UTC(2026, 11, 1, 9);
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -113,7 +113,11 @@ describe("the desktop ledger file", () => {
 	});
 });
 
-describe("recordStepCompletions (end of a turn)", () => {
+/** The end of a turn in a lesson. */
+const recordStepCompletions = (store: PracticeReviewStore, id: string, tree: ReturnType<typeof plan>, messages: LhMessage[], now?: number) =>
+	recordOwnPractice(store, chatStore, { id, tree, messages } as ChatRecord, now);
+
+describe("recordOwnPractice (end of a turn in a lesson)", () => {
 	beforeEach(resetLedger);
 
 	it("writes one completed event for each step the lesson moved past", () => {

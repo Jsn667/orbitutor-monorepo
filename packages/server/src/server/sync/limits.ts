@@ -10,6 +10,16 @@ export const SERVICE_LIMITS = Object.freeze({
 	unavailable: 5_000,
 	/** One work item of the worker. */
 	workMs: 60_000,
+	/** The graph of a phone. The first one can need the messages of all lessons. */
+	graphMs: 180_000,
+	/** The places of new ideas on the map. After this time, the map makes its own places. */
+	placesMs: 20_000,
+	/** The map work starts after this time with no request. Then the worker of the requests stops. */
+	quietMs: 2_000,
+	/** The map work waits so long for a time with no request. After that, the new ideas get simple places. */
+	asideWaitMs: 60_000,
+	/** So often can a request stop the map work. After that, the new ideas get simple places. */
+	placesTries: 3,
 	/** The places in the line. A lesson from a phone takes two. */
 	queue: 16,
 	/** A worker with no work goes away, so it keeps no lesson in memory. */
@@ -20,9 +30,11 @@ export const SERVICE_LIMITS = Object.freeze({
 	/** The free place that stays on the disk. */
 	freeBytes: 1024 * MB,
 	/**
-	 * The memory of the worker in MB. Over it, only the worker stops. In Electron,
-	 * the server and its workers share one memory area of 4 GB. A larger number
-	 * would let the worker take the place of the server, and then both stop.
+	 * The memory in MB for the sum of all workers that run at the same time. Over
+	 * it, only the worker stops. In Electron, the server and its workers share one
+	 * memory area of 4 GB. A larger sum would let the workers take the place of the
+	 * server, and then all stop. One permitted lesson can need 1,805 MB, and the map
+	 * work 383 MB for 20,000 ideas. So `run-work.ts` never runs two workers.
 	 */
 	workerMemory: 2_048,
 });

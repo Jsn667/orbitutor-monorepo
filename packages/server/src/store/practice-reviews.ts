@@ -8,6 +8,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { PATHS } from "#server/config.ts";
+import { removeLeftoverTemps, writeFileAtomicSync } from "./atomic-write.ts";
 import type { PracticeReviewStore } from "@orbitutor/core/ports";
 import { parseLedgerText, serializePracticeEvent, type PracticeEvent } from "@orbitutor/core/practice-ledger";
 
@@ -55,7 +56,28 @@ function appendEvents(events: readonly PracticeEvent[]): void {
 	fs.appendFileSync(PRACTICE_LEDGER_FILE, endsInsideLine() ? `\n${lines}` : lines, { mode: 0o600 });
 }
 
-/** Changes with each new line, because the ledger only grows. */
-export const ledgerStamp = (): string => String(fs.statSync(/* turbopackIgnore: true */ PRACTICE_LEDGER_FILE, { throwIfNoEntry: false })?.size ?? 0);
+/** Removes the lines of a device. Each other line stays as it is, also a broken one. */
+export function forgetPracticeLines(device: string): void {
+	let text: string;
+	try {
+		text = fs.readFileSync(PRACTICE_LEDGER_FILE, "utf8");
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+		throw error;
+	}
+	const isFrom = (line: string) => {
+		const [event] = parseLedgerText(line).events;
+		return event !== undefined && event.type !== "backfill" && event.device === device;
+	};
+	const kept = text.split("\n").filter((line) => !isFrom(line)).join("\n");
+	if (kept !== text) writeFileAtomicSync(PRACTICE_LEDGER_FILE, kept, { mode: 0o600 });
+	removeLeftoverTemps(PRACTICE_LEDGER_FILE);
+}
+
+/** Changes with each write of the ledger. */
+export function ledgerStamp(): string {
+	const stat = fs.statSync(/* turbopackIgnore: true */ PRACTICE_LEDGER_FILE, { bigint: true, throwIfNoEntry: false });
+	return stat ? `${stat.ino}:${stat.size}:${stat.mtimeNs}` : "";
+}
 
 export const practiceReviewStore: PracticeReviewStore = { readEvents, appendEvents };

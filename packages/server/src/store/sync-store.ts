@@ -5,16 +5,18 @@
  */
 import { removeLeftoverTempsIn } from "./atomic-write.ts";
 import { isGraphSynced } from "./graph-format.ts";
-import { graphStamp, readGraphLines, startGraphSync, writeSyncedSources } from "./graph.ts";
-import { readSyncedOrganization, writeSyncedOrganization } from "./source-organization.ts";
+import { graphStamp, readGraphLines, startGraphSync } from "./graph.ts";
+import { commitOrganization, readSyncedOrganization } from "./source-organization.ts";
+import { forgetPracticeLines } from "./practice-reviews.ts";
+import { commitGraph } from "./graph-sync.ts";
 import { readJobsOnce } from "./jobs.ts";
 import { familiesChangedAt, PRACTICE_MARKS_DIR } from "./sync-files.ts";
-import { checkFamily, familyIdOf, isInTrash, knowsFamily, lessonIndex, readFamily, recordIdsOf, versionNameOf } from "./sync-load.ts";
+import { checkFamily, familyIdOf, isInTrash, knowsFamily, lessonIndex, readFamily, recordIdsOf, versionKeyOf, versionNameOf } from "./sync-load.ts";
 import { recoverFamilies, updateFamily } from "./sync-records.ts";
 import { receivedTotals } from "./sync-received.ts";
 import { cleanReady } from "./sync-commit.ts";
 import { cleanPictures } from "./sync-pictures.ts";
-import { commitLesson, isUnchanged, receiveFamily } from "./sync-receive.ts";
+import { commitLesson, isUnchanged } from "./sync-receive.ts";
 import { addRemoved, checkRemoved, readRemoved } from "./sync-removed.ts";
 import { eraseFromTrash, finishErasing, forgetDevice, hidingFamilies, hidingStamp, isDeletedHere, listTrash, passDay, restoreFromTrash, startDays } from "./sync-trash.ts";
 
@@ -40,16 +42,17 @@ const files = {
 	readFamily,
 	checkFamily,
 	versionNameOf,
+	versionKeyOf,
 	isInTrash,
-	/** What the learner does. For the data of another device, use `receiveFamily`. */
+	/** What the learner does. For the data of another device, use `commitLesson`. */
 	updateFamily,
-	receiveFamily,
 	commitLesson,
 	isUnchanged,
 	cleanFolders,
 	isDeletedHere,
 	recoverFamilies,
 	forgetDevice,
+	forgetPracticeLines,
 	readJobsOnce,
 
 	// The Trash.
@@ -64,7 +67,6 @@ const files = {
 	isGraphSynced,
 	startGraphSync,
 	readGraphLines,
-	writeSyncedSources,
 	graphStamp,
 	familiesChangedAt,
 	hidingFamilies,
@@ -73,7 +75,8 @@ const files = {
 	addRemoved,
 	checkRemoved,
 	readSyncedOrganization,
-	writeSyncedOrganization,
+	commitGraph,
+	commitOrganization,
 
 	// The limits.
 	receivedTotals,
@@ -93,15 +96,16 @@ export const noSyncStore: SyncStore = {
 	readFamily: noSync,
 	checkFamily: noSync,
 	versionNameOf: noSync,
+	versionKeyOf: () => undefined,
 	isInTrash: () => false,
 	updateFamily: noSync,
-	receiveFamily: noSync,
 	commitLesson: noSync,
 	isUnchanged: () => true,
 	cleanFolders: () => undefined,
 	isDeletedHere: () => false,
 	recoverFamilies: () => 0,
 	forgetDevice: async () => 0,
+	forgetPracticeLines: () => undefined,
 	readJobsOnce: (work) => work(),
 	listTrash: () => [],
 	startDays: noSync,
@@ -112,7 +116,6 @@ export const noSyncStore: SyncStore = {
 	isGraphSynced: () => false,
 	startGraphSync: noSync,
 	readGraphLines: noSync,
-	writeSyncedSources: noSync,
 	graphStamp: () => "",
 	familiesChangedAt: () => 0,
 	hidingFamilies: () => new Map(),
@@ -121,6 +124,7 @@ export const noSyncStore: SyncStore = {
 	addRemoved: () => undefined,
 	checkRemoved: () => undefined,
 	readSyncedOrganization: noSync,
-	writeSyncedOrganization: noSync,
+	commitGraph: noSync,
+	commitOrganization: noSync,
 	receivedTotals: () => ({ dayBytes: 0, totalBytes: 0, totalLessons: 0, dayDeletes: 0 }),
 };

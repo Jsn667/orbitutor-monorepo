@@ -32,7 +32,7 @@
 		"packages/server/src/server/plugin-host.ts": 633,
 		"packages/server/src/server/settings-body.ts": 528,
 		"packages/ui/src/components/activity-dock.tsx": 541,
-		"packages/ui/src/components/chain-table.tsx": 781,
+		"packages/ui/src/components/chain-table.tsx": 776,
 		"packages/ui/src/components/chat.tsx": 3057,
 		"packages/ui/src/components/dictation.tsx": 867,
 		"packages/ui/src/components/graph-canvas.ts": 1348,
@@ -46,7 +46,7 @@
 		"packages/ui/src/components/settings/keys-section.tsx": 1061,
 		"packages/ui/src/components/settings/settings-dialog.tsx": 595,
 		"packages/ui/src/components/setup-dialog.tsx": 551,
-		"packages/ui/src/components/sidebar.tsx": 1258
+		"packages/ui/src/components/sidebar.tsx": 1216
 	},
 	"complexity": {
 		"apps/desktop/electron/appearance-chrome.cjs": 21,

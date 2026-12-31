@@ -24,10 +24,11 @@ const { jobStore } = await import("../src/store/jobs.ts");
 const { readFamily } = await import("../src/store/sync-load.ts");
 const { updateFamily } = await import("../src/store/sync-records.ts");
 const { syncStore } = await import("../src/store/sync-store.ts");
+const { receiveFamily } = await import("./helpers/receive-family.ts");
 const { moveChatsToTrash } = await import("../src/server/trash.ts");
 const { keepsRedundantChains, shownGraphStore } = await import("../src/server/shown-graph.ts");
 const { strangeFamilies } = await import("../src/store/sync-trash.ts");
-const { countReceived, receivedTotals, versionsThatFit } = await import("../src/store/sync-received.ts");
+const { countGrowth, growthOf, receivedTotals, versionsThatFit } = await import("../src/store/sync-received.ts");
 
 const clean = () => { for (const name of fs.readdirSync(root)) fs.rmSync(path.join(root, name), { recursive: true, force: true }); };
 beforeEach(clean);
@@ -418,11 +419,11 @@ describe("the limits of the received data", () => {
 	it("counts versions, unknown delete records and other texts of other devices, by hour and in total, also after a restart", () => {
 		const foreign = { ...version([user("z")]), carrier: "p" };
 		const record = { id: "d", family: mine.id, messageIds: ["k"], mode: "delete-nodes" as const, cancelled: false, heldIds: [], carrier: "p" };
-		countReceived(null, { ...mine, versions: [foreign] }, NOW);
+		countGrowth(growthOf(null, { ...mine, versions: [foreign] }), NOW);
 		const first = receivedTotals(NOW);
 		assert.ok(first.totalBytes > 100 && first.dayBytes === first.totalBytes && first.totalLessons === 1);
-		countReceived(null, { ...newFamily("x"), deletes: [record] }, NOW + 1);
-		countReceived(mine, { ...mine, otherTexts: [{ carrier: "p", message: user("a") }] }, NOW + 2);
+		countGrowth(growthOf(null, { ...newFamily("x"), deletes: [record] }), NOW + 1);
+		countGrowth(growthOf(mine, { ...mine, otherTexts: [{ carrier: "p", message: user("a") }] }), NOW + 2);
 		const all = receivedTotals(NOW);
 		assert.ok(all.totalBytes > first.totalBytes);
 		assert.equal(all.totalLessons, 1);
@@ -433,11 +434,11 @@ describe("the limits of the received data", () => {
 		const id = lesson("Tides");
 		const record = { id: "d", family: id, messageIds: ["q"], mode: "delete-nodes" as const, cancelled: false };
 		const arrival = { from: "phone" as const, carrier: "p", now: NOW };
-		const answer = syncStore.receiveFamily(id, { versions: [version([user("a"), user("z")]), version([user("k", { content: "x".repeat(50_000) })])], deletes: [record] }, arrival, 20_000);
+		const answer = receiveFamily(id, { versions: [version([user("a"), user("z")]), version([user("k", { content: "x".repeat(50_000) })])], deletes: [record] }, arrival, 20_000);
 		assert.deepEqual([answer.tooLarge, answer.full, family(id).versions.map(idsOf).sort(), family(id).deletes.map((d) => d.id)], [1, 0, ["a b", "a z"], ["d"]]);
 		assert.ok(receivedTotals(NOW).totalBytes > 0);
 		const total = receivedTotals(NOW);
-		syncStore.receiveFamily(id, { versions: [version([user("a"), user("z")])], deletes: [record] }, arrival, 20_000);
+		receiveFamily(id, { versions: [version([user("a"), user("z")])], deletes: [record] }, arrival, 20_000);
 		assert.deepEqual(receivedTotals(NOW), total, "the same request again costs nothing");
 		// The learner continues a lesson over the limit.
 		chatStore.saveMessages(id, [user("a"), user("b"), user("c", { content: "y".repeat(50_000) })]);
@@ -449,7 +450,7 @@ describe("the limits of the received data", () => {
 		updateFamily(id, (mine) => ({ ...mine!, versions: Array.from({ length: 10 }, (_, n) => version([user("a"), user(`v${n}`)])) }));
 		const side = { ...thread("s1", "a", ["x".repeat(50_000)]), carrier: "p" };
 		const before = JSON.stringify(family(id)).length;
-		const answer = syncStore.receiveFamily(id, { versions: [version([user("a"), user("new")], { sideChats: [side] as never })], deletes: [] }, { from: "phone", carrier: "p", now: NOW }, limit);
+		const answer = receiveFamily(id, { versions: [version([user("a"), user("new")], { sideChats: [side] as never })], deletes: [] }, { from: "phone", carrier: "p", now: NOW }, limit);
 		assert.equal(answer.tooLarge, 1);
 		assert.ok(JSON.stringify(family(id)).length <= Math.max(limit, before));
 		assert.equal(family(id).versions.length, 10, "the lessons of the learner stay");
@@ -459,13 +460,13 @@ describe("the limits of the received data", () => {
 		updateFamily(id, (mine) => ({ ...mine!, versions: [...mine!.versions, version([user("a"), user("q")])] }));
 		const before = JSON.stringify(family(id)).length;
 		const side = thread("s1", "a", ["x".repeat(50_000)]);
-		syncStore.receiveFamily(id, { versions: [version([user("a"), user("b"), user("c", { content: "y".repeat(9_000) })], { sideChats: [side] })], deletes: [] }, { from: "phone", carrier: "p", now: NOW });
+		receiveFamily(id, { versions: [version([user("a"), user("b"), user("c", { content: "y".repeat(9_000) })], { sideChats: [side] })], deletes: [] }, { from: "phone", carrier: "p", now: NOW });
 		const growth = JSON.stringify(family(id)).length - before;
 		assert.ok(growth > 59_000);
 		assert.ok(Math.abs(receivedTotals(NOW).totalBytes - growth) < growth / 50, `${receivedTotals(NOW).totalBytes} of ${growth}`);
 	});
 	it("damaged numbers start again from 0", () => {
-		countReceived(null, { ...mine, versions: [{ ...version([user("z")]), carrier: "p" }] }, NOW);
+		countGrowth(growthOf(null, { ...mine, versions: [{ ...version([user("z")]), carrier: "p" }] }), NOW);
 		fs.writeFileSync(path.join(root, "sync", "received.json"), "{");
 		assert.deepEqual(quiet(() => receivedTotals(NOW)), { dayBytes: 0, totalBytes: 0, totalLessons: 0, dayDeletes: 0 });
 	});

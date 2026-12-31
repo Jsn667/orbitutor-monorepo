@@ -1,5 +1,6 @@
 import type { AgentTool, AgentToolResult } from "@earendil-works/pi-agent-core";
 import type { Static, TSchema } from "typebox";
+import type { ConcludeDetails } from "@orbitutor/core/practice-source";
 import { CONCLUDE_ACK_TEXT } from "@orbitutor/core/contracts/chat";
 
 /**
@@ -252,10 +253,11 @@ export function problemResult(): AgentToolResult<null> {
 
 /** The conclude ack: NOT terminate — the turn continues so the same reply
  *  can reveal + pose the next problem. Text single-sourced in contracts
- *  (CONCLUDE_ACK_TEXT — shared with the dismissal-synthesized pair). */
-export function concludeResult(): AgentToolResult<null> {
+ *  (CONCLUDE_ACK_TEXT — shared with the dismissal-synthesized pair). The
+ *  details name the problem for the practice results (`ownStepGrades`). */
+export function concludeResult(details: ConcludeDetails | null = null): AgentToolResult<ConcludeDetails | null> {
 	return {
 		content: [{ type: "text", text: CONCLUDE_ACK_TEXT }],
-		details: null,
+		details,
 	};
 }

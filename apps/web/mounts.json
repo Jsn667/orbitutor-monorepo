@@ -62,9 +62,12 @@
 		"/api/themes/[id]"
 	],
 	"exclude": {
+		"/api/sync/graph": "the sync of a phone with a computer is only in the desktop app (ADR 0005)",
 		"/api/sync/images/[sha256]": "the sync of a phone with a computer is only in the desktop app (ADR 0005)",
 		"/api/sync/lessons/[family]": "the sync of a phone with a computer is only in the desktop app (ADR 0005)",
-		"/api/sync/manifest": "the sync of a phone with a computer is only in the desktop app (ADR 0005)"
+		"/api/sync/manifest": "the sync of a phone with a computer is only in the desktop app (ADR 0005)",
+		"/api/sync/organization": "the sync of a phone with a computer is only in the desktop app (ADR 0005)",
+		"/api/sync/practice": "the sync of a phone with a computer is only in the desktop app (ADR 0005)"
 	},
 	"testOnly": [
 		"/api/runtime-check"

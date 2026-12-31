@@ -90,6 +90,9 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
  *                   (shared nodes survive automatically, their other
  *                   sessions' content intact).
  *
+ * `version` is the `versionKey` of the list (ADR 0005). When the record has
+ * another version now, the answer is 409 `lesson_busy` and nothing changes.
+ *
  * Gates are the server orchestration's (server/chats.ts deleteChatSession):
  * 409 while a turn or background job is running, 503 while the session's
  * extraction is winding down after its abort — both retryable. The
@@ -102,7 +105,8 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
 	// before the mode check.
 	const foreign = foreignChatRefusal(id, { error: "No such session", code: "not_found" });
 	if (foreign) return foreign;
-	const mode = new URL(req.url).searchParams.get("mode");
+	const { searchParams } = new URL(req.url);
+	const mode = searchParams.get("mode");
 	if (mode !== "preserve-graph" && mode !== "delete-nodes") {
 		return Response.json(
 			{
@@ -112,7 +116,9 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
 			{ status: 400 },
 		);
 	}
-	const outcome = await deleteChatSession(id, mode as ChatDeleteMode);
+	const version = searchParams.get("version");
+	if (version !== null && !/^[0-9a-f]{64}$/.test(version)) return Response.json({ error: "version must be the versionKey of the session list", code: "bad_version" }, { status: 400 });
+	const outcome = await deleteChatSession(id, mode as ChatDeleteMode, version ?? undefined);
 	if (!outcome.ok) {
 		return Response.json(
 			{

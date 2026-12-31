@@ -6,9 +6,10 @@
  * gives it. An older app keeps `sync` but does not update it, so a number counts
  * only while the visible part shows its value (`reconciled`).
  */
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { SOURCE_ORGANIZATION_FILE } from "#server/config.ts";
+import { GRAPH_FORMAT_FILE, SOURCE_ORGANIZATION_FILE } from "#server/config.ts";
 import { emptySourceOrganization, parseSourceOrganization, type SourceOrganization } from "@orbitutor/core/source-organization";
 import type { SourceOrganizationStore } from "@orbitutor/core/ports";
 import { emit } from "@orbitutor/core/events";
@@ -17,7 +18,7 @@ import {
 	type Numbered, type SyncFolder, type SyncOrganization, type SyncPlacement,
 } from "@orbitutor/core/sync/index";
 import { assertGraphFormat, ensureGraphFormat } from "./graph-format.ts";
-import { removeLeftoverTemps, writeFileAtomicSync } from "./atomic-write.ts";
+import { putFileSync, removeLeftoverTemps, writeReadyFile, type NewFile } from "./atomic-write.ts";
 
 /** The folder of a lesson record. `own`: the learner moved the lesson on this computer. */
 export type LessonFolder = Numbered<string | null> & { own?: true };
@@ -90,19 +91,23 @@ function readSync(file: OrganizationFile): SyncedOrganization {
 	return reconciled(savedSync(file.sync), visibleOf(file), (last) => last + 1);
 }
 
-function writeFile(visible: SourceOrganization, sync: SyncedOrganization): void {
-	const valid = parseSourceOrganization(visible);
-	fs.mkdirSync(path.dirname(SOURCE_ORGANIZATION_FILE), { recursive: true });
-	ensureGraphFormat();
-	writeFileAtomicSync(SOURCE_ORGANIZATION_FILE, JSON.stringify({ ...valid, sync }, null, "\t") + "\n");
+const textOf = (visible: SourceOrganization, sync: SyncedOrganization): string => `${JSON.stringify({ ...parseSourceOrganization(visible), sync }, null, "\t")}\n`;
+function putFile(content: NewFile): void {
+	putFileSync(SOURCE_ORGANIZATION_FILE, content);
 	removeLeftoverTemps(SOURCE_ORGANIZATION_FILE); // crash leftovers could still place deleted sources
 	emit("sources-changed", {});
 }
+function writeFile(visible: SourceOrganization, sync: SyncedOrganization): void {
+	const text = textOf(visible, sync);
+	fs.mkdirSync(path.dirname(SOURCE_ORGANIZATION_FILE), { recursive: true });
+	ensureGraphFormat();
+	putFile({ parts: () => [text] });
+}
 
-/** Writes the raw records. The visible part comes from them. */
-function writeRaw(file: OrganizationFile, sync: SyncedOrganization): void {
+/** What the screens read. It comes from the raw records. */
+function visibleFrom(file: OrganizationFile, sync: SyncedOrganization): SourceOrganization {
 	const { folders, placements } = shownOrganization(sync, foldersOf(sync.lessons));
-	writeFile({ ...visibleOf(file), folders, placements }, sync);
+	return { ...visibleOf(file), folders, placements };
 }
 
 export const sourceOrganizationStore: SourceOrganizationStore = {
@@ -121,10 +126,49 @@ export function readSyncedOrganization(): SyncOrganization {
 	return { folders, placements };
 }
 
-/** Saves the result of `mergeOrganization`. The folders of the lessons stay. */
-export function writeSyncedOrganization(organization: SyncOrganization): void {
+/** Changes with each write of the folders. */
+export const organizationStamp = (): string => [GRAPH_FORMAT_FILE, SOURCE_ORGANIZATION_FILE].map((file) => {
+	const stat = fs.statSync(file, { bigint: true, throwIfNoEntry: false });
+	return stat ? `${stat.ino}:${stat.size}:${stat.mtimeNs}` : "";
+}).join(" ");
+
+/** The new file with the folders. It can go from the worker to the server. */
+export interface OrganizationWrite {
+	stamp: string;
+	/** Undefined: nothing changes. */
+	ready?: string;
+}
+export interface PreparedOrganization {
+	write: OrganizationWrite;
+	/** How much larger the file is. */
+	bytes: number;
+	full: number;
+	early: boolean;
+}
+/** Merges the folders of a phone. It writes only a new file in `folder`. Throws when this app cannot read the folders. */
+export function prepareOrganization(received: SyncOrganization, arrival: { carrier: string; now: number }, folder: string): PreparedOrganization {
+	const stamp = organizationStamp();
 	const file = readFile();
-	writeRaw(file, { ...organization, lessons: readSync(file).lessons });
+	const { lessons, ...own } = readSync(file);
+	const used = new Set(Object.values(lessons).flatMap((lesson) => (lesson.value === null ? [] : [lesson.value])));
+	const { organization, full, early } = mergeOrganization(own, received, used, { from: "phone", ...arrival });
+	const sync = { ...organization, lessons };
+	const text = textOf(visibleFrom(file, sync), sync);
+	const old = fs.existsSync(SOURCE_ORGANIZATION_FILE) ? fs.readFileSync(SOURCE_ORGANIZATION_FILE, "utf8") : "";
+	const isEmpty = old === "" && organization.folders.length === 0 && organization.placements.length === 0;
+	if (text === old || isEmpty) return { write: { stamp }, bytes: 0, full, early };
+	const ready = path.join(/* turbopackIgnore: true */ folder, randomUUID());
+	writeReadyFile(ready, [text], 0o666);
+	return { write: { stamp, ready }, bytes: Math.max(0, Buffer.byteLength(text) - Buffer.byteLength(old)), full, early };
+}
+/** Gives the new file its name. It has no `await`. False: the folders changed after the preparation, so the caller prepares it again. */
+export function commitOrganization({ stamp, ready }: OrganizationWrite): boolean {
+	if (organizationStamp() !== stamp) return false;
+	if (ready === undefined) return true;
+	if (!fs.existsSync(/* turbopackIgnore: true */ ready)) return false;
+	ensureGraphFormat();
+	putFile({ ready });
+	return true;
 }
 
 export function readLessonFolders(): ReadonlyMap<string, LessonFolder> {
@@ -142,5 +186,6 @@ export function writeLessonFolders(changes: ReadonlyMap<string, LessonFolder | n
 	for (const [id, folder] of changes) if (folder) lessons.set(id, folder); else lessons.delete(id);
 	const used = new Set([...changes.values()].flatMap((folder) => (folder?.value ? [folder.value] : [])));
 	const merged = mergeOrganization(organization, emptyOrganization(), used, { from: "phone", carrier: "", now });
-	writeRaw(file, { ...merged.organization, lessons: recordOf(lessons) });
+	const sync = { ...merged.organization, lessons: recordOf(lessons) };
+	writeFile(visibleFrom(file, sync), sync);
 }

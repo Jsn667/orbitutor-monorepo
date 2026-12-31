@@ -483,15 +483,16 @@ it("an actual host menu takes Escape before the picker and preserves controlled 
 
 it("source notify/resync refreshes only the open directory, never the cached graph", async () => {
 	const f = await fixture();
+	const pause = () => new Promise((resolve) => setTimeout(resolve, 300)); // an event waits 250 ms for the next one
 	try {
 		await click(f, "practice-props-chip");
 		for (const notify of [() => f.notify("sources-changed"), () => f.notify("chats-changed"), () => f.resync()]) {
-			await act(async () => { notify(); });
+			await act(async () => { notify(); await pause(); });
 		}
 		assert.equal(f.requests.filter((r) => r.url === "/api/graph/sources").length, 4);
 		assert.equal(f.requests.filter((r) => r.url === "/api/graph").length, 1);
 		await click(f, "chain-table-close");
-		await act(async () => { f.notify("sources-changed"); f.notify("chats-changed"); f.resync(); });
+		await act(async () => { f.notify("sources-changed"); f.notify("chats-changed"); f.resync(); await pause(); });
 		assert.equal(f.requests.length, 5);
 	} finally { await f.dispose(); }
 });

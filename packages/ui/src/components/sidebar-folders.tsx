@@ -104,7 +104,9 @@ export function useSidebarDrop(organization: SourceOrganization | undefined, cha
 	return { dropTarget, dropProps, containerProps };
 }
 
-export function SidebarFolderRow({ folder, depth, open, dropActive, renaming, onToggle, onContextMenu, onRename, onRenameDone, draggable, compact = false }: {
+export function SidebarFolderRow({ folder, depth, open, dropActive, renaming, busy = false, onToggle, onContextMenu, onRename, onRenameDone, draggable, compact = false }: {
+	/** The delete of this folder runs. */
+	busy?: boolean;
 	folder: SourceFolder; depth: number; open: boolean; dropActive: boolean; renaming: boolean; draggable: boolean; compact?: boolean;
 	onToggle: () => void;
 	onContextMenu: (event: ReactMouseEvent<HTMLButtonElement>) => void;
@@ -124,10 +126,10 @@ export function SidebarFolderRow({ folder, depth, open, dropActive, renaming, on
 						onSave={async (name) => { if (name !== folder.name) await onRename(name); onRenameDone(); }} />
 				</div>
 			) : (
-				<button type="button" data-testid={`sidebar-folder-${folder.id}`} aria-expanded={open}
+				<button type="button" data-testid={`sidebar-folder-${folder.id}`} aria-expanded={open} aria-busy={busy || undefined}
 					aria-label={`${open ? "Collapse" : "Expand"} folder ${folder.name}`}
 					onClick={onToggle} onContextMenu={onContextMenu}
-					className={cn("flex w-full items-center gap-1 pr-3 text-left hover:bg-accent", compact ? SIDEBAR_COMPACT_ROW : "py-1.5")}
+					className={cn("flex w-full items-center gap-1 pr-3 text-left hover:bg-accent", busy && "animate-pulse", compact ? SIDEBAR_COMPACT_ROW : "py-1.5")}
 					style={{ paddingLeft: sidebarFolderBox(depth).paddingLeft }}>
 					<ChevronRightIcon aria-hidden="true" className={cn("size-3.5 shrink-0 text-muted-foreground/70", open && "rotate-90")} />
 					<Icon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />

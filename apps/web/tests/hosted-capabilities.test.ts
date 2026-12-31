@@ -72,7 +72,7 @@ test("every route the e2e isolation matrix marks hosted-off is gated or not in t
 });
 
 test("the desktop-only routes are not in this app (not mounted, so absent)", () => {
-	for (const pattern of ["/api/claude-code", "/api/subscriptions", "/api/subscriptions/browser", "/api/sync/manifest", "/api/sync/lessons/[family]", "/api/sync/images/[sha256]"]) {
+	for (const pattern of ["/api/claude-code", "/api/subscriptions", "/api/subscriptions/browser", "/api/sync/manifest", "/api/sync/graph", "/api/sync/organization", "/api/sync/practice", "/api/sync/lessons/[family]", "/api/sync/images/[sha256]"]) {
 		assert.equal(fs.existsSync(path.join(app, routeFile(pattern))), false, pattern);
 	}
 });

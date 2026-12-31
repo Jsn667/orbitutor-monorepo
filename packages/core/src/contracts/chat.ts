@@ -348,6 +348,9 @@ export interface ChatListItem extends ChatSummary {
 	/** True while background context compaction holds the chat's model gate.
 	 * Supplied by the live compaction registry, not by saved compaction markers. */
 	compacting: boolean;
+	/** The version that the list shows. A delete request names it, so that it
+	 * cannot delete another one. Absent in an app where a delete is final. */
+	versionKey?: string;
 }
 
 // ─── Learner images in the lesson (issue #363) ──────────────────────────────

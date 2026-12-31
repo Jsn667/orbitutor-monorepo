@@ -59,7 +59,8 @@ test("native and plugin poses atomically share one gate and the existing conclud
   const messages = [{ id: "pose", role: "assistant", content: [{ type: "toolCall", id: "code-call", name: "code_problem", arguments: input }] },
     { id: "ack", role: "toolResult", toolCallId: "code-call", toolName: "code_problem", ...result }] as unknown as LhMessage[];
   assert.equal(activeProblemOf(messages)?.pluginProblem?.typeId, "code");
-  await concludeTool(gate).execute("end", { outcome: "solved", verdict: "Done", rung: null, missClass: null, retest: false });
+  const ended = await concludeTool(gate).execute("end", { outcome: "solved", verdict: "Done", rung: null, missClass: null, retest: false });
+  assert.deepEqual(ended.details, { problemCallId: "code-call" });
   assert.equal(gate.problemActive, false);
   assert.equal((await native.execute("native-call", { statement: "Native", mode: "recall", modelSolution: "x" })).isError, undefined);
 });

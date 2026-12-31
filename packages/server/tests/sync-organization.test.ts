@@ -109,6 +109,43 @@ describe("folders", () => {
 			}
 		}
 	});
+	it("two phones in each order: only a folder that comes back depends on the order, and all devices settle in 4 rounds", () => {
+		let different = 0;
+		for (let seed = 0; seed < 1_000; seed++) {
+			const { below, pick, chance } = random(seed);
+			const ids = ["a", "b", "c", "d", "e"];
+			// With circles, missing parents, and deleted folders that a lesson or a note needs.
+			const device = (by: DeviceKind): SyncOrganization => of(
+				ids.filter(() => chance(0.7)).map((id) => folder(id, chance(0.5) ? below(6) : NOW - below(1_000), { name: `n${below(9)}`, parentId: chance(0.4) ? null : pick([...ids, "gone"]), deleted: chance(0.35) }, by)),
+				chance(0.6) ? [place(pick([...ids, "gone"]), below(6))] : [],
+			);
+			const start = [device("computer"), device("phone"), device("phone")];
+			const used = start.map(() => new Set(ids.filter(() => chance(0.2))));
+			const run = (order: number[]) => {
+				let now = NOW;
+				const all = [...start];
+				const rounds = Array.from({ length: 6 }, () => {
+					for (const phone of order) {
+						now += 1_000;
+						all[0] = mergeOrganization(all[0]!, wireOrganization(all[phone]!), used[0]!, from("phone", now)).organization;
+						all[phone] = mergeOrganization(all[phone]!, wireOrganization(all[0]), used[phone]!, from("computer", now)).organization;
+					}
+					return all.map(organizationHash).join();
+				});
+				assert.equal(new Set(all.map(organizationHash)).size, 1, `seed ${seed}: the devices are equal`);
+				assert.deepEqual(rounds.slice(3), Array(3).fill(rounds[3]), `seed ${seed}: nothing changes any more`);
+				return new Map(all[0]!.folders.map((f) => [f.id, f]));
+			};
+			const [one, two] = [run([1, 2]), run([2, 1])];
+			for (const [id, f] of one) {
+				const other = two.get(id)!;
+				if (f.change === other.change && f.value.name === other.value.name && f.value.deleted === other.value.deleted) continue;
+				different++;
+				assert.ok(Math.max(f.change, other.change) > NOW, `seed ${seed}: folder ${id} came back during the sync`);
+			}
+		}
+		assert.ok(different > 0);
+	});
 });
 
 /** A practice session with one concluded problem. */

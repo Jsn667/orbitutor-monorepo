@@ -2,7 +2,21 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { OrganizationAction, SourceDirectory } from "@orbitutor/core";
+import { useAfterPause } from "#ui/components/refresh.ts";
 import { useServerEvent, useServerResync } from "#ui/components/server-events.tsx";
+
+/** Everything that changes the list of the sources, or the version of a
+ * session in it. A delete names the versions that the learner saw. A sync can
+ * change many sessions at once, so the events have the pause of the sidebar. */
+export function useSourceEvents(onChange: () => void): void {
+	const onEvent = useAfterPause(onChange);
+	useServerEvent("sources-changed", onEvent);
+	useServerEvent("chats-changed", onEvent);
+	useServerEvent("turn-settled", onEvent);
+	useServerEvent("record-changed", onEvent);
+	useServerEvent("compaction-changed", onEvent);
+	useServerResync(onChange);
+}
 
 /**
  * The shared source organization (folders + placements), read and changed
@@ -70,5 +84,5 @@ export function useSourceDirectory(enabled: boolean) {
 		return operation;
 	}, [read]);
 
-	return { directory, failure, clearFailure: () => setFailure(""), reportFailure: setFailure, change };
+	return { directory, failure, clearFailure: () => setFailure(""), reportFailure: setFailure, change, read };
 }

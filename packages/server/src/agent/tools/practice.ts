@@ -16,7 +16,7 @@
 
 import { Type, type Static } from "typebox";
 import { practiceProblemInputSchema } from "@orbitutor/core/practice-problems";
-import { practiceStepIdsOf, shownStepId, stepIdOf, type PracticeSource } from "@orbitutor/core/practice-source";
+import { practiceStepIdsOf, shownStepId, stepIdOf, type ConcludeDetails, type PracticeSource } from "@orbitutor/core/practice-source";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { resolveTargetId } from "@orbitutor/core/chains";
 import { readTool } from "./read.ts";
@@ -25,7 +25,7 @@ import { findTool } from "./find.ts";
 import { grepTool } from "./grep.ts";
 import { jobTools, type JobToolContext } from "./jobs.ts";
 import { proberGraphTools, type GraphToolContext } from "./graph.ts";
-import { activeProblemOf, problemCountOf } from "@orbitutor/core/native-messages";
+import { activeProblemOccurrenceOf, problemCountOf } from "@orbitutor/core/native-messages";
 import type { LhMessage } from "@orbitutor/core/native-messages";
 import { concludeResult, invalidInputResult, problemResult } from "../tool-execute.ts";
 import { healEncodedArguments, healToolRecord } from "./heal.ts";
@@ -60,6 +60,8 @@ export interface PracticeToolContext {
  *  this closure — the intra-turn truth the record cannot hold yet. */
 export interface PracticeGate {
 	problemActive: boolean;
+	/** The active problem, for the result of `conclude`. */
+	problem?: ConcludeDetails | null;
 	/** The plan steps of a practice from steps (slice L2): the only values
 	 *  of the problem's `step` field. Null: the session has no steps. */
 	stepIds?: readonly string[] | null;
@@ -73,8 +75,11 @@ export interface PracticeGate {
 export function createPracticeGate(ctx: PracticeToolContext): PracticeGate {
 	const record = ctx.chatStore.getChat(ctx.chatId);
 	const max = record?.practiceSource?.maxProblems;
+	const active = record ? activeProblemOccurrenceOf(record.messages) : null;
+	const isReceived = active !== null && record?.messages.find((message) => message.id === active.messageId)?.received === true;
 	return {
-		problemActive: record ? activeProblemOf(record.messages) !== null : false,
+		problemActive: active !== null,
+		problem: active && { problemCallId: active.toolCallId, ...(isReceived ? { received: true } : {}) },
 		stepIds: practiceStepIdsOf(record),
 		limit: record && max !== undefined ? { max, posed: problemCountOf(record.messages) } : null,
 	};
@@ -125,14 +130,14 @@ export function problemTool(
 			if (normalized.every((t, i) => t === target[i])) return healed as never;
 			return { ...(healed as Record<string, unknown>), target: normalized } as never;
 		},
-		execute: async (_toolCallId, input) => {
-			return admitPracticeProblem(gate, input, graphNodes) ?? problemResult();
+		execute: async (toolCallId, input) => {
+			return admitPracticeProblem(gate, input, toolCallId, graphNodes) ?? problemResult();
 		},
 	};
 }
 
 /** One synchronous admission for native AND plugin poses; no await can split the gate. */
-export function admitPracticeProblem(gate: PracticeGate, input: { target?: string[]; step?: string }, graphNodes?: PracticeToolContext["graphNodes"], toolName = "problem") {
+export function admitPracticeProblem(gate: PracticeGate, input: { target?: string[]; step?: string }, callId: string, graphNodes?: PracticeToolContext["graphNodes"], toolName = "problem") {
 	if (gate.problemActive) return invalidInputResult(toolName, ["a problem is already active — call conclude on it before posing the next one"]);
 	if (gate.limit && gate.limit.posed >= gate.limit.max) {
 		return invalidInputResult(toolName, [`this session has a limit of ${gate.limit.max} and all of them are posed — do not pose another; wrap the session in text and send the learner back to the lesson`]);
@@ -148,6 +153,7 @@ export function admitPracticeProblem(gate: PracticeGate, input: { target?: strin
 		if (unknown.length) return invalidInputResult(toolName, [`target ${JSON.stringify(unknown)} is not a known proposition — targets must be proposition ids from the session context; if the material is not in the map, omit target entirely`]);
 	}
 	gate.problemActive = true;
+	gate.problem = { problemCallId: callId };
 	if (gate.limit) gate.limit.posed++;
 	return undefined;
 }
@@ -205,8 +211,10 @@ export function concludeTool(gate: PracticeGate): AgentTool<typeof concludeInput
 			if (!gate.problemActive) {
 				return invalidInputResult("conclude", ["no active problem to conclude — pose one first"]);
 			}
+			const { problem } = gate;
 			gate.problemActive = false;
-			return concludeResult();
+			gate.problem = null;
+			return concludeResult(problem);
 		},
 	};
 }

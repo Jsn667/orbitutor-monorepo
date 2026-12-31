@@ -26,6 +26,7 @@ import {
 	strengthLevel,
 	strengthLabel,
 	type PracticeEvent,
+	ownCompletions,
 } from "@orbitutor/core/practice-ledger";
 import { retrievability } from "@orbitutor/core/practice-fsrs";
 
@@ -386,5 +387,44 @@ describe("stepCompletions (PLAN.md 4.2)", () => {
 			const edgeTime = { ...quizAt("b", 0), timestamp } as unknown as LhMessage;
 			assert.deepEqual(stepCompletions(plan(["a", "b"]), [quizAt("a", T0), edgeTime]), [{ stepId: "a", at: timestamp }]);
 		}
+	});
+});
+
+describe("ownCompletions", () => {
+	const received = (message: LhMessage) => ({ ...message, received: true }) as LhMessage;
+	const noTime = (nodeId: string) => ({ ...quizAt(nodeId, 0), timestamp: undefined }) as unknown as LhMessage;
+	const all = plan(["a", "b", "c", "d"]);
+	const NOW = T0 + 1_000_000;
+	it("gives the same steps for a lesson that only this computer has", () => {
+		for (const messages of [
+			[],
+			[quizAt("a", T0)],
+			[quizAt("a", T0), quizAt("a", T0 + 1), quizAt("b", T0 + 2), quizAt("a", T0 + 3), quizAt("b", T0 + 4), quizAt("c", T0 + 4)],
+			[quizAt("a", T0), noTime("b"), quizAt("c", T0 + 1), noTime("d")],
+		]) assert.deepEqual(ownCompletions(all, messages, NOW), stepCompletions(all, messages));
+	});
+	it("a step needs a later own step with a later time", () => {
+		assert.deepEqual(ownCompletions(all, [quizAt("c", T0 + 2), quizAt("b", T0 + 1), quizAt("a", T0)], NOW), []);
+		assert.deepEqual(ownCompletions(all, [quizAt("c", T0 + 2), quizAt("a", T0), quizAt("b", T0 + 1), quizAt("d", T0 + 3)], NOW), [
+			{ stepId: "a", at: T0 + 1 }, { stepId: "b", at: T0 + 3 }, { stepId: "c", at: T0 + 3 },
+		]);
+		assert.deepEqual(ownCompletions(all, [quizAt("a", T0 + 5), quizAt("b", T0 + 1), quizAt("a", T0 + 6)], NOW), [{ stepId: "b", at: T0 + 6 }]);
+	});
+	it("a step of another device counts neither as the step nor as the later one", () => {
+		assert.deepEqual(ownCompletions(all, [quizAt("a", T0), received(quizAt("b", T0 + 1)), quizAt("c", T0 + 2), received(quizAt("d", T0 + 3))], NOW), [{ stepId: "a", at: T0 + 2 }]);
+	});
+	it("a time in the future does not stop the steps after it", () => {
+		const stepsAt = (...times: [string, number][]) => ownCompletions(all, times.map(([id, at]) => quizAt(id, at)), NOW);
+		const [early, late] = [NOW + 1, NOW + 500];
+		assert.deepEqual(stepsAt(["a", late], ["b", T0], ["c", T0 + 1]), [{ stepId: "a", at: T0 }, { stepId: "b", at: T0 + 1 }]);
+		assert.deepEqual(stepsAt(["a", late], ["b", early], ["c", NOW]), [{ stepId: "b", at: NOW }, { stepId: "a", at: NOW }]);
+		assert.deepEqual(stepsAt(["a", late], ["b", early]), [], "two wrong times keep their order");
+		assert.deepEqual(stepsAt(["a", NOW], ["b", T0]), [], "the time of now is not in the future");
+	});
+	it("needs a short time for 20,000 steps in the worst order", () => {
+		const steps = Array.from({ length: 20_000 }, (_, i) => quizAt(i % 2 ? "a" : "b", T0 - i));
+		const start = performance.now();
+		assert.deepEqual(ownCompletions(all, steps, NOW), []);
+		assert.ok(performance.now() - start < 2000);
 	});
 });

@@ -6,9 +6,10 @@ import type { RefusalCode } from "@orbitutor/core/sync/index";
 
 const ERRORS = {
 	"no-device": [401, "The request does not say which phone sent it."],
+	"not-paired": [401, "This phone is not paired, or its pairing was removed."],
 	"not-found": [404, "Not found."],
 	"bad-id": [400, "The id does not have the form of a lesson or a picture."],
-	"bad-body": [400, "The computer cannot read this lesson."],
+	"bad-body": [400, "The computer cannot read the data from the phone."],
 	"bad-picture": [400, "The computer cannot read this picture."],
 	"too-large": [413, "This is too large for a sync."],
 	"too-many-lessons": [413, "The phone sent deletes for too many unknown lessons."],
@@ -16,6 +17,9 @@ const ERRORS = {
 	"day-limit": [429, "The phones sent too much data today. Try again tomorrow."],
 	"try-later": [429, "The computer has other sync work. Try again later."],
 	"lesson-busy": [409, "The computer works in this lesson. Try again later."],
+	"graph-busy": [409, "The computer finds ideas in a lesson. Try again later."],
+	"shared-unreadable": [409, "The computer cannot read this file. It did not change it."],
+	"shared-newer": [409, "A newer version of OrbiTutor saved this data on the computer."],
 	"images-missing": [409, "The computer needs pictures of this lesson."],
 	unreadable: [409, "The computer cannot read its files of this lesson. It did not change them."],
 	newer: [409, "A newer version of OrbiTutor saved this lesson on the computer."],

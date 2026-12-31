@@ -1,8 +1,7 @@
 /**
- * Practice from plan steps (slice L2, docs/practice/PLAN.md 4.4 and 4.6):
- * the start of a practice session from steps of a lesson, and the `review`
- * events at the end of a practice turn. It takes its stores as arguments;
- * it imports no adapter.
+ * Practice from plan steps (slice L2, docs/practice/PLAN.md 4.6): the start
+ * of a practice session from steps of a lesson. It takes its stores as
+ * arguments; it imports no adapter.
  *
  * The start makes the session record and its context marker only. The model
  * runs when the learner's first message arrives (the opening prompt), so a
@@ -11,12 +10,10 @@
 import { chainsForSelection, formatChainLine } from "@orbitutor/core/chains";
 import type { ChatSettings } from "@orbitutor/core/contracts";
 import type { LhMessage } from "@orbitutor/core/native-messages";
-import type { ChatStore, GraphStore, PracticeReviewStore } from "@orbitutor/core/ports";
-import { GRADE_RANK, type PracticeGrade, type ReviewEvent } from "@orbitutor/core/practice-ledger";
+import type { ChatStore, GraphStore } from "@orbitutor/core/ports";
 import {
 	newPracticeContextMessage,
 	practiceTitle,
-	sessionStepGrades,
 	stepExcerpt,
 	stepPropositions,
 	stepSpan,
@@ -105,36 +102,4 @@ export function startStepPractice(deps: PracticeStartDeps, source: PracticeSourc
 		}
 		return { status: 500, body: { error: PRACTICE_START_FAILED } };
 	}
-}
-
-/**
- * Write the `review` events of a practice session (PLAN.md 4.4): one for
- * each step with a grade. A step that has a line of this session gets a new
- * line only when its grade goes down (the replay keeps the lowest grade at
- * the time of the first line). Idempotent: the end of each turn calls it
- * with the whole transcript. Returns the number of new events.
- */
-export function recordPracticeReviews(
-	store: PracticeReviewStore,
-	practiceChatId: string,
-	source: PracticeSource,
-	messages: readonly LhMessage[],
-	now: number = Date.now(),
-): number {
-	const grades = sessionStepGrades(source.stepIds, messages, now);
-	if (grades.length === 0) return 0;
-	const lowest = new Map<string, PracticeGrade>();
-	for (const event of store.readEvents()) {
-		if (event.type !== "review" || event.practiceChatId !== practiceChatId || event.lessonChatId !== source.lessonChatId) continue;
-		const known = lowest.get(event.stepId);
-		if (known === undefined || GRADE_RANK[event.grade] < GRADE_RANK[known]) lowest.set(event.stepId, event.grade);
-	}
-	const added: ReviewEvent[] = grades
-		.filter((g) => {
-			const known = lowest.get(g.stepId);
-			return known === undefined || GRADE_RANK[g.grade] < GRADE_RANK[known];
-		})
-		.map((g) => ({ type: "review", lessonChatId: source.lessonChatId, stepId: g.stepId, practiceChatId, grade: g.grade, at: new Date(g.at).toISOString() }));
-	if (added.length > 0) store.appendEvents(added);
-	return added.length;
 }

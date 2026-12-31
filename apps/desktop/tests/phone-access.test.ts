@@ -119,6 +119,11 @@ test("allowlist passes GET of the practice steps and the due list only", () => {
 test("allowlist refuses each sync route", () => {
 	for (const [method, p] of [
 		["GET", "/api/sync/manifest"],
+		["GET", "/api/sync/graph"],
+		["POST", "/api/sync/graph"],
+		["GET", "/api/sync/organization"],
+		["POST", "/api/sync/organization"],
+		["GET", "/api/sync/practice"],
 		["GET", "/api/sync/lessons/chat_mv27rrra_feff23b6"],
 		["POST", "/api/sync/lessons/chat_mv27rrra_feff23b6"],
 		["GET", `/api/sync/images/${"a".repeat(64)}`],

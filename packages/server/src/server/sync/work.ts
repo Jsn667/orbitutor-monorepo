@@ -7,7 +7,7 @@ import * as fs from "node:fs";
 import type { LhMessage } from "@orbitutor/core/native-messages";
 import type { PracticeEvent } from "@orbitutor/core/practice-ledger";
 import {
-	familyHash, leftOut, messagesHash, nameHash, newCompletedLines, newFamily, newReviewLines, parseFamily, SyncRefusal, trashKey, versionsToSend, wireDeletes, wireVersion,
+	familyHash, leftOut, messagesHash, nameHash, newCompletedLines, newFamily, newReviewLines, ownPracticeLines, parseFamily, SyncRefusal, trashKey, versionsToSend, wireDeletes, wireVersion,
 	type ImageBytes, type LeftOut, type RefusalCode, type SyncFamily, type SyncVersion, type WireDelete, type WireFamily,
 } from "@orbitutor/core/sync/index";
 import { ledgerStamp, practiceReviewStore } from "../../store/practice-reviews.ts";
@@ -16,6 +16,7 @@ import { isPictureId, PICTURE_LIMITS, pictureType, savePicture, type PictureAnsw
 import { prepareReceived, type Prepared } from "../../store/sync-prepare.ts";
 import { SERVICE_LIMITS } from "./limits.ts";
 import { parseJsonBody } from "./scan.ts";
+import { hashFolders, hashGraph, hashLedger, lacksPlaces, mergeFolders, mergeGraph, placeIdeas, readFolders, readGraph, readLedger } from "./work-shared.ts";
 
 /** Why the sync cannot use the files of a lesson. */
 export type FamilyProblem = "missing" | "unreadable" | "newer";
@@ -102,8 +103,12 @@ export function checkFamily({ family: id, newIds, carrier, now }: CheckInput): C
 	const ledger = ledgerStamp();
 	const events = practiceReviewStore.readEvents();
 	const newLines = (known: PracticeEvent[], versions: SyncVersion[]): PracticeEvent[] => {
-		const lesson = { ...family, versions };
-		return [...newCompletedLines(known, lesson, { now, device: carrier }), ...newReviewLines(known, lesson, { now, device: carrier, familyIdOf })];
+		const lesson = { id, versions };
+		// The own results first. Else "Remove device" would also remove them.
+		const own = ownPracticeLines(known, lesson, { now, familyIdOf });
+		const all = [...known, ...own];
+		const context = { now, device: carrier, familyIdOf };
+		return [...own, ...newCompletedLines(all, lesson, context), ...newReviewLines(all, lesson, context)];
 	};
 	const lines = newLines(events, family.versions);
 	return {
@@ -183,5 +188,8 @@ export function readLessonPicture({ family, id }: { family: string; id: string }
 export const takePicture = ({ id, bytes }: { id: string; bytes: Uint8Array }): PictureAnswer => savePicture(id, bytes);
 
 /** All work items, by name. */
-export const WORK = { receive, checkFamily, hashFamily, readLesson, readLessonPicture, takePicture };
+export const WORK = {
+	receive, checkFamily, hashFamily, readLesson, readLessonPicture, takePicture,
+	mergeGraph, hashGraph, readGraph, lacksPlaces, placeIdeas, mergeFolders, hashFolders, readFolders, hashLedger, readLedger,
+};
 export type Work = typeof WORK;

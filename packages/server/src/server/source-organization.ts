@@ -12,12 +12,12 @@ import {
 export class SourceOrganizationInputError extends Error {}
 
 /** `graphStore` is for reads only: it must not have the ideas of deleted lessons. */
-export function createSourceDirectory(deps: { chatStore: ChatStore; graphStore: GraphStore; sourceOrganizationStore: SourceOrganizationStore }) {
+export function createSourceDirectory(deps: { chatStore: ChatStore; graphStore: GraphStore; sourceOrganizationStore: SourceOrganizationStore; versionKeyOf?: (id: string) => string | undefined }) {
 	const freshFolder = () => ({ id: `folder_${randomUUID()}`, createdAt: new Date().toISOString() });
 	function read(): SourceDirectory {
 		const organization = deps.sourceOrganizationStore.read();
 		const entries = new Map<string, SourceEntry>();
-		for (const c of deps.chatStore.listChats()) entries.set(c.id, { id: c.id, kind: "chat", chatKind: c.kind, label: c.title, createdAt: c.createdAt });
+		for (const c of deps.chatStore.listChats()) entries.set(c.id, { id: c.id, kind: "chat", chatKind: c.kind, label: c.title, createdAt: c.createdAt, versionKey: deps.versionKeyOf?.(c.id) });
 		for (const s of deps.graphStore.readSources()) entries.set(s.id, {
 			id: s.id, kind: "notes", label: placementOf(organization, s.id)?.name ?? sourceFileLabel(s.filePath),
 			filePath: s.filePath, createdAt: s.importedAt,
@@ -71,7 +71,7 @@ export function createSourceDirectory(deps: { chatStore: ChatStore; graphStore: 
 	return { read, change, registerImport };
 }
 
-export const sourceDirectory = createSourceDirectory({ ...stores, graphStore: shownGraphStore });
+export const sourceDirectory = createSourceDirectory({ ...stores, graphStore: shownGraphStore, versionKeyOf: (id) => stores.syncStore.versionKeyOf(id) });
 
 /** Bound actual JSON bytes as well as declared size; never buffer an unbounded
  * operation body. A cancelled tee must not delay the refusal. */

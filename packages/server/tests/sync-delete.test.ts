@@ -21,6 +21,7 @@ process.env.LH_DATA_DIR = root;
 process.env.LH_AUTH_FILE = path.join(root, "auth.json");
 const { PATHS, SOURCE_ORGANIZATION_FILE } = await import("#server/config.ts");
 const { stores } = await import("../src/server/stores.ts");
+const { receiveFamily } = await import("./helpers/receive-family.ts");
 const { deleteChatSession } = await import("../src/server/chats.ts");
 const { deleteSources } = await import("../src/server/source-deletion.ts");
 const { moveChatsToTrash, startTrash } = await import("../src/server/trash.ts");
@@ -391,7 +392,7 @@ describe("a lesson that the rules cannot read", () => {
 	it("no data of another device changes it", () => {
 		const record = write(bad[2]![1]);
 		const arrival = { from: "phone" as const, carrier: "p", now: NOW };
-		assert.throws(() => quiet(() => syncStore.receiveFamily(L, { versions: [version(messages("a b c"))], deletes: [] }, arrival)), { code: "unreadable" });
+		assert.throws(() => quiet(() => receiveFamily(L, { versions: [version(messages("a b c"))], deletes: [] }, arrival)), { code: "unreadable" });
 		assert.deepEqual(saved(), record);
 	});
 	describe("no data of another device reaches it in each place", () => {
@@ -413,7 +414,7 @@ describe("a lesson that the rules cannot read", () => {
 			const ids = versionOfRaw(record as never, { value: null, change: 0, by: "computer" }).messages.map((m) => m.id);
 			quiet(bring);
 			assert.deepEqual(quiet(() => syncStore.readFamily(L)), { state: "unreadable" });
-			assert.throws(() => quiet(() => syncStore.receiveFamily(L, { versions: [version([...ids, "new"].map((id) => user(id)))], deletes: [] }, { from: "phone", carrier: "p", now: NOW })), { code: "unreadable" });
+			assert.throws(() => quiet(() => receiveFamily(L, { versions: [version([...ids, "new"].map((id) => user(id)))], deletes: [] }, { from: "phone", carrier: "p", now: NOW })), { code: "unreadable" });
 			assert.ok(onDisk());
 			quiet(() => { syncStore.recoverFamilies(); syncStore.restoreFromTrash(shown()); });
 			assert.deepEqual(saved().messages, record.messages, "the learner can still bring it back");

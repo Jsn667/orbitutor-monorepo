@@ -9,6 +9,11 @@ import { reply } from "./sync-records.ts";
 const { GET: getManifest } = await import("#server/routes/sync/manifest.ts");
 const { GET: getLesson, POST: postLesson } = await import("#server/routes/sync/lessons/[family].ts");
 const { GET: getPicture, PUT: putPicture } = await import("#server/routes/sync/images/[sha256].ts");
+const shared = {
+	graph: await import("#server/routes/sync/graph.ts"),
+	organization: await import("#server/routes/sync/organization.ts"),
+	practice: await import("#server/routes/sync/practice.ts"),
+};
 const { stores } = await import("#server/server/stores.ts");
 
 export const PHONE = "dev_phoneAAAAAAAA";
@@ -47,6 +52,12 @@ export const putImage = async (sha256: string, bytes: Uint8Array, device: Device
 export const getImage = async (sha256: string, family: string, device: Device = PHONE): Promise<Answer> =>
 	read(await getPicture(new Request(`${HOST}/api/sync/images/x?family=${encodeURIComponent(family)}`, { headers: headers(device) }), at({ sha256 })));
 
+/** The routes for what all lessons share. */
+export type Shared = keyof typeof shared;
+export const getShared = async (name: Shared, device: Device = PHONE): Promise<Answer> => read(await shared[name].GET(new Request(`${HOST}/api/sync/${name}`, { headers: headers(device) })));
+export const postShared = async (name: "graph" | "organization", body: unknown, device: Device = PHONE): Promise<Answer> =>
+	read(await shared[name].POST(new Request(`${HOST}/api/sync/${name}`, { method: "POST", headers: headers(device), body: typeof body === "string" || body instanceof Uint8Array ? (body as BodyInit) : JSON.stringify(body) })));
+
 /** The body of a phone, with one version as it travels. */
 export const body = (version: SyncVersion | null, deletes: object[] = [], extra: object = {}): object => ({ versions: version ? [wireVersion(version, "phone", new Map<string, ImageBytes>())] : [], deletes, ...extra });
 export const record = (id: string, messageIds: string[], mode: "delete-nodes" | "preserve-graph" = "delete-nodes", family = L): object => ({ id, family, messageIds, mode, cancelled: false });
@@ -79,4 +90,5 @@ export function png(size: number): { id: string; bytes: Uint8Array; data: string
 export function wipe(root: string): void {
 	for (const name of fs.readdirSync(root)) fs.rmSync(path.join(root, name), { recursive: true, force: true });
 	(globalThis as { __lhSyncRequests?: Map<string, number[]> }).__lhSyncRequests?.clear();
+	delete (globalThis as Record<string, unknown>).__lhSyncOldResults;
 }

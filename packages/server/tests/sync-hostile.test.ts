@@ -9,6 +9,7 @@ import type { GraphChain } from "@orbitutor/core/contracts/graph";
 import { simplifyChains } from "@orbitutor/core/graph";
 import type { LhMessage } from "@orbitutor/core/native-messages";
 import { createTree } from "@orbitutor/core/plan-tree";
+import { canMoveFolder, parseSourceOrganization, type SourceOrganization } from "@orbitutor/core/source-organization";
 import { shownArguments } from "@orbitutor/core/sync/graph-arguments";
 
 import { receiveGraph } from "@orbitutor/core/sync/graph-merge";
@@ -205,5 +206,34 @@ describe("a folder of this device", () => {
 		const own = result("a", "c", "read", "x", { details: { path: "/Users/name/a.png" } });
 		wire(own);
 		assert.deepEqual(own, result("a", "c", "read", "x", { details: { path: "/Users/name/a.png" } }));
+	});
+});
+
+describe("the folders", () => {
+	const organization = (parents: readonly (number | null)[]): SourceOrganization => ({
+		version: 1,
+		folders: parents.map((parent, n) => ({ id: `f${n}`, name: "x", parentId: parent === null ? null : `f${parent}`, createdAt: iso(1) })),
+		placements: {},
+	});
+	it("10,000 folders, each one in the one before it, in both orders", () => {
+		const deep = organization(Array.from({ length: 10_000 }, (_, n) => (n === 0 ? null : n - 1)));
+		const back = { ...deep, folders: deep.folders.toReversed() };
+		within(500, () => {
+			assert.equal(parseSourceOrganization(deep), deep);
+			assert.equal(parseSourceOrganization(back), back);
+		});
+	});
+	it("refuses the same circles and missing parents as the check of one move", () => {
+		let good = 0;
+		for (let seed = 0; seed < 1_000; seed++) {
+			const { below, chance } = random(seed);
+			const n = 1 + below(6);
+			const state = organization(Array.from({ length: n }, () => (chance(0.4) ? null : below(n + (chance(0.1) ? 1 : 0)))));
+			const isGood = state.folders.every((folder) => canMoveFolder(state, folder.id, folder.parentId));
+			if (isGood) good++;
+			if (isGood) assert.equal(parseSourceOrganization(state), state);
+			else assert.throws(() => parseSourceOrganization(state), /Its data is invalid/, JSON.stringify(state.folders));
+		}
+		assert.ok(good > 100 && good < 900, String(good));
 	});
 });

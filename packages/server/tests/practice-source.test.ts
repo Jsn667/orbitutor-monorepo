@@ -17,6 +17,7 @@ import {
 	practiceStepIdsOf,
 	practicePrompt,
 	practiceTitle,
+	ownStepGrades,
 	sessionStepGrades,
 	shownStepId,
 	stepExcerpt,
@@ -363,6 +364,30 @@ describe("sessionStepGrades", () => {
 	it("finds a strange step id also in the form that the model saw", () => {
 		const id = 'step "1"\nx';
 		assert.deepEqual(sessionStepGrades([id, "b"], [...pose(shownStepId(id), T0), ...conclude("solved", T0 + 1)]).map((grade) => grade.stepId), [id]);
+	});
+
+	describe("of this computer only", () => {
+		const received = (messages: LhMessage[]) => messages.map((message) => ({ ...message, received: true }) as LhMessage);
+		const naming = (messages: LhMessage[], details: object) => messages.map((message) => (message.role === "toolResult" ? { ...message, details } : message) as LhMessage);
+		it("gives the same grades for a session that only this computer has", () => {
+			const messages = [
+				...pose("a", T0), ...conclude("solved", T0 + 1), ...pose("b", T0 + 2), ...conclude("solvedWithHints", T0 + 3), ...pose("a", T0 + 4), ...conclude("dismissed", T0 + 5),
+				...pose("a", T0 + 6), ...conclude("solved", T0 + 7, true), ...conclude("movedOn", T0 + 8), ...pose("b", T0 + 9),
+			];
+			assert.deepEqual(ownStepGrades(["a", "b"], messages), sessionStepGrades(["a", "b"], messages));
+			assert.deepEqual(ownStepGrades(["a"], [...pose(undefined, T0), ...conclude("solved", T0 + 1)]), [{ stepId: "a", grade: "good", at: T0 + 1 }]);
+		});
+		it("an own conclusion of a problem from another device gives no grade, also after an own problem", () => {
+			const messages = [...pose("a", T0), ...conclude("solved", T0 + 1), ...received(pose("b", T0 + 2)), ...conclude("surrendered", T0 + 3)];
+			assert.deepEqual(ownStepGrades(["a", "b"], messages), [{ stepId: "a", grade: "good", at: T0 + 1 }]);
+			assert.deepEqual(ownStepGrades(["b"], messages.slice(4)), []);
+		});
+		it("the result of the conclusion says which problem it ended", () => {
+			const problem = pose("a", T0);
+			const { toolCallId } = problem[1] as { toolCallId: string };
+			const ended = (details: object) => ownStepGrades(["a", "b"], [...problem, ...naming(conclude("solved", T0 + 1), details)]).length;
+			assert.deepEqual([{ problemCallId: toolCallId }, { problemCallId: "other" }, { problemCallId: toolCallId, received: true }].map(ended), [1, 0, 0]);
+		});
 	});
 
 	it("never raises a grade", () => {

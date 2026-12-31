@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { MenuShell } from "#ui/components/menu-shell.tsx";
-import { DeleteFolderDialog, DeleteSessionDialog, folderDeleteCopy, type DeleteDialogCopy } from "#ui/components/delete-session-dialog.tsx";
+import { DeleteFolderDialog, DeleteSessionDialog } from "#ui/components/delete-session-dialog.tsx";
 import { DumbbellIcon, FolderPlusIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, SearchIcon, SettingsIcon } from "lucide-react";
 import { ActivitySection } from "#ui/components/activity-dock.tsx";
 import { CoverageMenuBlock } from "#ui/components/extraction-coverage.tsx";
@@ -16,8 +16,10 @@ import { Hint } from "#ui/components/ui/hint.tsx";
 import { Button } from "#ui/components/ui/button.tsx";
 import { Input } from "#ui/components/ui/input.tsx";
 import { cn } from "#ui/lib/utils.ts";
-import { buildSessionTree, flattenSessionTree, folderDeletionScope, kbdEventForAction, placementOf, type ChatDeleteMode, type ChatListItem, type FolderDeletionScope, type SessionTreeNode, type ThemeMode } from "@orbitutor/core";
+import { buildSessionTree, flattenSessionTree, kbdEventForAction, placementOf, type ChatDeleteMode, type ChatListItem, type SessionTreeNode, type ThemeMode } from "@orbitutor/core";
 import { DuePracticeSidebarEntry } from "#ui/components/due-practice.tsx";
+import { useFolderDeletion } from "#ui/components/folder-deletion.ts";
+import { useAfterPause, useOneAtATime } from "#ui/components/refresh.ts";
 import { useSourceDirectory } from "#ui/components/source-directory.ts";
 import { NewFolderRow, SidebarFolderRow, SidebarFolderRule, SIDEBAR_COMPACT_ROW, sidebarNameFont, sidebarRail, sidebarRowBox, useOpenFolders, useSidebarDrop } from "#ui/components/sidebar-folders.tsx";
 import { useAppearance } from "#ui/components/settings/appearance.tsx";
@@ -478,7 +480,7 @@ function SessionsSidebar() {
 	 * titles only, and each tree level ranks by match while searching.
 	 * Outside search every level orders by recent activity. Any active
 	 * filter or search hides folders without matches. */
-	const { directory, failure: folderFailure, clearFailure: clearFolderFailure, reportFailure: reportFolderFailure, change: changeFolders } = useSourceDirectory(open);
+	const { directory, failure: folderFailure, clearFailure: clearFolderFailure, reportFailure: reportFolderFailure, change: changeFolders, read: readFolders } = useSourceDirectory(open);
 	const organization = directory?.organization;
 	const { openFolders, setOpen: setFolderOpen } = useOpenFolders();
 	const searching = query.trim() !== "";
@@ -507,13 +509,8 @@ function SessionsSidebar() {
 	// The keyboard walk follows the visible session rows in tree order.
 	const shown = useMemo(() => rows?.flatMap((r) => r.type === "session" ? [r.session] : []) ?? null, [rows]);
 
-	const refreshInFlightRef = useRef(false);
-	const refresh = useCallback(async () => {
-		// In-flight coalesce (S6): event bursts may land several refresh
-		// calls at once — one fetch serves them all; anything newer arrives
-		// with the next event's fetch.
-		if (refreshInFlightRef.current) return;
-		refreshInFlightRef.current = true;
+	// Many events can ask at once: one read serves them all, and one more comes for an event during the read.
+	const refresh = useOneAtATime(useCallback(async () => {
 		try {
 			const res = await fetch("/api/chats", { cache: "no-store" });
 			const d = (await res.json()) as { chats: ChatListItem[] };
@@ -521,10 +518,8 @@ function SessionsSidebar() {
 		} catch {
 			// a transient failure keeps the last snapshot
 			setChats((prev) => prev ?? []);
-		} finally {
-			refreshInFlightRef.current = false;
 		}
-	}, []);
+	}, []));
 
 	/* Instant rename propagation (2026-09-17): the chat header's rename
 	   commits dispatch lh:chat-renamed; patch the snapshot in place instead
@@ -577,27 +572,14 @@ function SessionsSidebar() {
 	   (reconnect / dev-restart) is immediate. lh:turn-state +
 	   lh:chat-renamed stay for same-tab INSTANTS — local beats any
 	   round-trip. */
-	const refreshRef = useRef(refresh);
-	refreshRef.current = refresh;
-	const eventDebounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-	const scheduleEventRefresh = () => {
-		if (eventDebounceRef.current) clearTimeout(eventDebounceRef.current);
-		eventDebounceRef.current = setTimeout(() => {
-			eventDebounceRef.current = undefined;
-			void refreshRef.current();
-		}, 250);
-	};
+	const scheduleEventRefresh = useAfterPause(() => void refresh());
 	useServerEvent("chats-changed", scheduleEventRefresh);
 	useServerEvent("turn-started", scheduleEventRefresh);
 	useServerEvent("turn-settled", scheduleEventRefresh);
 	useServerEvent("compaction-changed", scheduleEventRefresh);
-	useServerResync(() => void refreshRef.current());
-	useEffect(
-		() => () => {
-			if (eventDebounceRef.current) clearTimeout(eventDebounceRef.current);
-		},
-		[],
-	);
+	useServerEvent("record-changed", scheduleEventRefresh); // a closed question gives the lesson a new version with no turn
+	useServerResync(() => void refresh());
+
 
 	/* ── Keyboard seams (shortcut wave A, 2026-09-17; search-walk round
 	   2026-10-10) ── ⌘⇧F focuses the search field — and THE SEARCH OWNS THE
@@ -680,11 +662,11 @@ function SessionsSidebar() {
 	const onDeleted = useCallback(
 		(id: string, _mode: ChatDeleteMode, graphRevision: number) => {
 			setDeleting(null);
-			setChats((prev) => (prev ? prev.filter((c) => c.id !== id) : prev));
+			setChats((prev) => (prev ? prev.filter((c) => c.id !== id) : prev)); void refresh(); // another version can have this id now
 			if (pathname === `/chat/${id}`) router.push("/");
 			window.dispatchEvent(new CustomEvent("lh:graph-revision", { detail: { revision: graphRevision } }));
 		},
-		[pathname, router],
+		[pathname, router, refresh],
 	);
 
 	useEffect(() => {
@@ -719,7 +701,7 @@ function SessionsSidebar() {
 	const [creatingFolder, setCreatingFolder] = useState<{ parentId: string | null } | null>(null);
 	const [renamingFolderId, setRenamingFolderId] = useState<string | null>(null);
 	const [ctxFolderId, setCtxFolderId] = useState<string | null>(null);
-	const [deletingFolder, setDeletingFolder] = useState<{ id: string; name: string; copy: DeleteDialogCopy; scope: FolderDeletionScope } | null>(null);
+	const { folder: deletingFolder, busyIds: busyFolderIds, start: startFolderDeletion, close: closeFolderDeletion } = useFolderDeletion(directory, reportFolderFailure, readFolders);
 	const folderAnchorRef = useRef<HTMLElement | null>(null);
 	const openFolderContext = (e: React.MouseEvent<HTMLButtonElement>, id: string) => {
 		e.preventDefault();
@@ -742,42 +724,17 @@ function SessionsSidebar() {
 	// A folder deletion's success: the session Delete's, for every session
 	// that went (list patch, home if the open one died, graph refetch).
 	const onFolderDeleted = useCallback(({ deletedChatIds, graphRevision }: { deletedChatIds: string[]; graphRevision: number }) => {
-		setDeletingFolder(null);
+		closeFolderDeletion();
 		const gone = new Set(deletedChatIds);
 		setChats((prev) => (prev ? prev.filter((c) => !gone.has(c.id)) : prev));
 		const openId = pathname.startsWith("/chat/") ? pathname.slice("/chat/".length) : null;
 		if (openId !== null && gone.has(openId)) router.push("/");
 		window.dispatchEvent(new CustomEvent("lh:graph-revision", { detail: { revision: graphRevision } }));
-	}, [pathname, router]);
-	// The folder Delete (owner, 2026-11-18): the folder, its subfolders and
-	// every session inside go — practice sessions hidden by the type filter
-	// included — after the session dialog's confirmation; imported notes
-	// inside move to the parent. A folder without sessions goes at once.
+	}, [pathname, router, closeFolderDeletion]);
 	const deleteFolder = (id: string) => {
-		if (!directory) return;
-		const organization = directory.organization;
-		const folder = organization.folders.find((f) => f.id === id);
-		const scope = folderDeletionScope(directory, id);
-		if (!folder || !scope) return;
 		setCtxFolderId(null);
 		clearFolderFailure();
-		if (scope.chatIds.length === 0) {
-			void fetch(`/api/graph/sources/folders/${encodeURIComponent(id)}?mode=preserve-graph`, {
-				method: "DELETE",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify(scope),
-			})
-				.then(async (res) => { if (!res.ok) reportFolderFailure(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `Could not delete the folder (${res.status}).`); })
-				.catch(() => reportFolderFailure("Could not delete the folder — network error."));
-			return;
-		}
-		const copy = folderDeleteCopy({
-			sessions: scope.chatIds.length,
-			subfolders: scope.folderIds.length - 1,
-			notes: scope.noteIds.length,
-			parentName: folder.parentId === null ? null : organization.folders.find((f) => f.id === folder.parentId)?.name ?? null,
-		});
-		setDeletingFolder({ id, name: folder.name, copy, scope });
+		void startFolderDeletion(id);
 	};
 
 	const renderTree = (nodes: SessionTreeNode<ChatListItem>[], depth: number): React.ReactNode => nodes.map((node, index) => {
@@ -834,6 +791,7 @@ function SessionsSidebar() {
 					draggable={Boolean(organization)}
 					dropActive={folderDrop.dropTarget === folder.id}
 					renaming={renamingFolderId === folder.id}
+					busy={busyFolderIds.includes(folder.id)}
 					onToggle={() => toggleFolder(folder.id)}
 					onContextMenu={(e) => openFolderContext(e, folder.id)}
 					onRename={(name) => changeFolders({ action: "rename-folder", id: folder.id, name })}
@@ -1218,9 +1176,9 @@ function SessionsSidebar() {
 				/>
 				<DeleteFolderDialog
 					folder={deletingFolder}
-					onClose={() => setDeletingFolder(null)}
+					onClose={closeFolderDeletion}
 					onStale={(message) => {
-						setDeletingFolder(null);
+						closeFolderDeletion();
 						reportFolderFailure(message);
 					}}
 					onDeleted={onFolderDeleted}

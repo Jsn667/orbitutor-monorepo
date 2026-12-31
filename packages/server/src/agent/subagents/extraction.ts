@@ -29,6 +29,7 @@ import { emit } from "@orbitutor/core/events";
 import { registryState } from "../registry-scope.ts";
 import { settleGraphLayout } from "@orbitutor/core/layout-settle";
 import { batchRuns, coverageOf, messageViewLines } from "@orbitutor/core/coverage";
+import { oneLine } from "@orbitutor/core/quoted-text";
 import { failedOutputCallIds, type LhMessage } from "@orbitutor/core/native-messages";
 import { prepareAuditorReview } from "../tools/graph.ts";
 import { withShownLinks } from "./shown-links.ts";
@@ -467,17 +468,16 @@ expanding the note into a full treatment of the subject.`,
 // complexity without perceptible gain — the extractor itself is the
 // assembler when it can see what its source has already yielded). Pure
 // string fold over the derived graph; "" when the source owns nothing
-// yet (the first stretch runs bare). Ids ride VERBATIM — that is what
-// the extractor references in its chains (the merger's mixed-namespace
-// resolution passes them through).
+// yet (the first stretch runs bare). Ids ride VERBATIM: the extractor references
+// them in its chains (the merger's mixed-namespace resolution passes them through).
 export function sourceDigest(graph: DerivedGraph, sourceId: string): string {
-	const nameOf = new Map(graph.nodes.map((n) => [n.id, n.name]));
+	const nameOf = new Map(graph.nodes.map((n) => [n.id, oneLine(n.name)]));
 	const ours = graph.nodes.filter((n) => n.provenance.some((pt) => pt.chatId === sourceId));
 	const ourChains = graph.chains.filter((c) => c.provenance.some((pt) => pt.chatId === sourceId));
 	if (ours.length === 0 && ourChains.length === 0) return "";
 	const lines: string[] = [];
 	lines.push("THE GRAPH SO FAR — everything already extracted from this source (reference these ids verbatim):");
-	for (const n of ours) lines.push(`  ${n.id} | ${n.name} | ${n.statement.replace(/\s+/g, " ")}`);
+	for (const n of ours) lines.push(`  ${n.id} | ${oneLine(n.name)} | ${oneLine(n.statement)}`);
 	if (ourChains.length > 0) {
 		lines.push("DERIVATIONS ALREADY RECORDED (build on these; do not re-derive them):");
 		for (const c of ourChains) {

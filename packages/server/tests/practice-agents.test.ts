@@ -179,6 +179,17 @@ describe("the practice tool gating law", () => {
 		assert.equal(result.terminate, undefined);
 	});
 
+	it("the result of conclude names its problem, also in the same turn, and says when another device posed it", async () => {
+		const details = async (gate: ReturnType<typeof createPracticeGate>) => (await concludeTool(gate).execute("call_c", CONCLUDE_INPUT as never)).details;
+		const saved = activeProblemRecord();
+		const callId = (saved[1] as { toolCallId: string }).toolCallId;
+		const gate = createPracticeGate(ctxOf(saved));
+		assert.deepEqual(await details(gate), { problemCallId: callId });
+		await problemTool(gate).execute("call_next", PROBLEM_INPUT as never);
+		assert.deepEqual(await details(gate), { problemCallId: "call_next" });
+		assert.deepEqual(await details(createPracticeGate(ctxOf(saved.map((message) => ({ ...message, received: true }) as LhMessage)))), { problemCallId: callId, received: true });
+	});
+
 	it("THE BKT INCIDENT — a mid-turn conclude → pose pair works (the gate is turn-scoped, not record-frozen)", async () => {
 		// One turn, one toolset: the record froze at the write-ahead with
 		// the old problem active. The gates used to re-read that frozen

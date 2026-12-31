@@ -59,7 +59,7 @@ describe("served API routes", () => {
 	});
 
 	it("the proxy answers 404 for an unserved path before the session check; a served one without a session is 401", async () => {
-		for (const pathname of ["/api/sync/manifest", "/api/sync/lessons/chat_mv27rrra_feff23b6", `/api/sync/images/${"a".repeat(64)}`, "/api/claude-code", "/api/subscriptions", "/api/nope"]) {
+		for (const pathname of ["/api/sync/manifest", "/api/sync/graph", "/api/sync/organization", "/api/sync/practice", "/api/sync/lessons/chat_mv27rrra_feff23b6", `/api/sync/images/${"a".repeat(64)}`, "/api/claude-code", "/api/subscriptions", "/api/nope"]) {
 			const response = await proxy(new NextRequest(`${BASE}${pathname}`));
 			assert.equal(response.status, 404, pathname);
 			assert.deepEqual(await response.json(), { error: "Not found" });

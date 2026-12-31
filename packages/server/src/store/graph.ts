@@ -79,16 +79,20 @@ function readRawLines(file: string): unknown[] {
 	}
 	const out: unknown[] = [];
 	for (const line of raw.split("\n")) {
-		const trimmed = line.trim();
-		if (trimmed.length === 0) continue;
-		try {
-			out.push(JSON.parse(trimmed));
-		} catch {
-			// Corrupt line: skip rather than fail the whole read — a torn
-			// append must never take the home graph down with it.
-		}
+		const value = parsedLine(line);
+		if (value !== undefined) out.push(value);
 	}
 	return out;
+}
+/** Corrupt line: skip rather than fail the whole read. A torn append must never take the home graph down with it. */
+function parsedLine(line: string): unknown {
+	const trimmed = line.trim();
+	if (trimmed.length === 0) return undefined;
+	try {
+		return JSON.parse(trimmed);
+	} catch {
+		return undefined;
+	}
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -139,6 +143,8 @@ const isCheckpoint = (v: unknown): v is SessionCheckpoint =>
 
 const isCoverageEntry = (v: unknown): v is CoverageEntry =>
 	isRecord(v) && isString(v.chatId) && isString(v.fp) && typeof v.tokens === "number" && isString(v.foldedAt);
+
+const IS_LINE: Record<LineKind, (v: unknown) => v is object> = { nodes: isGraphNode, chains: isGraphChain, coverage: isCoverageEntry, checkpoints: isCheckpoint };
 
 // ─── the port implementation ────────────────────────────────────────────────
 
@@ -250,9 +256,21 @@ export const readGraphLines = (): GraphLines => ({
 	checkpoints: graphStore.readCheckpoints(),
 });
 
-/** Saves the notes of a merge. The files of the lines change with `rewriteLedgers`. */
-export function writeSyncedSources(notes: readonly Carried<NotesSource>[]): void {
-	writeSourceMap(Object.fromEntries(notes.map((note) => [note.id, note])), false);
+/**
+ * Throws when a file of the graph is there and the app cannot read it, or when
+ * the list of the notes is damaged. The reads above give an empty graph then,
+ * and a write from an empty graph would erase the real one.
+ */
+export function checkGraphFiles(): void {
+	for (const file of [...Object.values(FILES), SOURCES_FILE]) {
+		try {
+			fs.accessSync(file, fs.constants.R_OK);
+		} catch (error) {
+			if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+			continue;
+		}
+		if (file === SOURCES_FILE && !isRecord(JSON.parse(fs.readFileSync(file, "utf-8")))) throw new Error("the list of the notes is damaged");
+	}
 }
 
 /** Changes with each write of the ideas or the arguments. */
@@ -270,9 +288,40 @@ export const graphStamp = (): string =>
  */
 export function startGraphSync(): void {
 	if (isGraphSynced()) return;
-	const lines = readGraphLines();
+	checkGraphFiles();
+	assertGraphFormat();
+	const old = LINE_KINDS.map((kind) => [kind, readFileBytes(FILES[kind])] as const);
 	stampGraphSynced();
-	graphStore.rewriteLedgers(lines);
+	for (const [kind, bytes] of old) {
+		if (!bytes) continue;
+		writeFileAtomicSync(FILES[kind], [withHashes(kind, bytes)]);
+		removeLeftoverTemps(FILES[kind]);
+	}
+}
+
+const LINE_KINDS = Object.keys(FILES) as LineKind[];
+function readFileBytes(file: string): Buffer | null {
+	try {
+		return fs.readFileSync(file);
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+		throw error;
+	}
+}
+/** The same lines with their hashes. A line that this app cannot read keeps each byte and its place. */
+function withHashes(kind: LineKind, bytes: Buffer): Buffer {
+	const isValid = IS_LINE[kind];
+	const text = lineTextOf(kind);
+	const end = Buffer.from("\n");
+	const out: Buffer[] = [];
+	for (let at = 0; at < bytes.length;) {
+		const next = bytes.indexOf(0x0a, at);
+		const line = bytes.subarray(at, next < 0 ? bytes.length : next);
+		at += line.length + 1;
+		const value = parsedLine(line.toString("utf-8"));
+		out.push(isValid(value) ? Buffer.from(text("hash" in value ? fromStoredLine(kind, value) : value)) : line, end);
+	}
+	return Buffer.concat(out);
 }
 
 /** positions.json — { positions, updatedAt }. Read-modify-write, NOT
@@ -331,10 +380,10 @@ function readSourceMap(): Record<string, NotesSource> {
 	}
 }
 
-function writeSourceMap(map: Record<string, NotesSource>, allowInPlaceFallback = true): void {
+function writeSourceMap(map: Record<string, NotesSource>): void {
 	fs.mkdirSync(path.dirname(SOURCES_FILE), { recursive: true });
 	ensureGraphFormat(); // the lazy format stamp (graph-format.ts)
-	writeFileAtomicSync(SOURCES_FILE, JSON.stringify(map, null, "\t"), { allowInPlaceFallback });
+	writeFileAtomicSync(SOURCES_FILE, JSON.stringify(map, null, "\t"), { allowInPlaceFallback: true });
 }
 
 // ─── one-way purges at adapter load: dead ledgers are exactly the confusion

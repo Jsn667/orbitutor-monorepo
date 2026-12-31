@@ -6,7 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { ChainTableOverlay } from "../src/components/chain-table.tsx";
 import { MinimalHome } from "../src/components/minimal-home.tsx";
-import { ServerEventsProvider } from "../src/components/server-events.tsx";
+import { ServerEventsProvider, type NotifySource } from "../src/components/server-events.tsx";
 import { InteractionLayersProvider } from "../src/components/interaction-layers.tsx";
 import { installModalDom } from "./helpers/modal-dom.ts";
 import type { GraphNode, SourceDirectory } from "@orbitutor/core";
@@ -27,12 +27,14 @@ afterEach(async () => {
 	host?.remove(); globalThis.fetch = originalFetch;
 });
 const directory = (): SourceDirectory => ({ organization: { version: 1, folders: [], placements: {} }, sources: ["a", "b"].map((id) => ({ id, kind: "notes", label: `${id} book`, createdAt: "now" })) });
+const events = new Map<string, (data: string) => void>();
+const connect = (): NotifySource => ({ close() {}, onOpen() {}, onEvent: (name, cb) => void events.set(name, cb) });
 async function mount(children: React.ReactNode) {
 	host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
 	await update(children);
 }
 async function update(children: React.ReactNode) {
-	await act(async () => { root!.render(<InteractionLayersProvider><ServerEventsProvider connect={() => ({ close() {}, onOpen() {}, onEvent() {} })}>{children}</ServerEventsProvider></InteractionLayersProvider>); });
+	await act(async () => { root!.render(<InteractionLayersProvider><ServerEventsProvider connect={connect}>{children}</ServerEventsProvider></InteractionLayersProvider>); });
 }
 async function click(id: string) {
 	const element = document.querySelector<HTMLElement>(`[data-testid="${id}"]`); assert.ok(element, id);
@@ -63,6 +65,28 @@ it("a failed deletion keeps its original confirmation targets for retry even aft
 		assert.deepEqual(requests, [{ sourceIds: ["a"], folderIds: [], deleteSessions: false }, { sourceIds: ["a"], folderIds: [], deleteSessions: false }]);
 		assert.equal(revisions, 2, "even a partial/ambiguous failure refreshes graph content");
 	} finally { window.removeEventListener("lh:graph-revision", onRevision); }
+});
+for (const event of ["turn-settled", "record-changed", "compaction-changed"]) it(`the first delete of a session works after "${event}"`, async () => {
+	let versionKey = "one";
+	const sent: unknown[] = [];
+	const current = (): SourceDirectory => ({ ...directory(), sources: [{ id: "c", kind: "chat", label: "Tides", createdAt: "now", versionKey }] });
+	globalThis.fetch = async (_url, init) => {
+		if (init?.method === "DELETE") sent.push((JSON.parse(init.body as string) as { versionKeys: unknown }).versionKeys);
+		return Response.json({ ...current(), graphRevision: 1 });
+	};
+	await mount(<ChainTableOverlay open nodes={[]} chains={[]} sessions={{}} fileSources={{}} onClose={() => {}} />);
+	versionKey = "two";
+	await act(async () => { events.get(event)!("{}"); await new Promise((resolve) => setTimeout(resolve, 300)); });
+	await click("cluster-checkbox-c"); await click("chain-delete"); await click("source-delete-confirm");
+	assert.deepEqual(sent, [{ c: "two" }]);
+});
+it("many events in a short time give one read", async () => {
+	let reads = 0;
+	globalThis.fetch = async () => { reads++; return Response.json(directory()); };
+	await mount(<ChainTableOverlay open nodes={[]} chains={[]} sessions={{}} fileSources={{}} onClose={() => {}} />);
+	reads = 0;
+	await act(async () => { for (let i = 0; i < 100; i++) events.get(i % 2 ? "record-changed" : "sources-changed")!("{}"); await new Promise((resolve) => setTimeout(resolve, 300)); });
+	assert.equal(reads, 1);
 });
 it("clearing ordinary source selection does not clear the caller's independent practice node picks", async () => {
 	let changes = 0; globalThis.fetch = async () => Response.json(directory());

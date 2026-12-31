@@ -2,9 +2,9 @@
 
 import { useState, type ReactElement, type ReactNode } from "react";
 import { useCapabilities } from "./capabilities";
-import { keptInTrash } from "./delete-session-dialog";
+import { keptInTrash, LESSON_BUSY } from "./delete-session-dialog";
 import { HostDialog } from "./host-dialog";
-import type { SourceEntry, SourceFolder } from "@orbitutor/core";
+import type { SourceDirectory, SourceEntry, SourceFolder } from "@orbitutor/core";
 
 export function DeleteSourceBody({ sources, folders, deleteSessions, onDeleteSessions, busy, failure, onClose, onRun, renderFrame }: {
 	sources: SourceEntry[]; folders: SourceFolder[]; deleteSessions: boolean; onDeleteSessions: (checked: boolean) => void;
@@ -36,6 +36,25 @@ export function DeleteSourceBody({ sources, folders, deleteSessions, onDeleteSes
 		</div>
 	</div>;
 	return renderFrame ? renderFrame(frame) : frame;
+}
+
+interface SourceSelection { sources: SourceEntry[]; folders: SourceFolder[] }
+/**
+ * Deletes the sources that the dialog shows. When a lesson has another version
+ * now, nothing is deleted: `onChanged` gets the same sources as they are now, for the next try.
+ */
+export async function requestSourceDeletion({ sources, folders }: SourceSelection, deleteSessions: boolean, onChanged: (sources: SourceEntry[]) => void): Promise<SourceDirectory & { graphRevision?: number }> {
+	const ids = sources.map((s) => s.id);
+	const versionKeys = Object.fromEntries(sources.flatMap((s) => (s.versionKey === undefined ? [] : [[s.id, s.versionKey]])));
+	const response = await fetch("/api/graph/sources", { method: "DELETE", headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ sourceIds: ids, folderIds: folders.map((f) => f.id), deleteSessions, ...(Object.keys(versionKeys).length > 0 ? { versionKeys } : {}) }) });
+	const body = await response.json();
+	if (response.ok) return body;
+	if (body.code === LESSON_BUSY) {
+		const now = await fetch("/api/graph/sources", { cache: "no-store" }).then((read) => read.json() as Promise<Partial<SourceDirectory>>).catch(() => null);
+		if (now?.sources) onChanged(now.sources.filter((s) => ids.includes(s.id)));
+	}
+	throw new Error(typeof body.error === "string" ? body.error : "Could not delete sources.");
 }
 
 interface DeleteSourceDialogProps {
