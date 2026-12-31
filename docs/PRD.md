@@ -4,9 +4,9 @@
 
 This section is the source of truth for work done and work left in the monorepo. Update it at the end of each logical step. Keep it under 7000 characters. Move old facts to "History". Each app keeps its own detailed history (for example `apps/mobile/docs/PRD.md`).
 
-Updated 2026-12-28.
+Updated 2026-12-30.
 
-**Branches.** `main` has the port of the two old repos and the slices L1, L7 and L8. `feat/learning` is the integration branch (`6cf999bd`). The owner tests it and then decides the merge into `main`.
+**Branches.** `main` has the port of the two old repos and the slices L1, L7 and L8. `feat/learning` is the integration branch (`39a01783`). The owner tests it and then decides the merge into `main`.
 
 ### Done on `feat/learning`, not on `main`
 
@@ -15,22 +15,24 @@ Updated 2026-12-28.
 - Phone slice F1 (#60): research, demo and figure assistants in lessons on the phone, the search keys, and a page reader for public HTTPS addresses only (D-030, D-031). It needs a new native build (`modules/page-reader`, `modules/app-guards`). Not checked on a real iPhone.
 - Sync design (ADR 0005, #56) and slice S1, the merge rules and the parser (#63).
 - Sync S2 (#68) and S3 (#67), the stores of the desktop and the phone. No learner can sync yet. A deleted lesson on the desktop now stays in a Trash for 30 days of use. The Trash has no screen until S7. The phone store has schema version 2, and an older phone app cannot open it.
+- Sync S8 (#69): practice, the due list, folders, rename, move and delete on the phone alone. The owner approved its texts. A crash of the phone app after a graph update is fixed.
+- Sync S4, part 1 (#71): the desktop sync service for lessons and pictures. No phone can reach the routes before S5.
 - Page network policy (ADR 0007, #64): the desktop and web pages limit images, media, fonts and styles. A diagram cannot load remote content.
 - Demo network block (ADR 0006, #62): desktop and web demos have the policy of the phone. A demo that needs data from the internet stops and shows a message. A demo that only misses a part shows a small line.
 
-Checks: a full CI run on `6cf999bd` is run 52436730216. It is not complete yet. Read its result before the merge into `main`.
+Checks: a full CI run on `39a01783` is run 52766263188. It is not complete yet. Read its result before the merge into `main`.
 
-Not checked on a real iPhone: the change to schema version 2, its copy, `VACUUM` and the time of the hashes (`docs/ISSUES.md`, section S).
+Not checked on a real iPhone: the change to schema version 2, its copy, `VACUUM`, the time of the hashes, and S8 (`docs/ISSUES.md`, section S).
 
 ### In progress
 
-- Sync S4, the desktop sync service, on `feat/sync-s4-desktop-service`.
-- Sync S8, practice, folders and delete on the phone alone (PR #69, open). The owner approved its delete sheet, menu item and 15 texts. The Simulator check runs.
+- Sync S4, part 2, on `feat/sync-s4-part2`: graph, folders, practice, delete request with the version, "Remove device".
+- A small PR for `needsContinuation` and the due list, on `fix/desktop-continue-and-due-list`.
 
 ### Next
 
 1. The owner tests `feat/learning` with `docs/practice/OWNER-TEST.md`, then decides the merge into `main`.
-2. Sync (ADR 0005, "Slices"): S4, then S5, S6, S7 and S9. S8 is PR #69. Never release the solo version of the phone without two-way sync.
+2. Sync (ADR 0005, "Slices"): finish S4, then S5, S6, S7 and S9. Never release the solo version of the phone without two-way sync.
 3. F2: pictures and PDFs on the phone (`apps/mobile/docs/ISSUES.md`, issue 12).
 4. A new native build for the owner's iPhone, for F1 and later for F2.
 5. Move the releases to the monorepo (`docs/ISSUES.md`, issue R1). Release 0.9.1 is on hold until this is done.
@@ -68,7 +70,8 @@ State up to 2026-12-28:
 - The owner accepted the rules of the calm streak and the study calendar on 2026-12-22.
 - The speed rules test (12 agent runs): the same hidden check results, 59% less agent time and 38% fewer tokens with the new rules. One full test run still overloads the owner's Mac.
 - PR #62 merged when the Mac build job of its CI run was cancelled. Thus that run did not pass as a whole (run 52373990356). A later full run on `6cf1b18e` is run 52376911358.
-- PR #66 updated the status and the issues after the S1 and network merges.
+- PR #66 updated the status and the issues after the S1 and network merges. PR #70 did the same after S2 and S3.
+- The full CI run on `6cf999bd` (run 52436730216) did not pass as a whole: the Mac build job was cancelled. No other job failed.
 
 ## Port history
 

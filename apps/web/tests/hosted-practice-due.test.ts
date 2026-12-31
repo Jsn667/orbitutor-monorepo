@@ -42,7 +42,7 @@ const partial = (label: string, impl: Record<string, unknown>) =>
 
 /** One user with `lessons`, and a ledger where step "a" of each id in
  *  `completed` was complete 3 days ago (thus it is due). */
-function load(userId: string, lessons: string[], completed: string[]) {
+function load(userId: string, lessons: string[], completed: string[], badPlan?: string) {
 	const stores = Object.fromEntries(
 		Object.keys(desktopStores).map((member) => [member, partial(`${userId}:${member}`, {})]),
 	);
@@ -53,7 +53,11 @@ function load(userId: string, lessons: string[], completed: string[]) {
 				? {
 						id,
 						title: `${userId} ${id}`,
-						tree: { nodes: [{ id: "a", title: "Step A" }], edges: [], version: 1 },
+						tree: {
+							nodes: id === badPlan ? 5 : [{ id: "a", title: "Step A" }],
+							edges: [],
+							version: 1,
+						},
 						messages: [],
 					}
 				: null,
@@ -100,6 +104,12 @@ describe("GET /api/practice/due (hosted)", () => {
 		assert.deepEqual(await dueAs("user-a"), ["chat_a: user-a chat_a"]);
 		assert.deepEqual(await dueAs("user-b"), ["chat_b: user-b chat_b"]);
 		assert.deepEqual(await dueAs("user-c"), []);
+	});
+
+	it("skips only the lesson with a bad plan (error state: bad plan)", async (t) => {
+		load("user-a", ["chat_a", "chat_bad"], ["chat_bad", "chat_a"], "chat_bad");
+		t.mock.method(console, "error", () => {});
+		assert.deepEqual(await dueAs("user-a"), ["chat_a: user-a chat_a"]);
 	});
 
 	it("gives no steps with no user context", async (t) => {

@@ -277,7 +277,8 @@ describe("own messages in a new sequence", () => {
 			const id = `${isOwn ? "o" : "p"}${count++}`;
 			const kind = random();
 			if (kind < 0.35) return [user(id, { timestamp: below(1e12) })];
-			if (kind < 0.7) return [reply(id, [call(`c${id}`, "read", {})], "toolUse"), result(`r${id}`, `c${id}`, "read", "t")];
+			const plan = kind > 0.55 ? [custom(`b${id}`, "plan-block", "", { planCallId: `c${id}`, block: { kind: "full", at: "2026-01-01T00:00:00.000Z", current: null, nodes: [], edges: [] } })] : [];
+			if (kind < 0.7) return [reply(id, [call(`c${id}`, "read", {})], "toolUse"), ...plan, result(`r${id}`, `c${id}`, "read", "t")];
 			if (kind < 0.8) return [custom(id, "side-question", "t", { threadId: "s1" })];
 			if (kind < 0.85) return [custom(id, "probe-handoff", "t", {})];
 			return [isOwn && kind < 0.92 ? summary(id) : reply(id)];
@@ -314,6 +315,7 @@ describe("own messages in a new sequence", () => {
 		save(L, version([user("a"), ...step(true)]));
 		learn();
 		let received = 0;
+		let throughPlan = 0;
 		for (let i = 0; i < 60; i++) {
 			const family = familyOf(L);
 			const versions = [...family.versions, ...family.trash.map((entry) => entry.version)];
@@ -327,12 +329,17 @@ describe("own messages in a new sequence", () => {
 			else if (kind < 0.47 && records().length > 0) chatStore.renameChat(pick(recordIds()), `Name ${i}`);
 			else fromPhone(versions);
 			for (const lesson of records()) {
+				// Only the mark `received` stops this version, and a plan block is before its last result.
+				const unmarked = lesson.messages.map(({ received: _mark, ...message }) => message as LhMessage);
+				const planBefore = /plan-block toolResult$/.test(unmarked.map((message) => (message.role === "custom" ? message.customType : message.role)).join(" "));
+				if (planBefore && needsContinuation(unmarked) && !needsContinuation(lesson.messages)) throughPlan++;
 				if (!needsContinuation(lesson.messages) || owed.has(tail(lesson.messages))) continue;
 				received++;
 				assert.ok(waitsForLearner(lesson), `step ${i}: ${comparedOf(lesson.messages).ids.join(" ")}`);
 			}
 		}
 		assert.ok(received > 10, `the test has versions that would continue: ${received}`);
+		assert.ok(throughPlan > 0, "the test has a received version that would continue through a plan block");
 	});
 });
 
