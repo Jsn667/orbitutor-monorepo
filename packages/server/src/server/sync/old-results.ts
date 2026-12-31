@@ -26,10 +26,11 @@ const state = (): State => registryState("__lhSyncOldResults", (): State => ({ m
 
 function findMarker(): Marker | null {
 	const bytes = fs.readFileSync(/* turbopackIgnore: true */ PRACTICE_LEDGER_FILE);
-	for (let found = bytes.indexOf("backfill"); found !== -1; found = bytes.indexOf("backfill", found + 1)) {
+	for (let end = 0, found = bytes.indexOf("backfill"); found !== -1; found = bytes.indexOf("backfill", end)) {
 		const start = bytes.lastIndexOf(0x0a, found) + 1;
-		const end = bytes.indexOf(0x0a, found);
-		const line = bytes.subarray(start, end === -1 ? bytes.length : end);
+		end = bytes.indexOf(0x0a, found);
+		if (end === -1) end = bytes.length;
+		const line = bytes.subarray(start, end);
 		if (parseLedgerText(line.toString("utf8")).events[0]?.type === "backfill") return { start, line: Buffer.from(line) };
 	}
 	return null;

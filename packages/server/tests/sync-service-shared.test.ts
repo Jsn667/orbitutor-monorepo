@@ -486,6 +486,16 @@ describe("the practice ledger for a phone", () => {
 			await manifest();
 			assert.deepEqual(reads, { lessons: 1, ledger: 2 }, "the marker is gone, and the step is not the marker");
 		}));
+		it("reads each line one time in the search for the marker", (t) => counted(async () => {
+			save(L, version([user("a")]));
+			fs.mkdirSync(path.dirname(PRACTICE_LEDGER_FILE), { recursive: true });
+			const step = "backfill ".repeat(50);
+			fs.writeFileSync(PRACTICE_LEDGER_FILE, `${JSON.stringify(done(step))}\n`);
+			const parse = t.mock.method(JSON, "parse");
+			await manifest();
+			const reads = parse.mock.calls.filter(({ arguments: [text] }) => String(text).includes(step)).length;
+			assert.ok(reads > 0 && reads <= 3, `${reads} reads of one line`);
+		}));
 		it("after a failed write, the next try comes a minute later, and not with each request", (t) => counted(async (reads) => {
 			save(L, version([user("a")]));
 			const { appendEvents } = practiceReviewStore;

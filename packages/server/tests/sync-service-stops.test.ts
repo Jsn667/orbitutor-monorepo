@@ -140,10 +140,17 @@ describe("a stop of the server during a lesson request", () => {
 	it("a stop before the practice results: the next start writes them, with no second request", async () => {
 		const { before, request } = CASES["a longer version"]!;
 		before!();
-		// The answer of the second read never comes: the same as a stop after the save.
+		// The worker stops when it gets the second work, so its answer never comes: the same as a stop after the save.
 		const { worker } = (await runWork("hashFamily", { family: L }), (globalThis as unknown as { __lhSyncWork: { worker: Worker } }).__lhSyncWork);
-		worker.on("message", (response: { output?: { answer?: unknown } }) => { if (response.output?.answer) setImmediate(() => void worker.terminate()); });
+		const works: string[] = [];
+		const { postMessage } = worker;
+		worker.postMessage = (work: { name: string }) => {
+			works.push(work.name);
+			if (work.name === "checkFamily") void worker.terminate();
+			else postMessage.call(worker, work);
+		};
 		assert.ok((await post(L, request())).status >= 500);
+		assert.deepEqual(works, ["receive", "checkFamily"]);
 		const completed = () => practiceReviewStore.readEvents().filter((event) => event.type === "completed").map((event) => [event.stepId, event.device]);
 		assert.deepEqual([completed(), [...idsIn(familyOf())]], [[], ["a", "b"]]);
 		await finishPractice();
