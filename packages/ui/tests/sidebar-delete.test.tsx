@@ -199,6 +199,20 @@ describe("the delete of a folder", () => {
 		await f.openFolderDelete();
 		assert.deepEqual([deletes().length, folders, f.find("sidebar-folder-error")], [2, [], null]);
 	});
+	it("a delete with a network error says so, and the learner can try again", async () => {
+		lessons = [];
+		const f = await mount();
+		const until = Promise.reject(new TypeError("fetch failed"));
+		until.catch(() => {});
+		waits = { on: "DELETE /api/graph/sources/folders/f", until };
+		await f.openFolderDelete();
+		assert.ok(f.text().includes("Could not delete the folder — network error."));
+		folders = [{ id: "f", name: "Physics", parentId: null }];
+		assert.equal(f.find("sidebar-folder-f")!.getAttribute("aria-busy"), null);
+		waits = undefined;
+		await f.openFolderDelete();
+		assert.deepEqual([deletes().length, folders], [2, []]);
+	});
 	it("a delete with no answer stops after a time, says nothing false, and shows the folders of now", async () => {
 		const f = await mount();
 		const { setTimeout: later } = globalThis;

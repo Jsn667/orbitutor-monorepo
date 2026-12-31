@@ -482,6 +482,9 @@ describe("the practice ledger for a phone", () => {
 				practiceReviewStore.appendEvents([done(`s${i}`)]);
 			}
 			assert.deepEqual(reads, { lessons: 0, ledger: 1 });
+			fs.writeFileSync(PRACTICE_LEDGER_FILE, `${JSON.stringify(done("backfill"))}\n${JSON.stringify(done("s0")).repeat(9)}`);
+			await manifest();
+			assert.deepEqual(reads, { lessons: 1, ledger: 2 }, "the marker is gone, and the step is not the marker");
 		}));
 		it("after a failed write, the next try comes a minute later, and not with each request", (t) => counted(async (reads) => {
 			save(L, version([user("a")]));
